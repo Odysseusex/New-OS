@@ -251,7 +251,13 @@ The look he is judging now is the tappable demo `ar-amir.com/app/igra` (`apps/we
 «Покупка в магазине» (streak → new card → set gift → points / new level) with confetti, WebAudio sounds and vibration
 (Android `navigator.vibrate`; iPhone = one light tap through a hidden `<input type="checkbox" switch>`, to be checked on
 a real phone). State lives in the component only: no login, no API, nothing saved. A game, if built, takes this look,
-not the poster's.
+not the poster's. The demo also holds the mini-game «Башня торта» (tab «Игра», `tower.tsx`: one canvas, a
+time-based loop, layers speed up and from the 12th change pace; sounds in `fx.ts`; attempts shown as hearts, +2 per demo
+purchase; best score in localStorage `gd.tower.best`; the week's rating is invented names). Owner's wish (28.11.2026):
+skilled players must not win big — the agreed principle is prizes for the week's top places (a fixed number, so the cost
+is known), never per score. He leans to a SEPARATE app for the game; my advice given was a tab inside the bonus app (one
+install, the card is needed anyway) — his decision is still open. A score counted on the phone can be faked: real prizes
+need the server to check it, which is not built.
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the

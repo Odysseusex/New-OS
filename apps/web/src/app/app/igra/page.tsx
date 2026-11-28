@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFx, type Fx } from "./fx";
+import { Tower } from "./tower";
 
 // A tappable design demo of the game idea «Своя пекарня». All state lives in this component:
 // no login, no API, nothing saved. «Покупка в магазине» only pretends a purchase happened.
@@ -71,59 +73,6 @@ function Mascot({ size = 120, cheer = false }: { size?: number; cheer?: boolean 
   );
 }
 
-/* ── sound + touch ─────────────────────────────────────────────────────── */
-type Fx = { tap: () => void; pop: () => void; win: () => void; big: () => void; tick: () => void; buzz: (p: number | number[]) => void };
-function useFx(hapticRef: React.RefObject<HTMLLabelElement>): Fx {
-  const ctxRef = useRef<AudioContext | null>(null);
-  return useMemo(() => {
-    const ctx = () => {
-      try {
-        if (!ctxRef.current) {
-          const A = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-          ctxRef.current = new A();
-        }
-        if (ctxRef.current.state === "suspended") void ctxRef.current.resume();
-        return ctxRef.current;
-      } catch {
-        return null;
-      }
-    };
-    const note = (freq: number, at: number, dur: number, type: OscillatorType = "triangle", vol = 0.16, to?: number) => {
-      const c = ctx();
-      if (!c) return;
-      const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;
-      o.type = type;
-      o.frequency.setValueAtTime(freq, t);
-      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g).connect(c.destination);
-      o.start(t);
-      o.stop(t + dur + 0.03);
-    };
-    const buzz = (p: number | number[]) => {
-      try {
-        if (typeof navigator.vibrate === "function" && navigator.vibrate(p)) return;
-      } catch { /* not allowed here */ }
-      // iPhone: a switch control gives one light system tap when toggled from a touch.
-      hapticRef.current?.click();
-    };
-    return {
-      buzz,
-      tap: () => { note(520, 0, 0.07, "sine", 0.1); buzz(8); },
-      tick: () => note(880, 0, 0.05, "square", 0.04),
-      pop: () => { note(420, 0, 0.16, "sine", 0.18, 980); buzz(18); },
-      win: () => { [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.09, 0.22)); buzz([20, 40, 30]); },
-      big: () => {
-        [523, 659, 784, 1047, 1319].forEach((f, i) => note(f, i * 0.085, 0.28));
-        [1047, 1319, 1568].forEach((f) => note(f, 0.5, 0.6, "triangle", 0.1));
-        buzz([30, 50, 30, 50, 60]);
-      },
-    };
-  }, [hapticRef]);
-}
-
 function Confetti({ colors }: { colors: string[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -185,7 +134,7 @@ type Coupon = { id: string; title: string; why: string; art: string };
 export default function IgraDemoPage() {
   const hapticRef = useRef<HTMLLabelElement>(null);
   const fx = useFx(hapticRef);
-  const [tab, setTab] = useState<"home" | "album" | "gifts">("home");
+  const [tab, setTab] = useState<"home" | "game" | "album" | "gifts">("home");
   const [streak, setStreak] = useState(6);
   const [xp, setXp] = useState(1180);
   const [open, setOpen] = useState<string[]>(START_OPEN);
@@ -193,9 +142,23 @@ export default function IgraDemoPage() {
   const [fresh, setFresh] = useState<string | null>(null);
   const [safe, setSafe] = useState(false);
   const [newGifts, setNewGifts] = useState(0);
+  const [tries, setTries] = useState(3);
+  const [best, setBest] = useState(0);
   const [flow, setFlow] = useState<Step[]>([]);
   const [at, setAt] = useState(0);
   const step = flow[at];
+
+  useEffect(() => {
+    try { setBest(Number(localStorage.getItem("gd.tower.best")) || 0); } catch { /* private window */ }
+  }, []);
+  const useTry = useCallback(() => setTries((t) => Math.max(0, t - 1)), []);
+  const onScore = useCallback((score: number) => {
+    setBest((b) => {
+      if (score <= b) return b;
+      try { localStorage.setItem("gd.tower.best", String(score)); } catch { /* private window */ }
+      return score;
+    });
+  }, []);
 
   const lvl = levelOf(xp);
   const next = LEVELS[lvl + 1];
@@ -225,7 +188,7 @@ export default function IgraDemoPage() {
     const up = levelOf(toXp) > lvl ? LEVELS[levelOf(toXp)] : null;
     steps.push({ kind: "level", name: up ? up.name : "", fromXp: xp, toXp, gift: up?.gift, art: up?.giftArt });
     if (up?.gift && up.giftArt) gained.push({ id: `lvl-${up.name}`, title: up.gift, why: `За уровень «${up.name}»`, art: up.giftArt });
-    setStreak(streak + 1); setXp(toXp); setOpen(nowOpen); setFresh(nextItemId ?? null); setSafe(true);
+    setStreak(streak + 1); setXp(toXp); setOpen(nowOpen); setFresh(nextItemId ?? null); setSafe(true); setTries((t) => Math.min(t + 2, 5));
     if (gained.length) { setCoupons((c) => [...gained, ...c]); setNewGifts((n) => n + gained.length); }
     setAt(0); setFlow(steps);
   }, [fx, streak, open, nextItemId, xp, lvl]);
@@ -237,7 +200,7 @@ export default function IgraDemoPage() {
   };
   const reset = () => {
     fx.tap();
-    setStreak(6); setXp(1180); setOpen(START_OPEN); setCoupons([]); setFresh(null); setSafe(false); setNewGifts(0); setTab("home");
+    setStreak(6); setXp(1180); setOpen(START_OPEN); setCoupons([]); setFresh(null); setSafe(false); setNewGifts(0); setTries(3); setTab("home");
   };
 
   return (
@@ -309,6 +272,8 @@ export default function IgraDemoPage() {
           </>
         )}
 
+        {tab === "game" && <Tower fx={fx} tries={tries} best={best} onStart={useTry} onScore={onScore} onBuy={buy} />}
+
         {tab === "album" && (
           <>
             <h1 className="gd-h1">Коллекция</h1>
@@ -343,14 +308,14 @@ export default function IgraDemoPage() {
 
       {tab === "home" && (
         <div className="gd-cta">
-          <button className="gd-btn" onClick={buy}>Покупка в магазине<small>демо: нажми, как будто купил</small></button>
+          <button className="gd-btn" onClick={buy}>Покупка в магазине<small>демо: нажми, как будто купил · +2 попытки в игре</small></button>
         </div>
       )}
 
       <div className="gd-tabs">
-        {([["home", "Пекарня"], ["album", "Коллекция"], ["gifts", "Подарки"]] as const).map(([id, label]) => (
+        {([["home", "Пекарня"], ["game", "Игра"], ["album", "Коллекция"], ["gifts", "Подарки"]] as const).map(([id, label]) => (
           <button key={id} className={`gd-tab${tab === id ? " on" : ""}`} onClick={() => { fx.tap(); setTab(id); if (id === "gifts") setNewGifts(0); }}>
-            {id === "home" ? <MiniFlame size={26} /> : id === "album" ? <Art name="croissant" size={26} /> : <Art name="gift" size={26} />}
+            {id === "home" ? <MiniFlame size={26} /> : id === "game" ? <Art name="cake" size={26} /> : id === "album" ? <Art name="croissant" size={26} /> : <Art name="gift" size={26} />}
             {label}
             {id === "gifts" && newGifts > 0 && <span className="dot">{newGifts}</span>}
           </button>
