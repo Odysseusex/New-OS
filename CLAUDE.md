@@ -240,6 +240,12 @@ copy the MP4 over. Owner's rules for it: the poster's look, the QR permanently o
 **For now the film plays ALL the time, over the order too** (owner, 14.11.2026, «пока так, потом изменю»): `FILM_ALWAYS`
 in `app/customer/page.tsx`; set it to false to bring back the order / «Спасибо» panels (the code is all there).
 
+**Idea film «Своя пекарня»** (28.11.2026, same pipeline, `src/game.html` + `src/game/`; `node tools/render.js --html game.html
+--out out/svoya-pekarnya.mp4`, `tools/still.js --html game.html`): a 99 s explanation for the owner's father and staff of a
+game for schoolchildren in the customer app (collection, weekly streak, baker levels, mini-game, friends, school battle).
+NOTHING of it is built — every screen is a drawn mock-up, names and numbers are examples. Building it waits for the
+owner's answers (monthly prize budget, first stage).
+
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the
 page did not scroll (a browser-taken pan = `pointercancel` = no tap); a MOUSE drag over the grid scrolls the page by hand
@@ -998,7 +1004,9 @@ not development.** What the code holds:
 - `Role.ASSISTANT` «Помощник» (migration `20261205120000_assistant_role`): in the day-to-day arrays (stock, production,
   recipes, products, purchasing incl. revise/return, sales by document, customers, suppliers, bank import, ledger VIEW)
   and `ORG_WIDE_ROLES` (finance view, expenses, supplier payments). NOT in hard delete, period close, users, voids,
-  ledger manage, cash adjustment, stocktake approve, sale returns, till shifts, loyalty.
+  ledger manage, cash adjustment, stocktake approve, sale returns, till shifts, loyalty/CRM writes. It READS the
+  customer base and the CRM (owner, 28.11.2026, for customer analysis): `LOYALTY_VIEW_ROLES` / `CRM_VIEW_ROLES` sit only
+  on GET routes, and `/loyalty`, `/crm` stay in `ASSISTANT_REFUSALS.readOnly`, so it can send, give or change nothing there.
 - **A second lock in one place**: `common/role-scope.ts` `ASSISTANT_REFUSALS` (checked by `JwtAuthGuard` with the
   request method) — no DELETE anywhere, `closed` prefixes take no request, `readOnly` prefixes only GET. `refusedActions`
   = single routes inside an open area: it fills a stock count (create, lines, submit — owner, 24.11.2026) but
