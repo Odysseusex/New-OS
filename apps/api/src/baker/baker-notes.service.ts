@@ -3,10 +3,13 @@ import { BakerNoteKind as PrismaKind, BakerNoteStatus as PrismaStatus, LocationT
 import {
   BAKER_DAY_ROLES,
   BAKER_NOTE_MAX_LINES,
+  BAKER_PRINT_ROLES,
   BakerCatalogDto,
   BakerDayDto,
+  BakerNoteDocumentKind,
   BakerNoteDto,
   BakerNoteKind,
+  BakerNoteRevisionDto,
   BakerNoteStatus,
   BakerRecipientDto,
   ORG_WIDE_ROLES,
@@ -32,11 +35,20 @@ export const BAKER_NOTE_INCLUDE = {
   customer: { select: { name: true } },
   location: { select: { name: true } },
   lines: { include: { product: { select: { name: true, unit: true } } }, orderBy: { position: "asc" as const } },
+  prints: { orderBy: { printedAt: "desc" as const }, take: 1, select: { printedAt: true, printedByName: true, contentKey: true } },
+  _count: { select: { prints: true } },
+  trip: { select: { number: true } },
+  documents: { orderBy: { createdAt: "asc" as const } },
+  revisions: { orderBy: { createdAt: "asc" as const } },
 } satisfies Prisma.BakerNoteInclude;
 export type BakerNoteRow = Prisma.BakerNoteGetPayload<{ include: typeof BAKER_NOTE_INCLUDE }>;
 
 // What a baker may put on a note: our own finished goods that are kept on the books.
 const NOTE_PRODUCT = { isActive: true, type: ProductType.FINISHED_GOOD, trackInventory: true, consignmentSupplierId: null };
+
+// What a printed накладная says: its recipient and lines. A note whose key differs from its last print's was changed.
+export const noteContentKey = (row: { customerId: string | null; locationId: string | null; lines: { productId: string; quantity: Prisma.Decimal | number }[] }) =>
+  [row.customerId ?? row.locationId ?? "", ...row.lines.map((l) => `${l.productId}:${Number(l.quantity)}`).sort()].join("|");
 
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const money = (n: number) => `${Math.round(n).toLocaleString("ru-RU")} ₸`;
@@ -56,10 +68,20 @@ export class BakerNotesService {
     return BAKER_DAY_ROLES.includes(user.role);
   }
 
+  // Reads every note of a day: the day roles and the door laptop, which only prints (never edits).
+  readsAll(user: AuthenticatedUser): boolean {
+    return BAKER_PRINT_ROLES.includes(user.role);
+  }
+
+  // The door laptop sits at a shop but prints the workshop's notes, so it picks a workshop like an org-wide role.
+  private pickedByPoint(user: AuthenticatedUser): boolean {
+    return !ORG_WIDE_ROLES.includes(user.role) && user.role !== Role.DISPATCHER;
+  }
+
   // The workshop the notes are written at: a person tied to a point works at that point; an org-wide
   // role picks one (the first workshop by default).
   async resolveSource(user: AuthenticatedUser, requested?: string): Promise<{ source: { id: string; name: string }; sources: { id: string; name: string }[] }> {
-    if (!ORG_WIDE_ROLES.includes(user.role)) {
+    if (this.pickedByPoint(user)) {
       if (!user.locationId) throw new ForbiddenException("Ваш аккаунт не привязан к производству — попросите указать точку в карточке сотрудника");
       if (requested && requested !== user.locationId) throw new ForbiddenException("Нет доступа к другой точке");
       const own = await this.prisma.location.findFirst({ where: { id: user.locationId, organizationId: user.organizationId }, select: { id: true, name: true } });
@@ -141,6 +163,7 @@ export class BakerNotesService {
       products: products.map((p) => ({ id: p.id, name: p.name, sku: p.sku, unit: p.unit as Unit, price: p.price.toNumber() })),
       prices,
       seesAll: this.seesAll(user),
+      ...(await this.autoPostSettings(user.organizationId).then(({ autoPost, autoPostDelayMinutes, since }) => ({ autoPost, autoPostDelayMinutes, autoPostSince: since?.toISOString() ?? null }))),
       personalAccounts: (
         await this.prisma.cashAccount.findMany({
           where: { organizationId: user.organizationId, type: "PERSONAL", isActive: true },
@@ -169,7 +192,7 @@ export class BakerNotesService {
     return special;
   }
 
-  private async cleanLines(db: Db, organizationId: string, dto: SaveBakerNoteRequestDto, target: { customerId: string | null; locationId: string | null }) {
+  async cleanLines(db: Db, organizationId: string, dto: SaveBakerNoteRequestDto, target: { customerId: string | null; locationId: string | null }) {
     const lines = (dto.lines ?? []).filter((l) => l.quantity > 0);
     const fridge = dto.kind === BakerNoteKind.FRIDGE;
     if (!fridge && lines.length === 0) throw new BadRequestException("Добавьте хотя бы один товар");
@@ -223,11 +246,14 @@ export class BakerNotesService {
 
     const row = await this.prisma.$transaction(async (tx) => {
       const { lines, total } = await this.cleanLines(tx, organizationId, dto, target);
-      const org = await tx.organization.update({ where: { id: organizationId }, data: { bakerNoteSequence: { increment: 1 } }, select: { bakerNoteSequence: true } });
+      // Numbers restart every Almaty day. Touching the organization row locks it until commit, so two
+      // notes saved at the same moment never take the same number.
+      await tx.organization.update({ where: { id: organizationId }, data: { bakerNoteSequence: { increment: 1 } }, select: { id: true } });
+      const last = await tx.bakerNote.aggregate({ where: { organizationId, day }, _max: { number: true } });
       const created = await tx.bakerNote.create({
         data: {
           organizationId,
-          number: org.bakerNoteSequence,
+          number: (last._max.number ?? 0) + 1,
           kind: dto.kind as PrismaKind,
           day,
           sourceLocationId: source.id,
@@ -266,7 +292,7 @@ export class BakerNotesService {
       // Only a note nobody has started posting may change.
       const claimed = await tx.bakerNote.updateMany({
         where: { id, status: PrismaStatus.SENT },
-        data: { total, comment: dto.comment?.trim().slice(0, 300) || null, postError: null },
+        data: { total, comment: dto.comment?.trim().slice(0, 300) || null, postError: null, contentChangedAt: new Date(), autoPostFailedAt: null },
       });
       if (claimed.count !== 1) throw new BadRequestException("Накладная уже проведена — исправить её нельзя");
       await tx.bakerNoteLine.deleteMany({ where: { noteId: id } });
@@ -319,13 +345,13 @@ export class BakerNotesService {
         sourceLocationId: source.id,
         day,
         status: { not: PrismaStatus.CANCELLED },
-        ...(this.seesAll(user) ? {} : { OR: [{ createdById: user.id }, { kind: PrismaKind.FRIDGE }] }),
+        ...(this.readsAll(user) ? {} : { OR: [{ createdById: user.id }, { kind: PrismaKind.FRIDGE }] }),
       },
       include: BAKER_NOTE_INCLUDE,
       orderBy: { number: "asc" },
     });
     const fridge = rows.find((r) => r.kind === PrismaKind.FRIDGE);
-    const pending = this.seesAll(user)
+    const pending = this.readsAll(user)
       ? await this.prisma.bakerNote.groupBy({
           by: ["day"],
           where: { organizationId: user.organizationId, sourceLocationId: source.id, kind: PrismaKind.DELIVERY, status: PrismaStatus.SENT, day: { not: day } },
@@ -341,6 +367,7 @@ export class BakerNotesService {
       notes: rows.filter((r) => r.kind === PrismaKind.DELIVERY).map((r) => this.toDto(r, user)),
       fridge: fridge ? this.toDto(fridge, user) : null,
       pendingDays: pending.map((p) => ({ day: debtDateKey(p.day), count: p._count._all })),
+      ...(await this.autoPostSettings(user.organizationId).then(({ autoPost, autoPostDelayMinutes, since }) => ({ autoPost, autoPostDelayMinutes, autoPostSince: since?.toISOString() ?? null }))),
     };
   }
 
@@ -368,17 +395,30 @@ export class BakerNotesService {
     return { note: row ? this.toDto(row, user) : null };
   }
 
-  private async load(user: AuthenticatedUser, id: string): Promise<BakerNoteRow> {
+  async load(user: AuthenticatedUser, id: string): Promise<BakerNoteRow> {
     const row = await this.prisma.bakerNote.findFirst({ where: { id, organizationId: user.organizationId }, include: BAKER_NOTE_INCLUDE });
     if (!row) throw new NotFoundException("Накладная не найдена");
-    if (!ORG_WIDE_ROLES.includes(user.role) && user.locationId !== row.sourceLocationId) throw new ForbiddenException("Нет доступа к другой точке");
-    if (!this.seesAll(user) && row.createdById !== user.id && row.kind !== PrismaKind.FRIDGE) throw new ForbiddenException("Это накладная другого пекаря");
+    if (this.pickedByPoint(user) && user.locationId !== row.sourceLocationId) throw new ForbiddenException("Нет доступа к другой точке");
+    if (!this.readsAll(user) && row.createdById !== user.id && row.kind !== PrismaKind.FRIDGE) throw new ForbiddenException("Это накладная другого пекаря");
     return row;
   }
 
   private canEdit(user: AuthenticatedUser, row: { status: string; kind: string; createdById: string }): boolean {
-    if (row.status !== PrismaStatus.SENT) return false;
+    if (row.status !== PrismaStatus.SENT || user.role === Role.DISPATCHER) return false;
     return this.seesAll(user) || row.kind === PrismaKind.FRIDGE || row.createdById === user.id;
+  }
+
+  // A posted delivery note can still be corrected (a document for the difference) by whoever could edit it.
+  canCorrect(user: AuthenticatedUser, row: { status: string; kind: string; createdById: string; saleId: string | null; requisitionId: string | null }): boolean {
+    if (row.status !== PrismaStatus.POSTED || row.kind !== PrismaKind.DELIVERY || user.role === Role.DISPATCHER) return false;
+    if (!row.saleId && !row.requisitionId) return false;
+    return this.seesAll(user) || row.createdById === user.id;
+  }
+
+  // «Проводить накладные сразу» of the organization.
+  async autoPostSettings(organizationId: string): Promise<{ autoPost: boolean; autoPostDelayMinutes: number; since: Date | null }> {
+    const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { bakerAutoPostSince: true, bakerAutoPostDelayMinutes: true } });
+    return { autoPost: !!org?.bakerAutoPostSince, autoPostDelayMinutes: org?.bakerAutoPostDelayMinutes ?? 10, since: org?.bakerAutoPostSince ?? null };
   }
 
   private assertEditable(user: AuthenticatedUser, row: BakerNoteRow): void {
@@ -421,7 +461,39 @@ export class BakerNotesService {
       document: row.documentLabel,
       postError: row.postError,
       editable: this.canEdit(user, row),
+      printedAt: row.prints[0]?.printedAt.toISOString() ?? null,
+      printedByName: row.prints[0]?.printedByName ?? null,
+      printCount: row._count.prints,
+      changedSincePrint: row.prints.length > 0 && row.prints[0].contentKey !== noteContentKey(row),
+      tripNumber: row.trip?.number ?? null,
+      contentChangedAt: row.contentChangedAt.toISOString(),
+      autoPostFailed: row.autoPostFailedAt !== null && row.status === PrismaStatus.SENT,
+      correctable: this.canCorrect(user, row),
+      documents: row.documents.map((d) => ({ kind: d.kind as BakerNoteDocumentKind, label: d.label, at: d.createdAt.toISOString() })),
+      revisions: row.revisions.map((r) => ({ at: r.createdAt.toISOString(), byName: r.actorName, changes: r.changes as unknown as BakerNoteRevisionDto["changes"] })),
     };
+  }
+
+  // «Напечатана»: a press of «Печать» on a screen, or the door laptop taking a request (`remote`). Moves nothing.
+  async markPrinted(user: AuthenticatedUser, noteIds: string[], remote = false): Promise<{ marked: number }> {
+    const ids = [...new Set(noteIds)].slice(0, 200);
+    if (ids.length === 0) return { marked: 0 };
+    const rows = await this.prisma.bakerNote.findMany({
+      where: { id: { in: ids }, organizationId: user.organizationId, status: { not: PrismaStatus.CANCELLED } },
+      select: { id: true, customerId: true, locationId: true, lines: { select: { productId: true, quantity: true } } },
+    });
+    if (rows.length === 0) return { marked: 0 };
+    await this.prisma.bakerNotePrint.createMany({
+      data: rows.map((r) => ({
+        organizationId: user.organizationId,
+        noteId: r.id,
+        printedById: user.id,
+        printedByName: user.fullName,
+        remote,
+        contentKey: noteContentKey(r),
+      })),
+    });
+    return { marked: rows.length };
   }
 
   // The operator's Telegram: one line per new note. Never awaited — a slow Telegram must not hold the baker.

@@ -1004,7 +1004,9 @@ not development.** What the code holds:
 - `Role.ASSISTANT` «Помощник» (migration `20261205120000_assistant_role`): in the day-to-day arrays (stock, production,
   recipes, products, purchasing incl. revise/return, sales by document, customers, suppliers, bank import, ledger VIEW)
   and `ORG_WIDE_ROLES` (finance view, expenses, supplier payments). NOT in hard delete, period close, users, voids,
-  ledger manage, cash adjustment, stocktake approve, sale returns, till shifts, loyalty.
+  ledger manage, cash adjustment, stocktake approve, sale returns, till shifts, loyalty/CRM writes. It READS the
+  customer base and the CRM (owner, 28.11.2026, for customer analysis): `LOYALTY_VIEW_ROLES` / `CRM_VIEW_ROLES` sit only
+  on GET routes, and `/loyalty`, `/crm` stay in `ASSISTANT_REFUSALS.readOnly`, so it can send, give or change nothing there.
 - **A second lock in one place**: `common/role-scope.ts` `ASSISTANT_REFUSALS` (checked by `JwtAuthGuard` with the
   request method) — no DELETE anywhere, `closed` prefixes take no request, `readOnly` prefixes only GET. `refusedActions`
   = single routes inside an open area: it fills a stock count (create, lines, submit — owner, 24.11.2026) but
@@ -1043,7 +1045,9 @@ The two bakers used to write накладные on paper and photograph them; in
 - **A note is a DRAFT: it moves no stock and no money**, and no report reads it. `BakerNoteKind` DELIVERY (to an own STORE
   point or a wholesale customer) / FRIDGE («Холодильник на завтра», one per workshop and day — saving again replaces it,
   partial unique index). Status SENT → POSTING → POSTED, or CANCELLED. Editable only while SENT: a baker their own, the
-  day roles any; the recipient never changes. Numbered per organization. Removed by clean start.
+  day roles any; the recipient never changes. Numbered per organization AND Almaty day — №1 again every morning (owner,
+  26.11.2026; unique `(organizationId, day, number)`, migration `20261214120000`); so the transfer it posts is named
+  «Накладная пекаря № N от ДД.ММ.ГГГГ» (the date keeps `recoverStuck` from finding another day's). Removed by clean start.
 - **A baker never types a price.** The server sets it on every save (`BakerNotesService.cleanLines`): a point = its price
   list (through `price-source`), a wholesale customer = the agreed price (`StandingOrderLine.unitPrice`, the «цены» of
   «Распределение»), else the product's base price. Only own, tracked, active finished goods can be put on a note.
@@ -1085,10 +1089,112 @@ The two bakers used to write накладные on paper and photograph them; in
   (`recoverStuck`). One posting at a time per workshop (in-memory — the API is one process). A user tied to a point must
   be tied to the workshop (the sale and the transfer are made as that user).
 
+## «Проводить накладные пекарей сразу» — notes post themselves during the day (built 27.11.2026)
+
+Why (26.11.2026): halves of a cake delivered at 09:52 were not on the shop's books at 12:05 (notes were posted at
+night), so the sale of a half «cut» a whole cake on paper (`makeForSale`); the evening count showed a false shortage of
+halves and surplus of wholes, and cashiers were blamed. The cut-on-sale is NOT switched off (owner) — the books were
+made to keep up. `baker/baker-auto-post.service.ts`, migration `20261216120000_baker_auto_post` (additive), spec
+`baker/baker-auto-post.spec.ts` (ledger on, diagnostics clean). OFF by default; Производство → «Накладные пекарей» has
+the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings`, audited `bakerSettings.update`).
+- `Organization.bakerAutoPostSince` (null = off; notes CREATED before it wait for «Провести день» as before) +
+  `bakerAutoPostDelayMinutes` (10). A SENT delivery note is due when `BakerNote.contentChangedAt` (set on create and on
+  every edit — NOT `updatedAt`, which trips and errors also move) is older than the delay.
+- Posting one note = what «Провести день» does for it: `releaseShortage` (per product `bakerDayOutput(qty, 0, workshop
+  stock)`, through `ProductionService.release`; a short product without a техкарта is a refusal), then
+  `BakerDayService.postNote(actor, note, auto)` (same SENT → POSTING claim, plus «the note did not change since read»;
+  the same per-workshop lock as «Провести день» via `tryLock`). So the night's formula needs no change: SENT notes are
+  none, выпуск = холодильник − what the workshop holds.
+- **Made as the organization's first active OWNER (else ADMIN)** — a baker may not make transfers or sales; the
+  transfer's note ends «· автоматически (<пекарь>)», `postedByName` = «Автоматически», audit `bakerNote.autoPost` names
+  the baker. A sale has no note field: the link is the note's document list.
+- A refusal leaves the note SENT with `postError` + `autoPostFailedAt` (no second automatic attempt until the baker
+  edits it; «Провести день» still takes it), the live notification becomes a WARNING «…не провелась: причина», and a
+  Telegram line goes to linked BAKER_DAY_ROLES. Other notes go on.
+- Runs: a 60 s timer (not under jest), at boot, and `kick()` on `/baker/day`, `/baker/trip`, `/baker/print-jobs/pending`
+  (the door laptop asks every 4 s, so the free server stays awake while it is on).
+- **Correcting a POSTED note** (only while the switch is on; the baker their own, day roles any; `PUT /baker/notes/:id`
+  → `BakerAutoPostService.save`): the posted document is never edited — the difference becomes documents, each applied
+  to the note's lines at once (`apply`), so the note always says what is really posted, also after a refused step.
+  To a point: «−» a transfer point → workshop, «+» release of the shortage + a transfer. To a customer: «−» a
+  `SaleReturn` on the note's own sales, newest first (restocked, the debt is cancelled first), «+» another sale on
+  account at the price the line was posted at. `BakerNoteDocument` (every document of a note) and `BakerNoteRevision`
+  (who, when, было → стало) — no `organizationId`, they cascade with the note. POSTED → POSTING → POSTED guards it;
+  `recoverStuck` puts a stuck correction back to POSTED. Audited `bakerNote.correct`. Cancelling a posted note is still
+  refused (correct it to what is true instead; at least one line must stay).
+- The first live run was not watched from here: check the first day after the owner switches it on.
+
+## «Выдача накладных» — the door laptop (built 25.11.2026)
+
+The laptop at Тәуелсіздік (next to the till's monoblock) has a printer; drivers collect goods and накладные there.
+`Role.DISPATCHER` «Выдача накладных» (migration `20261211120000_dispatcher_role`, enum value only): ONE shared login
+for that laptop (owner chose one login over one per person — the screen only prints), tied to its point like any
+non-org-wide role, but it reads the WORKSHOP's day (`BakerNotesService.pickedByPoint` lets it pick a workshop).
+Screen `/dispatch` (outside `(app)`; `homeFor` → `/dispatch`, the `(app)` layout sends it there) = `BakerDayTab
+printOnly`: the day's notes, print (one / ticked / all, «Несколько на листе»), «Отправить в WhatsApp» — no «Провести
+день», no «Новая накладная», no edit/cancel. Server: `BAKER_PRINT_ROLES` = day roles + DISPATCHER read every note
+(`readsAll`), `canEdit` is always false for it, only `GET /baker/day` and `GET /baker/notes/:id` admit it, and
+`ROLE_API_SCOPE` keeps it to `/auth`, `/baker/day`, `/baker/notes`. Out of revenue views and the staff Telegram bot.
+Only the bakers' notes (owner's choice); sales typed by hand in «Продажи» are not on it. Open it in a second browser
+(or Chrome profile) beside the till so the two logins do not replace each other. Specs: `baker-notes.spec.ts`,
+`role-scope.spec.ts`.
+
+## «На ноутбук выдачи» — print on the door laptop from a phone (built 26.11.2026)
+
+The owner's iPhone/iPad cannot print to a USB printer on the laptop (no AirPrint). So the PROGRAM carries the request:
+Производство → «Накладные пекарей» → «Все на ноутбук выдачи» / «На ноутбук выдачи (N)» (also in an opened note) →
+`POST /baker/print-jobs {noteIds, pack}` (BAKER_PRINT_ROLES) → a `PrintJob` row (migration `20261212120000_print_jobs`,
+additive; plain `organizationId`, `noteIds String[]`, `claimedAt`; removed by clean start, left out of backups). The
+door laptop's `/dispatch` screen — only under the DISPATCHER login (`RemotePrintAgent`, `components/remote-print.tsx`) —
+asks `GET /baker/print-jobs/pending` every 4 s (Role.DISPATCHER only, so an owner's /dispatch never takes a job), claims
+each job with one conditional UPDATE (`POST …/:id/claim`, two laptops never print twice) and prints it in a hidden
+iframe (`printWaybillsInFrame` — a timer may not open a window). Jobs older than `PRINT_JOB_TTL_MINUTES` (2 h) are never
+printed. The sender's screen follows `GET /baker/print-jobs/:id` («печатается…» / «напечатал … (время)» / «не на связи»
+from the in-memory `laptopSeenAt`). SILENT printing needs the laptop's browser started with `--kiosk-printing` (plus
+`--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows` so a
+minimised window keeps asking) and its own `--user-data-dir` (a Chrome already running ignores flags; also keeps the
+till's login apart); prints go to Windows' default printer. Without the flag the print dialog appears. Spec in
+`baker-notes.spec.ts`.
+
+## «Рейс готов» — the bakers launch the print together (built 27.11.2026)
+
+Owner: the bakers send notes all day and nobody knows when to print them (3 per sheet). Now each baker presses
+«Рейс готов» on `/baker` (`app/baker/trip.tsx`, a confirm step first) when the driver is loaded; the trip WAITS until
+every baker has pressed — required = active users of `BAKER_PHONE_ROLES` with a PIN (both live bakers are tied to the
+same workshop «Производство», so it is per PERSON, not per workshop). Then ONE `PrintJob` (pack) of the day's NEW
+delivery notes (never printed or changed since, any workshop) goes to the door laptop and the notes get `tripId`
+(«Рейс N» in the «Печать» cell). `BakerTrip` + `BakerTripConfirmation` (migration `20261215120000_baker_trips`,
+additive; one WAITING per org by partial unique index; numbered per Almaty day; removed by clean start),
+`baker/baker-trips.service.ts` (org row `FOR UPDATE` per decision; a press with nothing new is refused; taking back
+the last press DELETES the trip so numbers do not skip; a waiting trip of an earlier day is CANCELLED), routes
+`GET /baker/trip`, `POST /baker/trip/ready|withdraw`, `POST /baker/trip/launch` («Запустить рейс сейчас»,
+`BAKER_TRIP_FORCE_ROLES`, on Производство → «Накладные пекарей» `TripPanel`). Notices are never awaited: Web Push to
+the bakers still awaited («Рейс N: ждём вас») and on launch to the others (`StaffPushService`, same derived VAPID keys
+as the customer app, `StaffPushSubscription` — kept by clean start, out of backups; worker `public/baker/sw.js`,
+client `app/baker/push.ts`, «Включить уведомления о рейсе» on the card), Telegram to linked BAKER_DAY_ROLES (not the
+assistant) on the first press and on launch, with «ноутбук выдачи не на связи» when it has not asked for 60 s.
+Audited `bakerTrip.launch`. Spec `baker/baker-trips.spec.ts`. The first real push to a baker's phone is still to be seen.
+
+## Print marks on the bakers' notes (built 26.11.2026)
+
+Owner: «понимать что уже распечатано что еще нет». `BakerNotePrint` (migration `20261213120000_baker_note_prints`,
+additive; cascade with the note; removed by clean start): one row per print — a press of «Печать» on a screen
+(`POST /baker/notes/print-marks`, BAKER_PRINT_ROLES, sent right after the print window opens; a cancelled dialog still
+counts) or the door laptop claiming a request (`PrintJobsService.claim` → `markPrinted(…, remote)`). `contentKey` =
+recipient + lines as printed (`noteContentKey`); `BakerNoteDto.printedAt / printedByName / printCount /
+changedSincePrint` (a later edit by the baker → «Изменена после печати»; posting the day does NOT count as a change).
+`BakerDayTab`: column «Печать» (`PrintMark`: «Не печаталась» rose / «Напечатана 10:42» sky / «Изменена после печати»
+amber), a coloured left edge per row, «Печать новых (N)» and «Новые на ноутбук (N)» (new = never printed or changed
+since). The laptop's agent fires `NOTES_PRINTED_EVENT` so the list refreshes at once. Moves nothing.
+**Search** (owner, 26.11.2026, OWNER/ADMIN only, not on /dispatch): a field above the list filters the day's notes —
+every typed word in the recipient or the number, «ё» = «е» (`matchesNote`; NOT products — a product named «Керемет» matched every note carrying it); the print / laptop / select-all
+buttons then act on the found ones («Печать найденных (N)», «Найденные на ноутбук (N)»), plus «Найденные в WhatsApp
+(N)» — one tap on a phone, where the table's header (select-all) is hidden. The search is within the chosen day.
+
 ## One look for every накладная — picture for WhatsApp + print (built 25.11.2026)
 
-`lib/waybill.ts` (`Waybill` = brand, number, date and time, «Отгружено с», recipient, lines, total, paid / debt, who
-handed over) is the ONE description of a накладная, made by `bakerNoteWaybill(note)` or `saleWaybill(sale, units)` (a
+`lib/waybill.ts` (`Waybill` = brand, number, date and time, recipient, lines, total, paid / debt;
+NO person's name and NO signature lines — owner, 25.11.2026: neither «Сдал» nor «Принял») is the ONE description of a накладная, made by `bakerNoteWaybill(note)` or `saleWaybill(sale, units)` (a
 sale's lines carry no unit — `lib/sale-waybills.ts` reads the products' units once, archived ones too). Two forms of it:
 - **The look is deliberately quiet** (owner, 25.11.2026, after a first version with a filled recipient block, large
   bold type and heavy rules: «не такими большими и жирными… минимализма и эстетики»): regular weights, semibold only for
@@ -1097,9 +1203,11 @@ sale's lines carry no unit — `lib/sale-waybills.ts` reads the products' units 
   rejected, Tenor Sans has no ӘҒҚҢӨҰҮҺ) on a soft warm rounded ground. The face is served from `public/fonts/Forum-*`
   (`WAYBILL_DISPLAY_FACES`): loaded with `FontFace` before a picture is drawn, and the print window gets `@font-face` with
   the page's origin and prints via `printWhenReady` (waits ≤ 2.5 s for the face).
+- **Header** (owner, 25.11.2026): «Накладная № N» + date on the left, «Ar-Amir» on the right; no «Отгружено с» (the
+  number stays: it is how a point and the operator name one накладная).
 - **Print** `waybillsPrintHtml(list, pack)` / `printWaybills`: A4, 15 mm margins, full width — header, the
   «Получатель» block between two hairlines (for an own point «Перемещение на точку»), table № / Товар / Кол-во / Ед. / Цена / Сумма, «Итого: N
-  позиций, M шт — сумма», «Оплачено» / «Остаток долга» for a sale to a customer, «Сдал / Принял». `pack` = «Несколько на
+  позиций, M шт — сумма», «Оплачено» / «Остаток долга» for a sale to a customer; no signature lines. `pack` = «Несколько на
   листе»: the BROWSER places them (`break-inside: avoid` on each, a dashed «✂» line under each) — three one-line ones fit
   on A4 at 100 %, five at 70 %. NO script that measures and forces page breaks (the first version had one: it fixed two
   per sheet and the print dialog's «Масштаб» could not change it — operator, 25.11.2026). Preference in localStorage
@@ -1111,6 +1219,9 @@ sale's lines carry no unit — `lib/sale-waybills.ts` reads the products' units 
   «Поделиться» (Web Share with every file at once; the press must be fresh — loading a list of sales first would lose the
   browser's permission to open the menu) or «Скачать» (one PNG, several = a zip by `fflate`). The program never posts into
   a chat itself: the person picks WhatsApp and the chat in the system menu.
+- The bakers share their own notes too (owner, 27.11.2026): on `/baker` a send button beside every note of the day,
+  «Отправить в WhatsApp» in an opened note and «Поделиться» in the green message right after sending — the same
+  `WaybillShareModal` (share or download), one note at a time.
 - Where: Производство → «Накладные пекарей» (ticked notes, and in an opened note), the sale card («Печать накладной» for
   any sale, «Отправить в WhatsApp» for a wholesale one), Продажи list — a checkbox in the «Время» cell of wholesale sales →
   «Отправить в WhatsApp» / «Печать». Never on a накладная: cost, gross profit, margin, markup, staff notes.
@@ -1459,7 +1570,7 @@ there, and a CASHIER line on the `isOpenPrice` product is refused elsewhere (and
 дня»). Coupons/points are applied by the server after this. Other roles keep a free price (wholesale on «Продажи»).
 The till's «История» loads the whole Almaty day (not the latest 50) and filters by product (`GET /sales?productId=`).
 
-**The operator does not see the takings as totals** (owner's decision): `REVENUE_VIEW_ROLES` = every role but OPERATOR
+**The operator does not see the takings as totals** (owner's decision): `REVENUE_VIEW_ROLES` = every role but OPERATOR, CLIENT_MANAGER and the till's staff
 gates `/sales/summary|report|profitability|dynamics|demand`, `/dashboard/summary`, the map's revenue and the staff bot's
 sales figures/«Средние продажи». The web hides Дашборд/Отчёты (`NavItem.roles`, `isBlockedRoute`/`homeFor` in `lib/nav.ts`
 — an operator lands on /sales) and the cards on Продажи. The list of checks, «Новая продажа», the till and its history stay.
@@ -1470,6 +1581,33 @@ sales figures/«Средние продажи». The web hides Дашборд/О
 a product twice is refused; an adjustment line that already matches is skipped and reported. An empty quantity is
 never read as 0 (that would empty the shelf on a correction). The single-product endpoints are unchanged — the
 Telegram bot still uses them.
+
+## «Пересчёт» — the cashiers count the shelf on their phones (built 28.11.2026)
+
+Owner: the cashiers wrote the count on a printed sheet and it was typed into «Сверка дня» afterwards; finding a product
+in the whole list was slow. Now `/count` (outside `(app)`, own manifest `public/count/`, `app/count/count-app.tsx`):
+search (every word, ё = е), category chips, «Не посчитано: N», a progress line, big rows.
+- **One login per point** (owner's choice): `Role.SHELF_COUNTER` «Пересчёт остатков» (migration
+  `20261217120000_shelf_count`, additive), tied to its point, made in Настройки like any employee; `ROLE_API_SCOPE`
+  keeps it to `/auth` + `/count`; its login token lives 30 days (`AuthService.signLogin`; a password change ends every
+  phone's session); out of revenue views and the staff bot. `homeFor` → `/count`.
+- **Several phones at once, amounts ADD UP**: `ShelfCount` (one per point + Almaty day) + `ShelfCountEntry` (quantity,
+  kind ADD | SET, `deviceId` from the phone's localStorage, unique `clientId`). A product's total = Σ its entries; «Исправить»
+  (SET) is stored as the difference (computed under a row lock), «Нет на полке» = SET 0. A product is counted once it
+  has an entry. The phone keeps what is typed in localStorage (`count_pending`) until the server has it and resends
+  with the same `clientId` — a lost signal loses nothing and doubles nothing; it reads the sheet every 6 s.
+- **Blind**: `GET /count` gives the same product list as «Сверка дня» (`ReconciliationService.get`) with every figure
+  of the books left out (a spec asserts the answer names no opening / closing / price).
+- **Nothing may stay uncounted** (owner, 28.11.2026): `send` refuses while any listed product has no entry («Не посчитано товаров: N (…)»); a product not on the shelf is «Нет на полке» (0). The phone's button reads «Осталось посчитать: N» and a tap shows the uncounted filter instead of sending.
+- **«Отправить пересчёт»** (`POST /count/send`): the totals are written into that day's «Сверка дня» through
+  `ReconciliationService.save` (its money figures and products the phones did not touch stay), the sheet becomes SENT
+  and the phones read-only. It moves NO stock — «Применить к остаткам» stays the manager's press. Refused once the day
+  was applied. «Сверка дня» shows what the phones have done (`GET /reconciliation/phone-count`, read again when a send
+  arrives) and «Вернуть на пересчёт» (`POST …/phone-count/reopen`, RECONCILIATION_ROLES, today only, audited
+  `shelfCount.reopen`); the next send replaces the phones' figures.
+- `reconciliation/shelf-count.service.ts` + controller, shared types in `reconciliation.ts`, spec
+  `reconciliation/shelf-count.spec.ts`. Removed by clean start. Not built: names of who counted (a PIN on top, like the
+  bakers), counting a day other than today (a count after midnight belongs to the new day).
 
 ## Кассовая смена (till shift, ТЗ §5.4) — built
 
@@ -2165,6 +2303,34 @@ settings by hand. Domain **ar-amir.com** (bought in Vercel, `.com` on purpose �
 servers inside Kazahstan, which Vercel is not): `src/middleware.ts` serves the site at its root for that host
 (`/` → `/ar-amir`, `/privacy` → `/ar-amir/privacy`, `/ar-amir…` 308-redirects to the clean path) and every ERP route
 there is a 404; the ERP stays on the vercel.app address only.
+
+## Security review (25.11.2026) — what guards what
+
+A full check of the system on the owner's request. No secrets in the repository or its history; the live server runs
+on its own `JWT_SECRET`; the README's demo logins do not open production. What was found and closed (rules to keep):
+
+- **Ids of another organization** — the sandbox is a second organization on the same server, and its login is an OWNER.
+  Every service scoped the document asked about, but a REFERENCE inside a request was missed in places (a stock receipt
+  wrote into any `locationId`). `common/org-reference.interceptor.ts` (global `APP_INTERCEPTOR`) now refuses, before the
+  handler, any `…Id`/`…Ids` in params / query / body that exists under another organization and not the caller's (field
+  name → tables in `modelsFor`; an id found nowhere is left to the handler). A NEW kind of reference field whose name
+  does not match needs a line there. The scratch test idea: sign in as one organization, call every route with the
+  other's ids — everything must answer 404/403.
+- **Sign-in guessing**: `auth/login-throttle.ts` — 10 wrong passwords per email + address in 15 min, 100 per email an
+  hour (in memory); an unknown email takes as long as a wrong password. `app.set("trust proxy", true)` for the address.
+- **PIN guessing**: a right PIN no longer wipes the wrong-PIN count (four guesses + one's own PIN went on for ever);
+  5 misses in 5 min lock for 5 min, 30 in a day lock for the day (`auth/till-pin.ts`).
+- **A password change ends earlier sessions**: login tokens carry `pv` (a stamp of the password hash), checked in
+  `validateUserById`; tokens without it run out in their 8 hours.
+- **Till staff** (`TILL_ROLES`) are refused, on the server, what the till never calls (`TILL_REFUSED_PREFIXES` in
+  `common/role-scope.ts`: техкарты, purchases, suppliers, finance, production, margins, dashboard…) and are out of
+  `REVENUE_VIEW_ROLES` (the blind count). A deny-list on purpose — a till call missed by an allow-list would stop sales.
+  A new till feature that needs one of those areas must take its prefix out deliberately.
+- The staff bot's webhook refuses everything when `TELEGRAM_WEBHOOK_SECRET` is not set (it used to accept anyone then);
+  the server refuses to start on Render without a real `JWT_SECRET`; both apps send nosniff / frame / HSTS headers.
+- Known and left: Next.js 14 has open advisories fixed only in 15.5.x (image optimisation runs on Vercel's side and only
+  on our own files; no Pages Router, no rewrites, no server actions) — moving to Next 15 is its own task with a full
+  retest. Login tokens live in localStorage (as before).
 
 ## Prisma migration workflow (this sandbox has no direct prod DB access)
 

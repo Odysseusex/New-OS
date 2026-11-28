@@ -9,6 +9,7 @@ import { pinDigest, resetPinThrottle } from "../auth/till-pin";
 import { MaterialRequisitionsService } from "../production/requisitions.service";
 import { BakerNotesService } from "./baker-notes.service";
 import { BakerDayService } from "./baker-day.service";
+import { PrintJobsService } from "./print-jobs.service";
 
 // «Накладные пекарей»: a baker's note is a draft with the right price put in by the server; it moves
 // nothing until «Провести день», which bakes exactly «отгружено + холодильник − что было», then makes a
@@ -18,6 +19,7 @@ process.env.FISCALIZATION_ENABLED = "false";
 const prisma = new PrismaService();
 const services = buildServices(prisma);
 const notes = new BakerNotesService(prisma);
+const printJobs = new PrintJobsService(prisma, notes);
 const days = new BakerDayService(prisma, notes, services.production, new MaterialRequisitionsService(prisma, services.costing), services.sales);
 const auth = new AuthService(prisma, new JwtService({ secret: process.env.JWT_SECRET ?? "dev-secret-change-me", signOptions: { expiresIn: "8h" } }));
 
@@ -94,6 +96,7 @@ it("a note takes the point's price or the customer's agreed price and moves no s
   expect(shop.status).toBe(BakerNoteStatus.SENT);
   const wholesale = await notes.create(baker2, { kind: BakerNoteKind.DELIVERY, customerId, lines: [{ productId: breadId, quantity: 30 }] });
   expect(wholesale.lines[0].unitPrice).toBe(250);
+  expect(shop.number).toBe(1); // numbers restart every day
   expect(wholesale.number).toBe(shop.number + 1);
   shopNoteId = shop.id;
   customerNoteId = wholesale.id;
@@ -119,6 +122,63 @@ it("a baker corrects only their own note; the operator sees and corrects every n
   const all = await notes.day(org.user, today, workshopId);
   expect(all.notes.map((n) => n.id)).toEqual([shopNoteId, customerNoteId]);
   expect(all.notes.every((n) => n.editable)).toBe(true);
+});
+
+it("the door laptop («Выдача накладных») reads every note of the workshop but changes none", async () => {
+  const row = await prisma.user.create({
+    data: { organizationId: org.organizationId, fullName: "Выдача", email: `dispatch-${org.organizationId}@iso.test`, passwordHash: "hash-d", role: Role.DISPATCHER, locationId: org.storeId },
+  });
+  const door: AuthenticatedUser = { id: row.id, email: row.email, fullName: "Выдача", role: Role.DISPATCHER, title: null, organizationId: org.organizationId, regionId: null, locationId: org.storeId };
+  // Tied to a shop, it still reads the workshop's day (it picks a workshop like an org-wide role).
+  const day = await notes.day(door, today);
+  expect(day.sourceLocationId).toBe(workshopId);
+  expect(day.notes.map((n) => n.id)).toEqual([shopNoteId, customerNoteId]);
+  expect(day.notes.some((n) => n.editable)).toBe(false);
+  expect((await notes.findOne(door, customerNoteId)).editable).toBe(false);
+  await expect(notes.update(door, customerNoteId, { kind: BakerNoteKind.DELIVERY, lines: [{ productId: breadId, quantity: 1 }] })).rejects.toThrow(/другого пекаря/);
+  await expect(notes.cancel(door, customerNoteId)).rejects.toThrow(/другого пекаря/);
+});
+
+it("«На ноутбук выдачи»: a request from the office is printed by the door laptop exactly once", async () => {
+  const row = await prisma.user.create({
+    data: { organizationId: org.organizationId, fullName: "Ноутбук", email: `door-${org.organizationId}@iso.test`, passwordHash: "hash-n", role: Role.DISPATCHER, locationId: org.storeId },
+  });
+  const door: AuthenticatedUser = { id: row.id, email: row.email, fullName: "Ноутбук", role: Role.DISPATCHER, title: null, organizationId: org.organizationId, regionId: null, locationId: org.storeId };
+  expect(printJobs.laptop(org.user).laptopSeenAt).toBeNull();
+  const job = await printJobs.create(org.user, { noteIds: [customerNoteId, shopNoteId], pack: true });
+  expect(job.claimedAt).toBeNull();
+  await expect(printJobs.create(org.user, { noteIds: ["no-such-note"], pack: false })).rejects.toThrow(/не найдена/);
+
+  const pending = await printJobs.pending(door);
+  expect(pending.map((j) => j.id)).toEqual([job.id]);
+  // The notes come in the order they were sent, with everything the накладная needs.
+  expect(pending[0].notes.map((n) => n.id)).toEqual([customerNoteId, shopNoteId]);
+  expect(pending[0].pack).toBe(true);
+  expect(printJobs.laptop(org.user).laptopSeenAt).not.toBeNull();
+
+  expect(await printJobs.claim(door, job.id)).toEqual({ claimed: true });
+  expect(await printJobs.claim(door, job.id)).toEqual({ claimed: false });
+  expect(await printJobs.pending(door)).toEqual([]);
+  expect((await printJobs.findOne(org.user, job.id)).claimedAt).not.toBeNull();
+
+  // The laptop's print reads «Напечатана» on both notes; a baker's later edit reads «Изменена после печати».
+  const printed = await notes.day(org.user, today, workshopId);
+  const shopAfter = printed.notes.find((n) => n.id === shopNoteId)!;
+  expect(shopAfter.printCount).toBe(1);
+  expect(shopAfter.printedByName).toBe("Ноутбук");
+  expect(shopAfter.changedSincePrint).toBe(false);
+  await notes.markPrinted(org.user, [shopNoteId]);
+  expect((await notes.findOne(org.user, shopNoteId)).printCount).toBe(2);
+  const edited = await notes.update(org.user, customerNoteId, { kind: BakerNoteKind.DELIVERY, lines: [{ productId: breadId, quantity: 41 }] });
+  expect(edited.changedSincePrint).toBe(true);
+  // Back as it was (the tests below count on 40), and the same lines read as printed again.
+  const restored = await notes.update(org.user, customerNoteId, { kind: BakerNoteKind.DELIVERY, lines: [{ productId: breadId, quantity: 40 }] });
+  expect(restored.changedSincePrint).toBe(false);
+
+  // A request nobody printed for hours is not printed the next morning.
+  const old = await printJobs.create(org.user, { noteIds: [shopNoteId], pack: false });
+  await prisma.printJob.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 3 * 3600_000) } });
+  expect(await printJobs.pending(door)).toEqual([]);
 });
 
 it("«Холодильник на завтра» is one sheet per day: saving again replaces it", async () => {

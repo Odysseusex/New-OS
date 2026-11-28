@@ -20,7 +20,6 @@ export interface Waybill {
   number: string;
   // «25.11.2026, 14:05»
   dateTime: string;
-  from: string;
   recipient: string;
   // Goods going to one of our own points, not to a customer.
   transfer: boolean;
@@ -29,7 +28,6 @@ export interface Waybill {
   // A sale to a customer: what is paid and what is still owed for it.
   paid: number | null;
   debt: number | null;
-  issuedBy: string;
 }
 
 export const WAYBILL_BRAND = "Ar-Amir";
@@ -83,14 +81,12 @@ export function bakerNoteWaybill(note: BakerNoteDto, brand = WAYBILL_BRAND): Way
     brand,
     number: String(note.number),
     dateTime: stamp(note.createdAt),
-    from: note.sourceLocationName,
     recipient: note.recipient?.name ?? "",
     transfer: note.recipient?.kind === "location",
     lines: note.lines.map((l) => ({ name: l.productName, quantity: l.quantity, unit: UNIT_LABELS_RU[l.unit], price: l.unitPrice, sum: l.subtotal })),
     total: note.total,
     paid: null,
     debt: null,
-    issuedBy: note.createdByName,
   };
 }
 
@@ -104,7 +100,6 @@ export function saleWaybill(sale: SaleDetailDto, units: UnitByProduct, brand = W
     brand,
     number: sale.number !== null ? String(sale.number) : sale.id.slice(-8).toUpperCase(),
     dateTime: stamp(sale.soldAt),
-    from: sale.locationName,
     recipient: sale.customerName ?? "Розничный покупатель",
     transfer: false,
     lines: sale.items.map((i) => ({
@@ -117,7 +112,6 @@ export function saleWaybill(sale: SaleDetailDto, units: UnitByProduct, brand = W
     total: sale.totalAmount,
     paid: sale.customerId ? sale.amountPaid : null,
     debt: sale.customerId ? sale.balanceDue : null,
-    issuedBy: sale.createdByName,
   };
 }
 
@@ -138,8 +132,8 @@ function waybillHtml(w: Waybill): string {
       : "";
   return `<section>
 <header>
-<div><p class="brand">${esc(w.brand)}</p><p class="doc">Накладная № ${esc(w.number)}</p><p class="when">${esc(w.dateTime)}</p></div>
-<div class="from"><span>Отгружено с</span><b>${esc(w.from)}</b></div>
+<div><p class="doc">Накладная № ${esc(w.number)}</p><p class="when">${esc(w.dateTime)}</p></div>
+<p class="brand">${esc(w.brand)}</p>
 </header>
 <div class="to"><span>${waybillRecipientLabel(w)}</span><b>${esc(w.recipient)}</b></div>
 <table>
@@ -149,7 +143,7 @@ function waybillHtml(w: Waybill): string {
 </table>
 <div class="total"><p>${esc(waybillSummary(w))}</p><b>${waybillMoney(w.total)} ₸</b></div>
 ${money}
-<div class="sign"><div><p>Сдал: ${esc(w.issuedBy)}</p><i>Подпись</i></div><div><p>Принял:</p><i>Подпись</i></div></div>
+
 </section>`;
 }
 
@@ -172,11 +166,9 @@ section{width:100%}
 section+section{break-before:page;page-break-before:always}
 header{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;margin-bottom:6mm}
 .brand{font-size:14pt;font-weight:600;line-height:1.1}
-.doc{font-size:11pt;margin-top:1.6mm}
+.doc{font-size:12pt;font-weight:500;line-height:1.1}
 .when{font-size:9pt;color:#78716c;margin-top:0.8mm}
-.from{text-align:right;max-width:70mm}
-.from span,.to span{display:block;font-size:8.5pt;color:#78716c}
-.from b{display:block;font-size:11pt;font-weight:500;margin-top:0.8mm;line-height:1.2}
+.to span{display:block;font-size:8.5pt;color:#78716c}
 .to{background:#f6f1ea;border-radius:3mm;padding:3.4mm 5mm 3.8mm;margin-bottom:4.5mm;break-inside:avoid;page-break-inside:avoid}
 .to b{display:block;font-family:"${WAYBILL_DISPLAY_FAMILY}",Georgia,serif;font-size:20pt;font-weight:400;line-height:1.15;margin-top:0.8mm;color:#1c1917}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -195,10 +187,6 @@ th:first-child,td:first-child{padding-left:0}
 .pay{margin-top:1.5mm;break-inside:avoid;page-break-inside:avoid}
 .pay p{display:flex;justify-content:space-between;font-size:10pt;font-weight:500;padding:0.6mm 0}
 .pay span{font-weight:400;color:#78716c}
-.sign{display:flex;gap:12mm;margin-top:11mm;font-size:9.5pt;color:#57534e;break-inside:avoid;page-break-inside:avoid}
-.sign div{flex:1}
-.sign p{min-height:4.5mm;margin-bottom:8mm}
-.sign i{display:block;border-top:0.2mm solid #a8a29e;padding-top:1mm;font-style:normal;font-size:8pt;color:#78716c}
 body.pack section+section{break-before:auto;page-break-before:auto}
 body.pack section{position:relative;padding-bottom:3.5mm;margin-bottom:3.5mm;border-bottom:0.4mm dashed #78716c;break-inside:avoid;page-break-inside:avoid}
 body.pack section::after{content:"✂";position:absolute;left:-1mm;bottom:-3.4mm;background:#fff;font-size:12pt;line-height:1;color:#78716c}
@@ -206,7 +194,6 @@ body.pack section:last-child{padding-bottom:0;margin-bottom:0;border-bottom:0}
 body.pack section:last-child::after{content:none}
 body.pack header{margin-bottom:2.2mm}
 body.pack .brand{font-size:12pt}
-body.pack .doc{margin-top:0.6mm}
 body.pack .when{margin-top:0.3mm}
 body.pack .to{padding:1.6mm 4mm 2mm;margin-bottom:2mm}
 body.pack .to b{font-size:16pt;margin-top:0.2mm}
@@ -216,8 +203,6 @@ body.pack .total{margin-top:2mm}
 body.pack .total b{font-size:13pt}
 body.pack .pay{margin-top:0.8mm}
 body.pack .pay p{padding:0.2mm 0}
-body.pack .sign{margin-top:4mm}
-body.pack .sign p{margin-bottom:4.5mm}
 @media screen{body{padding:15mm;width:210mm;margin:0 auto}}
 </style></head><body${pack ? ' class="pack"' : ""}>
 ${list.map(waybillHtml).join("\n")}
@@ -246,4 +231,39 @@ export function printWhenReady(win: Window): void {
   const fonts = win.document.fonts;
   if (!fonts) return go();
   Promise.race([fonts.ready, new Promise((r) => setTimeout(r, 2500))]).then(go, go);
+}
+
+// «Печать на ноутбуке выдачи»: printed without a click and without a new window — a window opened by a timer
+// would be blocked. The page lives in a hidden frame; on the door laptop the browser is started with
+// --kiosk-printing, so print() goes straight to the default printer (without it the print dialog shows).
+export function printWaybillsInFrame(list: Waybill[], pack = false): Promise<void> {
+  return new Promise((resolve) => {
+    if (list.length === 0) return resolve();
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    // Off screen but laid out at A4 width (a frame with no size would measure the page wrong).
+    frame.style.cssText = "position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;visibility:hidden";
+    document.body.appendChild(frame);
+    const win = frame.contentWindow;
+    if (!win) {
+      frame.remove();
+      return resolve();
+    }
+    win.document.open();
+    win.document.write(waybillsPrintHtml(list, pack));
+    win.document.close();
+    const go = () => {
+      try {
+        win.focus();
+        win.print();
+      } finally {
+        // Leave the frame a moment for the printer to take the page, then clean up.
+        window.setTimeout(() => frame.remove(), 60_000);
+        resolve();
+      }
+    };
+    const fonts = win.document.fonts;
+    if (!fonts) return go();
+    Promise.race([fonts.ready, new Promise((r) => setTimeout(r, 2500))]).then(go, go);
+  });
 }

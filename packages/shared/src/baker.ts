@@ -33,6 +33,34 @@ export const BAKER_NOTE_STATUS_LABELS_RU: Record<BakerNoteStatus, string> = {
 export const BAKER_NOTE_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.PRODUCTION_MANAGER, Role.PRODUCTION_STAFF, Role.OPERATOR, Role.ASSISTANT];
 // Who sees every baker's notes, corrects them and presses «Провести день».
 export const BAKER_DAY_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.PRODUCTION_MANAGER, Role.OPERATOR, Role.ASSISTANT];
+// Who may read and print every note of a day without changing anything (the door laptop).
+export const BAKER_PRINT_ROLES: Role[] = [...BAKER_DAY_ROLES, Role.DISPATCHER];
+// «Печать на ноутбуке выдачи»: notes sent from a phone or a computer to the door laptop's printer.
+export const PRINT_JOB_MAX_NOTES = 100;
+// A request nobody printed within this time is dropped (yesterday's request must not come out tomorrow morning).
+export const PRINT_JOB_TTL_MINUTES = 120;
+
+export interface CreatePrintJobRequestDto {
+  noteIds: string[];
+  pack: boolean;
+}
+
+export interface PrintJobStatusDto {
+  id: string;
+  createdAt: string;
+  claimedAt: string | null;
+  // When the door laptop last asked for work (null = not since the server started).
+  laptopSeenAt: string | null;
+}
+
+export interface PendingPrintJobDto {
+  id: string;
+  pack: boolean;
+  createdByName: string;
+  createdAt: string;
+  notes: BakerNoteDto[];
+}
+
 // Who signs in on a baker's phone with a PIN.
 export const BAKER_PHONE_ROLES: Role[] = [Role.PRODUCTION_STAFF, Role.PRODUCTION_MANAGER];
 
@@ -81,6 +109,49 @@ export interface BakerNoteDto {
   postError: string | null;
   // May the asking user still change it.
   editable: boolean;
+  // The last time it was printed (null = never), how many times, and whether its lines changed since.
+  printedAt: string | null;
+  printedByName: string | null;
+  printCount: number;
+  changedSincePrint: boolean;
+  // «Рейс N» it went with (null = not sent with a trip yet).
+  tripNumber: number | null;
+  // When its lines last changed: the automatic posting waits its delay from here.
+  contentChangedAt: string;
+  // The automatic posting tried and could not (see postError); «Провести день» will take it.
+  autoPostFailed: boolean;
+  // A posted delivery note the asking user may still correct (a document for the difference is made).
+  // Only meaningful while «Проводить накладные сразу» is on (BakerDayDto / BakerCatalogDto.autoPost).
+  correctable: boolean;
+  // Every document it became, oldest first, and the corrections made after posting.
+  documents: BakerNoteDocumentDto[];
+  revisions: BakerNoteRevisionDto[];
+}
+
+export type BakerNoteDocumentKind = "TRANSFER" | "TRANSFER_BACK" | "SALE" | "SALE_RETURN";
+
+export interface BakerNoteDocumentDto {
+  kind: BakerNoteDocumentKind;
+  label: string;
+  at: string;
+}
+
+export interface BakerNoteRevisionDto {
+  at: string;
+  byName: string;
+  changes: { productId: string; productName: string; before: number; after: number }[];
+}
+
+// «Проводить накладные пекарей сразу».
+export interface BakerAutoPostSettingsDto {
+  autoPost: boolean;
+  delayMinutes: number;
+}
+export const BAKER_AUTO_POST_MAX_DELAY = 180;
+export const BAKER_AUTO_POST_ROLES: Role[] = [Role.OWNER, Role.ADMIN];
+
+export interface MarkNotesPrintedRequestDto {
+  noteIds: string[];
 }
 
 export interface SaveBakerNoteRequestDto {
@@ -109,6 +180,11 @@ export interface BakerCatalogDto {
   seesAll: boolean;
   // Participants who pay suppliers with their own money («Как оплатили» on a supplier intake).
   personalAccounts: { id: string; name: string }[];
+  // «Проводить накладные сразу»: a sent note posts itself after the delay; a posted one can be corrected.
+  autoPost: boolean;
+  autoPostDelayMinutes: number;
+  // Notes created before this moment wait for «Провести день» as before (null = off).
+  autoPostSince: string | null;
 }
 
 export interface BakerDayDto {
@@ -120,6 +196,10 @@ export interface BakerDayDto {
   fridge: BakerNoteDto | null;
   // Other days that still have notes nobody posted (for whoever posts the day).
   pendingDays: { day: string; count: number }[];
+  autoPost: boolean;
+  autoPostDelayMinutes: number;
+  // Notes created before this moment wait for «Провести день» as before (null = off).
+  autoPostSince: string | null;
 }
 
 export interface BakerDayOutputLineDto {
@@ -290,4 +370,55 @@ export interface ResolveSupplierIntakeRequestDto {
   purchaseOrderId?: string;
   document?: string;
   reason?: string;
+}
+
+// ── «Рейс» ──
+// Every baker presses «Рейс готов» when the driver is loaded; the others get a notification. When the last
+// one has pressed, the day's new notes (never printed, or changed since) go to the door laptop's printer.
+export enum BakerTripStatus {
+  WAITING = "WAITING",
+  LAUNCHED = "LAUNCHED",
+  CANCELLED = "CANCELLED",
+}
+
+// Who may launch a waiting trip without the bakers who have not pressed.
+export const BAKER_TRIP_FORCE_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.PRODUCTION_MANAGER, Role.OPERATOR];
+
+export interface BakerTripDto {
+  id: string;
+  number: number;
+  status: BakerTripStatus;
+  day: string;
+  createdAt: string;
+  launchedAt: string | null;
+  forcedByName: string | null;
+  noteCount: number;
+  confirmed: { userId: string; userName: string; at: string }[];
+  // Bakers who still have to press (only while waiting).
+  missing: { userId: string; userName: string }[];
+}
+
+export interface BakerTripStateDto {
+  waiting: BakerTripDto | null;
+  // Today's last launched trip.
+  last: BakerTripDto | null;
+  // Notes of the day the next trip would print.
+  newNotes: number;
+  youConfirmed: boolean;
+  // May this user press «Рейс готов» (a baker) / «Запустить рейс сейчас».
+  canConfirm: boolean;
+  canForce: boolean;
+  laptopSeenAt: string | null;
+}
+
+export interface BakerTripActionResultDto {
+  state: BakerTripStateDto;
+  // The trip just launched by this press.
+  launched: BakerTripDto | null;
+}
+
+export interface StaffPushSubscribeRequestDto {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
 }

@@ -26,6 +26,12 @@ export enum Role {
   // never a screen). Day-to-day documents and every report; nothing that cannot be undone —
   // see ASSISTANT_REFUSALS in the API's role-scope and docs/ASSISTANT.md.
   ASSISTANT = "ASSISTANT",
+  // «Выдача накладных» (owner, 25.11.2026): a shared login on the laptop by the door where drivers
+  // collect goods. One screen (/dispatch): the bakers' notes of the day, print and WhatsApp — it
+  // reads them and changes nothing. The API holds it to that (ROLE_API_SCOPE in role-scope.ts).
+  DISPATCHER = "DISPATCHER",
+  // A point's shared phone login for counting the shelf («Пересчёт»): one screen, blind.
+  SHELF_COUNTER = "SHELF_COUNTER",
 }
 
 export const ROLE_LABELS_RU: Record<Role, string> = {
@@ -44,6 +50,8 @@ export const ROLE_LABELS_RU: Record<Role, string> = {
   [Role.CLIENT_MANAGER]: "Менеджер по клиентам",
   [Role.SENIOR_CASHIER]: "Старший кассир",
   [Role.ASSISTANT]: "Помощник",
+  [Role.DISPATCHER]: "Выдача накладных",
+  [Role.SHELF_COUNTER]: "Пересчёт остатков",
 };
 
 // The till's own people: kept on /pos, their price at the till is the point's.
@@ -70,10 +78,13 @@ export const ORG_WIDE_ROLES: Role[] = [
 // Who sees the business's takings as figures: today's/weekly revenue, average
 // ticket, sales reports and dynamics, revenue per point. Everyone but OPERATOR —
 // the owner's decision: the operator rings up sales and works with documents and
-// with the list of individual checks, but not with the totals. The till's
-// cashier keeps the day's takings, which they count against the drawer.
+// with the list of individual checks, but not with the totals.
 // The client manager works only in the CRM and sees no takings either.
-export const REVENUE_VIEW_ROLES: Role[] = Object.values(Role).filter((role) => role !== Role.OPERATOR && role !== Role.CLIENT_MANAGER);
+// The till's own staff are out as well (25.11.2026): they close the shift by a blind count, and the
+// day's takings as a total would hand them the figure the count is meant to check.
+export const REVENUE_VIEW_ROLES: Role[] = Object.values(Role).filter(
+  (role) => role !== Role.OPERATOR && role !== Role.CLIENT_MANAGER && role !== Role.DISPATCHER && role !== Role.SHELF_COUNTER && !TILL_ROLES.includes(role),
+);
 
 export const SALE_CREATE_ROLES: Role[] = [
   Role.OWNER,
@@ -411,6 +422,12 @@ export const LOYALTY_MANAGE_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.STORE_
 
 // The CRM (/crm): today's follow-ups, the customer cards, groups, cake orders.
 export const CRM_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.REGIONAL_MANAGER, Role.STORE_MANAGER, Role.CLIENT_MANAGER];
+
+// Reading the base and the CRM without changing anything: «Помощник» was added on the owner's request
+// (28.11.2026) so it can analyse customers. Writes stay refused twice: these lists sit only on GET routes,
+// and `ASSISTANT_REFUSALS.readOnly` (/loyalty, /crm) refuses any other method for the role.
+export const LOYALTY_VIEW_ROLES: Role[] = [...LOYALTY_MANAGE_ROLES, Role.ASSISTANT];
+export const CRM_VIEW_ROLES: Role[] = [...CRM_ROLES, Role.ASSISTANT];
 
 // Merging duplicates (one-way) and importing a file of customers.
 export const LOYALTY_ADMIN_ROLES: Role[] = HARD_DELETE_ROLES;

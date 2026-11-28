@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
-import { Pencil, Printer, RefreshCw, Send } from "lucide-react";
-import type { BakerDayDto, BakerDayPostResultDto, BakerDayPreviewDto, BakerNoteDto } from "@bakery-os/shared";
-import { BAKER_DAY_ROLES, BAKER_NOTE_STATUS_LABELS_RU, BakerNoteStatus, UNIT_LABELS_RU } from "@bakery-os/shared";
+import { Laptop, Pencil, Printer, RefreshCw, Search, Send, Truck, X } from "lucide-react";
+import type { BakerDayDto, BakerDayPostResultDto, BakerDayPreviewDto, BakerNoteDto, BakerTripStateDto } from "@bakery-os/shared";
+import { BAKER_AUTO_POST_MAX_DELAY, BAKER_AUTO_POST_ROLES, BAKER_DAY_ROLES, BAKER_NOTE_STATUS_LABELS_RU, BakerNoteStatus, Role, UNIT_LABELS_RU } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { formatMoney, formatQuantity } from "@/lib/format";
@@ -12,16 +12,27 @@ import { bakerNoteWaybill, printWaybills } from "@/lib/waybill";
 import { WaybillShareModal } from "@/components/waybill-share-modal";
 import { zonedDateKey } from "@/lib/reporting-period";
 import { Modal } from "@/components/modal";
+import { NOTES_PRINTED_EVENT, SendToLaptopStatus, useSendToLaptop } from "@/components/remote-print";
 
 const PACK_KEY = "baker_print_pack";
+// Search over a day's notes: every typed word must occur in the recipient's name or the number (ё = е). Not products —
+// a product named «Керемет» pulled every note carrying it into a search for the client «Керемет» (owner, 26.11.2026).
+const norm = (s: string) => s.toLowerCase().replace(/ё/g, "е");
+const matchesNote = (n: BakerNoteDto, query: string) => {
+  const words = norm(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const text = norm([n.recipient?.name ?? "", String(n.number)].join(" "));
+  return words.every((w) => text.includes(w));
+};
 const dayLabel = (key: string) => key.split("-").reverse().join(".");
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" });
 
 // Производство → «Накладные пекарей»: what the bakers sent from their phones today. A note is a draft
 // until «Провести день» turns the day into «Выпуск за день», transfers to own points and sales on account.
-export function BakerDayTab() {
+// `printOnly`: the door laptop («Выдача накладных») — read and print, nothing that changes a note.
+export function BakerDayTab({ printOnly = false }: { printOnly?: boolean } = {}) {
   const { user } = useAuth();
-  const canPost = user ? BAKER_DAY_ROLES.includes(user.role) : false;
+  const canPost = !printOnly && (user ? BAKER_DAY_ROLES.includes(user.role) : false);
   const [dayKey, setDayKey] = useState(() => zonedDateKey());
   const [sourceId, setSourceId] = useState<string | undefined>(undefined);
   const [day, setDay] = useState<BakerDayDto | null>(null);
@@ -36,6 +47,11 @@ export function BakerDayTab() {
   // Notes ticked for printing; none ticked = print them all.
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [sharing, setSharing] = useState<BakerNoteDto[] | null>(null);
+  // Search (owner / admin, 26.11.2026): find a client's notes to send them to WhatsApp.
+  const canSearch = !printOnly && !!user && (user.role === Role.OWNER || user.role === Role.ADMIN);
+  const [query, setQuery] = useState("");
+  // «На ноутбук выдачи»: print on the door laptop's printer from here (a phone, an iPad, the office).
+  const laptop = useSendToLaptop();
   // Another day or workshop starts with nothing ticked.
   useEffect(() => setPicked(new Set()), [dayKey, sourceId]);
   useEffect(() => {
@@ -77,7 +93,12 @@ export function BakerDayTab() {
     load();
     // New notes arrive while the screen is open.
     const timer = window.setInterval(() => load(true), 60_000);
-    return () => window.clearInterval(timer);
+    const onPrinted = () => void load(true);
+    window.addEventListener(NOTES_PRINTED_EVENT, onPrinted);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener(NOTES_PRINTED_EVENT, onPrinted);
+    };
   }, [load]);
 
   async function openPreview() {
@@ -127,8 +148,9 @@ export function BakerDayTab() {
   if (state === "error" && !day) return <p className="text-sm text-red-700">{error}</p>;
   if (!day) return null;
 
-  const chosen = day.notes.filter((n) => picked.has(n.id));
-  const allPicked = day.notes.length > 0 && chosen.length === day.notes.length;
+  const shown = canSearch && query.trim() ? day.notes.filter((n) => matchesNote(n, query)) : day.notes;
+  const chosen = shown.filter((n) => picked.has(n.id));
+  const allPicked = shown.length > 0 && chosen.length === shown.length;
   const togglePick = (id: string) =>
     setPicked((cur) => {
       const next = new Set(cur);
@@ -137,6 +159,20 @@ export function BakerDayTab() {
       return next;
     });
   const waiting = day.notes.filter((n) => n.status === BakerNoteStatus.SENT);
+  // Not printed yet, or changed by the baker after it was printed.
+  const fresh = shown.filter((n) => n.printCount === 0 || n.changedSincePrint);
+  // The print window must open inside the click; the «Напечатана» mark is recorded right after.
+  const printNow = (notes: BakerNoteDto[], packed = pack) => {
+    if (notes.length === 0) return;
+    printWaybills(
+      notes.map((n) => bakerNoteWaybill(n)),
+      packed,
+    );
+    api.baker
+      .markPrinted(notes.map((n) => n.id))
+      .then(() => load(true))
+      .catch(() => undefined);
+  };
   const total = day.notes.reduce((s, n) => s + n.total, 0);
   const button = "flex items-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-sm text-foreground hover:bg-surface-muted disabled:opacity-50";
 
@@ -163,23 +199,72 @@ export function BakerDayTab() {
           <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
           Обновить
         </button>
+        {canSearch && (
+          <div className="relative min-w-[14rem] flex-1 sm:max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" strokeWidth={1.75} />
+            <input
+              type="text"
+              inputMode="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Поиск: клиент, точка, №"
+              className="w-full rounded-xl border border-border bg-surface py-2 pl-9 pr-8 text-sm text-foreground outline-none focus:border-accent"
+            />
+            {query && (
+              <button type="button" aria-label="Очистить поиск" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:text-foreground">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
         <div className="ml-auto flex flex-wrap gap-2">
-          <a href="/baker" className={button}>
-            Новая накладная
-          </a>
+          {!printOnly && (
+            <a href="/baker" className={button}>
+              Новая накладная
+            </a>
+          )}
           <label className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm text-foreground">
             <input type="checkbox" checked={pack} onChange={(e) => setPackSaved(e.target.checked)} />
             Несколько на листе
           </label>
           <button
             type="button"
-            onClick={() => printWaybills((chosen.length > 0 ? chosen : day.notes).map((n) => bakerNoteWaybill(n)), pack)}
-            disabled={day.notes.length === 0}
+            onClick={() => printNow(chosen.length > 0 ? chosen : shown)}
+            disabled={shown.length === 0}
             className={button}
           >
             <Printer className="h-4 w-4" strokeWidth={1.75} />
-            {chosen.length > 0 ? `Печать выбранных (${chosen.length})` : "Печать всех накладных"}
+            {chosen.length > 0 ? `Печать выбранных (${chosen.length})` : shown.length < day.notes.length ? `Печать найденных (${shown.length})` : "Печать всех накладных"}
           </button>
+          {chosen.length === 0 && fresh.length > 0 && fresh.length < shown.length && (
+            <button type="button" onClick={() => printNow(fresh)} className="flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-sm font-medium text-accent-foreground hover:opacity-90">
+              <Printer className="h-4 w-4" strokeWidth={1.75} />
+              Печать новых ({fresh.length})
+            </button>
+          )}
+          {!printOnly && (
+            <button
+              type="button"
+              onClick={() => laptop.send(chosen.length > 0 ? chosen : shown, pack)}
+              disabled={shown.length === 0 || laptop.busy}
+              className={button}
+            >
+              <Laptop className="h-4 w-4" strokeWidth={1.75} />
+              {chosen.length > 0 ? `На ноутбук выдачи (${chosen.length})` : shown.length < day.notes.length ? `Найденные на ноутбук (${shown.length})` : "Все на ноутбук выдачи"}
+            </button>
+          )}
+          {!printOnly && chosen.length === 0 && fresh.length > 0 && fresh.length < shown.length && (
+            <button type="button" onClick={() => laptop.send(fresh, pack)} disabled={laptop.busy} className={button}>
+              <Laptop className="h-4 w-4" strokeWidth={1.75} />
+              Новые на ноутбук ({fresh.length})
+            </button>
+          )}
+          {chosen.length === 0 && shown.length > 0 && shown.length < day.notes.length && (
+            <button type="button" onClick={() => setSharing(shown)} className={button}>
+              <Send className="h-4 w-4" strokeWidth={1.75} />
+              Найденные в WhatsApp ({shown.length})
+            </button>
+          )}
           {chosen.length > 0 && (
             <button type="button" onClick={() => setSharing(chosen)} className={button}>
               <Send className="h-4 w-4" strokeWidth={1.75} />
@@ -210,6 +295,9 @@ export function BakerDayTab() {
         </div>
       )}
       {error && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+      {!printOnly && <SendToLaptopStatus sent={laptop.sent} error={laptop.error} onClose={laptop.clear} />}
+      {!printOnly && dayKey === zonedDateKey() && <TripPanel onLaunched={() => void load(true)} />}
+      {!printOnly && user && BAKER_AUTO_POST_ROLES.includes(user.role) && <AutoPostSettings day={day} onSaved={() => void load(true)} />}
       {result && (
         <div className={clsx("mb-4 rounded-xl px-4 py-3 text-sm", result.notes.some((n) => !n.ok) ? "bg-amber-50 text-amber-800" : "bg-green-50 text-green-800")}>
           <p className="font-medium">
@@ -246,8 +334,8 @@ export function BakerDayTab() {
                     className="h-4 w-4"
                     aria-label="Выбрать все накладные"
                     checked={allPicked}
-                    disabled={day.notes.length === 0}
-                    onChange={(e) => setPicked(e.target.checked ? new Set(day.notes.map((n) => n.id)) : new Set())}
+                    disabled={shown.length === 0}
+                    onChange={(e) => setPicked(e.target.checked ? new Set(shown.map((n) => n.id)) : new Set())}
                   />
                   №
                 </label>
@@ -257,20 +345,31 @@ export function BakerDayTab() {
               <th className="px-3 py-2 font-medium">Пекарь</th>
               <th className="px-3 py-2 text-right font-medium">Позиций</th>
               <th className="px-3 py-2 text-right font-medium">Сумма</th>
+              <th className="px-3 py-2 font-medium">Печать</th>
               <th className="px-3 py-2 font-medium">Статус</th>
             </tr>
           </thead>
           <tbody>
+            {day.notes.length > 0 && shown.length === 0 && (
+              <tr>
+                <td colSpan={8} className="px-3 py-8 text-center text-muted">
+                  По «{query.trim()}» ничего не найдено
+                </td>
+              </tr>
+            )}
             {day.notes.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-3 py-8 text-center text-muted">
+                <td colSpan={8} className="px-3 py-8 text-center text-muted">
                   За {dayLabel(day.day)} накладных нет
                 </td>
               </tr>
             )}
-            {day.notes.map((n) => (
+            {shown.map((n) => (
               <tr key={n.id} onClick={() => setOpened(n)} className="cursor-pointer border-b border-border last:border-b-0 hover:bg-surface-muted">
-                <td className="px-3 py-2 font-medium text-foreground" onClick={(e) => e.stopPropagation()}>
+                <td
+                  className={clsx("border-l-4 px-3 py-2 font-medium text-foreground", n.printCount === 0 ? "border-l-rose-400" : n.changedSincePrint ? "border-l-amber-400" : "border-l-sky-400")}
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <label className="flex cursor-pointer items-center gap-2">
                     <input type="checkbox" className="h-4 w-4" aria-label={`Выбрать накладную № ${n.number}`} checked={picked.has(n.id)} onChange={() => togglePick(n.id)} />
                     {n.number}
@@ -285,9 +384,15 @@ export function BakerDayTab() {
                 <td className="px-3 py-2 text-right text-foreground">{n.lines.length}</td>
                 <td className="px-3 py-2 text-right text-foreground">{formatMoney(n.total)}</td>
                 <td className="px-3 py-2">
+                  <PrintMark note={n} />
+                  {n.tripNumber !== null && <span className="mt-0.5 block text-xs text-muted">Рейс {n.tripNumber}</span>}
+                </td>
+                <td className="px-3 py-2">
                   <span className={clsx("rounded-full px-2 py-0.5 text-xs font-medium", n.status === BakerNoteStatus.POSTED ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700")}>
                     {BAKER_NOTE_STATUS_LABELS_RU[n.status]}
                   </span>
+                  {n.autoPostFailed && <span className="mt-0.5 block text-xs font-medium text-red-700">Не провелась</span>}
+                  {n.revisions.length > 0 && <span className="mt-0.5 block text-xs text-muted">Исправлена</span>}
                   {n.document && <span className="ml-2 text-xs text-muted">{n.document}</span>}
                   {n.postError && <span className="mt-1 block text-xs text-red-700">{n.postError}</span>}
                 </td>
@@ -312,6 +417,17 @@ export function BakerDayTab() {
             {dayLabel(opened.day)}, {timeLabel(opened.createdAt)} · {opened.createdByName} · {BAKER_NOTE_STATUS_LABELS_RU[opened.status]}
             {opened.document ? ` · ${opened.document}` : ""}
           </p>
+          <div className="mb-3">
+            <PrintMark note={opened} long />
+          </div>
+          {opened.autoPostFailed && (
+            <div className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">Не провелась автоматически: {opened.postError ?? "причина не записана"}</div>
+          )}
+          {day.autoPostSince && opened.createdAt >= day.autoPostSince && opened.status === BakerNoteStatus.SENT && !opened.autoPostFailed && (
+            <div className="mb-3 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900">
+              Проведётся автоматически около {timeLabel(new Date(new Date(opened.contentChangedAt).getTime() + day.autoPostDelayMinutes * 60_000).toISOString())}
+            </div>
+          )}
           <table className="w-full text-sm" data-wide="">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted">
@@ -340,22 +456,59 @@ export function BakerDayTab() {
               </tr>
             </tbody>
           </table>
+          {!printOnly && opened.documents.length > 1 && (
+            <div className="mt-4 text-sm">
+              <p className="mb-1 font-medium text-foreground">Документы</p>
+              <ul className="space-y-0.5 text-muted">
+                {opened.documents.map((d, i) => (
+                  <li key={i}>
+                    {timeLabel(d.at)} · {d.label}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!printOnly && opened.revisions.length > 0 && (
+            <div className="mt-4 text-sm">
+              <p className="mb-1 font-medium text-foreground">История изменений</p>
+              <ul className="space-y-1 text-muted">
+                {opened.revisions.map((r, i) => (
+                  <li key={i}>
+                    {timeLabel(r.at)} · {r.byName}: {r.changes.map((c) => `${c.productName} ${formatQuantity(c.before)} → ${formatQuantity(c.after)}`).join("; ")}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="mt-5 flex flex-wrap justify-end gap-2">
-            {opened.editable && (
+            {opened.editable && !printOnly && (
               <button type="button" onClick={() => cancel(opened)} className="rounded-xl border border-red-300 px-3.5 py-2 text-sm text-red-700 hover:bg-red-50">
                 Отменить накладную
               </button>
             )}
-            {opened.editable && (
+            {(opened.editable || (day.autoPost && opened.correctable)) && !printOnly && (
               <a href={`/baker?note=${opened.id}`} className={button}>
                 <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                Изменить
+                {opened.editable ? "Изменить" : "Исправить проведённую"}
               </a>
             )}
-            <button type="button" onClick={() => printWaybills([bakerNoteWaybill(opened)])} className={button}>
+            <button type="button" onClick={() => printNow([opened], false)} className={button}>
               <Printer className="h-4 w-4" strokeWidth={1.75} />
               Печать
             </button>
+            {!printOnly && (
+              <button
+                type="button"
+                onClick={() => {
+                  void laptop.send([opened], pack);
+                  setOpened(null);
+                }}
+                className={button}
+              >
+                <Laptop className="h-4 w-4" strokeWidth={1.75} />
+                На ноутбук выдачи
+              </button>
+            )}
             <button type="button" onClick={() => setSharing([opened])} className={button}>
               <Send className="h-4 w-4" strokeWidth={1.75} />
               Отправить в WhatsApp
@@ -484,5 +637,130 @@ function Stat({ label, value }: { label: string; value: string }) {
       <p className="text-xs text-muted">{label}</p>
       <p className="mt-1 text-lg font-semibold text-foreground">{value}</p>
     </div>
+  );
+}
+
+// «Напечатана 10:42» / «Изменена после печати» / «Не печаталась» — what is already on paper and what is new.
+// «Рейс»: the bakers press «Рейс готов» on their phones; when all have, the new notes print on the door
+// laptop. Here: who is still awaited, and «Запустить рейс сейчас» when one of them is not working today.
+function TripPanel({ onLaunched }: { onLaunched: () => void }) {
+  const [trip, setTrip] = useState<BakerTripStateDto | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(() => {
+    api.baker.trip().then(setTrip).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    refresh();
+    const timer = window.setInterval(refresh, 20_000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+  if (!trip || (!trip.waiting && !trip.last)) return null;
+  const at = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" });
+  const launch = async () => {
+    if (!window.confirm("Запустить рейс, не дожидаясь остальных пекарей? Новые накладные уйдут на печать на ноутбуке выдачи.")) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.baker.tripLaunch();
+      setTrip(res.state);
+      onLaunched();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Не удалось запустить рейс");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={clsx("mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-4 py-3 text-sm", trip.waiting ? "bg-amber-50 text-amber-900" : "bg-surface-muted text-foreground")}>
+      <Truck className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+      {trip.waiting ? (
+        <span className="min-w-0 flex-1">
+          <b>Рейс {trip.waiting.number} ждёт:</b> {trip.waiting.missing.map((m) => m.userName).join(", ") || "—"}
+          <span className="text-amber-800"> · нажали: {trip.waiting.confirmed.map((c) => `${c.userName} (${at(c.at)})`).join(", ")}</span>
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1">
+          <b>Рейс {trip.last!.number}</b> запущен в {at(trip.last!.launchedAt!)} · накладных {trip.last!.noteCount}
+          {trip.last!.forcedByName && <span className="text-muted"> · без ожидания: {trip.last!.forcedByName}</span>}
+        </span>
+      )}
+      {trip.waiting && trip.canForce && (
+        <button type="button" disabled={busy} onClick={launch} className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50">
+          Запустить рейс сейчас
+        </button>
+      )}
+      {error && <span className="w-full text-red-700">{error}</span>}
+    </div>
+  );
+}
+
+// «Проводить накладные сразу» (owner / admin): a sent note posts itself after the delay, so the books
+// keep up with the shelf during the day; «Провести день» is then left with the fridge.
+function AutoPostSettings({ day, onSaved }: { day: BakerDayDto; onSaved: () => void }) {
+  const [delay, setDelay] = useState(String(day.autoPostDelayMinutes));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setDelay(String(day.autoPostDelayMinutes)), [day.autoPostDelayMinutes]);
+  const save = async (autoPost: boolean, minutes: number) => {
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > BAKER_AUTO_POST_MAX_DELAY) {
+      setError(`Задержка — от 0 до ${BAKER_AUTO_POST_MAX_DELAY} минут`);
+      return;
+    }
+    if (autoPost && !day.autoPost && !window.confirm("Включить? Каждая новая накладная пекаря будет проводиться сама: выпуск, перемещение на точку или продажа клиенту в долг — через указанное число минут после отправки.")) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.baker.saveSettings({ autoPost, delayMinutes: minutes });
+      onSaved();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Не удалось сохранить");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground">
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={day.autoPost} disabled={busy} onChange={(e) => void save(e.target.checked, Number(delay))} className="h-4 w-4 accent-[var(--accent)]" />
+        Проводить накладные пекарей сразу
+      </label>
+      <label className="flex items-center gap-2 text-muted">
+        Задержка, мин
+        <input
+          value={delay}
+          onChange={(e) => setDelay(e.target.value.replace(/\D/g, ""))}
+          inputMode="numeric"
+          className="w-16 rounded-lg border border-border bg-surface px-2 py-1 text-center text-foreground outline-none focus:border-accent"
+        />
+      </label>
+      {Number(delay) !== day.autoPostDelayMinutes && delay !== "" && (
+        <button type="button" disabled={busy} onClick={() => void save(day.autoPost, Number(delay))} className="rounded-lg border border-border px-3 py-1 hover:bg-surface-muted disabled:opacity-50">
+          Сохранить
+        </button>
+      )}
+      {error && <span className="w-full text-red-700">{error}</span>}
+    </div>
+  );
+}
+
+function PrintMark({ note, long = false }: { note: BakerNoteDto; long?: boolean }) {
+  const pill = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap";
+  if (note.printCount === 0 || !note.printedAt) return <span className={clsx(pill, "bg-rose-50 text-rose-700")}>Не печаталась</span>;
+  const at = new Date(note.printedAt);
+  const sameDay = at.toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" }) === note.day;
+  // A note printed on another day than its own shows that day too.
+  const when = at.toLocaleString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit", ...(sameDay ? {} : { day: "2-digit", month: "2-digit" }) });
+  const times = note.printCount % 10 >= 2 && note.printCount % 10 <= 4 && (note.printCount % 100 < 12 || note.printCount % 100 > 14) ? "раза" : "раз";
+  if (note.changedSincePrint) {
+    return <span className={clsx(pill, "bg-amber-50 text-amber-800")}>Изменена после печати{long ? ` (печать в ${when})` : ""}</span>;
+  }
+  return (
+    <span className={clsx(pill, "bg-sky-50 text-sky-700")}>
+      <Printer className="h-3 w-3" strokeWidth={2} />
+      Напечатана {when}
+      {note.printCount > 1 ? ` · ${note.printCount} ${times}` : ""}
+      {long && note.printedByName ? ` · ${note.printedByName}` : ""}
+    </span>
   );
 }

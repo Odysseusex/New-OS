@@ -1,4 +1,4 @@
-import { Role } from "@bakery-os/shared";
+import { Role, TILL_ROLES } from "@bakery-os/shared";
 
 // Roles whose whole job is one part of the app. For them the server refuses
 // every other route — not only the screen: most GET routes here are open to
@@ -6,11 +6,47 @@ import { Role } from "@bakery-os/shared";
 // read sales or stock. Prefixes are paths after the global "/api".
 export const ROLE_API_SCOPE: Partial<Record<Role, string[]>> = {
   [Role.CLIENT_MANAGER]: ["/auth", "/crm", "/loyalty"],
+  // The door laptop: the day's bakers' notes only (reading; every write route there is gated to other roles).
+  [Role.DISPATCHER]: ["/auth", "/baker/day", "/baker/notes", "/baker/print-jobs"],
+  // The cashiers' phone count: its own screen only.
+  [Role.SHELF_COUNTER]: ["/auth", "/count"],
 };
+
+// The till's own staff (cashier, senior cashier) are kept on /pos by the screen, but a login token
+// is a login token: asked directly, the server used to hand a cashier the техкарты, purchase prices,
+// margins and suppliers (security review, 25.11.2026). These areas the till never calls, so they are
+// refused for till roles here. A deny-list on purpose: a till call missed by an allow-list would
+// stop sales at the counter.
+export const TILL_REFUSED_PREFIXES = [
+  "/recipes",
+  "/recipe-stage-types",
+  "/procurement",
+  "/suppliers",
+  "/invoices",
+  "/finance",
+  "/ledger",
+  "/production",
+  "/planning",
+  "/debts",
+  "/bank-statements",
+  "/fixed-assets",
+  "/consignment",
+  "/reference-data",
+  "/distribution",
+  "/crm",
+  "/hr/employees",
+  "/sales/profitability",
+  "/sales/report",
+  "/sales/summary",
+  "/sales/dynamics",
+  "/sales/demand",
+  "/inventory/turnover",
+  "/dashboard",
+];
 
 // Roles kept out of the staff Telegram bot, which reads stock, sales and
 // finance through the services directly.
-export const STAFF_BOT_EXCLUDED_ROLES: Role[] = [Role.CLIENT_MANAGER, Role.ASSISTANT];
+export const STAFF_BOT_EXCLUDED_ROLES: Role[] = [Role.CLIENT_MANAGER, Role.ASSISTANT, Role.DISPATCHER, Role.SHELF_COUNTER];
 
 // «Помощник» (the owner's AI assistant) does documents and reads reports. What cannot be undone, and
 // everything about people, access and settings, is refused HERE as well as by each route's own roles —
@@ -58,6 +94,7 @@ export function pathAllowedForRole(role: Role, path: string, method = "GET"): bo
     if (!reading && ASSISTANT_REFUSALS.refusedActions.some((route) => route.test(clean))) return false;
     return true;
   }
+  if ((TILL_ROLES as readonly Role[]).includes(role) && under(clean, TILL_REFUSED_PREFIXES)) return false;
   const scope = ROLE_API_SCOPE[role];
   if (!scope) return true;
   return under(clean, scope);

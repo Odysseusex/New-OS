@@ -16,7 +16,9 @@ import { formatMoney } from "@/lib/format";
 import { shrinkIntakePhoto } from "@/lib/intake-photo";
 import { AuthedImage } from "@/components/authed-image";
 
-const PAYMENTS = [SupplierIntakePayment.CASH, SupplierIntakePayment.KASPI, SupplierIntakePayment.BCC, SupplierIntakePayment.CREDIT];
+// Owner, 26.11.2026: the business pays suppliers from Kaspi only (Kaspi Gold) — no BCC, no till cash.
+// Older intakes keep whatever they were sent with (the enum values stay).
+const PAYMENTS = [SupplierIntakePayment.KASPI, SupplierIntakePayment.CREDIT];
 const timeLabel = (iso: string) =>
   new Date(iso).toLocaleString("ru-RU", { timeZone: "Asia/Almaty", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -173,21 +175,6 @@ export function IntakeForm({
 
         <h2 className="mb-2 text-base font-semibold text-muted">Как оплатили</h2>
         <div className="mb-5 grid grid-cols-2 gap-2">
-          {PAYMENTS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              disabled={locked}
-              onClick={() => {
-                setPayment(p);
-                setPersonalId(null);
-                setError(null);
-              }}
-              className={choice(payment === p)}
-            >
-              {SUPPLIER_INTAKE_PAYMENT_LABELS_RU[p]}
-            </button>
-          ))}
           {catalog.personalAccounts.map((a) => (
             <button
               key={a.id}
@@ -201,6 +188,21 @@ export function IntakeForm({
               className={choice(payment === SupplierIntakePayment.PERSONAL && personalId === a.id)}
             >
               {a.name}
+            </button>
+          ))}
+          {PAYMENTS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              disabled={locked}
+              onClick={() => {
+                setPayment(p);
+                setPersonalId(null);
+                setError(null);
+              }}
+              className={choice(payment === p)}
+            >
+              {SUPPLIER_INTAKE_PAYMENT_LABELS_RU[p]}
             </button>
           ))}
         </div>

@@ -2,12 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft, Camera, CheckCircle2, ChevronRight, History, LogOut, Plus, RefreshCw, Search, Snowflake, Store, Truck, X } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, ChevronRight, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
 import type { BakerCatalogDto, BakerDayDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
 import { BAKER_NOTE_STATUS_LABELS_RU, BakerNoteKind, BakerNoteStatus, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { IntakeForm, IntakeView, MyIntakes } from "./intake";
+import { TripCard, useTrip } from "./trip";
+import { bakerNoteWaybill } from "@/lib/waybill";
+import { WaybillShareModal } from "@/components/waybill-share-modal";
 
 type View =
   | { name: "home" }
@@ -30,6 +33,10 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   const [view, setView] = useState<View>({ name: "home" });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // «Отправить в WhatsApp»: the note as a picture, through the phone's own «Поделиться» menu (or saved).
+  const [sharing, setSharing] = useState<BakerNoteDto | null>(null);
+  // The note just sent: offered for sharing right in the green message.
+  const [justSaved, setJustSaved] = useState<BakerNoteDto | null>(null);
   const [loading, setLoading] = useState(true);
 
   // A session that ran out (8 hours) ends at the PIN pad, not at an error.
@@ -73,9 +80,12 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
       .catch((err) => fail(err, "Не удалось открыть накладную"));
   }, [catalog, fail]);
 
-  const home = (text?: string) => {
+  const trip = useTrip(view.name === "home", fail);
+
+  const home = (text?: string, saved?: BakerNoteDto) => {
     setView({ name: "home" });
     setNotice(text ?? null);
+    setJustSaved(saved && saved.kind === BakerNoteKind.DELIVERY ? saved : null);
     load();
   };
 
@@ -109,7 +119,12 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
     return <IntakeView intake={view.intake} onBack={() => setView({ name: "home" })} />;
   }
   if (view.name === "edit") {
-    return <NoteEditor key={view.note?.id ?? `${view.kind}:${view.recipient?.id ?? ""}`} catalog={catalog} kind={view.kind} recipient={view.recipient} note={view.note} onBack={() => home()} onDone={home} onExpired={onLock} />;
+    return (
+      <>
+        <NoteEditor key={view.note?.id ?? `${view.kind}:${view.recipient?.id ?? ""}`} catalog={catalog} kind={view.kind} recipient={view.recipient} note={view.note} onBack={() => home()} onDone={home} onShare={setSharing} onExpired={onLock} />
+        {sharing && <WaybillShareModal load={async () => [bakerNoteWaybill(sharing)]} onClose={() => setSharing(null)} />}
+      </>
+    );
   }
 
   const fridge = day.fridge;
@@ -146,10 +161,18 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
       {notice && (
         <div className="mb-4 flex items-center gap-3 rounded-2xl bg-green-50 px-4 py-4 text-base font-medium text-green-800">
           <CheckCircle2 className="h-6 w-6 shrink-0" strokeWidth={1.75} />
-          {notice}
+          <span className="min-w-0 flex-1">{notice}</span>
+          {justSaved && (
+            <button type="button" onClick={() => setSharing(justSaved)} className="flex h-12 shrink-0 items-center gap-2 rounded-xl border border-green-300 bg-white px-3 text-base font-medium text-green-800">
+              <Send className="h-5 w-5" strokeWidth={1.75} />
+              Поделиться
+            </button>
+          )}
         </div>
       )}
       {error && <div className="mb-4 rounded-2xl bg-red-50 px-4 py-4 text-base text-red-700">{error}</div>}
+
+      {trip.urgent && <TripCard trip={trip} />}
 
       <button type="button" onClick={() => setView({ name: "recipient" })} className="mb-3 flex h-20 w-full items-center justify-center gap-3 rounded-2xl bg-accent text-xl font-semibold text-accent-foreground shadow-card active:opacity-90">
         <Plus className="h-7 w-7" strokeWidth={2} />
@@ -182,17 +205,19 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
         <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
       </button>
 
+      {!trip.urgent && <TripCard trip={trip} />}
+
       <h2 className="mb-2 text-lg font-semibold text-foreground">{catalog.seesAll ? "Накладные за сегодня" : "Мои накладные за сегодня"}</h2>
       {day.notes.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-base text-muted">Сегодня накладных ещё нет</p>
       ) : (
         <ul className="space-y-2">
           {day.notes.map((n) => (
-            <li key={n.id}>
+            <li key={n.id} className="flex items-stretch gap-2">
               <button
                 type="button"
                 onClick={() => setView({ name: "edit", kind: n.kind, recipient: n.recipient, note: n })}
-                className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-lg font-semibold leading-snug text-foreground">
@@ -203,15 +228,25 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
                       {timeLabel(n.createdAt)} · позиций {n.lines.length} · {formatMoney(n.total)}
                     </span>
                     <StatusChip status={n.status} />
+                    {n.autoPostFailed && <span className="shrink-0 rounded-full bg-red-50 px-3 py-1 text-sm font-medium text-red-700">Не провелась</span>}
                   </span>
                   {catalog.seesAll && <span className="block truncate text-sm text-muted">{n.createdByName}</span>}
                 </span>
                 <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
               </button>
+              <button
+                type="button"
+                onClick={() => setSharing(n)}
+                aria-label={`Поделиться накладной № ${n.number}`}
+                className="flex w-14 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-accent active:bg-surface-muted"
+              >
+                <Send className="h-6 w-6" strokeWidth={1.75} />
+              </button>
             </li>
           ))}
         </ul>
       )}
+      {sharing && <WaybillShareModal load={async () => [bakerNoteWaybill(sharing)]} onClose={() => setSharing(null)} />}
       <MyIntakes intakes={intakes} onOpen={(intake) => setView({ name: "intakeView", intake })} />
     </main>
   );
@@ -285,6 +320,7 @@ function NoteEditor({
   note,
   onBack,
   onDone,
+  onShare,
   onExpired,
 }: {
   catalog: BakerCatalogDto;
@@ -292,19 +328,28 @@ function NoteEditor({
   recipient: BakerRecipientDto | null;
   note: BakerNoteDto | null;
   onBack: () => void;
-  onDone: (text: string) => void;
+  onDone: (text: string, saved?: BakerNoteDto) => void;
+  onShare: (note: BakerNoteDto) => void;
   onExpired: () => void;
 }) {
   const fridge = kind === BakerNoteKind.FRIDGE;
-  const readOnly = !!note && !note.editable;
+  // A posted note can still be corrected while «Проводить накладные сразу» is on: the difference becomes
+  // a document of its own, at once.
+  const correcting = !!note && !fridge && catalog.autoPost && note.correctable && note.status === BakerNoteStatus.POSTED;
+  const readOnly = !!note && !note.editable && !correcting;
   const productById = useMemo(() => new Map(catalog.products.map((p) => [p.id, p])), [catalog]);
   const special = recipient ? catalog.prices[bakerRecipientKey(recipient.kind, recipient.id)] : undefined;
-  const priceOf = useCallback((productId: string) => special?.[productId] ?? productById.get(productId)?.price ?? 0, [special, productById]);
+  const listPrice = useCallback((productId: string) => special?.[productId] ?? productById.get(productId)?.price ?? 0, [special, productById]);
+  // A product already on a posted note keeps the price it was posted at.
+  const priceOf = useCallback(
+    (productId: string) => (correcting ? note?.lines.find((l) => l.productId === productId)?.unitPrice : undefined) ?? listPrice(productId),
+    [correcting, note, listPrice],
+  );
 
   // What was typed survives a locked phone or a closed tab until the note is sent.
   const draftKey = note ? null : `baker_draft:${catalog.sourceLocationId}:${kind}:${recipient ? bakerRecipientKey(recipient.kind, recipient.id) : ""}:${catalog.day}`;
   const [lines, setLines] = useState<Line[]>(() => {
-    if (note) return note.lines.filter((l) => readOnly || productById.has(l.productId)).map((l) => ({ productId: l.productId, qty: formatQuantity(l.quantity) }));
+    if (note) return note.lines.filter((l) => readOnly || correcting || productById.has(l.productId)).map((l) => ({ productId: l.productId, qty: formatQuantity(l.quantity) }));
     try {
       const saved = draftKey ? (JSON.parse(localStorage.getItem(draftKey) ?? "[]") as Line[]) : [];
       return Array.isArray(saved) ? saved.filter((l) => productById.has(l.productId)) : [];
@@ -376,6 +421,17 @@ function NoteEditor({
     const empty = lines.filter((l) => parseBakerQuantity(l.qty) === 0);
     if (empty.length > 0 && !window.confirm(`Без количества: ${empty.map((l) => productById.get(l.productId)?.name).join(", ")}. Эти строки не попадут в накладную. Продолжить?`)) return;
     if (fridge && filled.length === 0 && !window.confirm("Холодильник пустой — на производстве ничего не осталось?")) return;
+    if (correcting && note) {
+      const now = new Map(filled.map((l) => [l.productId, parseBakerQuantity(l.qty)]));
+      const changes = Array.from(new Set(note.lines.map((l) => l.productId).concat(Array.from(now.keys()))))
+        .map((id) => ({ name: productById.get(id)?.name ?? note.lines.find((l) => l.productId === id)?.productName ?? "", was: note.lines.find((l) => l.productId === id)?.quantity ?? 0, now: now.get(id) ?? 0 }))
+        .filter((c) => c.was !== c.now);
+      if (changes.length === 0) {
+        setError("Ничего не изменено");
+        return;
+      }
+      if (!window.confirm(`Накладная уже проведена. Изменение сразу попадёт в учёт:\n${changes.map((c) => `${c.name}: ${formatQuantity(c.was)} → ${formatQuantity(c.now)}`).join("\n")}\nПродолжить?`)) return;
+    }
     setBusy(true);
     setError(null);
     const dto = {
@@ -387,7 +443,7 @@ function NoteEditor({
     try {
       const saved = note ? await api.baker.update(note.id, dto) : await api.baker.create(dto);
       if (draftKey) localStorage.removeItem(draftKey);
-      onDone(fridge ? "Холодильник на завтра сохранён" : `Накладная № ${saved.number} → ${saved.recipient?.name}: ${note ? "исправлена" : "отправлена"}, ${formatMoney(saved.total)}`);
+      onDone(fridge ? "Холодильник на завтра сохранён" : `Накладная № ${saved.number} → ${saved.recipient?.name}: ${note ? "исправлена" : "отправлена"}, ${formatMoney(saved.total)}`, saved);
     } catch (err) {
       failed(err, "Не удалось отправить. Проверьте интернет и нажмите ещё раз — набранное сохранено.");
     } finally {
@@ -418,6 +474,18 @@ function NoteEditor({
         {readOnly && note && (
           <div className="mb-4 rounded-2xl bg-green-50 px-4 py-3 text-base text-green-800">
             {note.status === BakerNoteStatus.POSTED ? `Проведена${note.document ? ` · ${note.document}` : ""}. Исправить её уже нельзя.` : BAKER_NOTE_STATUS_LABELS_RU[note.status]}
+          </div>
+        )}
+        {correcting && note && (
+          <div className="mb-4 rounded-2xl bg-amber-50 px-4 py-3 text-base text-amber-900">
+            Накладная проведена{note.document ? ` · ${note.document}` : ""}. Если изменить количество, разница сразу попадёт в учёт отдельным документом.
+          </div>
+        )}
+        {note && !fridge && note.status === BakerNoteStatus.SENT && catalog.autoPostSince && note.createdAt >= catalog.autoPostSince && (
+          <div className={clsx("mb-4 rounded-2xl px-4 py-3 text-base", note.autoPostFailed ? "bg-red-50 text-red-700" : "bg-sky-50 text-sky-900")}>
+            {note.autoPostFailed
+              ? `Не провелась: ${note.postError ?? "причина не записана"}. Сообщите оператору — она проведётся вечером или после исправления.`
+              : `Проведётся сама около ${timeLabel(new Date(new Date(note.contentChangedAt).getTime() + catalog.autoPostDelayMinutes * 60_000).toISOString())}. До этого её можно исправить.`}
           </div>
         )}
         {!readOnly && (
@@ -521,8 +589,14 @@ function NoteEditor({
           </ul>
         )}
 
+        {note && !fridge && note.status !== BakerNoteStatus.CANCELLED && (
+          <button type="button" onClick={() => onShare(note)} className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-accent bg-surface text-lg font-semibold text-accent">
+            <Send className="h-6 w-6" strokeWidth={1.75} />
+            Отправить в WhatsApp
+          </button>
+        )}
         {note && note.editable && !fridge && (
-          <button type="button" onClick={cancelNote} disabled={busy} className="mt-6 h-14 w-full rounded-2xl border border-red-300 text-lg font-medium text-red-700 disabled:opacity-50">
+          <button type="button" onClick={cancelNote} disabled={busy} className="mt-3 h-14 w-full rounded-2xl border border-red-300 text-lg font-medium text-red-700 disabled:opacity-50">
             Отменить накладную
           </button>
         )}
