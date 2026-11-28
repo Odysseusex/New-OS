@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft, Camera, CheckCircle2, ChevronRight, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, ChevronLeft, ChevronRight, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
 import type { BakerCatalogDto, BakerDayDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
 import { BAKER_NOTE_STATUS_LABELS_RU, BakerNoteKind, BakerNoteStatus, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
@@ -23,6 +23,12 @@ const dayLabel = (key: string) => {
   const [y, m, d] = key.split("-");
   return `${d}.${m}.${y}`;
 };
+// A day key moved by whole days (keys are Almaty dates, so plain UTC arithmetic is exact).
+const shiftDay = (key: string, by: number) => {
+  const d = new Date(`${key}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + by);
+  return d.toISOString().slice(0, 10);
+};
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" });
 
 export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () => void }) {
@@ -31,6 +37,9 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   const [intakes, setIntakes] = useState<SupplierIntakeDto[]>([]);
   const [sourceId, setSourceId] = useState<string | undefined>(undefined);
   const [view, setView] = useState<View>({ name: "home" });
+  // An earlier day's notes, to look at (owner, 28.11.2026: the bakers could not open yesterday's). null = today.
+  const [listDay, setListDay] = useState<string | null>(null);
+  const [pastDay, setPastDay] = useState<BakerDayDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // «Отправить в WhatsApp»: the note as a picture, through the phone's own «Поделиться» menu (or saved).
@@ -81,6 +90,19 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   }, [catalog, fail]);
 
   const trip = useTrip(view.name === "home", fail);
+
+  useEffect(() => {
+    if (!listDay || !catalog) return;
+    let alive = true;
+    setPastDay(null);
+    api.baker
+      .day(listDay, catalog.sourceLocationId)
+      .then((d) => alive && setPastDay(d))
+      .catch((err) => alive && fail(err, "Не удалось загрузить накладные за этот день"));
+    return () => {
+      alive = false;
+    };
+  }, [listDay, catalog, fail]);
 
   const home = (text?: string, saved?: BakerNoteDto) => {
     setView({ name: "home" });
@@ -207,16 +229,56 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
 
       {!trip.urgent && <TripCard trip={trip} />}
 
-      <h2 className="mb-2 text-lg font-semibold text-foreground">{catalog.seesAll ? "Накладные за сегодня" : "Мои накладные за сегодня"}</h2>
-      {day.notes.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-base text-muted">Сегодня накладных ещё нет</p>
+      <h2 className="mb-2 text-lg font-semibold text-foreground">
+        {catalog.seesAll ? "Накладные" : "Мои накладные"} {listDay ? `за ${dayLabel(listDay)}` : "за сегодня"}
+      </h2>
+      <div className="mb-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setListDay(shiftDay(listDay ?? day.day, -1))}
+          aria-label="Предыдущий день"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground active:bg-surface-muted"
+        >
+          <ChevronLeft className="h-6 w-6" strokeWidth={1.75} />
+        </button>
+        <input
+          type="date"
+          value={listDay ?? day.day}
+          max={day.day}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v) setListDay(v >= day.day ? null : v);
+          }}
+          aria-label="День"
+          className="h-12 min-w-0 flex-1 rounded-2xl border border-border bg-surface px-3 text-center text-lg text-foreground"
+        />
+        <button
+          type="button"
+          disabled={!listDay}
+          onClick={() => listDay && setListDay(shiftDay(listDay, 1) >= day.day ? null : shiftDay(listDay, 1))}
+          aria-label="Следующий день"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground active:bg-surface-muted disabled:opacity-30"
+        >
+          <ChevronRight className="h-6 w-6" strokeWidth={1.75} />
+        </button>
+      </div>
+      {listDay && (
+        <button type="button" onClick={() => setListDay(null)} className="mb-3 h-12 w-full rounded-2xl border border-border bg-surface text-base font-medium text-accent active:bg-surface-muted">
+          Вернуться к сегодня
+        </button>
+      )}
+      {listDay && !pastDay ? (
+        <p className="py-6 text-center text-base text-muted">Загрузка…</p>
+      ) : (listDay ? pastDay!.notes : day.notes).length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-base text-muted">{listDay ? "В этот день накладных нет" : "Сегодня накладных ещё нет"}</p>
       ) : (
         <ul className="space-y-2">
-          {day.notes.map((n) => (
+          {(listDay ? pastDay!.notes : day.notes).map((n) => (
             <li key={n.id} className="flex items-stretch gap-2">
               <button
                 type="button"
-                onClick={() => setView({ name: "edit", kind: n.kind, recipient: n.recipient, note: n })}
+                // An earlier day's note is opened to look at only: nothing of a past day is changed from the phone.
+                onClick={() => setView({ name: "edit", kind: n.kind, recipient: n.recipient, note: listDay ? { ...n, editable: false, correctable: false } : n })}
                 className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
               >
                 <span className="min-w-0 flex-1">
