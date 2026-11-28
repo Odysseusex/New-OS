@@ -1211,6 +1211,7 @@ sale's lines carry no unit — `lib/sale-waybills.ts` reads the products' units 
   «Поделиться» (Web Share with every file at once; the press must be fresh — loading a list of sales first would lose the
   browser's permission to open the menu) or «Скачать» (one PNG, several = a zip by `fflate`). The program never posts into
   a chat itself: the person picks WhatsApp and the chat in the system menu.
+- **Earlier days on `/baker`** (owner, 28.11.2026: the bakers could not open yesterday's notes): «‹ date ›» above the list (`GET /baker/day?day=`, a baker sees their own); a past day's note opens READ-ONLY (`editable`/`correctable` forced false on the phone) — view and share only.
 - The bakers share their own notes too (owner, 27.11.2026): on `/baker` a send button beside every note of the day,
   «Отправить в WhatsApp» in an opened note and «Поделиться» in the green message right after sending — the same
   `WaybillShareModal` (share or download), one note at a time.
