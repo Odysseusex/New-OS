@@ -17,7 +17,8 @@ const { openPage, harness, OUT, mkdir } = require("./lib");
   const js = opt("js", "");
   const css = opt("css", "");
   const zoom = opt("zoom", null);
-  const html = only ? harness(only, { js: js.split(",").filter(Boolean), css: css.split(",").filter(Boolean) }) : "index.html";
+  const page0 = opt("html", "index.html");
+  const html = only ? harness(only, { js: js.split(",").filter(Boolean), css: css.split(",").filter(Boolean) }) : page0;
   const { browser, page, duration, errors } = await openPage({ scale, html });
   let times = argv.map(Number).filter((n) => !Number.isNaN(n));
   if (every) { times = []; const to = toArg === null ? duration : Number(toArg); for (let t = from; t <= to + 1e-6; t += Number(every)) times.push(Math.min(Math.round(t * 1000) / 1000, duration - 0.001)); }
