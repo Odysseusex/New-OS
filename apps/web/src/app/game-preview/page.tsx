@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ClubGameDto, LOYALTY_ADMIN_ROLES, LOYALTY_MANAGE_ROLES, LoyaltyMemberDto } from "@bakery-os/shared";
@@ -8,6 +8,8 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { Art, Flame, Mascot, MiniFlame, SetBlock } from "@/components/game/parts";
 import { agreedGameSets } from "@/lib/game-agreed";
+import { useFx } from "../app/igra/fx";
+import { Tower } from "../app/igra/tower";
 
 type Game = ClubGameDto & { memberName: string | null };
 type Pick = { id: string; name: string | null; phoneTail: string; checks: number };
@@ -27,7 +29,11 @@ export default function GamePreviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [tab, setTab] = useState<"home" | "album" | "gifts">("home");
+  const [tab, setTab] = useState<"home" | "game" | "album" | "gifts">("home");
+  const hapticRef = useRef<HTMLLabelElement>(null);
+  const fx = useFx(hapticRef);
+  const [best, setBest] = useState(0);
+  const noop = useCallback(() => {}, []);
   const [filling, setFilling] = useState(false);
 
   useEffect(() => {
@@ -73,19 +79,21 @@ export default function GamePreviewPage() {
 
   return (
     <div className="gd-app">
+      <label className="gd-haptic" ref={hapticRef} aria-hidden>
+        <input type="checkbox" {...({ switch: "" } as Record<string, string>)} tabIndex={-1} />
+      </label>
       <button className="gd-preview-bar" onClick={() => setPicking(true)}>
         <span>Предпросмотр · клиенты этого не видят</span>
         <b>{pickLabel} ▾</b>
       </button>
 
-      {game && game.enabled && (
-        <div className="gd-top">
-          <span className="gd-chip fire"><MiniFlame /> {game.streak.weeks}</span>
-          <span className="gd-chip pts" style={{ marginLeft: "auto" }}>{game.opened}<small>из {game.total} карточек</small></span>
-        </div>
-      )}
-
       <div className="gd-scroll">
+        {game && game.enabled && (
+          <div className="gd-top">
+            <span className="gd-chip fire"><MiniFlame /> {game.streak.weeks}</span>
+            <span className="gd-chip pts" style={{ marginLeft: "auto" }}>{game.opened}<small>из {game.total} карточек</small></span>
+          </div>
+        )}
         {error && <div className="gd-empty">{error}</div>}
         {loading && !game && <div className="gd-empty">Загрузка…</div>}
         {game && !game.enabled && (
@@ -104,15 +112,21 @@ export default function GamePreviewPage() {
         )}
         {!game && !loading && !error && !memberId && <div className="gd-empty">Нажмите на тёмную полосу сверху и выберите клиента.</div>}
         {game && game.enabled && tab === "home" && <Home game={game} />}
+        {game && game.enabled && tab === "game" && (
+          <>
+            <p className="gd-sub" style={{ margin: "0 0 10px" }}>В предпросмотре попытки не тратятся и результат клиенту не записывается. Рейтинг пока пример.</p>
+            <Tower fx={fx} tries={3} best={best} onStart={noop} onScore={(score) => setBest((b) => Math.max(b, score))} onBuy={noop} />
+          </>
+        )}
         {game && game.enabled && tab === "album" && <Album game={game} />}
         {game && game.enabled && tab === "gifts" && <Gifts game={game} />}
       </div>
 
       {game && game.enabled && (
         <div className="gd-tabs">
-          {([["home", "Пекарня"], ["album", "Коллекция"], ["gifts", "Подарки"]] as const).map(([id, label]) => (
-            <button key={id} className={`gd-tab${tab === id ? " on" : ""}`} onClick={() => setTab(id)}>
-              {id === "home" ? <MiniFlame size={26} /> : id === "album" ? <Art name="bun" size={28} /> : <Art name="gift" size={26} />}
+          {([["home", "Пекарня"], ["game", "Игра"], ["album", "Коллекция"], ["gifts", "Подарки"]] as const).map(([id, label]) => (
+            <button key={id} className={`gd-tab${tab === id ? " on" : ""}`} onClick={() => { fx.tap(); setTab(id); }}>
+              {id === "home" ? <MiniFlame size={26} /> : id === "game" ? <Art name="medovik" size={28} /> : id === "album" ? <Art name="bun" size={28} /> : <Art name="gift" size={26} />}
               {label}
             </button>
           ))}
@@ -125,7 +139,7 @@ export default function GamePreviewPage() {
 }
 
 function Home({ game }: { game: Game }) {
-  const { streak, streakGift, season } = game;
+  const { streak, season } = game;
   const focus = useMemo(() => {
     const open = game.sets.filter((s) => !s.complete && s.cards.length);
     return open.sort((a, b) => a.cards.filter((c) => !c.opened).length - b.cards.filter((c) => !c.opened).length)[0] ?? game.sets[0];
@@ -138,7 +152,7 @@ function Home({ game }: { game: Game }) {
       <div className="gd-hero">
         <Mascot size={112} mood={mood} />
         <div className="gd-bubble">
-          {streak.thisWeekDone ? <>Супер! Огонёк <b>в безопасности</b> до следующей недели.</>
+          {streak.thisWeekDone ? <>Огонёк горит! Загляни на следующей неделе — и он <b>станет больше</b>.</>
             : streak.weeks > 0 ? <>Огонёк горит уже <b>{streak.weeks} {weeksWord(streak.weeks)}</b>! Не дай ему погаснуть.</>
               : <>Купи что-нибудь с картой — и <b>зажги огонёк</b>!</>}
         </div>
@@ -151,14 +165,8 @@ function Home({ game }: { game: Game }) {
           <span className="gd-streak-word">{weeksWord(streak.weeks)}<br />подряд</span>
           <Flame size={Math.min(74 + streak.weeks * 3, 104)} />
         </div>
-        {streakGift && (
-          <div className="gd-goal">
-            <Art name="gift" size={34} />
-            <span>{streakGift.left === 1 ? "Ещё 1 неделя" : `Ещё ${streakGift.left} ${weeksWord(streakGift.left)}`} — и подарок за {streakGift.atWeeks} {weeksWord(streakGift.atWeeks)} подряд</span>
-          </div>
-        )}
         <div className={`gd-warn${streak.thisWeekDone ? " ok" : ""}`}><i />
-          {streak.thisWeekDone ? "Эта неделя засчитана" : streak.weeks > 0 ? `До конца недели ${streak.daysLeft} ${daysWord(streak.daysLeft)} — купи, чтобы сохранить огонёк` : "Одна покупка с картой в неделю — и огонёк горит"}
+          {streak.thisWeekDone ? `Купишь на следующей неделе — будет ${streak.weeks + 1}` : streak.weeks > 0 ? `До конца недели ${streak.daysLeft} ${daysWord(streak.daysLeft)} — купи, чтобы сохранить огонёк` : "Одна покупка с картой в неделю — и огонёк горит"}
         </div>
         {streak.best > streak.weeks && <p className="gd-best">Рекорд: {streak.best} {weeksWord(streak.best)}</p>}
       </div>

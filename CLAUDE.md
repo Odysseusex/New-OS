@@ -341,6 +341,13 @@ Waiting for his word before the build: which products are cards (proposal: a car
   29.11.2026, jobs `0a1fac75-…` … `32719b2a-…`).
   The same list is one press on the preview's empty screen: «Поставить 17 карточек» (OWNER/ADMIN; `lib/game-agreed.ts`
   `agreedGameSets`) — added after the owner picked a customer and saw nothing because no cards were saved.
+- Owner's remarks on the preview (30.11.2026), all applied: nothing stays fixed at the top while scrolling (the chips
+  are inside the scroll — a fixed strip cutting the content looked «непрофессионально»); the customer is NOT told about
+  gifts for 4 / 8 / 12 weeks (the gifts are small, a promise would disappoint — the streak card names no gift;
+  `streakGift` stays in the DTO unused); no «Эта неделя засчитана» / «в безопасности» wording — now «Огонёк горит!
+  Загляни на следующей неделе…» and «Купишь на следующей неделе — будет N»; the preview has the «Игра» tab («Башня
+  торта», nothing recorded for the customer, 3 attempts that are not spent, the rating is an example). The cake cards
+  drawn from names may not look like his cakes («Фрамбини» is wrong): he sends photos, redraw from them.
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the

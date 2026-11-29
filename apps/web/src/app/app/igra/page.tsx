@@ -144,22 +144,21 @@ export default function IgraDemoPage() {
         <input type="checkbox" {...({ switch: "" } as Record<string, string>)} tabIndex={-1} />
       </label>
 
-      <div className="gd-top">
-        <span className="gd-chip fire"><MiniFlame /> {streak}</span>
-        <span className="gd-chip hearts">
-          <svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 21s-7.500-4.600-9.700-9.300C.700 8.200 2.700 4.500 6.300 4.500c2.100 0 3.700 1.100 4.700 2.700h2c1-1.600 2.600-2.700 4.700-2.700 3.600 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" fill="#ff4b6e" /></svg>
-          {tries}
-        </span>
-        <span className="gd-chip pts">{fmt(points)}<small>баллов</small></span>
-      </div>
-
       <div className="gd-scroll">
+        <div className="gd-top">
+          <span className="gd-chip fire"><MiniFlame /> {streak}</span>
+          <span className="gd-chip hearts">
+            <svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 21s-7.500-4.600-9.700-9.300C.700 8.200 2.700 4.500 6.300 4.500c2.100 0 3.700 1.100 4.700 2.700h2c1-1.600 2.600-2.700 4.700-2.700 3.600 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" fill="#ff4b6e" /></svg>
+            {tries}
+          </span>
+          <span className="gd-chip pts">{fmt(points)}<small>баллов</small></span>
+        </div>
         {tab === "home" && (
           <>
             <div className="gd-hero">
               <Mascot size={112} mood={safe ? "joy" : "worry"} />
               <div className="gd-bubble" key={safe ? "s" : "w"}>
-                {safe ? <>Супер! Огонёк <b>в безопасности</b> до следующей недели.</> : <>Огонёк горит уже <b>{streak} {weeksWord(streak)}</b>! Не дай ему погаснуть.</>}
+                {safe ? <>Огонёк горит! Загляни на следующей неделе — и он <b>станет больше</b>.</> : <>Огонёк горит уже <b>{streak} {weeksWord(streak)}</b>! Не дай ему погаснуть.</>}
               </div>
             </div>
 
@@ -177,7 +176,7 @@ export default function IgraDemoPage() {
                   return <div key={n} className={`gd-week${on ? " on" : n === streak + 1 ? " now" : ""}`}>{on ? <MiniFlame size={20} /> : n}</div>;
                 })}
               </div>
-              <div className={`gd-warn${safe ? " ok" : ""}`}><i />{safe ? "Эта неделя засчитана" : "До конца недели 2 дня — купи, чтобы сохранить огонёк"}</div>
+              <div className={`gd-warn${safe ? " ok" : ""}`}><i />{safe ? `Купишь на следующей неделе — будет ${streak + 1}` : "До конца недели 2 дня — купи, чтобы сохранить огонёк"}</div>
             </div>
 
             <SetBlock {...blockOf(focusSet, open, fresh)} />

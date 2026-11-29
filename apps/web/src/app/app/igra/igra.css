@@ -230,7 +230,9 @@
 /* the bakery's own preview of the real screen */
 .gd-preview-bar { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: calc(8px + env(safe-area-inset-top)) 16px 8px !important; background: #3c2a1e !important; color: #fff7ea !important; font-size: 12px; font-weight: 800 !important; border-radius: 0 !important; text-align: left; }
 .gd-preview-bar b { font-weight: 900; white-space: nowrap; color: #ffc800; }
-.gd-preview-bar + .gd-top { padding-top: 12px; }
+.gd-scroll > .gd-top { padding-left: 0; padding-right: 0; }
+.gd-preview-bar ~ .gd-scroll > .gd-top { padding-top: 12px; }
+.gd-preview-bar { flex: none; }
 .gd-goal { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.22); font-size: 14px; line-height: 1.25; font-weight: 900; }
 .gd-best { margin: 10px 0 0; font-size: 13px; font-weight: 900; opacity: 0.85; }
 .gd-today { display: flex; align-items: center; gap: 12px; border-color: var(--green) !important; }
