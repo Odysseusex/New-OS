@@ -319,6 +319,26 @@ Waiting for his word before the build: which products are cards (proposal: a car
   forgiven) earned by a 4-week run — school holidays; (7) the paid Render/Neon plans before launch (a sleeping server =
   a 30–50 s first open). Enough features for a launch: flame + collection + gift coupon + «Башня торта» with the weekly
   rating; match-3, friends and the school battle wait until the pilot shows people play.
+- **Rules decided by the owner (29.11.2026, evening) and BUILT on the server** (`GameService.state`, shared `game.ts`
+  `gameSeason` / `openGameCards` / `nextStreakGift`, migration `20261219120000_game_start` = `Organization.gameStartsAt`):
+  the collection is a SEASON = one Almaty calendar month (on the 1st everyone's cards start again); ONE new card a day
+  at most, however many products are in the checks (the card whose set is closest to its gift opens, then card order;
+  `heldBackToday` = the others, which need a purchase on another day) — so 17 cards need 17 days with a purchase;
+  everyone starts from ZERO on the launch day (`gameStartsAt`: the streak counts checks from it, the cards from the later
+  of it and the month start; null = not launched, the preview then reads all checks); a product returned in full opens
+  no card and a check returned in full keeps no week; streak gifts at 4 / 8 / 12 weeks (`GAME_STREAK_GIFT_WEEKS`, shown
+  as the next goal — which product each one is has NOT been chosen). Nothing sets `gameStartsAt` yet.
+- **Preview for the owner, on live data** (he asked to SEE the real thing before customers do): `/game-preview` on the
+  ERP's address (outside `(app)`, staff login, LOYALTY_MANAGE_ROLES; the bright look, `components/game/parts.tsx` is
+  shared with the demo: `Art`, `Flame`, `Mascot`, `SetBlock`, `GAME_PICTURES`) — the game as ANY customer sees it
+  (`GET /game/preview/:memberId`; «Чьими глазами смотреть» = the month's most frequent buyers from
+  `GET /game/preview/members`, or a search). Tabs Пекарня / Коллекция / Подарки; no «Башня торта» there (attempts are
+  not on the server yet). Customers have no such section: the app was not touched.
+- **Клиенты → «Игра»** (`components/game-config-tab.tsx`, view LOYALTY_MANAGE_ROLES, save OWNER/ADMIN): sets, a gift per
+  set, cards (name, picture, products). «Заполнить по списку» fills the 17 agreed cards by product NAME (checked against
+  the live product names read as «Помощник»; the cakes' gift defaults to «Фрамбини порционный») — the owner presses
+  «Сохранить» himself. 17 pictures exist (`keremet`, `nut-bun`, `plushka`, `frambini`, `banana`, `norwegian` drawn
+  29.11.2026, jobs `0a1fac75-…` … `32719b2a-…`).
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the

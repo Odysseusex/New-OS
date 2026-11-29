@@ -52,13 +52,66 @@ export function gameStreak(purchaseDayKeys: string[], todayKey: string): GameStr
   return { weeks: run, thisWeekDone, daysLeft, best: Math.max(best, run) };
 }
 
+/** Streak gifts: a run of this many weeks earns a gift (shown to the customer as the next goal). */
+export const GAME_STREAK_GIFT_WEEKS = [4, 8, 12] as const;
+
+/** The next streak gift ahead of a run, null when every one is behind. */
+export function nextStreakGift(weeks: number): { atWeeks: number; left: number } | null {
+  const at = GAME_STREAK_GIFT_WEEKS.find((w) => w > weeks);
+  return at ? { atWeeks: at, left: at - weeks } : null;
+}
+
+/** The season of the collection: one Almaty calendar month. */
+export function gameSeason(todayKey: string): { key: string; startDay: string; endDay: string; daysLeft: number } {
+  const [y, m] = todayKey.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const key = todayKey.slice(0, 7);
+  return { key, startDay: `${key}-01`, endDay: `${key}-${String(last).padStart(2, "0")}`, daysLeft: last - Number(todayKey.slice(8, 10)) + 1 };
+}
+
+export interface GameCardShape { id: string; setId: string }
+export interface GameOpening { cardId: string; day: string }
+
+/**
+ * Which cards a customer has opened. ONE new card a day at most, however many products were
+ * bought: the game counts days with a purchase, not the size of the basket. When a day holds
+ * several new cards, the one whose set is closest to its gift opens (then the order of the cards).
+ * `cards` is in display order; `bought` = the cards whose products were bought on each day.
+ */
+export function openGameCards(cards: GameCardShape[], bought: { day: string; cardIds: string[] }[]): { opened: GameOpening[]; heldBack: Record<string, number> } {
+  const order = new Map(cards.map((c, i) => [c.id, i]));
+  const setOf = new Map(cards.map((c) => [c.id, c.setId]));
+  const left = new Map<string, number>();
+  for (const c of cards) left.set(c.setId, (left.get(c.setId) ?? 0) + 1);
+  const byDay = new Map<string, Set<string>>();
+  for (const b of bought) {
+    const set = byDay.get(b.day) ?? new Set<string>();
+    for (const id of b.cardIds) if (order.has(id)) set.add(id);
+    byDay.set(b.day, set);
+  }
+  const have = new Set<string>();
+  const opened: GameOpening[] = [];
+  const heldBack: Record<string, number> = {};
+  for (const day of [...byDay.keys()].sort()) {
+    const fresh = [...byDay.get(day)!].filter((id) => !have.has(id));
+    if (!fresh.length) continue;
+    fresh.sort((a, b) => left.get(setOf.get(a)!)! - left.get(setOf.get(b)!)! || order.get(a)! - order.get(b)!);
+    const pick = fresh[0];
+    have.add(pick);
+    left.set(setOf.get(pick)!, left.get(setOf.get(pick)!)! - 1);
+    opened.push({ cardId: pick, day });
+    if (fresh.length > 1) heldBack[day] = fresh.length - 1;
+  }
+  return { opened, heldBack };
+}
+
 export interface GameCardDto {
   id: string;
   name: string;
   picture: string | null;
   opened: boolean;
-  /** When the first purchase that opened it was made. */
-  openedAt: string | null;
+  /** The Almaty day (YYYY-MM-DD) it was opened on. */
+  openedDay: string | null;
 }
 
 export interface GameSetDto {
@@ -66,6 +119,8 @@ export interface GameSetDto {
   name: string;
   /** Name of the gift for the whole set, when one is set. */
   gift: string | null;
+  /** Picture of the card the gift product belongs to, when it is one of the cards. */
+  giftPicture: string | null;
   cards: GameCardDto[];
   complete: boolean;
 }
@@ -75,9 +130,17 @@ export interface ClubGameDto {
   /** False while the bakery has not set up any cards. */
   enabled: boolean;
   streak: GameStreakDto;
+  /** The next streak gift, null when all are behind. */
+  streakGift: { atWeeks: number; left: number } | null;
+  /** The collection's season: this calendar month. */
+  season: { key: string; endDay: string; daysLeft: number };
   sets: GameSetDto[];
   opened: number;
   total: number;
+  /** A card was opened today. */
+  openedToday: string | null;
+  /** New cards bought today beyond the one that opened (they need another day's purchase). */
+  heldBackToday: number;
 }
 
 /** The configuration as the bakery edits it. */

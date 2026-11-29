@@ -26,6 +26,7 @@ import {
 import { LoyaltyTab } from "@/components/loyalty-tab";
 import { LoyaltyAnalyticsTab } from "@/components/loyalty-analytics-tab";
 import { LoyaltyRegistrationsTab } from "@/components/loyalty-registrations-tab";
+import { GameConfigTab } from "@/components/game-config-tab";
 
 export default function CustomersPage() {
   const { user } = useAuth();
@@ -36,7 +37,11 @@ export default function CustomersPage() {
     : false;
   const canSeeRetail = user ? LOYALTY_TILL_ROLES.includes(user.role) : false;
   const canSeeAnalytics = user ? LOYALTY_MANAGE_ROLES.includes(user.role) : false;
-  const [tab, setTab] = useState<"wholesale" | "retail" | "analytics" | "registrations">("wholesale");
+  // /customers?tab=game opens the game's settings directly (the preview links here).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "game") setTab("game");
+  }, []);
+  const [tab, setTab] = useState<"wholesale" | "retail" | "analytics" | "registrations" | "game">("wholesale");
 
   const [customers, setCustomers] = useState<CustomerDto[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -114,6 +119,8 @@ export default function CustomersPage() {
                 ? "Розничные клиенты по номеру телефона и их согласия"
                 : tab === "registrations"
                   ? "Новые участники бонусной программы по кассирам"
+                  : tab === "game"
+                    ? "Карточки и подарки игры в приложении клиента"
                   : "Аналитика участников бонусной программы"}
           </p>
         </div>
@@ -141,7 +148,7 @@ export default function CustomersPage() {
               [
                 ["wholesale", "Оптовые"],
                 ["retail", "Розница"],
-                ...(canSeeAnalytics ? ([["analytics", "Аналитика"], ["registrations", "Регистрации"]] as const) : []),
+                ...(canSeeAnalytics ? ([["analytics", "Аналитика"], ["registrations", "Регистрации"], ["game", "Игра"]] as const) : []),
               ] as const
             ).map(([key, label]) => (
               <button
@@ -163,6 +170,7 @@ export default function CustomersPage() {
 
       {tab === "retail" && user && <LoyaltyTab role={user.role} />}
       {tab === "registrations" && canSeeAnalytics && <LoyaltyRegistrationsTab />}
+      {tab === "game" && user && canSeeAnalytics && <GameConfigTab canSave={LOYALTY_ADMIN_ROLES.includes(user.role)} />}
       {tab === "analytics" && user && canSeeAnalytics && (
         <LoyaltyAnalyticsTab canAdmin={LOYALTY_ADMIN_ROLES.includes(user.role)} />
       )}

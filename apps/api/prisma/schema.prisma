@@ -329,6 +329,9 @@ model Organization {
   productSkuSequence Int @default(0)
   // Last check number given out (Sale.number), incremented inside the sale's own transaction.
   saleSequence Int @default(0)
+  // «Игра» in the customer app: the moment it was launched. Every customer starts from zero then; null = not launched yet
+  // (only the bakery's own preview shows it).
+  gameStartsAt DateTime?
   // «Накладные пекарей»: the last number given.
   bakerNoteSequence Int @default(0)
   // «Приход от поставщика»: the last number given.

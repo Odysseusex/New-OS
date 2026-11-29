@@ -1,0 +1,212 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ClubGameDto, LOYALTY_MANAGE_ROLES, LoyaltyMemberDto } from "@bakery-os/shared";
+import { api, ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
+import { Art, Flame, Mascot, MiniFlame, SetBlock } from "@/components/game/parts";
+
+type Game = ClubGameDto & { memberName: string | null };
+type Pick = { id: string; name: string | null; phoneTail: string; checks: number };
+
+const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const MONTH_NAMES = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
+const plural = (n: number, one: string, few: string, many: string) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
+const weeksWord = (n: number) => plural(n, "неделя", "недели", "недель");
+const daysWord = (n: number) => plural(n, "день", "дня", "дней");
+
+export default function GamePreviewPage() {
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+  const [picks, setPicks] = useState<Pick[]>([]);
+  const [memberId, setMemberId] = useState<string | null>(null);
+  const [game, setGame] = useState<Game | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [tab, setTab] = useState<"home" | "album" | "gifts">("home");
+
+  useEffect(() => {
+    if (!isLoading && !user) router.replace("/login?next=/game-preview");
+  }, [isLoading, user, router]);
+
+  const allowed = !!user && LOYALTY_MANAGE_ROLES.includes(user.role);
+  useEffect(() => {
+    if (!allowed) return;
+    api.game.previewMembers().then((rows) => {
+      setPicks(rows);
+      const asked = new URLSearchParams(window.location.search).get("m");
+      setMemberId((now) => now ?? asked ?? rows[0]?.id ?? null);
+      if (!asked && !rows.length) setPicking(true);
+    }).catch((e) => setError(e instanceof ApiError ? e.message : "Не удалось загрузить клиентов"));
+  }, [allowed]);
+
+  const load = useCallback((id: string) => {
+    setLoading(true); setError(null);
+    api.game.preview(id).then(setGame).catch((e) => { setGame(null); setError(e instanceof ApiError ? e.message : "Не удалось загрузить игру"); }).finally(() => setLoading(false));
+  }, []);
+  useEffect(() => { if (memberId && allowed) load(memberId); }, [memberId, allowed, load]);
+
+  if (isLoading || !user) return <div className="gd-app"><p className="gd-empty">Загрузка…</p></div>;
+  if (!allowed) return <div className="gd-app"><p className="gd-empty">Предпросмотр игры открыт руководителю.<br /><Link href="/" className="gd-link">Вернуться в программу</Link></p></div>;
+
+  const pickLabel = game ? (game.memberName || "Клиент") : "Выбрать клиента";
+
+  return (
+    <div className="gd-app">
+      <button className="gd-preview-bar" onClick={() => setPicking(true)}>
+        <span>Предпросмотр · клиенты этого не видят</span>
+        <b>{pickLabel} ▾</b>
+      </button>
+
+      {game && game.enabled && (
+        <div className="gd-top">
+          <span className="gd-chip fire"><MiniFlame /> {game.streak.weeks}</span>
+          <span className="gd-chip pts" style={{ marginLeft: "auto" }}>{game.opened}<small>из {game.total} карточек</small></span>
+        </div>
+      )}
+
+      <div className="gd-scroll">
+        {error && <div className="gd-empty">{error}</div>}
+        {loading && !game && <div className="gd-empty">Загрузка…</div>}
+        {game && !game.enabled && (
+          <div className="gd-empty">
+            <Mascot size={140} mood="hi" /><br />
+            Карточки ещё не выбраны.<br />Клиенты → «Игра» → «Заполнить по списку» → «Сохранить».<br />
+            <Link href="/customers?tab=game" className="gd-link">Открыть настройку</Link>
+          </div>
+        )}
+        {game && game.enabled && tab === "home" && <Home game={game} />}
+        {game && game.enabled && tab === "album" && <Album game={game} />}
+        {game && game.enabled && tab === "gifts" && <Gifts game={game} />}
+      </div>
+
+      {game && game.enabled && (
+        <div className="gd-tabs">
+          {([["home", "Пекарня"], ["album", "Коллекция"], ["gifts", "Подарки"]] as const).map(([id, label]) => (
+            <button key={id} className={`gd-tab${tab === id ? " on" : ""}`} onClick={() => setTab(id)}>
+              {id === "home" ? <MiniFlame size={26} /> : id === "album" ? <Art name="bun" size={28} /> : <Art name="gift" size={26} />}
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {picking && <Picker picks={picks} onClose={() => setPicking(false)} onPick={(id) => { setPicking(false); setGame(null); setMemberId(id); setTab("home"); }} />}
+    </div>
+  );
+}
+
+function Home({ game }: { game: Game }) {
+  const { streak, streakGift, season } = game;
+  const focus = useMemo(() => {
+    const open = game.sets.filter((s) => !s.complete && s.cards.length);
+    return open.sort((a, b) => a.cards.filter((c) => !c.opened).length - b.cards.filter((c) => !c.opened).length)[0] ?? game.sets[0];
+  }, [game.sets]);
+  const todayCard = game.sets.flatMap((s) => s.cards).find((c) => c.id === game.openedToday);
+  const mood = streak.thisWeekDone ? "joy" : streak.weeks > 0 ? "worry" : "hi";
+  const month = MONTH_NAMES[Number(season.key.slice(5, 7)) - 1];
+  return (
+    <>
+      <div className="gd-hero">
+        <Mascot size={112} mood={mood} />
+        <div className="gd-bubble">
+          {streak.thisWeekDone ? <>Супер! Огонёк <b>в безопасности</b> до следующей недели.</>
+            : streak.weeks > 0 ? <>Огонёк горит уже <b>{streak.weeks} {weeksWord(streak.weeks)}</b>! Не дай ему погаснуть.</>
+              : <>Купи что-нибудь с картой — и <b>зажги огонёк</b>!</>}
+        </div>
+      </div>
+
+      <div className="gd-card gd-streak">
+        <h3>Огонёк</h3>
+        <div className="gd-streak-main">
+          <span className="gd-streak-num">{streak.weeks}</span>
+          <span className="gd-streak-word">{weeksWord(streak.weeks)}<br />подряд</span>
+          <Flame size={Math.min(74 + streak.weeks * 3, 104)} />
+        </div>
+        {streakGift && (
+          <div className="gd-goal">
+            <Art name="gift" size={34} />
+            <span>{streakGift.left === 1 ? "Ещё 1 неделя" : `Ещё ${streakGift.left} ${weeksWord(streakGift.left)}`} — и подарок за {streakGift.atWeeks} {weeksWord(streakGift.atWeeks)} подряд</span>
+          </div>
+        )}
+        <div className={`gd-warn${streak.thisWeekDone ? " ok" : ""}`}><i />
+          {streak.thisWeekDone ? "Эта неделя засчитана" : streak.weeks > 0 ? `До конца недели ${streak.daysLeft} ${daysWord(streak.daysLeft)} — купи, чтобы сохранить огонёк` : "Одна покупка с картой в неделю — и огонёк горит"}
+        </div>
+        {streak.best > streak.weeks && <p className="gd-best">Рекорд: {streak.best} {weeksWord(streak.best)}</p>}
+      </div>
+
+      {todayCard && (
+        <div className="gd-card gd-today">
+          <Art name={todayCard.picture ?? "gift"} size={56} />
+          <div><b>Сегодня открылась карточка «{todayCard.name}»</b>
+            {game.heldBackToday > 0 && <span>В день открывается одна карточка. Ещё {game.heldBackToday} {plural(game.heldBackToday, "новая откроется", "новые откроются", "новых откроются")} при покупке в другой день.</span>}
+          </div>
+        </div>
+      )}
+
+      <p className="gd-season">Коллекция · {month} · до конца {season.daysLeft} {daysWord(season.daysLeft)}</p>
+      {focus && <SetBlock name={focus.name} gift={focus.gift} giftPicture={focus.giftPicture} cards={focus.cards} tone={game.sets.indexOf(focus)} />}
+    </>
+  );
+}
+
+function Album({ game }: { game: Game }) {
+  const [, m, d] = game.season.endDay.split("-").map(Number);
+  return (
+    <>
+      <h1 className="gd-h1">Коллекция</h1>
+      <p className="gd-sub" style={{ margin: 0 }}>Открыто {game.opened} из {game.total}. Одна новая карточка в день. Первого числа — новая коллекция (эта до {d} {MONTHS[m - 1]}).</p>
+      {game.sets.map((s, i) => <SetBlock key={s.id} name={s.name} gift={s.gift} giftPicture={s.giftPicture} cards={s.cards} tone={i} />)}
+    </>
+  );
+}
+
+function Gifts({ game }: { game: Game }) {
+  const done = game.sets.filter((s) => s.complete && s.gift);
+  return (
+    <>
+      <h1 className="gd-h1">Подарки</h1>
+      <p className="gd-sub" style={{ margin: 0 }}>Подарок выдаёт кассир по купону из приложения.</p>
+      {done.length === 0 && <div className="gd-empty"><Art name="gift" size={84} /><br />Подарков пока нет.<br />Собери набор — и получишь подарок.</div>}
+      {done.map((s) => (
+        <div className="gd-coupon" key={s.id}><Art name={s.giftPicture ?? "gift"} size={60} /><div><b>{s.gift}</b><span>За набор «{s.name}»</span></div><em>Купон</em></div>
+      ))}
+      {done.length > 0 && <p className="gd-sub">Сам купон и его сканирование на кассе — следующий шаг, он ещё не построен.</p>}
+    </>
+  );
+}
+
+function Picker({ picks, onPick, onClose }: { picks: Pick[]; onPick: (id: string) => void; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<LoyaltyMemberDto[] | null>(null);
+  useEffect(() => {
+    const text = q.trim();
+    if (text.length < 3) { setFound(null); return; }
+    let live = true;
+    const t = setTimeout(() => api.loyalty.list(text).then((r) => { if (live) setFound(r.items.slice(0, 20)); }).catch(() => { if (live) setFound([]); }), 300);
+    return () => { live = false; clearTimeout(t); };
+  }, [q]);
+  return (
+    <div className="gd-sheet" onClick={onClose}>
+      <div className="gd-sheet-in" onClick={(e) => e.stopPropagation()}>
+        <h3>Чьими глазами смотреть</h3>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Имя или номер телефона" inputMode="search" />
+        <div className="gd-sheet-list">
+          {found
+            ? found.length === 0 ? <p className="gd-sub">Никого не нашли</p>
+              : found.map((m) => <button key={m.id} onClick={() => onPick(m.id)}><b>{m.name || "Без имени"}</b><span>…{m.phone.slice(-4)}</span></button>)
+            : (
+              <>
+                <p className="gd-sub">Больше всего чеков в этом месяце</p>
+                {picks.length === 0 && <p className="gd-sub">В этом месяце чеков с картой ещё нет</p>}
+                {picks.map((m) => <button key={m.id} onClick={() => onPick(m.id)}><b>{m.name || "Без имени"}</b><span>…{m.phoneTail} · чеков: {m.checks}</span></button>)}
+              </>
+            )}
+        </div>
+      </div>
+    </div>
+  );
+}

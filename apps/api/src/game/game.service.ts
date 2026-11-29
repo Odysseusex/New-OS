@@ -1,5 +1,5 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
-import { almatyDayKey, ClubGameDto, GameConfigSetDto, gameStreak } from "@bakery-os/shared";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { almatyDayKey, ClubGameDto, GameConfigSetDto, gameSeason, gameStreak, nextStreakGift, openGameCards } from "@bakery-os/shared";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { recordAudit } from "../audit/audit";
 import { PrismaService } from "../prisma/prisma.service";
@@ -8,7 +8,11 @@ import { SaveGameConfigDto } from "./game.dto";
 // «Игра» in the customer app. The bakery stores only the configuration (sets → cards → products);
 // a customer's streak and opened cards are READ from their real checks on every request, so
 // nothing here can drift from what was really bought and the till's sale is not touched at all.
-// Not counted yet: returns (a returned purchase keeps its week and its card).
+// The collection is a SEASON (one calendar month) and opens one new card a day at most; a check or a
+// product returned in full counts for nothing.
+/** Midnight in Almaty (UTC+5, no summer time) of a YYYY-MM-DD day. */
+const dayStart = (dayKey: string) => new Date(`${dayKey}T00:00:00+05:00`);
+
 @Injectable()
 export class GameService {
   constructor(private prisma: PrismaService) {}
@@ -24,55 +28,112 @@ export class GameService {
     return ids;
   }
 
+  /** The game as one customer sees it — for the bakery's own preview (any member of the organization). */
+  async preview(user: AuthenticatedUser, memberId: string): Promise<ClubGameDto & { memberName: string | null }> {
+    const member = await this.prisma.loyaltyMember.findFirst({ where: { id: memberId, organizationId: user.organizationId }, select: { id: true, name: true } });
+    if (!member) throw new NotFoundException("Клиент не найден");
+    return { ...(await this.state(user.organizationId, member.id)), memberName: member.name };
+  }
+
+  /** Customers with the most checks this month — a quick pick for the preview. */
+  async previewMembers(user: AuthenticatedUser, now = new Date()) {
+    const from = dayStart(gameSeason(almatyDayKey(now)).startDay);
+    const rows = await this.prisma.sale.groupBy({
+      by: ["loyaltyMemberId"],
+      where: { organizationId: user.organizationId, loyaltyMemberId: { not: null }, soldAt: { gte: from } },
+      _count: { _all: true },
+      orderBy: { _count: { loyaltyMemberId: "desc" } },
+      take: 12,
+    });
+    const members = await this.prisma.loyaltyMember.findMany({ where: { id: { in: rows.map((r) => r.loyaltyMemberId!) } }, select: { id: true, name: true, phone: true } });
+    const byId = new Map(members.map((m) => [m.id, m]));
+    return rows.flatMap((r) => {
+      const m = byId.get(r.loyaltyMemberId!);
+      return m ? [{ id: m.id, name: m.name, phoneTail: m.phone.slice(-4), checks: r._count._all }] : [];
+    });
+  }
+
   async state(organizationId: string, memberId: string, now = new Date()): Promise<ClubGameDto> {
-    const [sets, ids] = await Promise.all([
+    const today = almatyDayKey(now);
+    const season = gameSeason(today);
+    const [sets, ids, org] = await Promise.all([
       this.prisma.gameSet.findMany({
         where: { organizationId },
         orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
         include: { giftProduct: { select: { name: true } }, cards: { orderBy: { sortOrder: "asc" }, include: { products: { select: { productId: true } } } } },
       }),
       this.withMerged(memberId),
+      this.prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { gameStartsAt: true } }),
     ]);
     const cardOf = new Map<string, string>();
     for (const set of sets) for (const card of set.cards) for (const p of card.products) cardOf.set(p.productId, card.id);
+    // Everyone starts from zero on the day the game is launched; the collection also starts
+    // again every calendar month.
+    const launch = org.gameStartsAt;
+    const seasonFrom = dayStart(season.startDay);
+    const cardsFrom = launch && launch > seasonFrom ? launch : seasonFrom;
 
     const [sales, bought] = await Promise.all([
       // Only checks with some of OUR goods count for the streak (consignment alone is not our sale).
       this.prisma.sale.findMany({
-        where: { organizationId, loyaltyMemberId: { in: ids }, totalAmount: { gt: this.prisma.sale.fields.consignmentAmount } },
-        select: { soldAt: true },
+        where: { organizationId, loyaltyMemberId: { in: ids }, ...(launch ? { soldAt: { gte: launch } } : {}), totalAmount: { gt: this.prisma.sale.fields.consignmentAmount } },
+        select: { soldAt: true, totalAmount: true, consignmentAmount: true, returns: { select: { totalAmount: true, consignmentAmount: true } } },
       }),
       cardOf.size
         ? this.prisma.saleItem.findMany({
-            where: { productId: { in: [...cardOf.keys()] }, sale: { organizationId, loyaltyMemberId: { in: ids } } },
-            select: { productId: true, sale: { select: { soldAt: true } } },
+            where: { productId: { in: [...cardOf.keys()] }, sale: { organizationId, loyaltyMemberId: { in: ids }, soldAt: { gte: cardsFrom } } },
+            select: { productId: true, quantity: true, saleId: true, sale: { select: { soldAt: true, returns: { select: { items: { select: { productId: true, quantity: true } } } } } } },
           })
         : Promise.resolve([]),
     ]);
 
-    const openedAt = new Map<string, Date>();
+    // A check returned in full keeps no week; a product returned in full opens no card.
+    const kept = sales.filter((s) => {
+      const own = Number(s.totalAmount) - Number(s.consignmentAmount);
+      const back = s.returns.reduce((n, r) => n + Number(r.totalAmount) - Number(r.consignmentAmount), 0);
+      return own - back > 0.005;
+    });
+    const soldQty = new Map<string, { qty: number; back: number; day: string; cardId: string }>();
     for (const line of bought) {
-      const cardId = cardOf.get(line.productId)!;
-      const earlier = openedAt.get(cardId);
-      if (!earlier || line.sale.soldAt < earlier) openedAt.set(cardId, line.sale.soldAt);
+      const key = `${line.saleId}:${line.productId}`;
+      const row = soldQty.get(key) ?? {
+        qty: 0,
+        back: line.sale.returns.reduce((n, r) => n + r.items.filter((i) => i.productId === line.productId).reduce((m, i) => m + Number(i.quantity), 0), 0),
+        day: almatyDayKey(line.sale.soldAt),
+        cardId: cardOf.get(line.productId)!,
+      };
+      row.qty += Number(line.quantity);
+      soldQty.set(key, row);
     }
+    const byDay = new Map<string, string[]>();
+    for (const row of soldQty.values()) if (row.qty - row.back > 0.0005) byDay.set(row.day, [...(byDay.get(row.day) ?? []), row.cardId]);
+    const shapes = sets.flatMap((set) => set.cards.map((card) => ({ id: card.id, setId: set.id })));
+    const { opened, heldBack } = openGameCards(shapes, [...byDay].map(([day, cardIds]) => ({ day, cardIds })));
+    const openedDay = new Map(opened.map((o) => [o.cardId, o.day]));
+
     const out = sets.map((set) => {
       const cards = set.cards.map((card) => ({
         id: card.id,
         name: card.name,
         picture: card.picture,
-        opened: openedAt.has(card.id),
-        openedAt: openedAt.get(card.id)?.toISOString() ?? null,
+        opened: openedDay.has(card.id),
+        openedDay: openedDay.get(card.id) ?? null,
       }));
-      return { id: set.id, name: set.name, gift: set.giftProduct?.name ?? null, cards, complete: cards.length > 0 && cards.every((c) => c.opened) };
+      const giftCard = set.giftProductId ? set.cards.find((c) => c.products.some((p) => p.productId === set.giftProductId)) : undefined;
+      return { id: set.id, name: set.name, gift: set.giftProduct?.name ?? null, giftPicture: giftCard?.picture ?? null, cards, complete: cards.length > 0 && cards.every((c) => c.opened) };
     });
     const total = out.reduce((n, s) => n + s.cards.length, 0);
+    const streak = gameStreak(kept.map((s) => almatyDayKey(s.soldAt)), today);
     return {
       enabled: total > 0,
-      streak: gameStreak(sales.map((s) => almatyDayKey(s.soldAt)), almatyDayKey(now)),
+      streak,
+      streakGift: nextStreakGift(streak.weeks),
+      season: { key: season.key, endDay: season.endDay, daysLeft: season.daysLeft },
       sets: out,
-      opened: openedAt.size,
+      opened: openedDay.size,
       total,
+      openedToday: opened.find((o) => o.day === today)?.cardId ?? null,
+      heldBackToday: heldBack[today] ?? 0,
     };
   }
 

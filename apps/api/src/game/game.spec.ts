@@ -88,33 +88,65 @@ describe("game state from real checks (database)", () => {
     expect(await game.config(other.user)).toEqual([]);
   });
 
-  it("a purchase opens its card and counts the week; a half of a cake opens the cake's card", async () => {
-    await buy(["Булочка"]);
-    let state = await game.state(org.organizationId, memberId);
-    expect(state).toMatchObject({ enabled: true, opened: 1, total: 3, streak: { weeks: 1, thisWeekDone: true } });
-    expect(state.sets[0]).toMatchObject({ name: "Выпечка", gift: "Булочка", complete: false });
-    expect(state.sets[0].cards.map((c) => c.opened)).toEqual([true, false]);
+  // A fixed «today» so the month and the week never depend on when the suite runs: Thursday 26.11.2026.
+  const NOW = new Date("2026-11-26T12:00:00+05:00");
+  const on = async (day: string, names: string[], member = memberId) => {
+    const sale = await buy(names, member);
+    await prisma.sale.update({ where: { id: sale.id }, data: { soldAt: new Date(`${day}T10:00:00+05:00`) } });
+    return sale;
+  };
+  const state = (member = memberId, now = NOW) => game.state(org.organizationId, member, now);
 
-    await buy(["Самса", "Торт ½"]);
-    state = await game.state(org.organizationId, memberId);
-    expect(state.opened).toBe(3);
-    expect(state.sets.map((s) => s.complete)).toEqual([true, true]);
-    expect(state.sets[1].cards[0]).toMatchObject({ name: "Торт", picture: "medovik", opened: true });
+  it("one new card a day however many were bought; a half of a cake opens the cake's card", async () => {
+    await on("2026-11-24", ["Булочка", "Самса", "Торт ½"]);
+    let s = await state();
+    // «Торты» has one card left, «Выпечка» two: the set closest to its gift opens first.
+    expect(s).toMatchObject({ enabled: true, opened: 1, total: 3, openedToday: null, heldBackToday: 0, streak: { weeks: 1, thisWeekDone: true } });
+    expect(s.sets[1]).toMatchObject({ name: "Торты", complete: true });
+    expect(s.sets[1].cards[0]).toMatchObject({ name: "Торт", picture: "medovik", opened: true, openedDay: "2026-11-24" });
+    expect(s.sets[0].cards.map((c) => c.opened)).toEqual([false, false]);
+
+    await on("2026-11-26", ["Булочка", "Самса"]);
+    s = await state();
+    expect(s).toMatchObject({ opened: 2, heldBackToday: 1 });
+    expect(s.openedToday).toBe(s.sets[0].cards[0].id);
+    expect(s.sets[0]).toMatchObject({ name: "Выпечка", gift: "Булочка", complete: false });
+    expect(s.season).toEqual({ key: "2026-11", endDay: "2026-11-30", daysLeft: 5 });
+    expect(s.streakGift).toEqual({ atWeeks: 4, left: 3 });
   });
 
-  it("another customer sees their own game, and a merged record's purchases count for the primary", async () => {
-    const second = await prisma.loyaltyMember.create({ data: { organizationId: org.organizationId, phone: "+77075550002" } });
-    expect(await game.state(org.organizationId, second.id)).toMatchObject({ opened: 0, streak: { weeks: 0, thisWeekDone: false } });
+  it("the collection starts again every month; a product returned in full opens no card", async () => {
+    expect(await state(memberId, new Date("2026-12-02T12:00:00+05:00"))).toMatchObject({ opened: 0, streak: { weeks: 1, thisWeekDone: false } });
+
+    const fourth = await prisma.loyaltyMember.create({ data: { organizationId: org.organizationId, phone: "+77075550004" } });
+    const sale = await on("2026-11-25", ["Булочка"], fourth.id);
+    expect(await state(fourth.id)).toMatchObject({ opened: 1, streak: { weeks: 1 } });
+    await services.returns.create(org.user, sale.id, { reason: "Передумал", restocked: true, items: [{ productId: product["Булочка"], quantity: 1 }] } as never);
+    expect(await state(fourth.id)).toMatchObject({ opened: 0, streak: { weeks: 0 } });
+  });
+
+  it("everyone starts from zero on the day the game is launched", async () => {
+    await prisma.organization.update({ where: { id: org.organizationId }, data: { gameStartsAt: new Date("2026-11-25T00:00:00+05:00") } });
+    // The check of the 24th is before the launch: only the 26th counts.
+    const s = await state();
+    expect(s).toMatchObject({ opened: 1, streak: { weeks: 1 } });
+    expect(s.sets[1].complete).toBe(false);
+    await prisma.organization.update({ where: { id: org.organizationId }, data: { gameStartsAt: null } });
+  });
+
+  it("another customer sees their own game, a merged record's purchases count, and the preview is the same picture", async () => {
+    const second = await prisma.loyaltyMember.create({ data: { organizationId: org.organizationId, phone: "+77075550002", name: "Айгерим" } });
+    expect(await state(second.id)).toMatchObject({ opened: 0, streak: { weeks: 0, thisWeekDone: false } });
     await prisma.loyaltyMember.update({ where: { id: memberId }, data: { status: "MERGED", mergedIntoId: second.id } });
-    expect(await game.state(org.organizationId, second.id)).toMatchObject({ opened: 3, streak: { weeks: 1 } });
+    expect(await state(second.id)).toMatchObject({ opened: 2, streak: { weeks: 1 } });
+    expect(await game.preview(org.user, second.id)).toMatchObject({ memberName: "Айгерим", total: 3 });
+    await expect(game.preview(other.user, second.id)).rejects.toThrow(/не найден/);
   });
 
   it("weeks in a row are read from the checks' dates", async () => {
     const third = await prisma.loyaltyMember.create({ data: { organizationId: org.organizationId, phone: "+77075550003" } });
-    for (let i = 0; i < 3; i++) {
-      const sale = await buy(["Булочка"], third.id);
-      await prisma.sale.update({ where: { id: sale.id }, data: { soldAt: new Date(Date.now() - i * 7 * 86_400_000) } });
-    }
-    expect((await game.state(org.organizationId, third.id)).streak).toMatchObject({ weeks: 3, thisWeekDone: true, best: 3 });
+    for (const day of ["2026-11-10", "2026-11-18", "2026-11-26"]) await on(day, ["Булочка"], third.id);
+    expect((await state(third.id)).streak).toMatchObject({ weeks: 3, thisWeekDone: true, best: 3 });
+    expect((await state(third.id)).streakGift).toEqual({ atWeeks: 4, left: 1 });
   });
 });

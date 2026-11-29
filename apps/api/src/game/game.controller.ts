@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Put, UseGuards } from "@nestjs/common";
 import { LOYALTY_ADMIN_ROLES, LOYALTY_MANAGE_ROLES } from "@bakery-os/shared";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -18,6 +18,18 @@ export class GameController {
   @Roles(...LOYALTY_MANAGE_ROLES)
   config(@CurrentUser() user: AuthenticatedUser) {
     return this.game.config(user);
+  }
+
+  @Get("preview/members")
+  @Roles(...LOYALTY_MANAGE_ROLES)
+  previewMembers(@CurrentUser() user: AuthenticatedUser) {
+    return this.game.previewMembers(user);
+  }
+
+  @Get("preview/:memberId")
+  @Roles(...LOYALTY_MANAGE_ROLES)
+  preview(@CurrentUser() user: AuthenticatedUser, @Param("memberId") memberId: string) {
+    return this.game.preview(user, memberId);
   }
 
   @Put("config")
