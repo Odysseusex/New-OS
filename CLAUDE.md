@@ -1048,6 +1048,7 @@ The two bakers used to write накладные on paper and photograph them; in
   day roles any; the recipient never changes. Numbered per organization AND Almaty day — №1 again every morning (owner,
   26.11.2026; unique `(organizationId, day, number)`, migration `20261214120000`); so the transfer it posts is named
   «Накладная пекаря № N от ДД.ММ.ГГГГ» (the date keeps `recoverStuck` from finding another day's). Removed by clean start.
+- **A baker never sees a price either** (owner, 29.11.2026): no money on `/baker`'s list, editor or footer; the WhatsApp picture of a note still carries prices (it goes to the recipient).
 - **A baker never types a price.** The server sets it on every save (`BakerNotesService.cleanLines`): a point = its price
   list (through `price-source`), a wholesale customer = the agreed price (`StandingOrderLine.unitPrice`, the «цены» of
   «Распределение»), else the product's base price. Only own, tracked, active finished goods can be put on a note.
