@@ -269,6 +269,13 @@ app, the bonus programme itself unchanged), and no second level ladder — the b
 levels. Live figures read as «Помощник» on 29.11.2026 (one week after the clean start): the game's gifts are cheap
 (a bun costs 60–150 ₸, the week's prizes ~3 150 ₸), 75 % of retail checks go without a card, discounts already 7.4 % of
 sales; expenses were barely entered and «Фрамбини» had no cost, so overall profit could not be judged.
+DECIDED by the owner (29.11.2026): ONE app — a bright «Игра» section inside the bonus app, the bonus programme
+unchanged; NO separate game levels (Бронза…Платина stay the only ones — the demo's Ученик/Пекарь/Шеф go when the real
+thing is built); the next step is the REAL foundation (streak and collection from real checks, a gift coupon at the
+till), a match-3 for adults after it. He also wants the bun mascot replaced by a cute girl baker: three samples were
+drawn (kawaii like the cards / anime / 3D toy; jobs `f9e67936-…`, `b0906a6f-…`, `648b4642-…`), his choice is awaited.
+Waiting for his word before the build: which products are cards (proposal: a card = a product subcategory, e.g.
+«Булочки», «Хлеб», «Торты»), and how a gift is booked at the till (it touches stock and money — needs his yes).
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the
