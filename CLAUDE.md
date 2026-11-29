@@ -300,6 +300,25 @@ Waiting for his word before the build: which products are cards (proposal: a car
   server only — +2 per real check with the card (at most 5 held) and 1 free per day; the demo's fake «Покупка» button
   and page reload make it endless there. The streak is one flame + weeks in a row (any check with own goods, amount
   irrelevant); rewards for streaks (proposal 4/8/12 weeks → bun / better / cake slice) await his word.
+- **The owner made me the lead of the game project (29.11.2026)**: propose, find weak spots myself, do more than asked —
+  but one clear improvement at a time, shown on a screen («не превращай в кашу»); anything touching money, stock, live
+  data or the till still needs his yes. He judges by looking, not by description: show a screenshot / the demo.
+- Demo after the audit (same day): the mascot is the drawn strawberry cake (`mascot-hi|joy|worry.webp`, jobs `508b2bb4-…`,
+  `262925e4-…`, `50d38bef-…`, reference `ce3937a0-…`); NO game levels / XP any more — the top shows flame, attempts
+  (hearts) and BONUS points, the reward chain ends with «+N баллов» on the bonus card; a set is ONE block everywhere
+  (`SetBlock`: gift as a picture tile, a step per card, silhouettes with a lock); `color-scheme: only light`.
+- Theme: ONE light warm theme for everyone (advice given: food looks right on warm light, he sees what every customer
+  sees, half the testing) — no dark theme unless he asks.
+- Found by the audit, to be built WITH the next steps (not yet): (1) cards must count from a SEASON start, not «ever
+  bought» — otherwise on launch day every regular customer opens most cards at once and the gifts fall due together,
+  and a finished collection ends the game (proposal: seasons of ~3 months, some cards change); (2) returns must take the
+  card / the week back before gift coupons exist (buy, open, return = a free gift); (3) the reward screens only when
+  something NEW happened (first check of the week, a new card) — an ordinary check is one small line, not four screens;
+  (4) the rating shows a first name + initial only, and only customers with a check that week can take a prize place
+  (fake accounts win nothing); (5) a push on Saturday «огонёк погаснет через 2 дня»; (6) one «заморозка» (a missed week
+  forgiven) earned by a 4-week run — school holidays; (7) the paid Render/Neon plans before launch (a sleeping server =
+  a 30–50 s first open). Enough features for a launch: flame + collection + gift coupon + «Башня торта» with the weekly
+  rating; match-3, friends and the school battle wait until the pilot shows people play.
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the

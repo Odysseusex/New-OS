@@ -51,30 +51,10 @@ function MiniFlame({ size = 22 }: { size?: number }) {
   );
 }
 
-/** The mascot: a little bun in a baker's hat. */
-function Mascot({ size = 120, cheer = false }: { size?: number; cheer?: boolean }) {
-  return (
-    <svg className={`gd-mascot${cheer ? " cheer" : ""}`} width={size} height={size} viewBox="0 0 200 200">
-      <ellipse cx="100" cy="188" rx="52" ry="8" fill="rgba(60,30,0,0.13)" />
-      <path className="arm-l" d="M40 128c-14 2-22 10-24 20" fill="none" stroke="#d9913a" strokeWidth="12" strokeLinecap="round" />
-      <path className="arm-r" d="M160 128c14 2 22 10 24 20" fill="none" stroke="#d9913a" strokeWidth="12" strokeLinecap="round" />
-      <path d="M76 180v-10M124 180v-10" stroke="#d9913a" strokeWidth="12" strokeLinecap="round" />
-      <ellipse cx="100" cy="124" rx="68" ry="56" fill="#f2b25c" />
-      <path d="M38 112c8-30 32-44 62-44s54 14 62 44c-18-12-40-16-62-16s-44 4-62 16z" fill="#f8c97c" />
-      <path d="M72 82l6 12M100 78v13M128 82l-6 12" stroke="#d9913a" strokeWidth="5" strokeLinecap="round" />
-      <path d="M70 60V46a20 20 0 1 1 14-34 18 18 0 0 1 32 0 20 20 0 1 1 14 34v14z" fill="#fff" stroke="#f0dfc6" strokeWidth="4" strokeLinejoin="round" />
-      <rect x="68" y="56" width="64" height="14" rx="6" fill="#fff" stroke="#f0dfc6" strokeWidth="4" />
-      <circle cx="62" cy="136" r="9" fill="#ff9f8a" opacity="0.75" />
-      <circle cx="138" cy="136" r="9" fill="#ff9f8a" opacity="0.75" />
-      <g className="eye"><circle cx="78" cy="120" r="10" fill="#3c2a1e" /><circle cx="81" cy="116" r="3.5" fill="#fff" /></g>
-      <g className="eye"><circle cx="122" cy="120" r="10" fill="#3c2a1e" /><circle cx="125" cy="116" r="3.5" fill="#fff" /></g>
-      {cheer ? (
-        <path d="M86 138c4 14 24 14 28 0z" fill="#7a2f1e" stroke="#3c2a1e" strokeWidth="4" strokeLinejoin="round" />
-      ) : (
-        <path d="M88 138c6 8 18 8 24 0" fill="none" stroke="#3c2a1e" strokeWidth="5" strokeLinecap="round" />
-      )}
-    </svg>
-  );
+/** The mascot: a kawaii strawberry cake piece, drawn in three moods. */
+function Mascot({ size = 120, mood = "hi" }: { size?: number; mood?: "hi" | "joy" | "worry" }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className={`gd-mascot${mood === "joy" ? " cheer" : ""}`} src={`/site/app/igra/mascot-${mood}.webp`} alt="" width={size} height={size} draggable={false} />;
 }
 
 function Confetti({ colors }: { colors: string[] }) {
@@ -122,9 +102,8 @@ const SETS: { id: string; name: string; gift: string; giftArt: string; items: It
 ];
 const START_OPEN = ["bun", "samsa", "patyr", "village", "borodinsky", "croissant"];
 const NEXT_ORDER = ["pirozhok", "baguette", "vatrushka", "napoleon", "cheesecake", "medovik"];
-const LEVELS = [{ name: "Ученик", from: 0 }, { name: "Пекарь", from: 500 }, { name: "Шеф", from: 1500, gift: "Самса", giftArt: "samsa" }, { name: "Легенда", from: 3000, gift: "Торт", giftArt: "medovik" }];
-const levelOf = (xp: number) => LEVELS.reduce((best, l, i) => (xp >= l.from ? i : best), 0);
-const XP_PER_BUY = 160;
+const START_POINTS = 1240;
+const POINTS_PER_BUY = 34;
 const weeksWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? "неделя" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "недели" : "недель");
 const fmt = (n: number) => n.toLocaleString("ru-RU").replace(/ |,/g, " ");
 
@@ -132,7 +111,7 @@ type Step =
   | { kind: "streak"; from: number; to: number }
   | { kind: "card"; item: Item; left: number; setName: string }
   | { kind: "gift"; title: string; gift: string; art: string }
-  | { kind: "level"; name: string; fromXp: number; toXp: number; gift?: string; art?: string };
+  | { kind: "points"; from: number; to: number };
 type Coupon = { id: string; title: string; why: string; art: string };
 
 export default function IgraDemoPage() {
@@ -140,7 +119,7 @@ export default function IgraDemoPage() {
   const fx = useFx(hapticRef);
   const [tab, setTab] = useState<"home" | "game" | "album" | "gifts">("home");
   const [streak, setStreak] = useState(6);
-  const [xp, setXp] = useState(1180);
+  const [points, setPoints] = useState(START_POINTS);
   const [open, setOpen] = useState<string[]>(START_OPEN);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [fresh, setFresh] = useState<string | null>(null);
@@ -164,13 +143,8 @@ export default function IgraDemoPage() {
     });
   }, []);
 
-  const lvl = levelOf(xp);
-  const next = LEVELS[lvl + 1];
-  const lvlPct = next ? Math.round(((xp - LEVELS[lvl].from) / (next.from - LEVELS[lvl].from)) * 100) : 100;
   const nextItemId = NEXT_ORDER.find((id) => !open.includes(id));
   const focusSet = SETS.find((s) => s.items.some((i) => i.id === nextItemId)) ?? SETS[SETS.length - 1];
-  const focusOpen = focusSet.items.filter((i) => open.includes(i.id)).length;
-  const focusLeft = focusSet.items.length - focusOpen;
 
   const buy = useCallback(() => {
     fx.tap();
@@ -188,14 +162,11 @@ export default function IgraDemoPage() {
         gained.push({ id: `set-${set.id}`, title: set.gift, why: `За набор «${set.name}»`, art: set.giftArt });
       }
     }
-    const toXp = xp + XP_PER_BUY;
-    const up = levelOf(toXp) > lvl ? LEVELS[levelOf(toXp)] : null;
-    steps.push({ kind: "level", name: up ? up.name : "", fromXp: xp, toXp, gift: up?.gift, art: up?.giftArt });
-    if (up?.gift && up.giftArt) gained.push({ id: `lvl-${up.name}`, title: up.gift, why: `За уровень «${up.name}»`, art: up.giftArt });
-    setStreak(streak + 1); setXp(toXp); setOpen(nowOpen); setFresh(nextItemId ?? null); setSafe(true); setTries((t) => Math.min(t + 2, 5));
+    steps.push({ kind: "points", from: points, to: points + POINTS_PER_BUY });
+    setStreak(streak + 1); setPoints(points + POINTS_PER_BUY); setOpen(nowOpen); setFresh(nextItemId ?? null); setSafe(true); setTries((t) => Math.min(t + 2, 5));
     if (gained.length) { setCoupons((c) => [...gained, ...c]); setNewGifts((n) => n + gained.length); }
     setAt(0); setFlow(steps);
-  }, [fx, streak, open, nextItemId, xp, lvl]);
+  }, [fx, streak, open, nextItemId, points]);
 
   const goOn = () => {
     fx.tap();
@@ -204,7 +175,7 @@ export default function IgraDemoPage() {
   };
   const reset = () => {
     fx.tap();
-    setStreak(6); setXp(1180); setOpen(START_OPEN); setCoupons([]); setFresh(null); setSafe(false); setNewGifts(0); setTries(3); setTab("home");
+    setStreak(6); setPoints(START_POINTS); setOpen(START_OPEN); setCoupons([]); setFresh(null); setSafe(false); setNewGifts(0); setTries(3); setTab("home");
   };
 
   return (
@@ -216,18 +187,18 @@ export default function IgraDemoPage() {
 
       <div className="gd-top">
         <span className="gd-chip fire"><MiniFlame /> {streak}</span>
-        <span className="gd-chip xp">
-          <svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .9-5.1 4.8 1.3 7L12 17.8 5.800 21.200l1.300-7L2 9.400l7-.9z" fill="#1cb0f6" /></svg>
-          {fmt(xp)}
+        <span className="gd-chip hearts">
+          <svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 21s-7.500-4.600-9.700-9.300C.700 8.200 2.700 4.500 6.300 4.500c2.100 0 3.700 1.100 4.700 2.700h2c1-1.600 2.600-2.700 4.700-2.700 3.600 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" fill="#ff4b6e" /></svg>
+          {tries}
         </span>
-        <span className="gd-chip lvl">{LEVELS[lvl].name}</span>
+        <span className="gd-chip pts">{fmt(points)}<small>баллов</small></span>
       </div>
 
       <div className="gd-scroll">
         {tab === "home" && (
           <>
             <div className="gd-hero">
-              <Mascot size={112} cheer={safe} />
+              <Mascot size={112} mood={safe ? "joy" : "worry"} />
               <div className="gd-bubble" key={safe ? "s" : "w"}>
                 {safe ? <>Супер! Огонёк <b>в безопасности</b> до следующей недели.</> : <>Огонёк горит уже <b>{streak} {weeksWord(streak)}</b>! Не дай ему погаснуть.</>}
               </div>
@@ -250,27 +221,12 @@ export default function IgraDemoPage() {
               <div className={`gd-warn${safe ? " ok" : ""}`}><i />{safe ? "Эта неделя засчитана" : "До конца недели 2 дня — купи, чтобы сохранить огонёк"}</div>
             </div>
 
-            <div className="gd-card">
-              <div className="gd-row"><h3>Набор «{focusSet.name}»</h3><span className="gd-sub">{focusOpen} из {focusSet.items.length}</span></div>
-              <div className="gd-minis">
-                {focusSet.items.slice(0, 4).map((i) => {
-                  const has = open.includes(i.id);
-                  return <div key={i.id} className={`gd-mini${has ? "" : " locked"}${i.id === nextItemId ? " next" : ""}`}>{has ? <Art name={i.id} size={46} /> : <span style={{ fontSize: 26, fontWeight: 900 }}>?</span>}</div>;
-                })}
-              </div>
-              <div className="gd-bar"><i style={{ width: `${(focusOpen / focusSet.items.length) * 100}%` }} /></div>
-              <p className="gd-almost" style={{ margin: "10px 0 0" }}>
-                {focusLeft === 0 ? "Все наборы собраны!" : focusLeft === 1 ? `Осталась 1 карточка до подарка: ${focusSet.gift.toLowerCase()}` : `Ещё ${focusLeft} — и подарок: ${focusSet.gift.toLowerCase()}`}
-              </p>
-            </div>
+            <SetBlock set={focusSet} open={open} fresh={fresh} />
 
-            <div className="gd-card">
-              <div className="gd-row"><h3>Уровень</h3><span className="gd-sub">{next ? `${fmt(xp)} из ${fmt(next.from)}` : fmt(xp)}</span></div>
-              <div className="gd-row" style={{ margin: "8px 0", fontSize: 18, fontWeight: 900 }}>
-                <span>{LEVELS[lvl].name}</span>{next && <span style={{ color: "var(--purple-d)" }}>{next.name}</span>}
-              </div>
-              <div className="gd-bar purple"><i style={{ width: `${lvlPct}%` }} /></div>
-              {next?.gift && <p className="gd-sub" style={{ margin: "10px 0 0" }}>За уровень «{next.name}» — {next.gift.toLowerCase()} в подарок</p>}
+            <div className="gd-card gd-play">
+              <Art name="medovik" size={64} />
+              <div><h3>Башня торта</h3><b>Рекорд: {best}</b><span>Попыток: {tries}. За покупку +2, каждый день +1</span></div>
+              <button className="gd-btn small" onClick={() => { fx.tap(); setTab("game"); }}>Играть</button>
             </div>
             <button className="gd-link" onClick={reset}>Начать демо заново</button>
           </>
@@ -282,37 +238,7 @@ export default function IgraDemoPage() {
           <>
             <h1 className="gd-h1">Коллекция</h1>
             <p className="gd-sub" style={{ margin: 0 }}>Открыто {open.length} из {SETS.reduce((n, s) => n + s.items.length, 0)}. Купил новый товар — открылась карточка.</p>
-            {SETS.map((s) => {
-              const got = s.items.filter((i) => open.includes(i.id)).length;
-              const total = s.items.length;
-              const left = total - got;
-              return (
-                <div className={`gd-set gd-set-${s.id}${left === 0 ? " done" : left === 1 ? " almost" : ""}`} key={s.id}>
-                  <div className="gd-set-top">
-                    <div className="gd-set-info">
-                      <b>{s.name}</b>
-                      <span>{left === 0 ? "Набор собран!" : left === 1 ? "Осталась 1 карточка!" : `Собрано ${got} из ${total}`}</span>
-                      <div className="gd-steps">
-                        {s.items.map((i, n) => <i key={i.id} className={n < got ? "on" : ""} />)}
-                      </div>
-                    </div>
-                    <div className="gd-prize-tile">
-                      <em>{left === 0 ? "Получен" : "Подарок"}</em>
-                      <Art name={s.giftArt} size={62} />
-                      <strong>{s.gift}</strong>
-                      {left === 0 && <svg className="ok" width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#58cc02" /><path d="M6.500 12.500l3.500 3.500 7.500-8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-                    </div>
-                  </div>
-                  <div className="gd-grid">
-                    {s.items.map((i) => open.includes(i.id)
-                      ? <div key={i.id} className={`gd-item${fresh === i.id ? " fresh" : ""}`}><Art name={i.id} size={58} />{i.name}</div>
-                      : <div key={i.id} className="gd-item locked"><div className="shade"><Art name={i.id} size={58} /></div>{i.name}
-                          <svg className="lock" width="22" height="22" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3" fill="#b9a488" /><path d="M8 10V7.500a4 4 0 0 1 8 0V10" fill="none" stroke="#b9a488" strokeWidth="2.600" strokeLinecap="round" /></svg>
-                        </div>)}
-                  </div>
-                </div>
-              );
-            })}
+            {SETS.map((s) => <SetBlock key={s.id} set={s} open={open} fresh={fresh} />)}
           </>
         )}
 
@@ -320,9 +246,9 @@ export default function IgraDemoPage() {
           <>
             <h1 className="gd-h1">Подарки</h1>
             <p className="gd-sub" style={{ margin: 0 }}>Покажи купон кассиру — и забирай.</p>
-            {coupons.length === 0 && <div className="gd-empty"><Art name="gift" size={84} /><br />Подарков пока нет.<br />Собери набор или подними уровень.</div>}
+            {coupons.length === 0 && <div className="gd-empty"><Art name="gift" size={84} /><br />Подарков пока нет.<br />Собери набор — и получишь подарок.</div>}
             {coupons.map((c) => (
-              <div className="gd-coupon" key={c.id}><Art name={c.art} size={60} /><div><b>{c.title}</b><span>{c.why}</span></div><em>Показать</em></div>
+              <div className="gd-coupon" key={c.id}><Art name={c.art} size={60} /><div><b>{c.title}</b><span>{c.why} · действует 14 дней</span></div><em>Показать</em></div>
             ))}
           </>
         )}
@@ -349,13 +275,44 @@ export default function IgraDemoPage() {
   );
 }
 
+function SetBlock({ set: s, open, fresh }: { set: (typeof SETS)[number]; open: string[]; fresh: string | null }) {
+  const total = s.items.length;
+  const got = s.items.filter((i) => open.includes(i.id)).length;
+  const left = total - got;
+  return (
+    <div className={`gd-set gd-set-${s.id}${left === 0 ? " done" : left === 1 ? " almost" : ""}`}>
+      <div className="gd-set-top">
+        <div className="gd-set-info">
+          <b>{s.name}</b>
+          <span>{left === 0 ? "Набор собран!" : left === 1 ? "Осталась 1 карточка!" : `Собрано ${got} из ${total}`}</span>
+          <div className="gd-steps">{s.items.map((i, n) => <i key={i.id} className={n < got ? "on" : ""} />)}</div>
+        </div>
+        <div className="gd-prize-tile">
+          <em>{left === 0 ? "Получен" : "Подарок"}</em>
+          <Art name={s.giftArt} size={62} />
+          <strong>{s.gift}</strong>
+          {left === 0 && <svg className="ok" width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#58cc02" /><path d="M6.500 12.500l3.500 3.500 7.500-8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+        </div>
+      </div>
+      <div className="gd-grid">
+        {s.items.map((i) => open.includes(i.id)
+          ? <div key={i.id} className={`gd-item${fresh === i.id ? " fresh" : ""}`}><Art name={i.id} size={58} />{i.name}</div>
+          : (
+            <div key={i.id} className="gd-item locked"><div className="shade"><Art name={i.id} size={58} /></div>{i.name}
+              <svg className="lock" width="22" height="22" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3" fill="#b9a488" /><path d="M8 10V7.500a4 4 0 0 1 8 0V10" fill="none" stroke="#b9a488" strokeWidth="2.600" strokeLinecap="round" /></svg>
+            </div>
+          ))}
+      </div>
+    </div>
+  );
+}
+
 const PARTY = ["#ffffff", "#ffe14d", "#ff4b2b", "#1cb0f6", "#58cc02", "#ff9ec4"];
 
 function Celebration({ step, last, fx, onNext }: { step: Step; last: boolean; fx: Fx; onNext: () => void }) {
   const [n, setN] = useState(step.kind === "streak" ? step.from : 0);
   const [bump, setBump] = useState(false);
-  const [xpNow, setXpNow] = useState(step.kind === "level" ? step.fromXp : 0);
-  const levelUp = step.kind === "level" && step.name !== "";
+  const [pts, setPts] = useState(step.kind === "points" ? step.from : 0);
 
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
@@ -368,23 +325,19 @@ function Celebration({ step, last, fx, onNext }: { step: Step; last: boolean; fx
     } else if (step.kind === "gift") {
       fx.big();
     } else {
-      timers.push(setTimeout(() => setXpNow(step.toXp), 350));
-      for (let i = 0; i < 8; i++) timers.push(setTimeout(() => fx.tick(), 400 + i * 90));
-      timers.push(setTimeout(() => (levelUp ? fx.big() : fx.win()), 1200));
+      const { from, to } = step;
+      for (let i = 1; i <= 8; i++) timers.push(setTimeout(() => { setPts(Math.round(from + ((to - from) * i) / 8)); fx.tick(); }, 350 + i * 80));
+      timers.push(setTimeout(() => fx.win(), 1150));
     }
     return () => timers.forEach(clearTimeout);
-  }, [step, fx, levelUp]);
+  }, [step, fx]);
 
-  const tone = step.kind === "streak" ? "fire" : step.kind === "card" ? "card" : step.kind === "gift" ? "gift" : levelUp ? "level" : "card";
-  const lv = step.kind === "level" ? levelOf(step.fromXp) : 0;
-  const goal = step.kind === "level" ? (LEVELS[lv + 1]?.from ?? step.toXp) : 1;
-  const base = step.kind === "level" ? LEVELS[lv].from : 0;
-  const pct = Math.min(100, Math.round(((xpNow - base) / (goal - base)) * 100));
+  const tone = step.kind === "streak" ? "fire" : step.kind === "gift" ? "gift" : step.kind === "points" ? "points" : "card";
 
   return (
     <div className={`gd-over ${tone}`}>
       <div className="gd-rays" />
-      {(step.kind !== "level" || levelUp) && <Confetti colors={PARTY} />}
+      {step.kind !== "points" && <Confetti colors={PARTY} />}
       <div className="gd-over-body">
         {step.kind === "streak" && (
           <>
@@ -406,21 +359,17 @@ function Celebration({ step, last, fx, onNext }: { step: Step; last: boolean; fx
         )}
         {step.kind === "gift" && (
           <>
-            <div className="gd-big"><Mascot size={170} cheer /></div>
+            <div className="gd-big"><Mascot size={180} mood="joy" /></div>
             <h2>{step.title}</h2>
             <div className="gd-prize"><Art name={step.art} size={72} /><div><span>Твой подарок</span><b>{step.gift}</b><span>Покажи купон кассиру</span></div></div>
           </>
         )}
-        {step.kind === "level" && (
+        {step.kind === "points" && (
           <>
-            {levelUp ? <div className="gd-big"><Mascot size={160} cheer /></div> : <div className="gd-big"><svg width="130" height="130" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .9-5.1 4.8 1.3 7L12 17.8 5.800 21.200l1.300-7L2 9.400l7-.9z" fill="#fff" /></svg></div>}
-            <h2>{levelUp ? `Новый уровень: ${step.name}!` : `+${XP_PER_BUY} очков`}</h2>
-            {!levelUp && <p>Ещё немного — и новый уровень с подарком.</p>}
-            <div className="gd-xp">
-              <div className="gd-row"><span>{LEVELS[lv].name}</span><span>{fmt(xpNow)} / {fmt(goal)}</span></div>
-              <div className="gd-bar"><i style={{ width: `${pct}%` }} /></div>
-            </div>
-            {levelUp && step.gift && step.art && <div className="gd-prize"><Art name={step.art} size={72} /><div><span>Подарок за уровень</span><b>{step.gift}</b><span>Покажи купон кассиру</span></div></div>}
+            <div className="gd-big"><Mascot size={150} mood="hi" /></div>
+            <h2>+{step.to - step.from} баллов</h2>
+            <p>За эту покупку — на бонусную карту.</p>
+            <div className="gd-pts"><span>На карте</span><b>{fmt(pts)}</b></div>
           </>
         )}
       </div>

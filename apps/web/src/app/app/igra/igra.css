@@ -1,5 +1,6 @@
 /* «Своя пекарня» design demo. Everything is scoped under .gd; sizes in px for a phone. */
 .gd {
+  color-scheme: only light;
   --bg: #fff7ea;
   --ink: #3c2a1e;
   --muted: #a08872;
@@ -30,8 +31,9 @@
 .gd-top { display: flex; align-items: center; gap: 8px; padding: calc(24px + env(safe-area-inset-top)) 16px 10px; }
 .gd-chip { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 8px; border-radius: 14px; background: var(--card); border: 2px solid var(--line); font-weight: 900; font-size: 17px; }
 .gd-chip.fire { color: var(--orange-d); }
-.gd-chip.xp { color: var(--blue-d); }
-.gd-chip.lvl { margin-left: auto; color: var(--purple-d); padding: 0 12px; }
+.gd-chip.hearts { color: #e0325a; }
+.gd-chip.pts { margin-left: auto; color: var(--orange-d); padding: 0 12px; }
+.gd-chip.pts small { font-size: 12px; font-weight: 900; color: var(--muted); }
 .gd-chip svg { display: block; }
 .gd-demo { position: absolute; top: calc(4px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 800; pointer-events: none; }
 
@@ -146,6 +148,7 @@
 .gd-over.fire { background: radial-gradient(120% 80% at 50% 38%, #ffb21f 0%, #ff7a00 45%, #e8480c 100%); }
 .gd-over.card { background: radial-gradient(120% 80% at 50% 38%, #7fdc2a 0%, #58cc02 45%, #3d9a00 100%); }
 .gd-over.gift { background: radial-gradient(120% 80% at 50% 38%, #ffd84a 0%, #ffb800 45%, #f08a00 100%); }
+.gd-over.points { background: radial-gradient(120% 80% at 50% 38%, #ffb347 0%, #ff8a1f 45%, #e06a00 100%); }
 .gd-over.level { background: radial-gradient(120% 80% at 50% 38%, #c08bff 0%, #9a52ee 45%, #6f2ed0 100%); }
 .gd-over canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .gd-over-body { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; position: relative; }
@@ -212,3 +215,14 @@
 @keyframes gd-shine { 0% { left: -90px; } 100% { left: 260px; } }
 @keyframes gd-fresh { 0% { transform: scale(0.6) rotate(-8deg); } 100% { transform: scale(1) rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .gd *, .gd *::after { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; } }
+
+/* home: the game card, points on the reward screen */
+.gd-play { display: flex; align-items: center; gap: 12px; }
+.gd-play > div { flex: 1; min-width: 0; }
+.gd-play b { display: block; font-size: 18px; font-weight: 900; margin: 2px 0; }
+.gd-play span { display: block; font-size: 12px; line-height: 1.25; color: var(--muted); font-weight: 800; }
+.gd-btn.small { width: auto; flex: none; min-height: 46px; padding: 0 16px !important; font-size: 15px; }
+.gd-pts { margin-top: 22px; background: #fff; color: var(--ink); border-radius: 22px; padding: 12px 26px; box-shadow: 0 8px 0 rgba(0, 0, 0, 0.16); text-align: center; animation: gd-up 0.45s 0.3s both; }
+.gd-pts span { display: block; font-size: 13px; color: var(--muted); font-weight: 900; }
+.gd-pts b { font-size: 34px; font-weight: 900; color: var(--orange-d); }
+.gd-mascot { object-fit: contain; display: block; }
