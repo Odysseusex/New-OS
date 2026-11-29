@@ -52,13 +52,25 @@ export function gameStreak(purchaseDayKeys: string[], todayKey: string): GameStr
   return { weeks: run, thisWeekDone, daysLeft, best: Math.max(best, run) };
 }
 
-/** Streak gifts: a run of this many weeks earns a gift (shown to the customer as the next goal). */
-export const GAME_STREAK_GIFT_WEEKS = [4, 8, 12] as const;
+/**
+ * What the flame is FOR (owner, 30.11.2026): while it burns, every purchase earns more bonus points.
+ * The extra percent is added to the member's own percent; a lost streak loses it.
+ */
+export const GAME_STREAK_BONUS = [
+  { weeks: 2, percent: 1 },
+  { weeks: 4, percent: 2 },
+  { weeks: 8, percent: 3 },
+] as const;
 
-/** The next streak gift ahead of a run, null when every one is behind. */
-export function nextStreakGift(weeks: number): { atWeeks: number; left: number } | null {
-  const at = GAME_STREAK_GIFT_WEEKS.find((w) => w > weeks);
-  return at ? { atWeeks: at, left: at - weeks } : null;
+/** Extra percent of bonus points a run of this many weeks gives. */
+export function streakBonusPercent(weeks: number): number {
+  return GAME_STREAK_BONUS.reduce((best, step) => (weeks >= step.weeks ? step.percent : best), 0);
+}
+
+/** The next step of the bonus ahead of a run, null at the top. */
+export function nextStreakBonus(weeks: number): { atWeeks: number; percent: number; left: number } | null {
+  const step = GAME_STREAK_BONUS.find((s) => s.weeks > weeks);
+  return step ? { atWeeks: step.weeks, percent: step.percent, left: step.weeks - weeks } : null;
 }
 
 /** The season of the collection: one Almaty calendar month. */
@@ -130,8 +142,8 @@ export interface ClubGameDto {
   /** False while the bakery has not set up any cards. */
   enabled: boolean;
   streak: GameStreakDto;
-  /** The next streak gift, null when all are behind. */
-  streakGift: { atWeeks: number; left: number } | null;
+  /** Extra percent of bonus points the flame gives now, and its next step (null at the top). */
+  streakBonus: { percent: number; next: { atWeeks: number; percent: number; left: number } | null };
   /** The collection's season: this calendar month. */
   season: { key: string; endDay: string; daysLeft: number };
   sets: GameSetDto[];

@@ -352,6 +352,18 @@ Waiting for his word before the build: which products are cards (proposal: a car
   carries NO sentence when the week is done (a row of week tiles: lit flames, the next week dashed), and the mascot
   says ONE short line picked by the day from `PHRASES` (done / waiting / start) in `game-preview/page.tsx`. Keep game
   copy short and in the mascot's voice; don't explain the rules in a sentence under a number.
+- **What the flame is FOR — extra bonus points (owner's yes, 30.11.2026; it replaced the 4 / 8 / 12-week gifts, which are
+  gone).** He saw that a streak with no stated reward gives nobody a reason to keep it. `GAME_STREAK_BONUS` (shared):
+  2 weeks in a row +1 %, 4 weeks +2 %, 8 weeks and more +3 %, ADDED to the member's own percent (the level's, or
+  `earnPercent`); a lost streak loses it. `game/streak-bonus.ts` `memberStreakBonus(tx, org, member, soldAt, saleId)` —
+  the streak the customer CAME with (this purchase left out, merged records counted) — is called in
+  `LoyaltyPointsService.recordSale`; never on a first purchase (welcome bonus / first-purchase percent keep their rule);
+  the EARN row stores the total in `ratePercent` and the reason «В том числе за огонёк: +N %». **It pays NOTHING until
+  the game is launched** (`gameStartsAt` null → 0), so production earns exactly as before today. `ClubGameDto.streakBonus
+  {percent, next}`; the streak card shows «+N % баллов к каждой покупке, пока горит огонёк» and the next step. The
+  warning «До воскресенья N дня» and the worried mascot appear only in the last 3 days of the week. Estimate told to
+  him: card checks ≈ 1.4 M ₸ a week, so the ceiling is ≈ 40 k ₸ of points a week, expected 10–15 k. Spec in
+  `game.spec.ts`. Offered and not built: a second free game attempt a day from a 4-week flame.
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the

@@ -140,24 +140,28 @@ export default function GamePreviewPage() {
 
 const PHRASES = {
   done: ["{n} подряд. Ты в ударе!", "Вот это серия! Так держать.", "Огонёк доволен. И я тоже!", "С тобой тепло. До встречи на следующей неделе!"],
-  waiting: ["Огонёк проголодался! Загляни до воскресенья.", "Я соскучился! Осталось {d}.", "Серия {n} — жалко терять. Забеги к нам!"],
+  waiting: ["Огонёк проголодался! Загляни до воскресенья.", "Я соскучился! Осталось {d}.", "Серия {n} — жалко терять. Забеги к нам!", "Погаснет огонёк — пропадут и баллы за него."],
+  week: ["Новая неделя! Огонёк ждёт тебя.", "Привет! Серия {n} — продолжим?", "Загляни к нам на этой неделе — огонёк подрастёт."],
   start: ["Привет! Зажжём огонёк?", "Одна покупка с картой — и огонёк загорится."],
 };
 
 function Home({ game }: { game: Game }) {
   const { streak, season } = game;
+  const bonus = game.streakBonus;
   const focus = useMemo(() => {
     const open = game.sets.filter((s) => !s.complete && s.cards.length);
     return open.sort((a, b) => a.cards.filter((c) => !c.opened).length - b.cards.filter((c) => !c.opened).length)[0] ?? game.sets[0];
   }, [game.sets]);
   const todayCard = game.sets.flatMap((s) => s.cards).find((c) => c.id === game.openedToday);
-  const mood = streak.thisWeekDone ? "joy" : streak.weeks > 0 ? "worry" : "hi";
+  // The flame is in danger only near the end of the week; on Monday nobody needs a warning.
+  const urgent = !streak.thisWeekDone && streak.weeks > 0 && streak.daysLeft <= 3;
+  const mood = streak.thisWeekDone ? "joy" : urgent ? "worry" : "hi";
   // The mascot says something different each day, so the screen does not read like a notice board.
   const say = useMemo(() => {
-    const pool = streak.thisWeekDone ? PHRASES.done : streak.weeks > 0 ? PHRASES.waiting : PHRASES.start;
+    const pool = streak.thisWeekDone ? PHRASES.done : urgent ? PHRASES.waiting : streak.weeks > 0 ? PHRASES.week : PHRASES.start;
     const day = Math.floor(Date.now() / 86_400_000);
     return pool[day % pool.length].replace("{n}", `${streak.weeks} ${weeksWord(streak.weeks)}`).replace("{d}", `${streak.daysLeft} ${daysWord(streak.daysLeft)}`);
-  }, [streak.thisWeekDone, streak.weeks, streak.daysLeft]);
+  }, [streak.thisWeekDone, streak.weeks, streak.daysLeft, urgent]);
   const month = MONTH_NAMES[Number(season.key.slice(5, 7)) - 1];
   return (
     <>
@@ -179,9 +183,14 @@ function Home({ game }: { game: Game }) {
             return <div key={n} className={`gd-week${n <= streak.weeks ? " on" : n === streak.weeks + 1 ? " now" : ""}`}>{n <= streak.weeks ? <MiniFlame size={20} /> : n}</div>;
           })}
         </div>
-        {!streak.thisWeekDone && (
-          <div className="gd-warn"><i />{streak.weeks > 0 ? `До воскресенья ${streak.daysLeft} ${daysWord(streak.daysLeft)} — успей заглянуть` : "Одна покупка с картой — и огонёк загорится"}</div>
-        )}
+        <div className="gd-boost">
+          <b>{bonus.percent > 0 ? `+${bonus.percent} %` : "+0 %"}</b>
+          <span>
+            {bonus.percent > 0 ? "баллов к каждой покупке, пока горит огонёк" : "баллов за огонёк — пока нет"}
+            {bonus.next && <em>{bonus.next.left === 1 ? "Ещё 1 неделя" : `Ещё ${bonus.next.left} ${weeksWord(bonus.next.left)}`} — и будет +{bonus.next.percent} %</em>}
+          </span>
+        </div>
+        {urgent && <div className="gd-warn"><i />До воскресенья {streak.daysLeft} {daysWord(streak.daysLeft)} — успей заглянуть</div>}
         {streak.best > streak.weeks && <p className="gd-best">Рекорд: {streak.best} {weeksWord(streak.best)}</p>}
       </div>
 

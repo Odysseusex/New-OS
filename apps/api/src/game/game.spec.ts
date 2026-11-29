@@ -112,7 +112,7 @@ describe("game state from real checks (database)", () => {
     expect(s.openedToday).toBe(s.sets[0].cards[0].id);
     expect(s.sets[0]).toMatchObject({ name: "Выпечка", gift: "Булочка", complete: false });
     expect(s.season).toEqual({ key: "2026-11", endDay: "2026-11-30", daysLeft: 5 });
-    expect(s.streakGift).toEqual({ atWeeks: 4, left: 3 });
+    expect(s.streakBonus).toEqual({ percent: 0, next: { atWeeks: 2, percent: 1, left: 1 } });
   });
 
   it("the collection starts again every month; a product returned in full opens no card", async () => {
@@ -147,6 +147,23 @@ describe("game state from real checks (database)", () => {
     const third = await prisma.loyaltyMember.create({ data: { organizationId: org.organizationId, phone: "+77075550003" } });
     for (const day of ["2026-11-10", "2026-11-18", "2026-11-26"]) await on(day, ["Булочка"], third.id);
     expect((await state(third.id)).streak).toMatchObject({ weeks: 3, thisWeekDone: true, best: 3 });
-    expect((await state(third.id)).streakGift).toEqual({ atWeeks: 4, left: 1 });
+    expect((await state(third.id)).streakBonus).toEqual({ percent: 1, next: { atWeeks: 4, percent: 2, left: 1 } });
+  });
+
+  it("the flame adds bonus points: +1 % from 2 weeks in a row, and nothing before the game is launched", async () => {
+    const rateOf = async (saleId: string) => (await prisma.loyaltyPointsEntry.findFirstOrThrow({ where: { saleId, type: "EARN" } })).ratePercent!.toNumber();
+    const fifth = await prisma.loyaltyMember.create({ data: { organizationId: org.organizationId, phone: "+77075550005" } });
+    for (const weeksAgo of [3, 2, 1]) {
+      const sale = await buy(["Булочка"], fifth.id);
+      await prisma.sale.update({ where: { id: sale.id }, data: { soldAt: new Date(Date.now() - weeksAgo * 7 * 86_400_000) } });
+    }
+    // Not launched: an ordinary purchase at the member's own percent.
+    const plain = await rateOf((await buy(["Булочка"], fifth.id)).id);
+    // Launched 16 days ago: the two weeks before this one count (the check of three weeks ago does not), so +1 %.
+    await prisma.organization.update({ where: { id: org.organizationId }, data: { gameStartsAt: new Date(Date.now() - 16 * 86_400_000) } });
+    const withFlame = await buy(["Булочка"], fifth.id);
+    expect(await rateOf(withFlame.id)).toBe(plain + 1);
+    expect((await prisma.loyaltyPointsEntry.findFirstOrThrow({ where: { saleId: withFlame.id, type: "EARN" } })).reason).toBe("В том числе за огонёк: +1 %");
+    await prisma.organization.update({ where: { id: org.organizationId }, data: { gameStartsAt: null } });
   });
 });
