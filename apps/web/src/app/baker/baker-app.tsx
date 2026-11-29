@@ -6,7 +6,7 @@ import { ArrowLeft, Camera, CheckCircle2, ChevronLeft, ChevronRight, History, Lo
 import type { BakerCatalogDto, BakerDayDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
 import { BAKER_NOTE_STATUS_LABELS_RU, BakerNoteKind, BakerNoteStatus, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
-import { formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity } from "@/lib/format";
 import { IntakeForm, IntakeView, MyIntakes } from "./intake";
 import { TripCard, useTrip } from "./trip";
 import { bakerNoteWaybill } from "@/lib/waybill";
@@ -287,7 +287,7 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
                   </span>
                   <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-muted">
                     <span>
-                      {timeLabel(n.createdAt)} · позиций {n.lines.length}
+                      {timeLabel(n.createdAt)} · позиций {n.lines.length} · {formatMoney(n.total)}
                     </span>
                     <StatusChip status={n.status} />
                     {n.autoPostFailed && <span className="shrink-0 rounded-full bg-red-50 px-3 py-1 text-sm font-medium text-red-700">Не провелась</span>}
@@ -400,7 +400,13 @@ function NoteEditor({
   const correcting = !!note && !fridge && catalog.autoPost && note.correctable && note.status === BakerNoteStatus.POSTED;
   const readOnly = !!note && !note.editable && !correcting;
   const productById = useMemo(() => new Map(catalog.products.map((p) => [p.id, p])), [catalog]);
-  // No prices on the bakers' screen (owner, 29.11.2026): the server prices every line; the WhatsApp picture keeps them.
+  const special = recipient ? catalog.prices[bakerRecipientKey(recipient.kind, recipient.id)] : undefined;
+  const listPrice = useCallback((productId: string) => special?.[productId] ?? productById.get(productId)?.price ?? 0, [special, productById]);
+  // A product already on a posted note keeps the price it was posted at.
+  const priceOf = useCallback(
+    (productId: string) => (correcting ? note?.lines.find((l) => l.productId === productId)?.unitPrice : undefined) ?? listPrice(productId),
+    [correcting, note, listPrice],
+  );
 
   // What was typed survives a locked phone or a closed tab until the note is sent.
   const draftKey = note ? null : `baker_draft:${catalog.sourceLocationId}:${kind}:${recipient ? bakerRecipientKey(recipient.kind, recipient.id) : ""}:${catalog.day}`;
@@ -431,6 +437,7 @@ function NoteEditor({
   const focusQty = (productId: string) => window.setTimeout(() => qtyRefs.current.get(productId)?.focus(), 50);
 
   const matches = useMemo(() => (query.trim() ? catalog.products.filter((p) => bakerSearchMatches(query, p.name, p.sku)).slice(0, 30) : []), [query, catalog]);
+  const total = lines.reduce((s, l) => s + Math.round(parseBakerQuantity(l.qty) * priceOf(l.productId) * 100) / 100, 0);
   const filled = lines.filter((l) => parseBakerQuantity(l.qty) > 0);
 
   function add(productId: string) {
@@ -498,7 +505,7 @@ function NoteEditor({
     try {
       const saved = note ? await api.baker.update(note.id, dto) : await api.baker.create(dto);
       if (draftKey) localStorage.removeItem(draftKey);
-      onDone(fridge ? "Холодильник на завтра сохранён" : `Накладная № ${saved.number} → ${saved.recipient?.name}: ${note ? "исправлена" : "отправлена"}`, saved);
+      onDone(fridge ? "Холодильник на завтра сохранён" : `Накладная № ${saved.number} → ${saved.recipient?.name}: ${note ? "исправлена" : "отправлена"}, ${formatMoney(saved.total)}`, saved);
     } catch (err) {
       failed(err, "Не удалось отправить. Проверьте интернет и нажмите ещё раз — набранное сохранено.");
     } finally {
@@ -571,6 +578,7 @@ function NoteEditor({
                     return (
                       <button key={p.id} type="button" onClick={() => add(p.id)} className="flex min-h-[3.5rem] w-full items-center gap-3 border-b border-border px-4 py-2 text-left last:border-b-0 active:bg-surface-muted">
                         <span className="flex-1 text-lg text-foreground">{p.name}</span>
+                        {!fridge && <span className="shrink-0 text-base text-muted">{formatMoney(priceOf(p.id))}</span>}
                         {added && <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" strokeWidth={1.75} />}
                       </button>
                     );
@@ -598,6 +606,8 @@ function NoteEditor({
               const posted = note?.lines.find((x) => x.productId === l.productId);
               const name = p?.name ?? posted?.productName ?? "";
               const unit = UNIT_LABELS_RU[p?.unit ?? posted?.unit ?? "PCS"];
+              const price = readOnly ? (posted?.unitPrice ?? 0) : priceOf(l.productId);
+              const q = parseBakerQuantity(l.qty);
               return (
                 <li key={l.productId} className="rounded-2xl border border-border bg-surface px-4 py-3">
                   <div className="mb-2 flex items-start gap-2">
@@ -628,6 +638,12 @@ function NoteEditor({
                       className="h-14 w-28 rounded-xl border border-border bg-surface text-center text-2xl font-semibold text-foreground outline-none focus:border-accent disabled:bg-surface-muted"
                     />
                     <span className="text-base text-muted">{unit}</span>
+                    {!fridge && (
+                      <span className="ml-auto text-right">
+                        <span className="block text-base text-muted">× {formatMoney(price)}</span>
+                        <span className="block text-lg font-semibold text-foreground">{formatMoney(Math.round(q * price * 100) / 100)}</span>
+                      </span>
+                    )}
                   </div>
                 </li>
               );
@@ -652,6 +668,7 @@ function NoteEditor({
         <div className="mx-auto flex w-full max-w-xl items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-base text-muted">Позиций: {filled.length}</p>
+            {!fridge && <p className="truncate text-2xl font-semibold text-foreground">{formatMoney(readOnly && note ? note.total : total)}</p>}
           </div>
           {!readOnly && (
             <button type="button" onClick={send} disabled={busy} className="h-16 shrink-0 rounded-2xl bg-accent px-8 text-xl font-semibold text-accent-foreground disabled:opacity-40">
