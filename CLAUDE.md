@@ -370,6 +370,17 @@ Waiting for his word before the build: which products are cards (proposal: a car
   facts: a pill «+N % баллов» in the streak card's head, the next bonus step written on its week tile («+2%»), «Новая
   карточка: …», «Открыто 6 из 17 · до 30 ноября». Same rule as the ERP's «no glossary lines under a number».
 
+**Film «Игра» for the buyer's screen** (30.11.2026, owner: «офигенное видео», 16:9): `marketing/app-video/src/igra.html` +
+`src/igra/` → `out/igra.mp4` (52 s, silent, loops; `node tools/clips.js` then `node tools/render.js --html igra.html --out
+out/igra.mp4`), a copy at `apps/web/public/site/igra.mp4`. The bright game look (Nunito, 3D pills), NOT the poster's. The
+living characters are five Higgsfield clips (`assets/igra/src/k1…k5.mp4`: key art by `gpt_image_2_6` from the mascot
+reference, animated by `seedance_2_5` mode `omni_reference`, 1080p, 5 s, start image = end image so each loops; 80
+credits a clip) drawn on the flat cream `#fdf3e9`, which is also the frame's ground — so a clip can be scaled and moved
+freely; frames are extracted to `assets/igra/clips/` (gitignored) and shown per seek (`__seek` is async there).
+Scenes: Игра → Огонёк (+1 / +2 / +3 % at 2 / 4 / 8 weeks, mirrors `GAME_STREAK_BONUS`) → Коллекция (17 cards) → Подарок
+→ Башня торта → «Наведите камеру»; the QR to ar-amir.com/app never leaves the screen. It is NOT on `/customer` yet
+(the game is not in the customers' app; `bonus-card.mp4` still plays) — switch it when the game launches and he says so.
+
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the
 page did not scroll (a browser-taken pan = `pointercancel` = no tap); a MOUSE drag over the grid scrolls the page by hand
