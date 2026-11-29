@@ -1148,6 +1148,25 @@ the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings
   refused (correct it to what is true instead; at least one line must stay).
 - The first live run was not watched from here: check the first day after the owner switches it on.
 
+## «Продажа соседу» + «Остатки на точках» (built 29.11.2026)
+
+- **«Продажа соседу»** (owner: the workshop in the yard sells to neighbours, some at the base price, some at the
+  points' price, ALWAYS paid on the spot): `/baker` → «Продажа соседу» (`app/baker/neighbor.tsx`), `POST|GET
+  /baker/neighbor-sales` (`NEIGHBOR_SALE_ROLES` = bakers + OWNER/ADMIN), `baker/neighbor-sales.service.ts`, spec
+  `baker/neighbor-sales.spec.ts`. No new tables: what the workshop lacks is released first
+  (`BakerAutoPostService.releaseShortage` as the org's owner, the same rule as a note), then an ORDINARY retail sale at
+  the workshop is made AS THE BAKER (`SalesService.create`, no customer, paid in full; CASH → the workshop's own till
+  account, created on first use; Kaspi → `PaymentMethod.TRANSFER` → `nonCashAccountFor`). Price = the product's base
+  price or a STORE point's list (`priceLocationId`, through `priceListLocationId`; points sharing one list are one
+  button «Цена точки»); a baker never types one. A resent request with the same `clientId` returns the same sale
+  (in-memory, 30 min). The day's list = the workshop's sales without a customer (a baker sees their own).
+- **«Остатки на точках» / Склад → «Пересчёты»**: `GET /count/report?date=` (`SHELF_COUNT_REPORT_ROLES` =
+  RECONCILIATION_ROLES + ASSISTANT + PRODUCTION_MANAGER + PRODUCTION_STAFF): every STORE point's phone count of a day —
+  sent ones with their counted quantities only (blind, like the phones), «ещё считают» / «ещё не присылали» otherwise.
+  One component `components/shelf-count-report.tsx` (phone variant on `/baker`, Excel/PDF on Склад), pictures for
+  WhatsApp drawn by `lib/count-image.ts` and sent through `WaybillShareModal make=…`. No Telegram message (owner chose
+  the app and the program).
+
 ## «Выдача накладных» — the door laptop (built 25.11.2026)
 
 The laptop at Тәуелсіздік (next to the till's monoblock) has a printer; drivers collect goods and накладные there.

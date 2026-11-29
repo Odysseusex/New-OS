@@ -1,3 +1,4 @@
+import type { CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
 import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ShelfCountDto, ShelfCountStatusDto, BakerTripActionResultDto, BakerTripStateDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
@@ -395,6 +396,8 @@ export const api = {
     saveSettings: (dto: BakerAutoPostSettingsDto) => request<BakerAutoPostSettingsDto>("/baker/settings", { method: "PUT", body: JSON.stringify(dto) }),
     // «Рейс»: bakers press «Рейс готов»; when all have, the new notes print on the door laptop.
     trip: () => request<BakerTripStateDto>("/baker/trip"),
+    neighborSales: (day?: string, sourceLocationId?: string) => request<NeighborSalesDayDto>(withQuery("/baker/neighbor-sales", { day, sourceLocationId })),
+    sellToNeighbor: (dto: CreateNeighborSaleRequestDto) => request<NeighborSaleDto>("/baker/neighbor-sales", { method: "POST", body: JSON.stringify(dto) }),
     tripReady: () => request<BakerTripActionResultDto>("/baker/trip/ready", { method: "POST" }),
     tripWithdraw: () => request<BakerTripActionResultDto>("/baker/trip/withdraw", { method: "POST" }),
     tripLaunch: () => request<BakerTripActionResultDto>("/baker/trip/launch", { method: "POST" }),
@@ -650,6 +653,7 @@ export const api = {
     get: () => request<ShelfCountDto>("/count"),
     addEntry: (dto: AddShelfCountEntryRequestDto) => request<{ saved: true }>("/count/entries", { method: "POST", body: JSON.stringify(dto) }),
     send: () => request<ShelfCountDto>("/count/send", { method: "POST" }),
+    report: (date?: string) => request<ShelfCountReportDto>(withQuery("/count/report", { date })),
   },
   reconciliation: {
     phoneCount: (locationId: string, date: string) => request<ShelfCountStatusDto>(withQuery("/reconciliation/phone-count", { locationId, date })),

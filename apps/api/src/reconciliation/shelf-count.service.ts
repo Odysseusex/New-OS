@@ -1,11 +1,14 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { Prisma, ShelfCountStatus as PrismaStatus } from "@prisma/client";
+import { LocationType, Prisma, ShelfCountStatus as PrismaStatus } from "@prisma/client";
 import {
   AddShelfCountEntryRequestDto,
   RECONCILIATION_ROLES,
   Role,
   ShelfCountDto,
+  SHELF_COUNT_REPORT_ROLES,
   ShelfCountEntryKind,
+  ShelfCountReportDto,
+  Unit,
   ShelfCountStatus,
   ShelfCountStatusDto,
 } from "@bakery-os/shared";
@@ -13,6 +16,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { recordAudit } from "../audit/audit";
 import { round3 } from "../common/money";
+import { CATEGORY_WITH_PARENT, categoryLabel } from "../common/category-label";
 import { requireLocationScope } from "../common/location-scope";
 import { businessDateOf, ReconciliationService } from "./reconciliation.service";
 
@@ -138,6 +142,59 @@ export class ShelfCountService {
   private async totals(countId: string): Promise<Map<string, number>> {
     const rows = await this.prisma.shelfCountEntry.groupBy({ by: ["productId"], where: { countId }, _sum: { quantity: true } });
     return new Map(rows.map((r) => [r.productId, round3(r._sum.quantity?.toNumber() ?? 0)]));
+  }
+
+  // ── «Пересчёты»: what every point's phones sent that day (bakers' screen, Склад → «Пересчёты») ──
+  // Blind like the phones: only the counted quantities, never a figure of the books.
+  async report(user: AuthenticatedUser, date?: string): Promise<ShelfCountReportDto> {
+    if (!SHELF_COUNT_REPORT_ROLES.includes(user.role)) throw new ForbiddenException("Недостаточно прав");
+    const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : businessDateOf(new Date());
+    const [points, sheets] = await Promise.all([
+      this.prisma.location.findMany({
+        where: { organizationId: user.organizationId, isActive: true, type: LocationType.STORE },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      }),
+      this.prisma.shelfCount.findMany({
+        where: { organizationId: user.organizationId, businessDate: day },
+        include: { entries: { select: { productId: true, quantity: true, deviceId: true } } },
+      }),
+    ]);
+    const sent = sheets.filter((s) => s.status === PrismaStatus.SENT);
+    const productIds = [...new Set(sent.flatMap((s) => s.entries.map((e) => e.productId)))];
+    const products = await this.prisma.product.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true, name: true, unit: true, categoryRef: CATEGORY_WITH_PARENT },
+    });
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const bySheet = new Map(sheets.map((s) => [s.locationId, s]));
+    return {
+      date: day,
+      points: points.map((point) => {
+        const sheet = bySheet.get(point.id);
+        if (!sheet) return { locationId: point.id, locationName: point.name, status: null, sentAt: null, countedProducts: 0, devices: 0, lines: [] };
+        const totals = new Map<string, number>();
+        for (const e of sheet.entries) totals.set(e.productId, round3((totals.get(e.productId) ?? 0) + e.quantity.toNumber()));
+        const lines =
+          sheet.status === PrismaStatus.SENT
+            ? [...totals]
+                .map(([productId, quantity]) => {
+                  const p = byId.get(productId);
+                  return { productId, productName: p?.name ?? "—", categoryName: categoryLabel(p?.categoryRef), unit: (p?.unit ?? "PCS") as Unit, quantity: Math.max(0, quantity) };
+                })
+                .sort((a, b) => (a.categoryName ?? "яяя").localeCompare(b.categoryName ?? "яяя", "ru") || a.productName.localeCompare(b.productName, "ru"))
+            : [];
+        return {
+          locationId: point.id,
+          locationName: point.name,
+          status: sheet.status as ShelfCountStatus,
+          sentAt: sheet.sentAt?.toISOString() ?? null,
+          countedProducts: totals.size,
+          devices: new Set(sheet.entries.map((e) => e.deviceId)).size,
+          lines,
+        };
+      }),
+    };
   }
 
   // ── For «Сверка дня» ──
