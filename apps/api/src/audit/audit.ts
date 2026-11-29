@@ -73,6 +73,7 @@ export const AUDIT_ACTION_GROUPS = {
   cutSource: ["product.cutSource"],
   assistant: ["user.assistantKey"],
   standingOrders: ["standingOrder.update"],
+  game: ["game.config"],
   bakerNotes: ["bakerNote.create", "bakerNote.update", "bakerNote.cancel", "bakerDay.post", "bakerNote.autoPost", "bakerNote.correct", "bakerSettings.update", "bakerTrip.launch", "supplierIntake.send", "supplierIntake.resolve"],
   stocktake: ["stocktake.create", "stocktake.submit", "stocktake.reopen", "stocktake.approve", "stocktake.cancel"],
   stockVoid: ["stockVoid.create"],

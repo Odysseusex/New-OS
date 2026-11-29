@@ -415,6 +415,7 @@ model Organization {
   stockVoids       StockVoid[]
 
   @@map("organizations")
+  gameSets GameSet[]
 }
 
 // Optional grouping of locations used for regional roll-up reporting.
@@ -771,6 +772,8 @@ model Product {
   @@map("products")
   standingOrderLines StandingOrderLine[]
   bakerNoteLines     BakerNoteLine[]
+  gameCards          GameCardProduct[]
+  gameGiftSets       GameSet[]
 }
 
 // The product's picture for the till tile. Stored in the database (no file storage
@@ -4206,4 +4209,48 @@ model TillShift {
   @@unique([locationId, number])
   @@index([organizationId, openedAt])
   @@map("till_shifts")
+}
+
+// «Игра» in the customer app. Only the CONFIGURATION is stored: which products are cards and how
+// cards form sets. What a customer has (the weekly streak, the opened cards) is worked out from
+// their real checks every time (game/game.service.ts) — nothing about a player is kept here.
+model GameSet {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  // What a customer gets for the whole set (handed over at the till — not built yet).
+  giftProductId  String?
+  giftProduct    Product?     @relation(fields: [giftProductId], references: [id], onDelete: SetNull)
+  sortOrder      Int          @default(0)
+  createdAt      DateTime     @default(now())
+  cards          GameCard[]
+
+  @@index([organizationId])
+  @@map("game_sets")
+}
+
+model GameCard {
+  id        String            @id @default(cuid())
+  setId     String
+  set       GameSet           @relation(fields: [setId], references: [id], onDelete: Cascade)
+  name      String
+  // File name of the drawn picture in the web app (public/site/app/igra/<picture>.webp).
+  picture   String?
+  sortOrder Int               @default(0)
+  products  GameCardProduct[]
+
+  @@index([setId])
+  @@map("game_cards")
+}
+
+// A card opens when ANY of its products is bought (a cake's whole, half and slice are one card).
+model GameCardProduct {
+  cardId    String
+  card      GameCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  productId String   @unique
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([cardId, productId])
+  @@map("game_card_products")
 }

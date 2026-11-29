@@ -276,6 +276,22 @@ till), a match-3 for adults after it. He also wants the bun mascot replaced by a
 drawn (kawaii like the cards / anime / 3D toy; jobs `f9e67936-…`, `b0906a6f-…`, `648b4642-…`), his choice is awaited.
 Waiting for his word before the build: which products are cards (proposal: a card = a product subcategory, e.g.
 «Булочки», «Хлеб», «Торты»), and how a gift is booked at the till (it touches stock and money — needs his yes).
+**Real foundation, step 1 — the server side is BUILT (29.11.2026)**: `apps/api/src/game/` (`GameService`), shared
+`packages/shared/src/game.ts`, migration `20261218120000_game_cards` (additive: `GameSet` → `GameCard` →
+`GameCardProduct`; only `game_sets` carries `organizationId`, KEPT by clean start), spec `game/game.spec.ts`.
+- Only the CONFIGURATION is stored. A card = one or several concrete products the owner picks from the best sellers
+  (his choice over «card = subcategory»; a cake's whole / half / slice sit on ONE card; a product is in at most one
+  card; only own finished goods). `GET /game/config` (LOYALTY_MANAGE_ROLES), `PUT /game/config` (OWNER/ADMIN,
+  replaces everything, audited `game.config`) — no screen for it yet.
+- What a customer has is COMPUTED from their real checks on every `GET /club/game` (club token): the weekly «огонёк»
+  (`gameStreak`: Monday–Sunday Almaty weeks with a check holding our own goods; the run stands while the current week is
+  open and is lost after a whole empty week) and the opened cards (any product of the card ever bought, merged records
+  counted). The sale's transaction is not touched. Known limits: returns are not taken off; a clean start wipes the
+  checks, so everyone's streak and collection start again.
+- Decided by the owner the same day: a gift is handed over as an ordinary check with a 100 % discount by a one-time
+  coupon scanned at the till (NOT built yet); the mascot is a kawaii pastry, not a girl (three samples drawn — cupcake
+  with a cherry / strawberry cake piece / cream puff in a chef's hat; his pick is awaited).
+- Next: the «Игра» tab in the real app on this data, a screen to pick the cards, then the coupon at the till.
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the

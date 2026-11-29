@@ -97,7 +97,7 @@ export const CLEAN_START_REMOVED_TABLES = [
 export const CLEAN_START_KEPT_TABLES = [
   "accounting_policies", "audit_logs", "bank_import_profiles", "bank_rules", "cash_accounts", "categories",
   "classification_batches", "club_chat_broadcasts", "club_chat_messages", "club_login_requests", "club_push_notices", "club_push_subscriptions", "staff_push_subscriptions", "crm_contacts", "crm_orders", "customers", "directions", "employee_compensations", "employees",
-  "finance_categories", "financial_model_scenarios", "ledger_accounts", "locations", "loyalty_birthday_grants",
+  "finance_categories", "financial_model_scenarios", "game_sets", "ledger_accounts", "locations", "loyalty_birthday_grants",
   "loyalty_consents", "loyalty_family_members", "loyalty_points_entries", "loyalty_members", "loyalty_message_logs", "loyalty_settings",
   "loyalty_telegram_links", "management_plan_lines", "planned_fixed_costs", "product_location_prices", "product_photos",
   "products", "promotion_coupons", "promotions", "recipe_stage_types", "recipe_versions", "recipes", "regions", "standing_order_lines",
