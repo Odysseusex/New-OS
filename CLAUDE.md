@@ -292,6 +292,14 @@ Waiting for his word before the build: which products are cards (proposal: a car
   coupon scanned at the till (NOT built yet); the mascot is a kawaii pastry, not a girl (three samples drawn — cupcake
   with a cherry / strawberry cake piece / cream puff in a chef's hat; his pick is awaited).
 - Next: the «Игра» tab in the real app on this data, a screen to pick the cards, then the coupon at the till.
+- Decided by the owner (29.11.2026, later): mascot = sample 2, the strawberry cake piece (job `ce3937a0-…`). Cards =
+  17 concrete best sellers in three sets — Хлеб: Патыр «Юбилейный», Деревенский, Керемет, Багет, Бородинский; Выпечка:
+  Пирожок (ливер/картошка/капуста one card), Самса (говяжья+куриная), Ватрушка с вишней, Булочка с орехами, Булочка с
+  маком, Плюшка; Торты: Фрамбини, Банан в шоколаде, Наполеон, Испанский чизкейк, Норвежский торт, Медовый (no croissant).
+  Set gifts: Хлеб → багет, Выпечка → булочка с маком, Торты → порционный кусок. Game attempts (NOT built): issued by the
+  server only — +2 per real check with the card (at most 5 held) and 1 free per day; the demo's fake «Покупка» button
+  and page reload make it endless there. The streak is one flame + weeks in a row (any check with own goods, amount
+  irrelevant); rewards for streaks (proposal 4/8/12 weeks → bun / better / cake slice) await his word.
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the
