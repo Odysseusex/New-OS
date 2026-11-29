@@ -158,7 +158,7 @@ export default function IgraDemoPage() {
             <div className="gd-hero">
               <Mascot size={112} mood={safe ? "joy" : "worry"} />
               <div className="gd-bubble" key={safe ? "s" : "w"}>
-                {safe ? <>Огонёк горит! Загляни на следующей неделе — и он <b>станет больше</b>.</> : <>Огонёк горит уже <b>{streak} {weeksWord(streak)}</b>! Не дай ему погаснуть.</>}
+                {safe ? <><b>{streak} {weeksWord(streak)}</b> подряд. Ты в ударе!</> : <>Огонёк проголодался! Загляни до воскресенья.</>}
               </div>
             </div>
 
@@ -176,7 +176,7 @@ export default function IgraDemoPage() {
                   return <div key={n} className={`gd-week${on ? " on" : n === streak + 1 ? " now" : ""}`}>{on ? <MiniFlame size={20} /> : n}</div>;
                 })}
               </div>
-              <div className={`gd-warn${safe ? " ok" : ""}`}><i />{safe ? `Купишь на следующей неделе — будет ${streak + 1}` : "До конца недели 2 дня — купи, чтобы сохранить огонёк"}</div>
+{!safe && <div className="gd-warn"><i />До воскресенья 2 дня — успей заглянуть</div>}
             </div>
 
             <SetBlock {...blockOf(focusSet, open, fresh)} />

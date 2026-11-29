@@ -38,7 +38,7 @@
 .gd-demo { position: absolute; top: calc(4px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 800; pointer-events: none; }
 
 /* mascot + bubble */
-.gd-hero { display: flex; align-items: flex-end; gap: 4px; margin: 0 0 4px; }
+.gd-hero { display: flex; align-items: center; gap: 4px; margin: 22px 0 8px; }
 .gd-mascot { flex-shrink: 0; animation: gd-bob 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
 .gd-mascot .eye { transform-box: fill-box; transform-origin: center; animation: gd-blink 4s infinite; }
 .gd-mascot.cheer { animation: gd-jump 0.55s ease-in-out infinite; }

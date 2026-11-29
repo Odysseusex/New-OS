@@ -348,6 +348,10 @@ Waiting for his word before the build: which products are cards (proposal: a car
   Загляни на следующей неделе…» and «Купишь на следующей неделе — будет N»; the preview has the «Игра» tab («Башня
   торта», nothing recorded for the customer, 3 attempts that are not spent, the rating is an example). The cake cards
   drawn from names may not look like his cakes («Фрамбини» is wrong): he sends photos, redraw from them.
+  Second round the same day: he found my explanatory sentences «странные / кринж» twice — so the streak card now
+  carries NO sentence when the week is done (a row of week tiles: lit flames, the next week dashed), and the mascot
+  says ONE short line picked by the day from `PHRASES` (done / waiting / start) in `game-preview/page.tsx`. Keep game
+  copy short and in the mascot's voice; don't explain the rules in a sentence under a number.
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the
