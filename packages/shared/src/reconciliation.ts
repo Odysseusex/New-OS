@@ -1,6 +1,7 @@
 import { Unit } from "./catalog";
 import { CashMovementType, PaymentMethod } from "./finance";
 import { StockMovementType } from "./inventory";
+import { RECONCILIATION_ROLES, Role } from "./roles";
 
 // «Сверка дня» — one location, one business day (Asia/Almaty): what the shelf and
 // the till should hold according to the ledgers, against what was counted.
@@ -288,4 +289,36 @@ export interface ShelfCountStatusDto {
   countedProducts: number;
   devices: number;
   lastEntryAt: string | null;
+}
+
+// Who reads the points' sent counts: the managers of «Сверка дня», the bakers (to plan the next bake), the
+// production and day roles.
+export const SHELF_COUNT_REPORT_ROLES: Role[] = [
+  ...new Set([...RECONCILIATION_ROLES, Role.ASSISTANT, Role.PRODUCTION_MANAGER, Role.PRODUCTION_STAFF]),
+];
+
+// «Пересчёты»: what the points' phones sent, for the bakers' screen and Склад → «Пересчёты».
+export interface ShelfCountReportLineDto {
+  productId: string;
+  productName: string;
+  categoryName: string | null;
+  unit: Unit;
+  quantity: number;
+}
+
+export interface ShelfCountReportPointDto {
+  locationId: string;
+  locationName: string;
+  // null = nobody has counted yet that day.
+  status: ShelfCountStatus | null;
+  sentAt: string | null;
+  countedProducts: number;
+  devices: number;
+  // Only once sent: until then the figures are still being typed.
+  lines: ShelfCountReportLineDto[];
+}
+
+export interface ShelfCountReportDto {
+  date: string;
+  points: ShelfCountReportPointDto[];
 }

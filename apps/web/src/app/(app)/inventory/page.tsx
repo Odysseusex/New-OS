@@ -37,8 +37,10 @@ import { StocktakeTab } from "@/components/stocktake-tab";
 import { StockVoidModal } from "@/components/stock-void-modal";
 import { MovementProductFilter, StockMovementsTab } from "@/components/stock-movements-tab";
 import { StockTurnoverTab } from "@/components/stock-turnover-tab";
+import { ShelfCountReport } from "@/components/shelf-count-report";
+import { SHELF_COUNT_REPORT_ROLES } from "@bakery-os/shared";
 
-type Tab = "stock" | "movements" | "turnover" | "catalog" | "categories" | "prices" | "stocktake";
+type Tab = "stock" | "movements" | "turnover" | "catalog" | "categories" | "prices" | "stocktake" | "counts";
 
 export default function InventoryPage() {
   const { user } = useAuth();
@@ -343,6 +345,11 @@ export default function InventoryPage() {
           <TabButton active={tab === "stocktake"} onClick={() => openTab("stocktake")}>
             Инвентаризация
           </TabButton>
+          {user && SHELF_COUNT_REPORT_ROLES.includes(user.role) && (
+            <TabButton active={tab === "counts"} onClick={() => openTab("counts")}>
+              Пересчёты
+            </TabButton>
+          )}
         </div>
 
         <div className="flex items-center gap-3">
@@ -588,6 +595,12 @@ export default function InventoryPage() {
       {tab === "prices" && <LocationPricesTab locations={locations} canManage={canManageProducts} />}
 
       {tab === "stocktake" && <StocktakeTab locations={locations} />}
+
+      {tab === "counts" && (
+        <div className="max-w-3xl">
+          <ShelfCountReport />
+        </div>
+      )}
 
       {tab === "catalog" && (
         <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-card">

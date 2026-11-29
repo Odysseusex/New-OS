@@ -108,7 +108,7 @@ export class BakerAutoPostService implements OnModuleInit {
   // A baker may not make transfers or sales, so the documents are made as the organization's first
   // active owner (else admin): an org-wide role, tied to no point. The baker's name is in the transfer's
   // note and in the audit row.
-  private async actor(organizationId: string): Promise<AuthenticatedUser> {
+  async actor(organizationId: string): Promise<AuthenticatedUser> {
     const row =
       (await this.prisma.user.findFirst({ where: { organizationId, isActive: true, role: Role.OWNER }, orderBy: { createdAt: "asc" } })) ??
       (await this.prisma.user.findFirst({ where: { organizationId, isActive: true, role: Role.ADMIN }, orderBy: { createdAt: "asc" } }));
@@ -118,7 +118,7 @@ export class BakerAutoPostService implements OnModuleInit {
 
   // ── Release of what the workshop is short of ──
   // max(0, wanted − on hand) per product: the same formula as «Провести день» with an empty fridge.
-  private async releaseShortage(actor: AuthenticatedUser, sourceLocationId: string, lines: { productId: string; productName: string; quantity: number }[]): Promise<void> {
+  async releaseShortage(actor: AuthenticatedUser, sourceLocationId: string, lines: { productId: string; productName: string; quantity: number }[]): Promise<void> {
     if (lines.length === 0) return;
     const ids = lines.map((l) => l.productId);
     const levels = await this.prisma.stockLevel.findMany({ where: { locationId: sourceLocationId, productId: { in: ids } }, select: { productId: true, quantity: true } });

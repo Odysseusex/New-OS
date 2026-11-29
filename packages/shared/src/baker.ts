@@ -422,3 +422,47 @@ export interface StaffPushSubscribeRequestDto {
   p256dh: string;
   auth: string;
 }
+
+// ── «Продажа соседу» (owner, 29.11.2026) ──
+// The workshop in the yard sells to its neighbours (people from the buildings around), paid on the
+// spot. A baker rings it up on the phone: products and quantities; the price is the program's — the
+// base one or a point's price list — never typed. It is an ordinary retail sale at the workshop.
+export type NeighborSalePayment = "CASH" | "KASPI";
+
+export const NEIGHBOR_SALE_PAYMENT_LABELS_RU: Record<NeighborSalePayment, string> = {
+  CASH: "Наличные",
+  KASPI: "Kaspi",
+};
+
+// Who may ring up a neighbour's sale: the bakers and the people who run their day.
+export const NEIGHBOR_SALE_ROLES: Role[] = [...new Set([...BAKER_PHONE_ROLES, Role.OWNER, Role.ADMIN])];
+
+export const NEIGHBOR_SALE_MAX_LINES = 60;
+
+export interface CreateNeighborSaleRequestDto {
+  sourceLocationId?: string;
+  // A STORE point whose price list to charge; null / absent = the product's base price.
+  priceLocationId?: string | null;
+  payment: NeighborSalePayment;
+  // Same id sent again after a lost answer = the same sale, never a second one.
+  clientId: string;
+  lines: { productId: string; quantity: number }[];
+}
+
+export interface NeighborSaleDto {
+  id: string;
+  number: number | null;
+  at: string;
+  payment: NeighborSalePayment;
+  total: number;
+  createdByName: string;
+  lines: { productId: string; productName: string; unit: Unit; quantity: number; unitPrice: number; subtotal: number }[];
+}
+
+export interface NeighborSalesDayDto {
+  day: string;
+  sales: NeighborSaleDto[];
+  cash: number;
+  kaspi: number;
+  total: number;
+}

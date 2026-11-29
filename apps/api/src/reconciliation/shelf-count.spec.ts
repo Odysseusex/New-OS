@@ -95,3 +95,12 @@ it("a manager can hand the sheet back; the next send replaces the phones' figure
   const day = await reconciliation.get(org.user, org.storeId, today);
   expect(day.lines.find((l) => l.productId === breadId)?.countedQuantity).toBe(9);
 });
+
+it("«Пересчёты» shows what each point sent — counted quantities only", async () => {
+  const report = await counts.report({ ...org.user, role: Role.PRODUCTION_STAFF }, today);
+  const point = report.points.find((p) => p.locationId === org.storeId)!;
+  expect(point.status).toBe(ShelfCountStatus.SENT);
+  expect(point.lines.find((l) => l.productId === breadId)?.quantity).toBe(9);
+  expect(JSON.stringify(report)).not.toMatch(/closing|opening|price|unitCost/);
+  await expect(counts.report({ ...org.user, role: Role.CASHIER }, today)).rejects.toThrow("Недостаточно прав");
+});

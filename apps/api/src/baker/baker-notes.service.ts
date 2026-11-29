@@ -44,7 +44,7 @@ export const BAKER_NOTE_INCLUDE = {
 export type BakerNoteRow = Prisma.BakerNoteGetPayload<{ include: typeof BAKER_NOTE_INCLUDE }>;
 
 // What a baker may put on a note: our own finished goods that are kept on the books.
-const NOTE_PRODUCT = { isActive: true, type: ProductType.FINISHED_GOOD, trackInventory: true, consignmentSupplierId: null };
+export const NOTE_PRODUCT = { isActive: true, type: ProductType.FINISHED_GOOD, trackInventory: true, consignmentSupplierId: null };
 
 // What a printed накладная says: its recipient and lines. A note whose key differs from its last print's was changed.
 export const noteContentKey = (row: { customerId: string | null; locationId: string | null; lines: { productId: string; quantity: Prisma.Decimal | number }[] }) =>

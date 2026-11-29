@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Post, Query, UseGuards } from "@nestjs/common";
 import { IsIn, IsNumber, IsString, Matches, MaxLength, Min } from "class-validator";
-import { RECONCILIATION_ROLES, Role } from "@bakery-os/shared";
+import { RECONCILIATION_ROLES, Role, SHELF_COUNT_REPORT_ROLES } from "@bakery-os/shared";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -42,6 +42,13 @@ class ShelfCountDayInput {
 @Controller()
 export class ShelfCountController {
   constructor(private service: ShelfCountService) {}
+
+  // What every point's phones sent that day: the bakers' screen and Склад → «Пересчёты».
+  @Get("count/report")
+  @Roles(...SHELF_COUNT_REPORT_ROLES)
+  report(@CurrentUser() user: AuthenticatedUser, @Query("date") date?: string) {
+    return this.service.report(user, date);
+  }
 
   @Get("count")
   @Roles(Role.SHELF_COUNTER)
