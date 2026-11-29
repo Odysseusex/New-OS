@@ -284,13 +284,31 @@ export default function IgraDemoPage() {
             <p className="gd-sub" style={{ margin: 0 }}>Открыто {open.length} из {SETS.reduce((n, s) => n + s.items.length, 0)}. Купил новый товар — открылась карточка.</p>
             {SETS.map((s) => {
               const got = s.items.filter((i) => open.includes(i.id)).length;
+              const total = s.items.length;
+              const left = total - got;
               return (
-                <div className="gd-set" key={s.id}>
-                  <div className="gd-set-head"><b>{s.name}</b><span className={got === s.items.length ? "done" : ""}>{got === s.items.length ? "Собран · подарок получен" : `${got} из ${s.items.length} · подарок: ${s.gift.toLowerCase()}`}</span></div>
+                <div className={`gd-set gd-set-${s.id}${left === 0 ? " done" : left === 1 ? " almost" : ""}`} key={s.id}>
+                  <div className="gd-set-top">
+                    <div className="gd-set-info">
+                      <b>{s.name}</b>
+                      <span>{left === 0 ? "Набор собран!" : left === 1 ? "Осталась 1 карточка!" : `Собрано ${got} из ${total}`}</span>
+                      <div className="gd-steps">
+                        {s.items.map((i, n) => <i key={i.id} className={n < got ? "on" : ""} />)}
+                      </div>
+                    </div>
+                    <div className="gd-prize-tile">
+                      <em>{left === 0 ? "Получен" : "Подарок"}</em>
+                      <Art name={s.giftArt} size={62} />
+                      <strong>{s.gift}</strong>
+                      {left === 0 && <svg className="ok" width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#58cc02" /><path d="M6.500 12.500l3.500 3.500 7.500-8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                    </div>
+                  </div>
                   <div className="gd-grid">
                     {s.items.map((i) => open.includes(i.id)
                       ? <div key={i.id} className={`gd-item${fresh === i.id ? " fresh" : ""}`}><Art name={i.id} size={58} />{i.name}</div>
-                      : <div key={i.id} className="gd-item locked"><span style={{ fontSize: 34 }}>?</span>{i.name}</div>)}
+                      : <div key={i.id} className="gd-item locked"><div className="shade"><Art name={i.id} size={58} /></div>{i.name}
+                          <svg className="lock" width="22" height="22" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3" fill="#b9a488" /><path d="M8 10V7.500a4 4 0 0 1 8 0V10" fill="none" stroke="#b9a488" strokeWidth="2.600" strokeLinecap="round" /></svg>
+                        </div>)}
                   </div>
                 </div>
               );
