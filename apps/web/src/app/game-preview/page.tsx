@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ClubGameDto, LOYALTY_MANAGE_ROLES, LoyaltyMemberDto } from "@bakery-os/shared";
+import { ClubGameDto, LOYALTY_ADMIN_ROLES, LOYALTY_MANAGE_ROLES, LoyaltyMemberDto } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { Art, Flame, Mascot, MiniFlame, SetBlock } from "@/components/game/parts";
+import { agreedGameSets } from "@/lib/game-agreed";
 
 type Game = ClubGameDto & { memberName: string | null };
 type Pick = { id: string; name: string | null; phoneTail: string; checks: number };
@@ -27,6 +28,7 @@ export default function GamePreviewPage() {
   const [loading, setLoading] = useState(false);
   const [picking, setPicking] = useState(false);
   const [tab, setTab] = useState<"home" | "album" | "gifts">("home");
+  const [filling, setFilling] = useState(false);
 
   useEffect(() => {
     if (!isLoading && !user) router.replace("/login?next=/game-preview");
@@ -48,6 +50,21 @@ export default function GamePreviewPage() {
     api.game.preview(id).then(setGame).catch((e) => { setGame(null); setError(e instanceof ApiError ? e.message : "Не удалось загрузить игру"); }).finally(() => setLoading(false));
   }, []);
   useEffect(() => { if (memberId && allowed) load(memberId); }, [memberId, allowed, load]);
+
+  // One press puts the agreed 17 cards in place (the owner's own press: it writes the game's settings).
+  const fillAgreed = async () => {
+    setFilling(true); setError(null);
+    try {
+      const sets = agreedGameSets(await api.products.list());
+      if (!sets.length) throw new ApiError("Товары из согласованного списка не найдены");
+      await api.game.save(sets);
+      if (memberId) load(memberId);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Не удалось сохранить карточки");
+    } finally {
+      setFilling(false);
+    }
+  };
 
   if (isLoading || !user) return <div className="gd-app"><p className="gd-empty">Загрузка…</p></div>;
   if (!allowed) return <div className="gd-app"><p className="gd-empty">Предпросмотр игры открыт руководителю.<br /><Link href="/" className="gd-link">Вернуться в программу</Link></p></div>;
@@ -74,10 +91,18 @@ export default function GamePreviewPage() {
         {game && !game.enabled && (
           <div className="gd-empty">
             <Mascot size={140} mood="hi" /><br />
-            Карточки ещё не выбраны.<br />Клиенты → «Игра» → «Заполнить по списку» → «Сохранить».<br />
-            <Link href="/customers?tab=game" className="gd-link">Открыть настройку</Link>
+            Карточки игры ещё не сохранены —<br />поэтому показывать пока нечего.
+            {LOYALTY_ADMIN_ROLES.includes(user.role) ? (
+              <>
+                <button className="gd-btn" style={{ marginTop: 18 }} disabled={filling} onClick={fillAgreed}>
+                  {filling ? "Сохраняю…" : "Поставить 17 карточек"}<small>по согласованному списку</small>
+                </button>
+                <Link href="/customers?tab=game" className="gd-link">Выбрать товары вручную</Link>
+              </>
+            ) : <><br />Сохранить их может владелец: Клиенты → «Игра».</>}
           </div>
         )}
+        {!game && !loading && !error && !memberId && <div className="gd-empty">Нажмите на тёмную полосу сверху и выберите клиента.</div>}
         {game && game.enabled && tab === "home" && <Home game={game} />}
         {game && game.enabled && tab === "album" && <Album game={game} />}
         {game && game.enabled && tab === "gifts" && <Gifts game={game} />}

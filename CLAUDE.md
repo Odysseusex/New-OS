@@ -339,6 +339,8 @@ Waiting for his word before the build: which products are cards (proposal: a car
   the live product names read as «Помощник»; the cakes' gift defaults to «Фрамбини порционный») — the owner presses
   «Сохранить» himself. 17 pictures exist (`keremet`, `nut-bun`, `plushka`, `frambini`, `banana`, `norwegian` drawn
   29.11.2026, jobs `0a1fac75-…` … `32719b2a-…`).
+  The same list is one press on the preview's empty screen: «Поставить 17 карточек» (OWNER/ADMIN; `lib/game-agreed.ts`
+  `agreedGameSets`) — added after the owner picked a customer and saw nothing because no cards were saved.
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the

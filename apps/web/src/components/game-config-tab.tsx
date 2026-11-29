@@ -5,40 +5,13 @@ import { Plus, Trash2, X } from "lucide-react";
 import { GAME_MAX_CARDS_PER_SET, GAME_MAX_SETS, GameConfigSetDto, ProductDto, ProductType } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { Art, GAME_PICTURES } from "@/components/game/parts";
+import { agreedGameSets } from "@/lib/game-agreed";
 
 // Клиенты → «Игра»: which products are cards of the customer app's game, in which sets, and the
 // gift for a whole set. Saving replaces the whole list; a customer's cards are read from their
 // checks, so nothing is lost by changing it.
 
 type Draft = { name: string; giftProductId: string | null; cards: { name: string; picture: string | null; productIds: string[] }[] };
-
-// The list agreed with the owner (29.11.2026): a card = the best sellers, found by name.
-const AGREED: { name: string; gift: string; cards: [string, string, (n: string) => boolean][] }[] = [
-  { name: "Хлеб", gift: "багет", cards: [
-    ["Патыр", "patyr", (n) => n.includes("патыр")],
-    ["Деревенский", "village", (n) => n.includes("деревенск")],
-    ["Керемет", "keremet", (n) => n === "керемет"],
-    ["Багет", "baguette", (n) => n.includes("багет")],
-    ["Бородинский", "borodinsky", (n) => n.includes("бородинск")],
-  ] },
-  { name: "Выпечка", gift: "булочка с маком", cards: [
-    ["Пирожок", "pirozhok", (n) => n.startsWith("пирожки с")],
-    ["Самса", "samsa", (n) => n.startsWith("самса")],
-    ["Ватрушка с вишней", "vatrushka", (n) => n.includes("ватрушка с вишн")],
-    ["Булочка с орехами", "nut-bun", (n) => n.includes("булочка с орех")],
-    ["Булочка с маком", "bun", (n) => n.includes("булочка с маком")],
-    ["Плюшка", "plushka", (n) => n === "плюшка"],
-  ] },
-  { name: "Торты", gift: "фрамбини порционный", cards: [
-    ["Фрамбини", "frambini", (n) => n.startsWith("фрамбини")],
-    ["Банан в шоколаде", "banana", (n) => n.startsWith("банан в шоколаде")],
-    ["Наполеон", "napoleon", (n) => n.startsWith("наполеон")],
-    ["Испанский чизкейк", "cheesecake", (n) => n.startsWith("испанский чизкейк")],
-    ["Норвежский торт", "norwegian", (n) => n.startsWith("норвежский")],
-    ["Медовый", "medovik", (n) => n.startsWith("медовый")],
-  ] },
-];
-const norm = (s: string) => s.toLowerCase().replace(/ё/g, "е").replace(/[«»"]/g, "").replace(/\s+/g, " ").trim();
 
 export function GameConfigTab({ canSave }: { canSave: boolean }) {
   const [products, setProducts] = useState<ProductDto[]>([]);
@@ -65,11 +38,7 @@ export function GameConfigTab({ canSave }: { canSave: boolean }) {
 
   const fillAgreed = () => {
     if (sets?.length && !window.confirm("Заменить текущий список согласованным?")) return;
-    change(AGREED.map((set) => {
-      const cards = set.cards.map(([name, picture, match]) => ({ name, picture, productIds: products.filter((p) => match(norm(p.name))).map((p) => p.id) }));
-      const gift = products.find((p) => norm(p.name).includes(set.gift));
-      return { name: set.name, giftProductId: gift?.id ?? null, cards };
-    }));
+    change(agreedGameSets(products));
   };
 
   const save = async () => {
