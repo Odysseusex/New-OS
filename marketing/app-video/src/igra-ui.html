@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Ar Amir — «Игра»: как устроен экран</title>
+<link rel="stylesheet" href="../../../apps/web/src/app/app/igra/igra.css">
+<link rel="stylesheet" href="igra/igra.css">
+<link rel="stylesheet" href="igra/ui.css">
+</head>
+<body>
+<div id="frame">
+  <div id="stage"></div>
+  <div id="persistent"></div>
+</div>
+<script src="../node_modules/gsap/dist/gsap.min.js"></script>
+<script>window.V = { cfg: { fps: 30, width: 1920, height: 1080, url: "ar-amir.com/app" } };</script>
+<script src="engine.js"></script>
+<script src="igra/ui.js"></script>
+<script>V.boot();</script>
+</body>
+</html>

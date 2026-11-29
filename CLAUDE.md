@@ -381,6 +381,13 @@ Scenes: Игра → Огонёк (+1 / +2 / +3 % at 2 / 4 / 8 weeks, mirrors `G
 → Башня торта → «Наведите камеру»; the QR to ar-amir.com/app never leaves the screen. It is NOT on `/customer` yet
 (the game is not in the customers' app; `bonus-card.mp4` still plays) — switch it when the game launches and he says so.
 
+**Film «Игра: как это устроено»** (30.11.2026, owner asked for an explainer of the INTERFACE, no Higgsfield): `src/igra-ui.html` +
+`src/igra/ui.js|ui.css` → `out/igra-ui.mp4` (62 s; copy at `public/site/igra-ui.mp4`). One phone built with the game's REAL
+stylesheet (`apps/web/src/app/app/igra/igra.css` loaded straight from the app; its CSS animations are switched off — a frame
+must depend on the timeline only) and the preview's markup, an invented customer; a "camera" (`look`) zooms on Огонёк →
+new card finishing a set → Коллекция → Подарки (the coupon — shown as designed, the till scan is NOT built) → Башня торта
+(a drawn mock, not the canvas) → the «?» sheet. Elements are measured by layout offsets BEFORE the starting state is set.
+
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the
 page did not scroll (a browser-taken pan = `pointercancel` = no tap); a MOUSE drag over the grid scrolls the page by hand
