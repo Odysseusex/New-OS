@@ -364,6 +364,11 @@ Waiting for his word before the build: which products are cards (proposal: a car
   warning «До воскресенья N дня» and the worried mascot appear only in the last 3 days of the week. Estimate told to
   him: card checks ≈ 1.4 M ₸ a week, so the ceiling is ≈ 40 k ₸ of points a week, expected 10–15 k. Spec in
   `game.spec.ts`. Offered and not built: a second free game attempt a day from a 4-week flame.
+- **No explaining text on the game's cards** (owner, 30.11.2026, third time: «как к ребёнку объясняешь»). The rules are
+  told ONCE — a sheet «Как это работает» on the first visit (localStorage `gd.intro.seen`) — and stay behind the «?» on
+  the streak card (`Help` in `game-preview/page.tsx`: Огонёк with the three steps, Коллекция, Игра). On the cards only
+  facts: a pill «+N % баллов» in the streak card's head, the next bonus step written on its week tile («+2%»), «Новая
+  карточка: …», «Открыто 6 из 17 · до 30 ноября». Same rule as the ERP's «no glossary lines under a number».
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the

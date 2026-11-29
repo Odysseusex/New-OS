@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ClubGameDto, LOYALTY_ADMIN_ROLES, LOYALTY_MANAGE_ROLES, LoyaltyMemberDto } from "@bakery-os/shared";
+import { ClubGameDto, GAME_STREAK_BONUS, LOYALTY_ADMIN_ROLES, LOYALTY_MANAGE_ROLES, LoyaltyMemberDto } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { Art, Flame, Mascot, MiniFlame, SetBlock } from "@/components/game/parts";
@@ -35,6 +35,12 @@ export default function GamePreviewPage() {
   const [best, setBest] = useState(0);
   const noop = useCallback(() => {}, []);
   const [filling, setFilling] = useState(false);
+  // The rules are told once, on the first visit, and stay behind the «?» — never as text on the cards.
+  const [help, setHelp] = useState(false);
+  useEffect(() => {
+    try { if (!localStorage.getItem("gd.intro.seen")) setHelp(true); } catch { /* private window */ }
+  }, []);
+  const closeHelp = () => { setHelp(false); try { localStorage.setItem("gd.intro.seen", "1"); } catch { /* private window */ } };
 
   useEffect(() => {
     if (!isLoading && !user) router.replace("/login?next=/game-preview");
@@ -111,7 +117,7 @@ export default function GamePreviewPage() {
           </div>
         )}
         {!game && !loading && !error && !memberId && <div className="gd-empty">Нажмите на тёмную полосу сверху и выберите клиента.</div>}
-        {game && game.enabled && tab === "home" && <Home game={game} />}
+        {game && game.enabled && tab === "home" && <Home game={game} onHelp={() => setHelp(true)} />}
         {game && game.enabled && tab === "game" && (
           <>
             <p className="gd-sub" style={{ margin: "0 0 10px" }}>В предпросмотре попытки не тратятся и результат клиенту не записывается. Рейтинг пока пример.</p>
@@ -133,6 +139,7 @@ export default function GamePreviewPage() {
         </div>
       )}
 
+      {help && game?.enabled && <Help onClose={closeHelp} />}
       {picking && <Picker picks={picks} onClose={() => setPicking(false)} onPick={(id) => { setPicking(false); setGame(null); setMemberId(id); setTab("home"); }} />}
     </div>
   );
@@ -145,7 +152,7 @@ const PHRASES = {
   start: ["Привет! Зажжём огонёк?", "Одна покупка с картой — и огонёк загорится."],
 };
 
-function Home({ game }: { game: Game }) {
+function Home({ game, onHelp }: { game: Game; onHelp: () => void }) {
   const { streak, season } = game;
   const bonus = game.streakBonus;
   const focus = useMemo(() => {
@@ -171,7 +178,11 @@ function Home({ game }: { game: Game }) {
       </div>
 
       <div className="gd-card gd-streak">
-        <h3>Огонёк</h3>
+        <div className="gd-streak-head">
+          <h3>Огонёк</h3>
+          {bonus.percent > 0 && <span className="gd-pill">+{bonus.percent} % баллов</span>}
+          <button className="gd-help" onClick={onHelp} aria-label="Как это работает">?</button>
+        </div>
         <div className="gd-streak-main">
           <span className="gd-streak-num">{streak.weeks}</span>
           <span className="gd-streak-word">{weeksWord(streak.weeks)}<br />подряд</span>
@@ -180,15 +191,9 @@ function Home({ game }: { game: Game }) {
         <div className="gd-weeks">
           {Array.from({ length: 5 }, (_, i) => {
             const n = Math.max(1, streak.weeks - 2) + i;
-            return <div key={n} className={`gd-week${n <= streak.weeks ? " on" : n === streak.weeks + 1 ? " now" : ""}`}>{n <= streak.weeks ? <MiniFlame size={20} /> : n}</div>;
+            const step = GAME_STREAK_BONUS.find((x) => x.weeks === n);
+            return <div key={n} className={`gd-week${n <= streak.weeks ? " on" : n === streak.weeks + 1 ? " now" : ""}`}>{n <= streak.weeks ? <MiniFlame size={20} /> : step ? `+${step.percent}%` : n}</div>;
           })}
-        </div>
-        <div className="gd-boost">
-          <b>{bonus.percent > 0 ? `+${bonus.percent} %` : "+0 %"}</b>
-          <span>
-            {bonus.percent > 0 ? "баллов к каждой покупке, пока горит огонёк" : "баллов за огонёк — пока нет"}
-            {bonus.next && <em>{bonus.next.left === 1 ? "Ещё 1 неделя" : `Ещё ${bonus.next.left} ${weeksWord(bonus.next.left)}`} — и будет +{bonus.next.percent} %</em>}
-          </span>
         </div>
         {urgent && <div className="gd-warn"><i />До воскресенья {streak.daysLeft} {daysWord(streak.daysLeft)} — успей заглянуть</div>}
         {streak.best > streak.weeks && <p className="gd-best">Рекорд: {streak.best} {weeksWord(streak.best)}</p>}
@@ -197,8 +202,8 @@ function Home({ game }: { game: Game }) {
       {todayCard && (
         <div className="gd-card gd-today">
           <Art name={todayCard.picture ?? "gift"} size={56} />
-          <div><b>Сегодня открылась карточка «{todayCard.name}»</b>
-            {game.heldBackToday > 0 && <span>В день открывается одна карточка. Ещё {game.heldBackToday} {plural(game.heldBackToday, "новая откроется", "новые откроются", "новых откроются")} при покупке в другой день.</span>}
+          <div><b>Новая карточка: «{todayCard.name}»</b>
+{game.heldBackToday > 0 && <span>Ещё {game.heldBackToday} — в другой день</span>}
           </div>
         </div>
       )}
@@ -209,12 +214,37 @@ function Home({ game }: { game: Game }) {
   );
 }
 
+function Help({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="gd-sheet" onClick={onClose}>
+      <div className="gd-sheet-in gd-rules" onClick={(e) => e.stopPropagation()}>
+        <h3>Как это работает</h3>
+        <div className="gd-rule">
+          <Flame size={40} />
+          <div><b>Огонёк</b><span>Покупка с картой каждую неделю. Чем дольше серия, тем больше баллов:</span>
+            <p>{GAME_STREAK_BONUS.map((x) => <i key={x.weeks}>{x.weeks} {weeksWord(x.weeks)} <b>+{x.percent} %</b></i>)}</p>
+          </div>
+        </div>
+        <div className="gd-rule">
+          <Art name="bun" size={44} />
+          <div><b>Коллекция</b><span>Купил новое — открылась карточка, одна в день. Собрал набор — подарок. Каждый месяц коллекция новая.</span></div>
+        </div>
+        <div className="gd-rule">
+          <Art name="medovik" size={44} />
+          <div><b>Игра</b><span>Одна попытка в день и ещё две за каждую покупку.</span></div>
+        </div>
+        <button className="gd-btn" onClick={onClose}>Понятно</button>
+      </div>
+    </div>
+  );
+}
+
 function Album({ game }: { game: Game }) {
   const [, m, d] = game.season.endDay.split("-").map(Number);
   return (
     <>
       <h1 className="gd-h1">Коллекция</h1>
-      <p className="gd-sub" style={{ margin: 0 }}>Открыто {game.opened} из {game.total}. Одна новая карточка в день. Первого числа — новая коллекция (эта до {d} {MONTHS[m - 1]}).</p>
+<p className="gd-sub" style={{ margin: 0 }}>Открыто {game.opened} из {game.total} · до {d} {MONTHS[m - 1]}</p>
       {game.sets.map((s, i) => <SetBlock key={s.id} name={s.name} gift={s.gift} giftPicture={s.giftPicture} cards={s.cards} tone={i} />)}
     </>
   );
@@ -225,7 +255,6 @@ function Gifts({ game }: { game: Game }) {
   return (
     <>
       <h1 className="gd-h1">Подарки</h1>
-      <p className="gd-sub" style={{ margin: 0 }}>Подарок выдаёт кассир по купону из приложения.</p>
       {done.length === 0 && <div className="gd-empty"><Art name="gift" size={84} /><br />Подарков пока нет.<br />Собери набор — и получишь подарок.</div>}
       {done.map((s) => (
         <div className="gd-coupon" key={s.id}><Art name={s.giftPicture ?? "gift"} size={60} /><div><b>{s.gift}</b><span>За набор «{s.name}»</span></div><em>Купон</em></div>
