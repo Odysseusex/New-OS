@@ -258,6 +258,17 @@ skilled players must not win big — the agreed principle is prizes for the week
 is known), never per score. He leans to a SEPARATE app for the game; my advice given was a tab inside the bonus app (one
 install, the card is needed anyway) — his decision is still open. A score counted on the phone can be faked: real prizes
 need the server to check it, which is not built.
+Card pictures (29.11.2026): the owner chose style «А» — kawaii food with a small face, thick brown outline, glossy —
+out of three Higgsfield samples (model `gpt_image_2_6`, transparent background, the croissant job
+`52731b3d-7cf3-4194-af32-7bd51ef16bac` as the style reference for every further card; ~1 credit each, he allowed the
+spend). Twelve cards built on what really sells (bread, пирожки, самса, булочки, cakes — croissants hardly sell) are in
+`apps/web/public/site/app/igra/*.webp` (320 px); `Art` in the demo shows a picture when its name is in `PICTURES`, else
+the old drawn shape. The owner now wants the game for ADULTS too, not only schoolchildren (a «шарики» / match-3 kind
+of game was his example). Advice given and waiting for his word: one app (a bright «Игра» section inside the bonus
+app, the bonus programme itself unchanged), and no second level ladder — the bonus levels Бронза…Платина stay the only
+levels. Live figures read as «Помощник» on 29.11.2026 (one week after the clean start): the game's gifts are cheap
+(a bun costs 60–150 ₸, the week's prizes ~3 150 ₸), 75 % of retail checks go without a card, discounts already 7.4 % of
+sales; expenses were barely entered and «Фрамбини» had no cost, so overall profit could not be judged.
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the

@@ -25,7 +25,11 @@ const ART: Record<string, string> = {
   cake: `<rect x="14" y="82" width="72" height="5" rx="2.5" fill="${D}"/><rect x="20" y="48" width="60" height="34" rx="6" fill="${K}"/><rect x="20" y="62" width="60" height="6" fill="#ff9ec4"/><path d="M20 54c0-7 4-11 10-11h40c6 0 10 4 10 11v3c-5 6-10 6-15 0-5 6-10 6-15 0-5 6-10 6-15 0-5 6-10 6-15 0z" fill="${B}"/><circle cx="50" cy="33" r="8" fill="${T}"/>`,
   gift: `<rect x="16" y="42" width="68" height="42" rx="7" fill="#ff4b2b"/><rect x="11" y="28" width="78" height="18" rx="6" fill="#ff6a4d"/><rect x="44" y="28" width="12" height="56" fill="#ffc800"/><path d="M50 28c-14-2-22-9-18-15s14-1 18 15zM50 28c14-2 22-9 18-15s-14-1-18 15z" fill="none" stroke="#ffc800" stroke-width="5" stroke-linejoin="round"/>`,
 };
+/** Collectible pictures (one kawaii style, drawn for the demo); anything else falls back to the simple shapes above. */
+const PICTURES = new Set(["croissant", "bun", "samsa", "pirozhok", "patyr", "village", "borodinsky", "baguette", "vatrushka", "napoleon", "cheesecake", "medovik"]);
 function Art({ name, size = 56 }: { name: string; size?: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (PICTURES.has(name)) return <img src={`/site/app/igra/${name}.webp`} alt="" width={size} height={size} draggable={false} style={{ display: "block", objectFit: "contain" }} />;
   return <svg width={size} height={size} viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: ART[name] ?? "" }} />;
 }
 
@@ -112,13 +116,13 @@ function Confetti({ colors }: { colors: string[] }) {
 /* ── the demo's world ──────────────────────────────────────────────────── */
 type Item = { id: string; name: string };
 const SETS: { id: string; name: string; gift: string; giftArt: string; items: Item[] }[] = [
-  { id: "puff", name: "Слойки", gift: "Слойка на выбор", giftArt: "puffBerry", items: [{ id: "puffBerry", name: "Слойка с вишней" }, { id: "puffCheese", name: "Слойка с сыром" }, { id: "puffApple", name: "Слойка с яблоком" }] },
-  { id: "bread", name: "Хлеб", gift: "Багет", giftArt: "baguette", items: [{ id: "bread", name: "Хлеб" }, { id: "bun", name: "Булочка" }, { id: "baguette", name: "Багет" }] },
-  { id: "sweet", name: "Сладкое", gift: "Кусок торта", giftArt: "cake", items: [{ id: "croissant", name: "Круассан" }, { id: "muffin", name: "Кекс" }, { id: "cookie", name: "Печенье" }, { id: "donut", name: "Пончик" }, { id: "pie", name: "Пирог" }, { id: "cake", name: "Торт" }] },
+  { id: "bake", name: "Выпечка", gift: "Булочка с маком", giftArt: "bun", items: [{ id: "bun", name: "Булочка с маком" }, { id: "samsa", name: "Самса" }, { id: "pirozhok", name: "Пирожок" }] },
+  { id: "bread", name: "Хлеб", gift: "Багет", giftArt: "baguette", items: [{ id: "patyr", name: "Патыр" }, { id: "village", name: "Деревенский" }, { id: "borodinsky", name: "Бородинский" }, { id: "baguette", name: "Багет" }] },
+  { id: "sweet", name: "Сладкое", gift: "Кусок торта", giftArt: "napoleon", items: [{ id: "croissant", name: "Круассан" }, { id: "vatrushka", name: "Ватрушка с вишней" }, { id: "napoleon", name: "Наполеон" }, { id: "cheesecake", name: "Чизкейк" }, { id: "medovik", name: "Медовик" }] },
 ];
-const START_OPEN = ["puffBerry", "puffCheese", "bread", "bun", "croissant", "muffin"];
-const NEXT_ORDER = ["puffApple", "baguette", "cookie", "donut", "pie", "cake"];
-const LEVELS = [{ name: "Ученик", from: 0 }, { name: "Пекарь", from: 500 }, { name: "Шеф", from: 1500, gift: "Круассан", giftArt: "croissant" }, { name: "Легенда", from: 3000, gift: "Торт", giftArt: "cake" }];
+const START_OPEN = ["bun", "samsa", "patyr", "village", "borodinsky", "croissant"];
+const NEXT_ORDER = ["pirozhok", "baguette", "vatrushka", "napoleon", "cheesecake", "medovik"];
+const LEVELS = [{ name: "Ученик", from: 0 }, { name: "Пекарь", from: 500 }, { name: "Шеф", from: 1500, gift: "Самса", giftArt: "samsa" }, { name: "Легенда", from: 3000, gift: "Торт", giftArt: "medovik" }];
 const levelOf = (xp: number) => LEVELS.reduce((best, l, i) => (xp >= l.from ? i : best), 0);
 const XP_PER_BUY = 160;
 const weeksWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? "неделя" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "недели" : "недель");
@@ -308,14 +312,14 @@ export default function IgraDemoPage() {
 
       {tab === "home" && (
         <div className="gd-cta">
-          <button className="gd-btn" onClick={buy}>Покупка в магазине<small>демо: нажми, как будто купил · +2 попытки в игре</small></button>
+          <button className="gd-btn" onClick={buy}>Покупка в магазине<small>демо: нажми, как будто купил</small></button>
         </div>
       )}
 
       <div className="gd-tabs">
         {([["home", "Пекарня"], ["game", "Игра"], ["album", "Коллекция"], ["gifts", "Подарки"]] as const).map(([id, label]) => (
           <button key={id} className={`gd-tab${tab === id ? " on" : ""}`} onClick={() => { fx.tap(); setTab(id); if (id === "gifts") setNewGifts(0); }}>
-            {id === "home" ? <MiniFlame size={26} /> : id === "game" ? <Art name="cake" size={26} /> : id === "album" ? <Art name="croissant" size={26} /> : <Art name="gift" size={26} />}
+            {id === "home" ? <MiniFlame size={26} /> : id === "game" ? <Art name="medovik" size={28} /> : id === "album" ? <Art name="croissant" size={28} /> : <Art name="gift" size={26} />}
             {label}
             {id === "gifts" && newGifts > 0 && <span className="dot">{newGifts}</span>}
           </button>
