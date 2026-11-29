@@ -132,7 +132,7 @@ export default function GamePreviewPage() {
         <div className="gd-tabs">
           {([["home", "Пекарня"], ["game", "Игра"], ["album", "Коллекция"], ["gifts", "Подарки"]] as const).map(([id, label]) => (
             <button key={id} className={`gd-tab${tab === id ? " on" : ""}`} onClick={() => { fx.tap(); setTab(id); }}>
-              {id === "home" ? <MiniFlame size={26} /> : id === "game" ? <Art name="medovik" size={28} /> : id === "album" ? <Art name="bun" size={28} /> : <Art name="gift" size={26} />}
+              {id === "home" ? <MiniFlame size={26} /> : id === "game" ? <Art name="norwegian" size={28} /> : id === "album" ? <Art name="vatrushka" size={28} /> : <Art name="gift" size={26} />}
               {label}
             </button>
           ))}
@@ -226,11 +226,11 @@ function Help({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="gd-rule">
-          <Art name="bun" size={44} />
+          <Art name="vatrushka" size={44} />
           <div><b>Коллекция</b><span>Купил новое — открылась карточка, одна в день. Собрал набор — подарок. Каждый месяц коллекция новая.</span></div>
         </div>
         <div className="gd-rule">
-          <Art name="medovik" size={44} />
+          <Art name="norwegian" size={44} />
           <div><b>Игра</b><span>Одна попытка в день и ещё две за каждую покупку.</span></div>
         </div>
         <button className="gd-btn" onClick={onClose}>Понятно</button>

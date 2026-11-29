@@ -296,7 +296,7 @@ Waiting for his word before the build: which products are cards (proposal: a car
   17 concrete best sellers in three sets — Хлеб: Патыр «Юбилейный», Деревенский, Керемет, Багет, Бородинский; Выпечка:
   Пирожок (ливер/картошка/капуста one card), Самса (говяжья+куриная), Ватрушка с вишней, Булочка с орехами, Булочка с
   маком, Плюшка; Торты: Фрамбини, Банан в шоколаде, Наполеон, Испанский чизкейк, Норвежский торт, Медовый (no croissant).
-  Set gifts: Хлеб → багет, Выпечка → булочка с маком, Торты → порционный кусок. Game attempts (NOT built): issued by the
+  Set gifts: Хлеб → багет, Выпечка → ватрушка с вишней (owner, 30.11.2026, for the first month; was булочка с маком — the gift SAVED in production is changed by him in Клиенты → «Игра»), Торты → порционный кусок. Game attempts (NOT built): issued by the
   server only — +2 per real check with the card (at most 5 held) and 1 free per day; the demo's fake «Покупка» button
   and page reload make it endless there. The streak is one flame + weeks in a row (any check with own goods, amount
   irrelevant); rewards for streaks (proposal 4/8/12 weeks → bun / better / cake slice) await his word.

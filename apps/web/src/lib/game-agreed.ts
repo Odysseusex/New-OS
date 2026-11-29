@@ -9,7 +9,7 @@ const AGREED: { name: string; gift: string; cards: [string, string, (n: string) 
     ["Багет", "baguette", (n) => n.includes("багет")],
     ["Бородинский", "borodinsky", (n) => n.includes("бородинск")],
   ] },
-  { name: "Выпечка", gift: "булочка с маком", cards: [
+  { name: "Выпечка", gift: "ватрушка с вишн", cards: [
     ["Пирожок", "pirozhok", (n) => n.startsWith("пирожки с")],
     ["Самса", "samsa", (n) => n.startsWith("самса")],
     ["Ватрушка с вишней", "vatrushka", (n) => n.includes("ватрушка с вишн")],
