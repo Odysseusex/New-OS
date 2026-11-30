@@ -387,6 +387,8 @@ stylesheet (`apps/web/src/app/app/igra/igra.css` loaded straight from the app; i
 must depend on the timeline only) and the preview's markup, an invented customer; a "camera" (`look`) zooms on Огонёк →
 new card finishing a set → Коллекция → Подарки (the coupon — shown as designed, the till scan is NOT built) → Башня торта
 (a drawn mock, not the canvas) → the «?» sheet. Elements are measured by layout offsets BEFORE the starting state is set.
+Both films joined, the interface one first (owner, 30.11.2026): `public/site/igra-full.mp4` (114 s) = `ffmpeg -f concat` with `-c copy`
+of `out/igra-ui.mp4` + `out/igra.mp4` — each starts and ends under the same coloured wipe, so the joins and the loop are clean.
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the
