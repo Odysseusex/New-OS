@@ -1,5 +1,5 @@
 import type { BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
-import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ShelfCountDto, ShelfCountStatusDto, BakerTripActionResultDto, BakerTripStateDto, StaffPushSubscribeRequestDto
+import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ShelfCountDto, ShelfCountStatusDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
 import type { CreateDirectionRequestDto, DirectionDto, UpdateDirectionRequestDto } from "@bakery-os/shared";
@@ -395,14 +395,10 @@ export const api = {
     // «Проводить накладные сразу».
     saveSettings: (dto: BakerAutoPostSettingsDto) => request<BakerAutoPostSettingsDto>("/baker/settings", { method: "PUT", body: JSON.stringify(dto) }),
     // «Рейс»: bakers press «Рейс готов»; when all have, the new notes print on the door laptop.
-    trip: () => request<BakerTripStateDto>("/baker/trip"),
     neighborSales: (day?: string, sourceLocationId?: string) => request<NeighborSalesDayDto>(withQuery("/baker/neighbor-sales", { day, sourceLocationId })),
     writeOffs: (day?: string, sourceLocationId?: string) => request<BakerWriteOffsDayDto>(withQuery("/baker/write-offs", { day, sourceLocationId })),
     writeOff: (dto: CreateBakerWriteOffRequestDto) => request<BakerWriteOffsDayDto>("/baker/write-offs", { method: "POST", body: JSON.stringify(dto) }),
     sellToNeighbor: (dto: CreateNeighborSaleRequestDto) => request<NeighborSaleDto>("/baker/neighbor-sales", { method: "POST", body: JSON.stringify(dto) }),
-    tripReady: () => request<BakerTripActionResultDto>("/baker/trip/ready", { method: "POST" }),
-    tripWithdraw: () => request<BakerTripActionResultDto>("/baker/trip/withdraw", { method: "POST" }),
-    tripLaunch: () => request<BakerTripActionResultDto>("/baker/trip/launch", { method: "POST" }),
     pushKey: () => request<{ publicKey: string }>("/baker/push/key"),
     pushSubscribe: (dto: StaffPushSubscribeRequestDto) => request<{ subscribed: true }>("/baker/push/subscribe", { method: "POST", body: JSON.stringify(dto) }),
     pushUnsubscribe: (endpoint: string) => request<{ subscribed: false }>("/baker/push/unsubscribe", { method: "POST", body: JSON.stringify({ endpoint }) }),
