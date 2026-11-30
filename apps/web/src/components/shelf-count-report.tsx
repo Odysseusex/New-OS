@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, Printer, RefreshCw, Send } from "lucide-react";
-import type { ShelfCountReportDto, ShelfCountReportPointDto } from "@bakery-os/shared";
+import type { ShelfCountReportDto, ShelfCountReportLineDto, ShelfCountReportPointDto } from "@bakery-os/shared";
 import { ShelfCountStatus, UNIT_LABELS_RU } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatQuantity } from "@/lib/format";
@@ -20,8 +20,29 @@ const shiftDay = (key: string, by: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+type ReportRow = { kind: "group"; text: string; absent: boolean } | { kind: "line"; line: ShelfCountReportLineDto };
+
+// What is on the shelf first (by category), then everything that is not, under one heading (owner, 30.11.2026).
+export function inStockFirst(lines: ShelfCountReportLineDto[]): ReportRow[] {
+  const rows: ReportRow[] = [];
+  let group: string | null | undefined;
+  for (const line of lines.filter((l) => l.quantity > 0)) {
+    if (line.categoryName !== group || rows.length === 0) {
+      group = line.categoryName;
+      rows.push({ kind: "group", text: line.categoryName ?? "Без категории", absent: false });
+    }
+    rows.push({ kind: "line", line });
+  }
+  const absent = lines.filter((l) => l.quantity <= 0);
+  if (absent.length > 0) {
+    rows.push({ kind: "group", text: `Нет на полке · ${absent.length}`, absent: true });
+    absent.forEach((line) => rows.push({ kind: "line", line }));
+  }
+  return rows;
+}
+
 function statusLine(p: ShelfCountReportPointDto): string {
-  if (p.status === ShelfCountStatus.SENT) return `Прислан${p.sentAt ? ` в ${timeLabel(p.sentAt)}` : ""} · товаров ${p.lines.length}`;
+  if (p.status === ShelfCountStatus.SENT) return `Прислан${p.sentAt ? ` в ${timeLabel(p.sentAt)}` : ""} · есть ${p.lines.filter((l) => l.quantity > 0).length} из ${p.lines.length}`;
   if (p.status === ShelfCountStatus.OPEN) return `Ещё считают · посчитано ${p.countedProducts}`;
   return "Ещё не присылали";
 }
@@ -152,24 +173,22 @@ export function ShelfCountReport({ phone = false, onExpired }: { phone?: boolean
                 <div className="border-t border-border px-4 pb-4 pt-2">
                   <table className="w-full" data-wide>
                     <tbody>
-                      {p.lines.map((l, i) => {
-                        const header = i === 0 || p.lines[i - 1].categoryName !== l.categoryName;
-                        return [
-                          header && (
-                            <tr key={`${l.productId}-h`}>
-                              <td colSpan={2} className="pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted">
-                                {l.categoryName ?? "Без категории"}
-                              </td>
-                            </tr>
-                          ),
-                          <tr key={l.productId} className="border-b border-border last:border-b-0">
-                            <td className={clsx("py-2 pr-3 text-foreground", big ? "text-base" : "text-sm")}>{l.productName}</td>
-                            <td className={clsx("whitespace-nowrap py-2 text-right font-semibold", big ? "text-base" : "text-sm", l.quantity > 0 ? "text-foreground" : "text-muted")}>
-                              {l.quantity > 0 ? `${formatQuantity(l.quantity)} ${UNIT_LABELS_RU[l.unit]}` : "нет"}
+                      {inStockFirst(p.lines).map((row, i) =>
+                        row.kind === "group" ? (
+                          <tr key={`g${i}`}>
+                            <td colSpan={2} className={clsx("pb-1 pt-3 text-xs font-semibold uppercase tracking-wide", row.absent ? "text-red-700" : "text-muted")}>
+                              {row.text}
                             </td>
-                          </tr>,
-                        ];
-                      })}
+                          </tr>
+                        ) : (
+                          <tr key={row.line.productId} className="border-b border-border last:border-b-0">
+                            <td className={clsx("py-2 pr-3", big ? "text-base" : "text-sm", row.line.quantity > 0 ? "text-foreground" : "text-muted")}>{row.line.productName}</td>
+                            <td className={clsx("whitespace-nowrap py-2 text-right font-semibold", big ? "text-base" : "text-sm", row.line.quantity > 0 ? "text-foreground" : "text-muted")}>
+                              {row.line.quantity > 0 ? `${formatQuantity(row.line.quantity)} ${UNIT_LABELS_RU[row.line.unit]}` : "нет"}
+                            </td>
+                          </tr>
+                        ),
+                      )}
                     </tbody>
                   </table>
                   <div className="mt-3 flex flex-wrap gap-2">

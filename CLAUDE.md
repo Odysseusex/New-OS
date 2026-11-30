@@ -1151,7 +1151,7 @@ the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings
   (in-memory, 30 min). The day's list = the workshop's sales without a customer (a baker sees their own).
 - **«Остатки на точках» / Склад → «Пересчёты»**: `GET /count/report?date=` (`SHELF_COUNT_REPORT_ROLES` =
   RECONCILIATION_ROLES + ASSISTANT + PRODUCTION_MANAGER + PRODUCTION_STAFF): every STORE point's phone count of a day —
-  sent ones with their counted quantities only (blind, like the phones), «ещё считают» / «ещё не присылали» otherwise.
+  sent ones with their counted quantities only (blind, like the phones); shown in-stock first (by category), then one «Нет на полке · N» block (owner, 30.11.2026; `inStockFirst`, also the picture), «ещё считают» / «ещё не присылали» otherwise.
   One component `components/shelf-count-report.tsx` (phone variant on `/baker`, Excel/PDF on Склад), pictures for
   WhatsApp drawn by `lib/count-image.ts` and sent through `WaybillShareModal make=…`. No Telegram message (owner chose
   the app and the program).

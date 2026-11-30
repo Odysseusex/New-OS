@@ -1,6 +1,7 @@
 import type { ShelfCountReportPointDto } from "@bakery-os/shared";
 import { UNIT_LABELS_RU } from "@bakery-os/shared";
 import { formatQuantity } from "@/lib/format";
+import { inStockFirst } from "@/components/shelf-count-report";
 
 // A point's sent count as a picture for a messenger — drawn on a canvas by hand like the накладная
 // (lib/waybill-image.ts): 1080 wide at double sharpness, white, quiet. Only counted quantities.
@@ -19,16 +20,12 @@ const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { t
 type Row = { kind: "group"; text: string } | { kind: "line"; name: string; qty: string; zero: boolean };
 
 function rowsOf(point: ShelfCountReportPointDto): Row[] {
-  const rows: Row[] = [];
-  let group: string | null | undefined;
-  for (const l of point.lines) {
-    if (l.categoryName !== group) {
-      group = l.categoryName;
-      rows.push({ kind: "group", text: l.categoryName ?? "Без категории" });
-    }
-    rows.push({ kind: "line", name: l.productName, qty: l.quantity > 0 ? `${formatQuantity(l.quantity)} ${UNIT_LABELS_RU[l.unit]}` : "нет", zero: l.quantity <= 0 });
-  }
-  return rows;
+  // The same order as the screen: what is on the shelf by category, then «Нет на полке».
+  return inStockFirst(point.lines).map((r) =>
+    r.kind === "group"
+      ? { kind: "group", text: r.text }
+      : { kind: "line", name: r.line.productName, qty: r.line.quantity > 0 ? `${formatQuantity(r.line.quantity)} ${UNIT_LABELS_RU[r.line.unit]}` : "нет", zero: r.line.quantity <= 0 },
+  );
 }
 
 function fit(ctx: CanvasRenderingContext2D, text: string, width: number): string {
@@ -104,7 +101,7 @@ export async function renderCountPng(point: ShelfCountReportPointDto, date: stri
   }
   ctx.fillStyle = INK;
   ctx.font = font(32, 600);
-  ctx.fillText(`Товаров: ${point.lines.length}`, PAD, y + 76);
+  ctx.fillText(`Есть на полке: ${point.lines.filter((l) => l.quantity > 0).length} из ${point.lines.length}`, PAD, y + 76);
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Не удалось нарисовать картинку"))), "image/png"));
 }
