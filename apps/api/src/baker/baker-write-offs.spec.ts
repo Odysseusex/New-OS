@@ -77,3 +77,11 @@ it("asks for a comment on «Другое» and keeps it", async () => {
   expect(day.writeOffs[0].comment).toBe("упал на пол");
   expect(day.writeOffs).toHaveLength(2);
 });
+
+it("«Под зарплату» needs who took it and is valued at the base price", async () => {
+  await expect(writeOffs.create(baker, { reason: WriteOffReason.SALARY, clientId: "s1", lines: [{ productId: breadId, quantity: 2 }] })).rejects.toThrow("кто из сотрудников");
+  const day = await writeOffs.create(baker, { reason: WriteOffReason.SALARY, comment: "Айгуль", clientId: "s2", lines: [{ productId: breadId, quantity: 2 }] });
+  const doc = day.writeOffs.find((w) => w.reason === WriteOffReason.SALARY)!;
+  expect(doc.comment).toBe("Айгуль");
+  expect(doc.total).toBe(500);
+});

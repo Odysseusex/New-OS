@@ -37,6 +37,8 @@ export enum WriteOffReason {
   PRODUCTION_DEFECT = "PRODUCTION_DEFECT",
   QUALITY_ISSUE = "QUALITY_ISSUE",
   TASTING = "TASTING",
+  // Taken by an employee against their salary (owner, 30.11.2026).
+  SALARY = "SALARY",
   OTHER = "OTHER",
   // Written by production only: raw material used above the recipe norm.
   PRODUCTION_OVERUSE = "PRODUCTION_OVERUSE",
@@ -49,6 +51,7 @@ export const MANUAL_WRITE_OFF_REASONS: WriteOffReason[] = [
   WriteOffReason.PRODUCTION_DEFECT,
   WriteOffReason.QUALITY_ISSUE,
   WriteOffReason.TASTING,
+  WriteOffReason.SALARY,
   WriteOffReason.OTHER,
 ];
 
@@ -58,6 +61,7 @@ export const WRITE_OFF_REASON_LABELS_RU: Record<WriteOffReason, string> = {
   [WriteOffReason.PRODUCTION_DEFECT]: "Брак производства",
   [WriteOffReason.QUALITY_ISSUE]: "Не соответствует стандартам качества",
   [WriteOffReason.TASTING]: "Дегустация",
+  [WriteOffReason.SALARY]: "Под зарплату",
   [WriteOffReason.OTHER]: "Другое",
   [WriteOffReason.PRODUCTION_OVERUSE]: "Перерасход в производстве",
 };

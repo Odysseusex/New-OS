@@ -6,16 +6,17 @@ import { ArrowLeft, CheckCircle2, Search, X } from "lucide-react";
 import type { BakerCatalogDto, BakerWriteOffsDayDto } from "@bakery-os/shared";
 import { BAKER_WRITE_OFF_REASONS, BAKER_WRITE_OFF_REASON_LABELS_RU, UNIT_LABELS_RU, WriteOffReason, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
-import { formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity } from "@/lib/format";
 
 type Line = { productId: string; qty: string };
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" });
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
-// «Списание» from the bakers' phone: spoiled / defective goods written off at the workshop.
-export function BakerWriteOff({ catalog, onBack, onDone, onExpired }: { catalog: BakerCatalogDto; onBack: () => void; onDone: (text: string) => void; onExpired: () => void }) {
+// «Списание» from the bakers' phone: spoiled / defective goods written off at the workshop. With `salary`:
+// «Под зарплату» — goods an employee takes against their salary; who took them is typed until employees are in the program.
+export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpired }: { catalog: BakerCatalogDto; salary?: boolean; onBack: () => void; onDone: (text: string) => void; onExpired: () => void }) {
   const productById = useMemo(() => new Map(catalog.products.map((p) => [p.id, p])), [catalog]);
-  const [reason, setReason] = useState<WriteOffReason | null>(null);
+  const [reason, setReason] = useState<WriteOffReason | null>(salary ? WriteOffReason.SALARY : null);
   const [comment, setComment] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [query, setQuery] = useState("");
@@ -34,6 +35,8 @@ export function BakerWriteOff({ catalog, onBack, onDone, onExpired }: { catalog:
 
   const matches = useMemo(() => (query.trim() ? catalog.products.filter((p) => bakerSearchMatches(query, p.name, p.sku)).slice(0, 30) : []), [query, catalog]);
   const filled = lines.filter((l) => parseBakerQuantity(l.qty) > 0);
+  const total = filled.reduce((s, l) => s + Math.round(parseBakerQuantity(l.qty) * (productById.get(l.productId)?.price ?? 0) * 100) / 100, 0);
+  const shown = (day?.writeOffs ?? []).filter((w) => (w.reason === WriteOffReason.SALARY) === salary);
 
   function add(productId: string) {
     setQuery("");
@@ -46,6 +49,7 @@ export function BakerWriteOff({ catalog, onBack, onDone, onExpired }: { catalog:
     if (filled.length === 0) return setError("Добавьте товар и количество");
     if (!reason) return setError("Выберите причину");
     if (reason === WriteOffReason.OTHER && !comment.trim()) return setError("Напишите, почему списываете");
+    if (salary && comment.trim().length < 2) return setError("Впишите, кто из сотрудников взял");
     setBusy(true);
     try {
       await api.baker.writeOff({
@@ -56,7 +60,7 @@ export function BakerWriteOff({ catalog, onBack, onDone, onExpired }: { catalog:
         lines: filled.map((l) => ({ productId: l.productId, quantity: parseBakerQuantity(l.qty) })),
       });
       clientId.current = newId();
-      onDone(`Списание записано: позиций ${filled.length}, ${BAKER_WRITE_OFF_REASON_LABELS_RU[reason]?.toLowerCase()}`);
+      onDone(salary ? `Под зарплату записано: ${comment.trim()}, ${formatMoney(total)}` : `Списание записано: позиций ${filled.length}, ${BAKER_WRITE_OFF_REASON_LABELS_RU[reason]?.toLowerCase()}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) onExpired();
       else if (err instanceof ApiError) {
@@ -78,7 +82,7 @@ export function BakerWriteOff({ catalog, onBack, onDone, onExpired }: { catalog:
           <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
         </button>
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold text-foreground">Списание</h1>
+          <h1 className="truncate text-xl font-semibold text-foreground">{salary ? "Под зарплату" : "Списание"}</h1>
           <p className="truncate text-base text-muted">{catalog.sourceLocationName}</p>
         </div>
       </header>
@@ -151,31 +155,39 @@ export function BakerWriteOff({ catalog, onBack, onDone, onExpired }: { catalog:
           </ul>
         )}
 
-        <p className="mb-2 mt-6 text-base font-medium text-foreground">Причина</p>
-        <div className="mb-3 grid grid-cols-2 gap-2">
-          {BAKER_WRITE_OFF_REASONS.map((r) => (
-            <button key={r} type="button" onClick={() => setReason(r)} className={chip(reason === r)}>
-              {BAKER_WRITE_OFF_REASON_LABELS_RU[r]}
-            </button>
-          ))}
-        </div>
+        {salary ? (
+          <p className="mb-2 mt-6 text-base font-medium text-foreground">Кто взял</p>
+        ) : (
+          <>
+            <p className="mb-2 mt-6 text-base font-medium text-foreground">Причина</p>
+            <div className="mb-3 grid grid-cols-2 gap-2">
+              {BAKER_WRITE_OFF_REASONS.map((r) => (
+                <button key={r} type="button" onClick={() => setReason(r)} className={chip(reason === r)}>
+                  {BAKER_WRITE_OFF_REASON_LABELS_RU[r]}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <input
           value={comment}
           onChange={(e) => setComment(e.target.value.slice(0, 200))}
-          placeholder={reason === WriteOffReason.OTHER ? "Почему списываете" : "Комментарий (необязательно)"}
+          placeholder={salary ? "Имя сотрудника" : reason === WriteOffReason.OTHER ? "Почему списываете" : "Комментарий (необязательно)"}
           className="mb-3 h-14 w-full rounded-2xl border border-border bg-surface px-4 text-lg text-foreground outline-none focus:border-accent"
         />
         {error && <p className="mb-3 rounded-2xl bg-red-50 px-4 py-3 text-base text-red-700">{error}</p>}
 
-        {day && day.writeOffs.length > 0 && (
+        {shown.length > 0 && (
           <section className="mt-3 rounded-2xl border border-border bg-surface px-4 py-3">
-            <h2 className="mb-1 text-lg font-semibold text-foreground">Сегодня списано</h2>
+            <h2 className="mb-1 text-lg font-semibold text-foreground">{salary ? "Сегодня под зарплату" : "Сегодня списано"}</h2>
             <ul className="divide-y divide-border">
-              {day.writeOffs.map((w) => (
+              {shown.map((w) => (
                 <li key={w.key} className="py-2 text-base">
-                  <p className="text-foreground">
-                    {timeLabel(w.at)} · {BAKER_WRITE_OFF_REASON_LABELS_RU[w.reason] ?? "Списание"}
-                    {w.comment ? ` · ${w.comment}` : ""}
+                  <p className="flex justify-between gap-3 text-foreground">
+                    <span>
+                      {timeLabel(w.at)} · {salary ? w.comment : `${BAKER_WRITE_OFF_REASON_LABELS_RU[w.reason] ?? "Списание"}${w.comment ? ` · ${w.comment}` : ""}`}
+                    </span>
+                    {salary && <span className="font-semibold">{formatMoney(w.total)}</span>}
                   </p>
                   <p className="text-sm text-muted">
                     {w.lines.map((l) => `${l.productName} ${formatQuantity(l.quantity)} ${UNIT_LABELS_RU[l.unit]}`).join(", ")}
@@ -190,9 +202,12 @@ export function BakerWriteOff({ catalog, onBack, onDone, onExpired }: { catalog:
 
       <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto flex w-full max-w-xl items-center gap-3">
-          <p className="min-w-0 flex-1 text-lg text-muted">Позиций: {filled.length}</p>
+          <div className="min-w-0 flex-1">
+            <p className="text-base text-muted">Позиций: {filled.length}</p>
+            {salary && <p className="truncate text-2xl font-semibold text-foreground">{formatMoney(total)}</p>}
+          </div>
           <button type="button" onClick={save} disabled={busy} className="h-16 shrink-0 rounded-2xl bg-accent px-8 text-xl font-semibold text-accent-foreground disabled:opacity-40">
-            {busy ? "Записываем…" : "Списать"}
+            {busy ? "Записываем…" : salary ? "Записать" : "Списать"}
           </button>
         </div>
       </footer>

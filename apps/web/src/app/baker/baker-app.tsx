@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, ShoppingBag, Trash2, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, ShoppingBag, Trash2, Wallet, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
 import type { BakerCatalogDto, BakerDayDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
 import { BAKER_NOTE_STATUS_LABELS_RU, BakerNoteKind, BakerNoteStatus, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
@@ -21,6 +21,7 @@ type View =
   | { name: "recipient" }
   | { name: "neighbor" }
   | { name: "writeOff" }
+  | { name: "salary" }
   | { name: "counts" }
   | { name: "edit"; kind: BakerNoteKind; recipient: BakerRecipientDto | null; note: BakerNoteDto | null };
 
@@ -147,6 +148,9 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   if (view.name === "writeOff") {
     return <BakerWriteOff catalog={catalog} onBack={() => home()} onDone={(text) => home(text)} onExpired={onLock} />;
   }
+  if (view.name === "salary") {
+    return <BakerWriteOff catalog={catalog} salary onBack={() => home()} onDone={(text) => home(text)} onExpired={onLock} />;
+  }
   if (view.name === "counts") {
     return (
       <main className="mx-auto w-full max-w-xl pb-10">
@@ -239,6 +243,18 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-semibold text-foreground">Списание</span>
           <span className="block text-base text-muted">Брак, просрочка, повреждено</span>
+        </span>
+        <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
+      </button>
+      <button
+        type="button"
+        onClick={() => setView({ name: "salary" })}
+        className="mb-3 flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
+      >
+        <Wallet className="h-7 w-7 shrink-0 text-accent" strokeWidth={1.75} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-semibold text-foreground">Под зарплату</span>
+          <span className="block text-base text-muted">Сотрудник взял товар</span>
         </span>
         <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
       </button>

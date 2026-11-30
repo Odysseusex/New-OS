@@ -1287,6 +1287,12 @@ the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings
   then an ORDINARY `InventoryService.applyBatch(baker, "write-off")` at the workshop (reason «С телефона пекаря[: comment]»).
   No new tables; the day's list groups the workshop's manual write-offs by author / reason / time. `clientId` dedup in memory.
   Raw materials are not offered (only the bakers' catalog).
+- **«Под зарплату»** (owner, 30.11.2026: bakers take goods against their salary): `WriteOffReason.SALARY` (migration
+  `20261220120000_write_off_salary`, enum value only; also in `MANUAL_WRITE_OFF_REASONS`), a `/baker` button «Под
+  зарплату» = the same write-off screen with `salary` (no reason chips; «Кто взял» = the employee's name typed into the
+  comment, required — employees are not in the program yet; the next step the owner named is picking the employee and
+  their salary). The day list shows it apart with Σ qty × base price (`BakerWriteOffDto.total`). In the books it is an
+  ordinary write-off at cost (a loss line «Под зарплату»), nothing is deducted from any salary yet.
 - The bakers' «Приход от поставщика» no longer offers «В долг» (owner, 30.11.2026: a debt to a participant is that
   participant's personal account, e.g. Гауһар); the enum value stays for old intakes.
 - **«Остатки на точках» / Склад → «Пересчёты»**: `GET /count/report?date=` (`SHELF_COUNT_REPORT_ROLES` =

@@ -95,6 +95,8 @@ enum WriteOffReason {
   QUALITY_ISSUE
   // Given away for tasting (a manual write-off reason).
   TASTING
+  // Goods taken by an employee against their salary (owner, 30.11.2026); who took them is in the movement's reason.
+  SALARY
   OTHER
   // Raw material used in a production batch above its recipe norm (written by
   // ProductionService.complete only, never picked by hand). An abnormal loss:

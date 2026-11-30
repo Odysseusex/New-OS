@@ -13,7 +13,7 @@ import {
 } from "@bakery-os/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuthenticatedUser } from "../auth/auth.types";
-import { round3 } from "../common/money";
+import { round2, round3 } from "../common/money";
 import { startOfZonedDate } from "../common/day-ranges";
 import { InventoryService } from "../inventory/inventory.service";
 import { BakerNotesService, NOTE_PRODUCT } from "./baker-notes.service";
@@ -50,9 +50,12 @@ export class BakerWriteOffsService {
     for (const [k, at] of this.seen) if (now - at > SEEN_TTL_MS) this.seen.delete(k);
     if (this.seen.has(key)) return this.day(user, undefined, source.id);
 
-    if (!BAKER_WRITE_OFF_REASONS.includes(dto.reason)) throw new BadRequestException("Выберите причину списания");
+    const salary = dto.reason === WriteOffReason.SALARY;
+    if (!salary && !BAKER_WRITE_OFF_REASONS.includes(dto.reason)) throw new BadRequestException("Выберите причину списания");
     const comment = dto.comment?.trim() || null;
     if (dto.reason === WriteOffReason.OTHER && !comment) throw new BadRequestException("Напишите, почему списываете");
+    // Until employees are in the program, the name is typed (owner, 30.11.2026).
+    if (salary && (!comment || comment.length < 2)) throw new BadRequestException("Впишите, кто из сотрудников взял");
     const lines = (dto.lines ?? []).filter((l) => l.quantity > 0);
     if (lines.length === 0) throw new BadRequestException("Добавьте хотя бы один товар");
     if (lines.length > NEIGHBOR_SALE_MAX_LINES) throw new BadRequestException(`Не больше ${NEIGHBOR_SALE_MAX_LINES} строк`);
@@ -101,7 +104,7 @@ export class BakerWriteOffsService {
         writeOffReason: true,
         quantity: true,
         productId: true,
-        product: { select: { name: true, unit: true } },
+        product: { select: { name: true, unit: true, price: true } },
         createdBy: { select: { fullName: true } },
       },
       orderBy: { createdAt: "asc" },
@@ -113,11 +116,13 @@ export class BakerWriteOffsService {
       const comment = commentOf(r.reason);
       const prev = docs[docs.length - 1];
       if (!prev || prev.by !== r.createdById || prev.reason !== reason || prev.comment !== comment || at - prev.last > SAME_DOCUMENT_MS) {
-        docs.push({ key: `${r.createdById}:${at}`, at: r.createdAt.toISOString(), reason, comment, createdByName: r.createdBy.fullName, lines: [], by: r.createdById, last: at });
+        docs.push({ key: `${r.createdById}:${at}`, at: r.createdAt.toISOString(), reason, comment, createdByName: r.createdBy.fullName, lines: [], total: 0, by: r.createdById, last: at });
       }
       const doc = docs[docs.length - 1];
       doc.last = at;
-      doc.lines.push({ productId: r.productId, productName: r.product.name, unit: r.product.unit as Unit, quantity: r.quantity.toNumber() });
+      const unitPrice = r.product.price.toNumber();
+      doc.lines.push({ productId: r.productId, productName: r.product.name, unit: r.product.unit as Unit, quantity: r.quantity.toNumber(), unitPrice });
+      doc.total = round2(doc.total + r.quantity.toNumber() * unitPrice);
     }
     return { day: key, writeOffs: docs.reverse().map(({ by: _by, last: _last, ...d }) => d) };
   }

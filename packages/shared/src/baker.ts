@@ -488,6 +488,7 @@ export const BAKER_WRITE_OFF_REASON_LABELS_RU: Partial<Record<WriteOffReason, st
   [WriteOffReason.EXPIRED]: "Просрочка",
   [WriteOffReason.DAMAGED]: "Повреждено",
   [WriteOffReason.TASTING]: "Дегустация",
+  [WriteOffReason.SALARY]: "Под зарплату",
   [WriteOffReason.OTHER]: "Другое",
 };
 
@@ -506,7 +507,9 @@ export interface BakerWriteOffDto {
   reason: WriteOffReason;
   comment: string | null;
   createdByName: string;
-  lines: { productId: string; productName: string; unit: Unit; quantity: number }[];
+  // Each line at the product's base price — what «Под зарплату» is worth (to take off the salary later).
+  lines: { productId: string; productName: string; unit: Unit; quantity: number; unitPrice: number }[];
+  total: number;
 }
 
 export interface BakerWriteOffsDayDto {
