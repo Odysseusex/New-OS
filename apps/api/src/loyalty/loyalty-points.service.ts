@@ -21,6 +21,7 @@ import { resolveTillApproval } from "../auth/till-pin";
 import { startOfZonedDay } from "../common/zoned-day";
 import { PrismaService } from "../prisma/prisma.service";
 import { memberTier } from "./loyalty-tier";
+import { memberStreakBonus } from "../game/streak-bonus";
 import { memberRedeemLimit } from "./birthday-redeem";
 import { addMonths, PointsPosition, pointsPosition, PointsRow } from "./points-ledger";
 
@@ -279,7 +280,9 @@ export class LoyaltyPointsService {
     // With levels on, a later purchase earns the percent of the level the member
     // came with (this sale does not count toward its own percent).
     const tier = earlier === 0 ? null : await memberTier(tx, memberId, settings, soldAt, saleId);
-    const rate = earlier === 0 ? settings.firstPurchaseEarnPercent : (tier?.percent ?? settings.earnPercent);
+    // «Игра»: while the flame burns, a later purchase earns extra percent (nothing before the game is launched).
+    const flame = earlier === 0 ? 0 : await memberStreakBonus(tx, user.organizationId, memberId, soldAt, saleId);
+    const rate = earlier === 0 ? settings.firstPurchaseEarnPercent : (tier?.percent ?? settings.earnPercent) + flame;
     const earned = welcome ? round2(settings.welcomeBonusPoints) : loyaltyEarnPoints(base, rate);
     if (earned > 0) {
       const delay = welcome ? settings.welcomeBonusDelayDays : 0;
@@ -294,7 +297,7 @@ export class LoyaltyPointsService {
           availableAt: welcome && delay > 0 ? startOfZonedDay(soldAt, -delay) : null,
           saleId,
           ratePercent: welcome ? null : rate,
-          reason: welcome ? "Бонус за первую покупку" : null,
+          reason: welcome ? "Бонус за первую покупку" : flame > 0 ? `В том числе за огонёк: +${flame} %` : null,
           ...actor,
           createdAt: soldAt,
         },

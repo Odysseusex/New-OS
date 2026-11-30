@@ -49,3 +49,4 @@ export * from "./requisitions";
 export * from "./clean-start";
 export * from "./club";
 export * from "./baker";
+export * from "./game";

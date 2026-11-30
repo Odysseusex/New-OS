@@ -809,6 +809,15 @@ export const api = {
     remove: (id: string) => request<{ deleted: true }>(`/customers/${id}`, { method: "DELETE" }),
   },
 
+  // «Игра» in the customer app: which products are cards, and the game as one customer sees it.
+  game: {
+    config: () => request<import("@bakery-os/shared").GameConfigSetDto[]>("/game/config"),
+    save: (sets: import("@bakery-os/shared").GameConfigSetDto[]) =>
+      request<import("@bakery-os/shared").GameConfigSetDto[]>("/game/config", { method: "PUT", body: JSON.stringify({ sets }) }),
+    previewMembers: () => request<{ id: string; name: string | null; phoneTail: string; checks: number }[]>("/game/preview/members"),
+    preview: (memberId: string) => request<import("@bakery-os/shared").ClubGameDto & { memberName: string | null }>(`/game/preview/${memberId}`),
+  },
+
   loyalty: {
     lookup: (phone: string) => request<LoyaltyLookupDto>(withQuery("/loyalty/members/lookup", { phone })),
     // The rotating QR from the customer app, as the till's scanner read it.

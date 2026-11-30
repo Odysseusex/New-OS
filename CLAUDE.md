@@ -258,6 +258,137 @@ skilled players must not win big — the agreed principle is prizes for the week
 is known), never per score. He leans to a SEPARATE app for the game; my advice given was a tab inside the bonus app (one
 install, the card is needed anyway) — his decision is still open. A score counted on the phone can be faked: real prizes
 need the server to check it, which is not built.
+Card pictures (29.11.2026): the owner chose style «А» — kawaii food with a small face, thick brown outline, glossy —
+out of three Higgsfield samples (model `gpt_image_2_6`, transparent background, the croissant job
+`52731b3d-7cf3-4194-af32-7bd51ef16bac` as the style reference for every further card; ~1 credit each, he allowed the
+spend). Twelve cards built on what really sells (bread, пирожки, самса, булочки, cakes — croissants hardly sell) are in
+`apps/web/public/site/app/igra/*.webp` (320 px); `Art` in the demo shows a picture when its name is in `PICTURES`, else
+the old drawn shape. The owner now wants the game for ADULTS too, not only schoolchildren (a «шарики» / match-3 kind
+of game was his example). Advice given and waiting for his word: one app (a bright «Игра» section inside the bonus
+app, the bonus programme itself unchanged), and no second level ladder — the bonus levels Бронза…Платина stay the only
+levels. Live figures read as «Помощник» on 29.11.2026 (one week after the clean start): the game's gifts are cheap
+(a bun costs 60–150 ₸, the week's prizes ~3 150 ₸), 75 % of retail checks go without a card, discounts already 7.4 % of
+sales; expenses were barely entered and «Фрамбини» had no cost, so overall profit could not be judged.
+DECIDED by the owner (29.11.2026): ONE app — a bright «Игра» section inside the bonus app, the bonus programme
+unchanged; NO separate game levels (Бронза…Платина stay the only ones — the demo's Ученик/Пекарь/Шеф go when the real
+thing is built); the next step is the REAL foundation (streak and collection from real checks, a gift coupon at the
+till), a match-3 for adults after it. He also wants the bun mascot replaced by a cute girl baker: three samples were
+drawn (kawaii like the cards / anime / 3D toy; jobs `f9e67936-…`, `b0906a6f-…`, `648b4642-…`), his choice is awaited.
+Waiting for his word before the build: which products are cards (proposal: a card = a product subcategory, e.g.
+«Булочки», «Хлеб», «Торты»), and how a gift is booked at the till (it touches stock and money — needs his yes).
+**Real foundation, step 1 — the server side is BUILT (29.11.2026)**: `apps/api/src/game/` (`GameService`), shared
+`packages/shared/src/game.ts`, migration `20261218120000_game_cards` (additive: `GameSet` → `GameCard` →
+`GameCardProduct`; only `game_sets` carries `organizationId`, KEPT by clean start), spec `game/game.spec.ts`.
+- Only the CONFIGURATION is stored. A card = one or several concrete products the owner picks from the best sellers
+  (his choice over «card = subcategory»; a cake's whole / half / slice sit on ONE card; a product is in at most one
+  card; only own finished goods). `GET /game/config` (LOYALTY_MANAGE_ROLES), `PUT /game/config` (OWNER/ADMIN,
+  replaces everything, audited `game.config`) — no screen for it yet.
+- What a customer has is COMPUTED from their real checks on every `GET /club/game` (club token): the weekly «огонёк»
+  (`gameStreak`: Monday–Sunday Almaty weeks with a check holding our own goods; the run stands while the current week is
+  open and is lost after a whole empty week) and the opened cards (any product of the card ever bought, merged records
+  counted). The sale's transaction is not touched. Known limits: returns are not taken off; a clean start wipes the
+  checks, so everyone's streak and collection start again.
+- Decided by the owner the same day: a gift is handed over as an ordinary check with a 100 % discount by a one-time
+  coupon scanned at the till (NOT built yet); the mascot is a kawaii pastry, not a girl (three samples drawn — cupcake
+  with a cherry / strawberry cake piece / cream puff in a chef's hat; his pick is awaited).
+- Next: the «Игра» tab in the real app on this data, a screen to pick the cards, then the coupon at the till.
+- Decided by the owner (29.11.2026, later): mascot = sample 2, the strawberry cake piece (job `ce3937a0-…`). Cards =
+  17 concrete best sellers in three sets — Хлеб: Патыр «Юбилейный», Деревенский, Керемет, Багет, Бородинский; Выпечка:
+  Пирожок (ливер/картошка/капуста one card), Самса (говяжья+куриная), Ватрушка с вишней, Булочка с орехами, Булочка с
+  маком, Плюшка; Торты: Фрамбини, Банан в шоколаде, Наполеон, Испанский чизкейк, Норвежский торт, Медовый (no croissant).
+  Set gifts: Хлеб → багет, Выпечка → ватрушка с вишней (owner, 30.11.2026, for the first month; was булочка с маком — the gift SAVED in production is changed by him in Клиенты → «Игра»), Торты → порционный кусок. Game attempts (NOT built): issued by the
+  server only — +2 per real check with the card (at most 5 held) and 1 free per day; the demo's fake «Покупка» button
+  and page reload make it endless there. The streak is one flame + weeks in a row (any check with own goods, amount
+  irrelevant); rewards for streaks (proposal 4/8/12 weeks → bun / better / cake slice) await his word.
+- **The owner made me the lead of the game project (29.11.2026)**: propose, find weak spots myself, do more than asked —
+  but one clear improvement at a time, shown on a screen («не превращай в кашу»); anything touching money, stock, live
+  data or the till still needs his yes. He judges by looking, not by description: show a screenshot / the demo.
+- Demo after the audit (same day): the mascot is the drawn strawberry cake (`mascot-hi|joy|worry.webp`, jobs `508b2bb4-…`,
+  `262925e4-…`, `50d38bef-…`, reference `ce3937a0-…`); NO game levels / XP any more — the top shows flame, attempts
+  (hearts) and BONUS points, the reward chain ends with «+N баллов» on the bonus card; a set is ONE block everywhere
+  (`SetBlock`: gift as a picture tile, a step per card, silhouettes with a lock); `color-scheme: only light`.
+- Theme: ONE light warm theme for everyone (advice given: food looks right on warm light, he sees what every customer
+  sees, half the testing) — no dark theme unless he asks.
+- Found by the audit, to be built WITH the next steps (not yet): (1) cards must count from a SEASON start, not «ever
+  bought» — otherwise on launch day every regular customer opens most cards at once and the gifts fall due together,
+  and a finished collection ends the game (proposal: seasons of ~3 months, some cards change); (2) returns must take the
+  card / the week back before gift coupons exist (buy, open, return = a free gift); (3) the reward screens only when
+  something NEW happened (first check of the week, a new card) — an ordinary check is one small line, not four screens;
+  (4) the rating shows a first name + initial only, and only customers with a check that week can take a prize place
+  (fake accounts win nothing); (5) a push on Saturday «огонёк погаснет через 2 дня»; (6) one «заморозка» (a missed week
+  forgiven) earned by a 4-week run — school holidays; (7) the paid Render/Neon plans before launch (a sleeping server =
+  a 30–50 s first open). Enough features for a launch: flame + collection + gift coupon + «Башня торта» with the weekly
+  rating; match-3, friends and the school battle wait until the pilot shows people play.
+- **Rules decided by the owner (29.11.2026, evening) and BUILT on the server** (`GameService.state`, shared `game.ts`
+  `gameSeason` / `openGameCards` / `nextStreakGift`, migration `20261219120000_game_start` = `Organization.gameStartsAt`):
+  the collection is a SEASON = one Almaty calendar month (on the 1st everyone's cards start again); ONE new card a day
+  at most, however many products are in the checks (the card whose set is closest to its gift opens, then card order;
+  `heldBackToday` = the others, which need a purchase on another day) — so 17 cards need 17 days with a purchase;
+  everyone starts from ZERO on the launch day (`gameStartsAt`: the streak counts checks from it, the cards from the later
+  of it and the month start; null = not launched, the preview then reads all checks); a product returned in full opens
+  no card and a check returned in full keeps no week; streak gifts at 4 / 8 / 12 weeks (`GAME_STREAK_GIFT_WEEKS`, shown
+  as the next goal — which product each one is has NOT been chosen). Nothing sets `gameStartsAt` yet.
+- **Preview for the owner, on live data** (he asked to SEE the real thing before customers do): `/game-preview` on the
+  ERP's address (outside `(app)`, staff login, LOYALTY_MANAGE_ROLES; the bright look, `components/game/parts.tsx` is
+  shared with the demo: `Art`, `Flame`, `Mascot`, `SetBlock`, `GAME_PICTURES`) — the game as ANY customer sees it
+  (`GET /game/preview/:memberId`; «Чьими глазами смотреть» = the month's most frequent buyers from
+  `GET /game/preview/members`, or a search). Tabs Пекарня / Коллекция / Подарки; no «Башня торта» there (attempts are
+  not on the server yet). Customers have no such section: the app was not touched.
+- **Клиенты → «Игра»** (`components/game-config-tab.tsx`, view LOYALTY_MANAGE_ROLES, save OWNER/ADMIN): sets, a gift per
+  set, cards (name, picture, products). «Заполнить по списку» fills the 17 agreed cards by product NAME (checked against
+  the live product names read as «Помощник»; the cakes' gift defaults to «Фрамбини порционный») — the owner presses
+  «Сохранить» himself. 17 pictures exist (`keremet`, `nut-bun`, `plushka`, `frambini`, `banana`, `norwegian` drawn
+  29.11.2026, jobs `0a1fac75-…` … `32719b2a-…`).
+  The same list is one press on the preview's empty screen: «Поставить 17 карточек» (OWNER/ADMIN; `lib/game-agreed.ts`
+  `agreedGameSets`) — added after the owner picked a customer and saw nothing because no cards were saved.
+- Owner's remarks on the preview (30.11.2026), all applied: nothing stays fixed at the top while scrolling (the chips
+  are inside the scroll — a fixed strip cutting the content looked «непрофессионально»); the customer is NOT told about
+  gifts for 4 / 8 / 12 weeks (the gifts are small, a promise would disappoint — the streak card names no gift;
+  `streakGift` stays in the DTO unused); no «Эта неделя засчитана» / «в безопасности» wording — now «Огонёк горит!
+  Загляни на следующей неделе…» and «Купишь на следующей неделе — будет N»; the preview has the «Игра» tab («Башня
+  торта», nothing recorded for the customer, 3 attempts that are not spent, the rating is an example). The cake cards
+  drawn from names may not look like his cakes («Фрамбини» is wrong): he sends photos, redraw from them.
+  Second round the same day: he found my explanatory sentences «странные / кринж» twice — so the streak card now
+  carries NO sentence when the week is done (a row of week tiles: lit flames, the next week dashed), and the mascot
+  says ONE short line picked by the day from `PHRASES` (done / waiting / start) in `game-preview/page.tsx`. Keep game
+  copy short and in the mascot's voice; don't explain the rules in a sentence under a number.
+- **What the flame is FOR — extra bonus points (owner's yes, 30.11.2026; it replaced the 4 / 8 / 12-week gifts, which are
+  gone).** He saw that a streak with no stated reward gives nobody a reason to keep it. `GAME_STREAK_BONUS` (shared):
+  2 weeks in a row +1 %, 4 weeks +2 %, 8 weeks and more +3 %, ADDED to the member's own percent (the level's, or
+  `earnPercent`); a lost streak loses it. `game/streak-bonus.ts` `memberStreakBonus(tx, org, member, soldAt, saleId)` —
+  the streak the customer CAME with (this purchase left out, merged records counted) — is called in
+  `LoyaltyPointsService.recordSale`; never on a first purchase (welcome bonus / first-purchase percent keep their rule);
+  the EARN row stores the total in `ratePercent` and the reason «В том числе за огонёк: +N %». **It pays NOTHING until
+  the game is launched** (`gameStartsAt` null → 0), so production earns exactly as before today. `ClubGameDto.streakBonus
+  {percent, next}`; the streak card shows «+N % баллов к каждой покупке, пока горит огонёк» and the next step. The
+  warning «До воскресенья N дня» and the worried mascot appear only in the last 3 days of the week. Estimate told to
+  him: card checks ≈ 1.4 M ₸ a week, so the ceiling is ≈ 40 k ₸ of points a week, expected 10–15 k. Spec in
+  `game.spec.ts`. Offered and not built: a second free game attempt a day from a 4-week flame.
+- **No explaining text on the game's cards** (owner, 30.11.2026, third time: «как к ребёнку объясняешь»). The rules are
+  told ONCE — a sheet «Как это работает» on the first visit (localStorage `gd.intro.seen`) — and stay behind the «?» on
+  the streak card (`Help` in `game-preview/page.tsx`: Огонёк with the three steps, Коллекция, Игра). On the cards only
+  facts: a pill «+N % баллов» in the streak card's head, the next bonus step written on its week tile («+2%»), «Новая
+  карточка: …», «Открыто 6 из 17 · до 30 ноября». Same rule as the ERP's «no glossary lines under a number».
+
+**Film «Игра» for the buyer's screen** (30.11.2026, owner: «офигенное видео», 16:9): `marketing/app-video/src/igra.html` +
+`src/igra/` → `out/igra.mp4` (52 s, silent, loops; `node tools/clips.js` then `node tools/render.js --html igra.html --out
+out/igra.mp4`), a copy at `apps/web/public/site/igra.mp4`. The bright game look (Nunito, 3D pills), NOT the poster's. The
+living characters are five Higgsfield clips (`assets/igra/src/k1…k5.mp4`: key art by `gpt_image_2_6` from the mascot
+reference, animated by `seedance_2_5` mode `omni_reference`, 1080p, 5 s, start image = end image so each loops; 80
+credits a clip) drawn on the flat cream `#fdf3e9`, which is also the frame's ground — so a clip can be scaled and moved
+freely; frames are extracted to `assets/igra/clips/` (gitignored) and shown per seek (`__seek` is async there).
+Scenes: Игра → Огонёк (+1 / +2 / +3 % at 2 / 4 / 8 weeks, mirrors `GAME_STREAK_BONUS`) → Коллекция (17 cards) → Подарок
+→ Башня торта → «Наведите камеру»; the QR to ar-amir.com/app never leaves the screen. It is NOT on `/customer` yet
+(the game is not in the customers' app; `bonus-card.mp4` still plays) — switch it when the game launches and he says so.
+
+**Film «Игра: как это устроено»** (30.11.2026, owner asked for an explainer of the INTERFACE, no Higgsfield): `src/igra-ui.html` +
+`src/igra/ui.js|ui.css` → `out/igra-ui.mp4` (62 s; copy at `public/site/igra-ui.mp4`). One phone built with the game's REAL
+stylesheet (`apps/web/src/app/app/igra/igra.css` loaded straight from the app; its CSS animations are switched off — a frame
+must depend on the timeline only) and the preview's markup, an invented customer; a "camera" (`look`) zooms on Огонёк →
+new card finishing a set → Коллекция → Подарки (the coupon — shown as designed, the till scan is NOT built) → Башня торта
+(a drawn mock, not the canvas) → the «?» sheet. Elements are measured by layout offsets BEFORE the starting state is set.
+Both films joined, the interface one first (owner, 30.11.2026): `public/site/igra-full.mp4` (114 s) = `ffmpeg -f concat` with `-c copy`
+of `out/igra-ui.mp4` + `out/igra.mp4` — each starts and ends under the same coloured wipe, so the joins and the loop are clean.
 
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the
