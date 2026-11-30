@@ -1,6 +1,6 @@
 import { Type } from "class-transformer";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsIn, IsNumber, IsOptional, IsString, Matches, MaxLength, Min, ValidateNested } from "class-validator";
-import { BAKER_NOTE_MAX_LINES, NEIGHBOR_SALE_MAX_LINES, BakerNoteKind, PRINT_JOB_MAX_NOTES, SUPPLIER_INTAKE_PHOTO_MAX_CHARS, SupplierIntakePayment, SupplierIntakeStatus } from "@bakery-os/shared";
+import { BAKER_NOTE_MAX_LINES, NEIGHBOR_SALE_MAX_LINES, BakerNoteKind, PRINT_JOB_MAX_NOTES, SUPPLIER_INTAKE_PHOTO_MAX_CHARS, SupplierIntakePayment, SupplierIntakeStatus, WriteOffReason } from "@bakery-os/shared";
 
 export class BakerNoteLineInput {
   @IsString()
@@ -162,6 +162,31 @@ export class CreateNeighborSaleInput {
 
   @IsIn(["CASH", "KASPI"])
   payment!: "CASH" | "KASPI";
+
+  @IsString()
+  @MaxLength(80)
+  clientId!: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(NEIGHBOR_SALE_MAX_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => BakerNoteLineInput)
+  lines!: BakerNoteLineInput[];
+}
+
+export class CreateBakerWriteOffInput {
+  @IsOptional()
+  @IsString()
+  sourceLocationId?: string;
+
+  @IsEnum(WriteOffReason)
+  reason!: WriteOffReason;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  comment?: string;
 
   @IsString()
   @MaxLength(80)

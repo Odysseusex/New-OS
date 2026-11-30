@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Param, Post, Put, Query, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
-import { BAKER_DAY_ROLES, BAKER_NOTE_ROLES, BAKER_PRINT_ROLES, BAKER_AUTO_POST_ROLES, BAKER_TRIP_FORCE_ROLES, NEIGHBOR_SALE_ROLES, Role } from "@bakery-os/shared";
+import { BAKER_DAY_ROLES, BAKER_NOTE_ROLES, BAKER_PRINT_ROLES, BAKER_AUTO_POST_ROLES, BAKER_TRIP_FORCE_ROLES, NEIGHBOR_SALE_ROLES, BAKER_WRITE_OFF_ROLES, Role } from "@bakery-os/shared";
 
 // Reading a day / one note: the bakers and the door laptop («Выдача накладных»).
 const NOTE_READ_ROLES = [...new Set([...BAKER_NOTE_ROLES, ...BAKER_PRINT_ROLES])];
@@ -11,13 +11,14 @@ import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { BakerNotesService } from "./baker-notes.service";
 import { BakerDayService } from "./baker-day.service";
-import { AddIntakePhotoInput, BakerDayPostInput, CreatePrintJobInput, MarkNotesPrintedInput, CreateSupplierIntakeInput, ResolveSupplierIntakeInput, SaveBakerNoteInput, BakerAutoPostSettingsInput, CreateNeighborSaleInput, StaffPushSubscribeInput, StaffPushUnsubscribeInput } from "./baker.dto";
+import { AddIntakePhotoInput, BakerDayPostInput, CreatePrintJobInput, MarkNotesPrintedInput, CreateSupplierIntakeInput, ResolveSupplierIntakeInput, SaveBakerNoteInput, BakerAutoPostSettingsInput, CreateNeighborSaleInput, CreateBakerWriteOffInput, StaffPushSubscribeInput, StaffPushUnsubscribeInput } from "./baker.dto";
 import { SupplierIntakesService } from "./supplier-intakes.service";
 import { PrintJobsService } from "./print-jobs.service";
 import { BakerTripsService } from "./baker-trips.service";
 import { isPushEndpoint, StaffPushService } from "./staff-push.service";
 import { BakerAutoPostService } from "./baker-auto-post.service";
 import { NeighborSalesService } from "./neighbor-sales.service";
+import { BakerWriteOffsService } from "./baker-write-offs.service";
 
 // «Накладные пекарей»: the phone screen (/baker) and the operator's «Накладные за день».
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -33,6 +34,7 @@ export class BakerController {
     private staffPush: StaffPushService,
     private auto: BakerAutoPostService,
     private neighbors: NeighborSalesService,
+    private writeOffs: BakerWriteOffsService,
   ) {}
 
   // ── «Продажа соседу»: a retail sale at the workshop, paid on the spot ──
@@ -46,6 +48,19 @@ export class BakerController {
   @Roles(...NEIGHBOR_SALE_ROLES)
   sellToNeighbor(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateNeighborSaleInput) {
     return this.neighbors.create(user, dto);
+  }
+
+  // ── «Списание» from the bakers' phone ──
+  @Get("write-offs")
+  @Roles(...BAKER_WRITE_OFF_ROLES)
+  writeOffList(@CurrentUser() user: AuthenticatedUser, @Query("day") day?: string, @Query("sourceLocationId") sourceLocationId?: string) {
+    return this.writeOffs.day(user, day, sourceLocationId);
+  }
+
+  @Post("write-offs")
+  @Roles(...BAKER_WRITE_OFF_ROLES)
+  writeOff(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateBakerWriteOffInput) {
+    return this.writeOffs.create(user, dto);
   }
 
   // ── «Проводить накладные сразу» ──

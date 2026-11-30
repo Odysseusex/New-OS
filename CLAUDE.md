@@ -1280,6 +1280,15 @@ the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings
   price or a STORE point's list (`priceLocationId`, through `priceListLocationId`; points sharing one list are one
   button «Цена точки»); a baker never types one. A resent request with the same `clientId` returns the same sale
   (in-memory, 30 min). The day's list = the workshop's sales without a customer (a baker sees their own).
+- **«Списание» from `/baker`** (owner, 30.11.2026; `app/baker/write-off.tsx`, `baker/baker-write-offs.service.ts`,
+  `GET|POST /baker/write-offs`, `BAKER_WRITE_OFF_ROLES` = NEIGHBOR_SALE_ROLES, spec `baker/baker-write-offs.spec.ts`): the
+  baker picks catalog finished goods + a reason (`BAKER_WRITE_OFF_REASONS`: Брак / Просрочка / Повреждено / Дегустация /
+  Другое — «Другое» needs a comment). What the workshop's books lack is released first (`releaseShortage` as the owner),
+  then an ORDINARY `InventoryService.applyBatch(baker, "write-off")` at the workshop (reason «С телефона пекаря[: comment]»).
+  No new tables; the day's list groups the workshop's manual write-offs by author / reason / time. `clientId` dedup in memory.
+  Raw materials are not offered (only the bakers' catalog).
+- The bakers' «Приход от поставщика» no longer offers «В долг» (owner, 30.11.2026: a debt to a participant is that
+  participant's personal account, e.g. Гауһар); the enum value stays for old intakes.
 - **«Остатки на точках» / Склад → «Пересчёты»**: `GET /count/report?date=` (`SHELF_COUNT_REPORT_ROLES` =
   RECONCILIATION_ROLES + ASSISTANT + PRODUCTION_MANAGER + PRODUCTION_STAFF): every STORE point's phone count of a day —
   sent ones with their counted quantities only (blind, like the phones); shown in-stock first (by category), then one «Нет на полке · N» block (owner, 30.11.2026; `inStockFirst`, also the picture), «ещё считают» / «ещё не присылали» otherwise.

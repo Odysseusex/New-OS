@@ -1,4 +1,4 @@
-import type { CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
+import type { BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
 import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ShelfCountDto, ShelfCountStatusDto, BakerTripActionResultDto, BakerTripStateDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
@@ -397,6 +397,8 @@ export const api = {
     // «Рейс»: bakers press «Рейс готов»; when all have, the new notes print on the door laptop.
     trip: () => request<BakerTripStateDto>("/baker/trip"),
     neighborSales: (day?: string, sourceLocationId?: string) => request<NeighborSalesDayDto>(withQuery("/baker/neighbor-sales", { day, sourceLocationId })),
+    writeOffs: (day?: string, sourceLocationId?: string) => request<BakerWriteOffsDayDto>(withQuery("/baker/write-offs", { day, sourceLocationId })),
+    writeOff: (dto: CreateBakerWriteOffRequestDto) => request<BakerWriteOffsDayDto>("/baker/write-offs", { method: "POST", body: JSON.stringify(dto) }),
     sellToNeighbor: (dto: CreateNeighborSaleRequestDto) => request<NeighborSaleDto>("/baker/neighbor-sales", { method: "POST", body: JSON.stringify(dto) }),
     tripReady: () => request<BakerTripActionResultDto>("/baker/trip/ready", { method: "POST" }),
     tripWithdraw: () => request<BakerTripActionResultDto>("/baker/trip/withdraw", { method: "POST" }),

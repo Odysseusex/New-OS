@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, ShoppingBag, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, ShoppingBag, Trash2, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
 import type { BakerCatalogDto, BakerDayDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
 import { BAKER_NOTE_STATUS_LABELS_RU, BakerNoteKind, BakerNoteStatus, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
@@ -10,6 +10,7 @@ import { formatMoney, formatQuantity } from "@/lib/format";
 import { IntakeForm, IntakeView, MyIntakes } from "./intake";
 import { TripCard, useTrip } from "./trip";
 import { NeighborSale } from "./neighbor";
+import { BakerWriteOff } from "./write-off";
 import { ShelfCountReport } from "@/components/shelf-count-report";
 import { bakerNoteWaybill } from "@/lib/waybill";
 import { WaybillShareModal } from "@/components/waybill-share-modal";
@@ -20,6 +21,7 @@ type View =
   | { name: "intakeView"; intake: SupplierIntakeDto }
   | { name: "recipient" }
   | { name: "neighbor" }
+  | { name: "writeOff" }
   | { name: "counts" }
   | { name: "edit"; kind: BakerNoteKind; recipient: BakerRecipientDto | null; note: BakerNoteDto | null };
 
@@ -144,6 +146,9 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   if (view.name === "neighbor") {
     return <NeighborSale catalog={catalog} onBack={() => home()} onDone={(text) => home(text)} onExpired={onLock} />;
   }
+  if (view.name === "writeOff") {
+    return <BakerWriteOff catalog={catalog} onBack={() => home()} onDone={(text) => home(text)} onExpired={onLock} />;
+  }
   if (view.name === "counts") {
     return (
       <main className="mx-auto w-full max-w-xl pb-10">
@@ -226,6 +231,18 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-semibold text-foreground">Продажа соседу</span>
           <span className="block text-base text-muted">Оплата сразу: наличные или Kaspi</span>
+        </span>
+        <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
+      </button>
+      <button
+        type="button"
+        onClick={() => setView({ name: "writeOff" })}
+        className="mb-3 flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
+      >
+        <Trash2 className="h-7 w-7 shrink-0 text-accent" strokeWidth={1.75} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-semibold text-foreground">Списание</span>
+          <span className="block text-base text-muted">Брак, просрочка, повреждено</span>
         </span>
         <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
       </button>

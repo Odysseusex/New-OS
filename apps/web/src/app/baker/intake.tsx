@@ -18,7 +18,8 @@ import { AuthedImage } from "@/components/authed-image";
 
 // Owner, 26.11.2026: the business pays suppliers from Kaspi only (Kaspi Gold) — no BCC, no till cash.
 // Older intakes keep whatever they were sent with (the enum values stay).
-const PAYMENTS = [SupplierIntakePayment.KASPI, SupplierIntakePayment.CREDIT];
+// «В долг» is not offered (owner, 30.11.2026): a debt to a participant is their personal account.
+const PAYMENTS = [SupplierIntakePayment.KASPI];
 const timeLabel = (iso: string) =>
   new Date(iso).toLocaleString("ru-RU", { timeZone: "Asia/Almaty", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 

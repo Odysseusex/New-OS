@@ -1,4 +1,5 @@
 import type { Unit } from "./catalog";
+import { WriteOffReason } from "./inventory";
 import type { ProductionReleasePreviewDto } from "./production";
 import { Role } from "./roles";
 
@@ -465,4 +466,50 @@ export interface NeighborSalesDayDto {
   cash: number;
   kaspi: number;
   total: number;
+}
+
+// ── «Списание» from the bakers' phone (owner, 30.11.2026) ──
+// A baker writes off spoiled / defective goods at the workshop. An ordinary Склад → «Списание»
+// document made as the baker; what the workshop's books do not hold yet is released first.
+export const BAKER_WRITE_OFF_ROLES: Role[] = NEIGHBOR_SALE_ROLES;
+
+// The reasons a baker picks from (a subset of the manual ones, most frequent first).
+export const BAKER_WRITE_OFF_REASONS: WriteOffReason[] = [
+  WriteOffReason.PRODUCTION_DEFECT,
+  WriteOffReason.EXPIRED,
+  WriteOffReason.DAMAGED,
+  WriteOffReason.TASTING,
+  WriteOffReason.OTHER,
+];
+
+// Short words for the phone's big buttons.
+export const BAKER_WRITE_OFF_REASON_LABELS_RU: Partial<Record<WriteOffReason, string>> = {
+  [WriteOffReason.PRODUCTION_DEFECT]: "Брак",
+  [WriteOffReason.EXPIRED]: "Просрочка",
+  [WriteOffReason.DAMAGED]: "Повреждено",
+  [WriteOffReason.TASTING]: "Дегустация",
+  [WriteOffReason.OTHER]: "Другое",
+};
+
+export interface CreateBakerWriteOffRequestDto {
+  sourceLocationId?: string;
+  reason: WriteOffReason;
+  comment?: string;
+  clientId: string;
+  lines: { productId: string; quantity: number }[];
+}
+
+export interface BakerWriteOffDto {
+  // One document = the movements written together (same moment, author and reason).
+  key: string;
+  at: string;
+  reason: WriteOffReason;
+  comment: string | null;
+  createdByName: string;
+  lines: { productId: string; productName: string; unit: Unit; quantity: number }[];
+}
+
+export interface BakerWriteOffsDayDto {
+  day: string;
+  writeOffs: BakerWriteOffDto[];
 }
