@@ -232,100 +232,41 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
         <Plus className="h-7 w-7" strokeWidth={2} />
         Новая накладная
       </button>
-      <button
-        type="button"
-        onClick={() => setView({ name: "neighbor" })}
-        className="mb-3 flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
-      >
-        <ShoppingBag className="h-7 w-7 shrink-0 text-accent" strokeWidth={1.75} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-lg font-semibold text-foreground">Продажа соседу</span>
-          <span className="block text-base text-muted">Оплата сразу: наличные или Kaspi</span>
-        </span>
-        <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
-      </button>
-      <button
-        type="button"
-        onClick={() => setView({ name: "writeOff" })}
-        className="mb-3 flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
-      >
-        <Trash2 className="h-7 w-7 shrink-0 text-accent" strokeWidth={1.75} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-lg font-semibold text-foreground">Списание</span>
-          <span className="block text-base text-muted">Брак, просрочка, повреждено</span>
-        </span>
-        <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
-      </button>
-      <button
-        type="button"
-        onClick={() => setView({ name: "salary" })}
-        className="mb-3 flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
-      >
-        <Wallet className="h-7 w-7 shrink-0 text-accent" strokeWidth={1.75} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-lg font-semibold text-foreground">Под зарплату</span>
-          <span className="block text-base text-muted">Сотрудник взял товар</span>
-        </span>
-        <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
-      </button>
-      <button
-        type="button"
-        onClick={() => setView({ name: "edit", kind: BakerNoteKind.FRIDGE, recipient: null, note: fridge })}
-        className="mb-3 flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
-      >
-        <Snowflake className="h-7 w-7 shrink-0 text-accent" strokeWidth={1.75} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-lg font-semibold text-foreground">Холодильник на завтра</span>
-          <span className="block text-base text-muted">
-            {fridge ? `Заполнен: позиций ${fridge.lines.length}${fridge.status === BakerNoteStatus.POSTED ? " · день проведён" : ""}` : "Не заполнен"}
-          </span>
-        </span>
-        <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
-      </button>
-      <button
-        type="button"
-        onClick={() => setView({ name: "intake" })}
-        className="mb-6 flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
-      >
-        <Camera className="h-7 w-7 shrink-0 text-accent" strokeWidth={1.75} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-lg font-semibold text-foreground">Приход от поставщика</span>
-          <span className="block text-base text-muted">Фото накладной</span>
-        </span>
-        <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
-      </button>
-      <button
-        type="button"
-        onClick={() => setView({ name: "counts" })}
-        className="-mt-3 mb-6 flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
-      >
-        <ClipboardList className="h-7 w-7 shrink-0 text-accent" strokeWidth={1.75} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-lg font-semibold text-foreground">Остатки на точках</span>
-          <span className="block text-base text-muted">Что насчитали кассиры</span>
-        </span>
-        <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
-      </button>
-
-      {low && (
-        <button
-          type="button"
-          onClick={() => setView({ name: "low" })}
-          className={clsx(
-            "-mt-3 mb-6 flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left active:bg-surface-muted",
-            low.items.length > 0 ? "border-amber-300 bg-amber-50" : "border-border bg-surface",
-          )}
-        >
-          <TriangleAlert className={clsx("h-7 w-7 shrink-0", low.items.length > 0 ? "text-amber-600" : "text-accent")} strokeWidth={1.75} />
-          <span className="min-w-0 flex-1">
-            <span className="block text-lg font-semibold text-foreground">Низкие остатки</span>
-            <span className={clsx("block text-base", low.items.length > 0 ? "text-amber-800" : "text-muted")}>
-              {low.items.length > 0 ? `Заканчивается: ${low.items.length}` : "Всё в норме"}
+      <div className="mb-6 grid grid-cols-2 gap-3">
+        <Tile icon={ShoppingBag} title="Продажа соседу" note="Оплата сразу" onClick={() => setView({ name: "neighbor" })} />
+        <Tile icon={Camera} title="Приход от поставщика" note="Фото накладной" onClick={() => setView({ name: "intake" })} />
+        <Tile icon={Trash2} title="Списание" note="Брак, просрочка" onClick={() => setView({ name: "writeOff" })} />
+        <Tile icon={Wallet} title="Под зарплату" note="Сотрудник взял товар" onClick={() => setView({ name: "salary" })} />
+        <Tile
+          icon={Snowflake}
+          title="Холодильник на завтра"
+          note={fridge ? `Позиций: ${fridge.lines.length}${fridge.status === BakerNoteStatus.POSTED ? " · проведён" : ""}` : "Не заполнен"}
+          done={Boolean(fridge)}
+          onClick={() => setView({ name: "edit", kind: BakerNoteKind.FRIDGE, recipient: null, note: fridge })}
+        />
+        <Tile icon={ClipboardList} title="Остатки на точках" note="Пересчёт кассиров" onClick={() => setView({ name: "counts" })} />
+        {low && (
+          <button
+            type="button"
+            onClick={() => setView({ name: "low" })}
+            className={clsx(
+              "col-span-2 flex min-h-[3.75rem] items-center gap-3 rounded-2xl border px-4 py-3 text-left shadow-card active:opacity-80",
+              low.items.length > 0 ? "border-amber-300 bg-amber-50" : "border-border bg-surface",
+            )}
+          >
+            <span className={clsx("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", low.items.length > 0 ? "bg-amber-100 text-amber-700" : "bg-surface-muted text-accent")}>
+              <TriangleAlert className="h-5 w-5" strokeWidth={1.75} />
             </span>
-          </span>
-          <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
-        </button>
-      )}
+            <span className="min-w-0 flex-1 text-base font-semibold text-foreground">Низкие остатки</span>
+            {low.items.length > 0 ? (
+              <span className="flex h-8 min-w-[2rem] items-center justify-center rounded-full bg-amber-500 px-2.5 text-base font-semibold text-white">{low.items.length}</span>
+            ) : (
+              <span className="text-base text-muted">Всё в норме</span>
+            )}
+            <ChevronRight className="h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
+          </button>
+        )}
+      </div>
 
       <h2 className="mb-2 text-lg font-semibold text-foreground">
         {catalog.seesAll ? "Накладные" : "Мои накладные"} {listDay ? `за ${dayLabel(listDay)}` : "за сегодня"}
@@ -418,6 +359,19 @@ function StatusChip({ status }: { status: BakerNoteStatus }) {
     <span className={clsx("shrink-0 rounded-full px-3 py-1 text-sm font-medium", posted ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700")}>
       {BAKER_NOTE_STATUS_LABELS_RU[status]}
     </span>
+  );
+}
+
+// One action on the home screen: two in a row, so the day's notes stay on the first screen.
+function Tile({ icon: Icon, title, note, done = false, onClick }: { icon: typeof Store; title: string; note: string; done?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex min-h-[7.25rem] flex-col items-start rounded-2xl border border-border bg-surface p-3.5 text-left shadow-card active:bg-surface-muted">
+      <span className={clsx("mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl", done ? "bg-green-50 text-green-700" : "bg-surface-muted text-accent")}>
+        <Icon className="h-5 w-5" strokeWidth={1.75} />
+      </span>
+      <span className="block text-base font-semibold leading-tight text-foreground">{title}</span>
+      <span className={clsx("mt-1 block text-sm leading-snug", done ? "text-green-700" : "text-muted")}>{note}</span>
+    </button>
   );
 }
 
