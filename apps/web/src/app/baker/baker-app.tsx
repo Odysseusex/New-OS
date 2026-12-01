@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, ShoppingBag, Trash2, Wallet, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
-import type { BakerCatalogDto, BakerDayDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
+import { ArrowLeft, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, ShoppingBag, Trash2, Wallet, TriangleAlert, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
+import type { BakerCatalogDto, BakerDayDto, BakerLowStockDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
 import { BAKER_NOTE_STATUS_LABELS_RU, BakerNoteKind, BakerNoteStatus, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { IntakeForm, IntakeView, MyIntakes } from "./intake";
 import { NeighborSale } from "./neighbor";
 import { BakerWriteOff } from "./write-off";
+import { LowStock } from "./low-stock";
 import { ShelfCountReport } from "@/components/shelf-count-report";
 import { bakerNoteWaybill } from "@/lib/waybill";
 import { WaybillShareModal } from "@/components/waybill-share-modal";
@@ -22,6 +23,7 @@ type View =
   | { name: "neighbor" }
   | { name: "writeOff" }
   | { name: "salary" }
+  | { name: "low" }
   | { name: "counts" }
   | { name: "edit"; kind: BakerNoteKind; recipient: BakerRecipientDto | null; note: BakerNoteDto | null };
 
@@ -41,6 +43,7 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   const [catalog, setCatalog] = useState<BakerCatalogDto | null>(null);
   const [day, setDay] = useState<BakerDayDto | null>(null);
   const [intakes, setIntakes] = useState<SupplierIntakeDto[]>([]);
+  const [low, setLow] = useState<BakerLowStockDto | null>(null);
   const [sourceId, setSourceId] = useState<string | undefined>(undefined);
   const [view, setView] = useState<View>({ name: "home" });
   // An earlier day's notes, to look at (owner, 28.11.2026: the bakers could not open yesterday's). null = today.
@@ -72,6 +75,7 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
       setDay(await api.baker.day(undefined, c.sourceLocationId));
       // The list of own intakes is a convenience: the screen works without it.
       api.baker.myIntakes().then(setIntakes).catch(() => undefined);
+      api.baker.lowStock(c.sourceLocationId).then(setLow).catch(() => undefined);
     } catch (err) {
       fail(err, "Нет связи с программой. Проверьте интернет и нажмите «Обновить».");
     } finally {
@@ -87,7 +91,10 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   useEffect(() => {
     if (!catalog || opened.current) return;
     opened.current = true;
-    const id = new URLSearchParams(window.location.search).get("note");
+    const params = new URLSearchParams(window.location.search);
+    // A tap on the low-stock notification opens that list.
+    if (params.get("low")) setView({ name: "low" });
+    const id = params.get("note");
     if (!id) return;
     api.baker
       .note(id)
@@ -150,6 +157,9 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   }
   if (view.name === "salary") {
     return <BakerWriteOff catalog={catalog} salary onBack={() => home()} onDone={(text) => home(text)} onExpired={onLock} />;
+  }
+  if (view.name === "low" && low) {
+    return <LowStock low={low} onBack={() => home()} />;
   }
   if (view.name === "counts") {
     return (
@@ -296,6 +306,26 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
         </span>
         <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
       </button>
+
+      {low && (
+        <button
+          type="button"
+          onClick={() => setView({ name: "low" })}
+          className={clsx(
+            "-mt-3 mb-6 flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left active:bg-surface-muted",
+            low.items.length > 0 ? "border-amber-300 bg-amber-50" : "border-border bg-surface",
+          )}
+        >
+          <TriangleAlert className={clsx("h-7 w-7 shrink-0", low.items.length > 0 ? "text-amber-600" : "text-accent")} strokeWidth={1.75} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-semibold text-foreground">Низкие остатки</span>
+            <span className={clsx("block text-base", low.items.length > 0 ? "text-amber-800" : "text-muted")}>
+              {low.items.length > 0 ? `Заканчивается: ${low.items.length}` : "Всё в норме"}
+            </span>
+          </span>
+          <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
+        </button>
+      )}
 
       <h2 className="mb-2 text-lg font-semibold text-foreground">
         {catalog.seesAll ? "Накладные" : "Мои накладные"} {listDay ? `за ${dayLabel(listDay)}` : "за сегодня"}

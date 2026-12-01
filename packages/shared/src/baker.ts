@@ -516,3 +516,22 @@ export interface BakerWriteOffsDayDto {
   day: string;
   writeOffs: BakerWriteOffDto[];
 }
+
+// ── «Низкие остатки» on the bakers' phone (owner, 30.11.2026) ──
+// Everything at the workshop (it is the warehouse too) at or under its minimum, raw materials first.
+export const BAKER_LOW_STOCK_ROLES: Role[] = [...new Set([...BAKER_PHONE_ROLES, ...BAKER_DAY_ROLES])];
+
+export interface BakerLowStockItemDto {
+  productId: string;
+  productName: string;
+  unit: Unit;
+  quantity: number;
+  minQuantity: number;
+  rawMaterial: boolean;
+}
+
+export interface BakerLowStockDto {
+  locationId: string;
+  locationName: string;
+  items: BakerLowStockItemDto[];
+}

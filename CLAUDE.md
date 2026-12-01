@@ -1293,6 +1293,15 @@ the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings
   comment, required — employees are not in the program yet; the next step the owner named is picking the employee and
   their salary). The day list shows it apart with Σ qty × base price (`BakerWriteOffDto.total`). In the books it is an
   ordinary write-off at cost (a loss line «Под зарплату»), nothing is deducted from any salary yet.
+- **«Низкие остатки» on `/baker`** (owner, 01.12.2026; `app/baker/low-stock.tsx`, `baker/baker-low-stock.service.ts`,
+  `GET /baker/low-stock`, `BAKER_LOW_STOCK_ROLES`, spec `baker/baker-low-stock.spec.ts`): everything at the workshop
+  (the warehouse is the same place) with `isStockLow` — raw materials first; a home row turns amber with «Заканчивается:
+  N». Web Push to the bakers' phones (the staff push infra left from the trips; «Включить уведомления» is on that
+  screen): ONE notice per baker listing the products that are newly low, once per product per Almaty day (cron every
+  30 min + a throttled kick when the list is opened — the free server sleeps); sent keys `bakerLow:{productId}:{day}`
+  are kept in `telegram_notification_logs` (user + key), marked only when a phone took the push. A tap opens
+  `/baker?low=1`. Nothing shows until products have a «Минимальный остаток» (0 = never alert). The first real push to
+  a baker's phone is still to be seen.
 - The bakers' «Приход от поставщика» no longer offers «В долг» (owner, 30.11.2026: a debt to a participant is that
   participant's personal account, e.g. Гауһар); the enum value stays for old intakes.
 - **«Остатки на точках» / Склад → «Пересчёты»**: `GET /count/report?date=` (`SHELF_COUNT_REPORT_ROLES` =

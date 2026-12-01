@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Param, Post, Put, Query, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
-import { BAKER_DAY_ROLES, BAKER_NOTE_ROLES, BAKER_PRINT_ROLES, BAKER_AUTO_POST_ROLES, NEIGHBOR_SALE_ROLES, BAKER_WRITE_OFF_ROLES, Role } from "@bakery-os/shared";
+import { BAKER_DAY_ROLES, BAKER_NOTE_ROLES, BAKER_PRINT_ROLES, BAKER_AUTO_POST_ROLES, NEIGHBOR_SALE_ROLES, BAKER_WRITE_OFF_ROLES, BAKER_LOW_STOCK_ROLES, Role } from "@bakery-os/shared";
 
 // Reading a day / one note: the bakers and the door laptop («Выдача накладных»).
 const NOTE_READ_ROLES = [...new Set([...BAKER_NOTE_ROLES, ...BAKER_PRINT_ROLES])];
@@ -18,6 +18,7 @@ import { isPushEndpoint, StaffPushService } from "./staff-push.service";
 import { BakerAutoPostService } from "./baker-auto-post.service";
 import { NeighborSalesService } from "./neighbor-sales.service";
 import { BakerWriteOffsService } from "./baker-write-offs.service";
+import { BakerLowStockService } from "./baker-low-stock.service";
 
 // «Накладные пекарей»: the phone screen (/baker) and the operator's «Накладные за день».
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -33,6 +34,7 @@ export class BakerController {
     private auto: BakerAutoPostService,
     private neighbors: NeighborSalesService,
     private writeOffs: BakerWriteOffsService,
+    private lowStock: BakerLowStockService,
   ) {}
 
   // ── «Продажа соседу»: a retail sale at the workshop, paid on the spot ──
@@ -46,6 +48,13 @@ export class BakerController {
   @Roles(...NEIGHBOR_SALE_ROLES)
   sellToNeighbor(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateNeighborSaleInput) {
     return this.neighbors.create(user, dto);
+  }
+
+  // ── «Низкие остатки» of the workshop ──
+  @Get("low-stock")
+  @Roles(...BAKER_LOW_STOCK_ROLES)
+  lowStockList(@CurrentUser() user: AuthenticatedUser, @Query("sourceLocationId") sourceLocationId?: string) {
+    return this.lowStock.list(user, sourceLocationId);
   }
 
   // ── «Списание» from the bakers' phone ──
