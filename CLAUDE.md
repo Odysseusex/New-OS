@@ -1302,6 +1302,9 @@ the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings
   are kept in `telegram_notification_logs` (user + key), marked only when a phone took the push. A tap opens
   `/baker?low=1`. Nothing shows until products have a «Минимальный остаток» (0 = never alert). The first real push to
   a baker's phone is still to be seen.
+- **`/baker` home layout** (owner's yes, 01.12.2026, after «оцени интерфейс»): the seven full-width rows became a 2-column
+  grid of compact tiles (`Tile` in `baker-app.tsx`: small icon beside a title, no subtitle — only the fridge shows
+  «Позиций: N») + one full-width «Низкие остатки» bar with a count badge, so the day's notes are on the first screen.
 - The bakers' «Приход от поставщика» no longer offers «В долг» (owner, 30.11.2026: a debt to a participant is that
   participant's personal account, e.g. Гауһар); the enum value stays for old intakes.
 - **«Остатки на точках» / Склад → «Пересчёты»**: `GET /count/report?date=` (`SHELF_COUNT_REPORT_ROLES` =

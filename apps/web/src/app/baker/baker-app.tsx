@@ -365,12 +365,12 @@ function StatusChip({ status }: { status: BakerNoteStatus }) {
 // One action on the home screen: two in a row, so the day's notes stay on the first screen.
 function Tile({ icon: Icon, title, note, done = false, onClick }: { icon: typeof Store; title: string; note?: string; done?: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex min-h-[5rem] items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left shadow-card active:bg-surface-muted">
-      <span className={clsx("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", done ? "bg-green-50 text-green-700" : "bg-surface-muted text-accent")}>
+    <button type="button" onClick={onClick} className="flex min-h-[5rem] items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 text-left shadow-card active:bg-surface-muted">
+      <span className={clsx("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", done ? "bg-green-50 text-green-700" : "bg-surface-muted text-accent")}>
         <Icon className="h-5 w-5" strokeWidth={1.75} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-semibold leading-tight text-foreground">{title}</span>
+        <span className="block text-[0.95rem] font-semibold leading-tight text-foreground">{title}</span>
         {note && <span className="mt-0.5 block truncate text-sm text-green-700">{note}</span>}
       </span>
     </button>
