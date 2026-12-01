@@ -233,18 +233,18 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
         Новая накладная
       </button>
       <div className="mb-6 grid grid-cols-2 gap-3">
-        <Tile icon={ShoppingBag} title="Продажа соседу" note="Оплата сразу" onClick={() => setView({ name: "neighbor" })} />
-        <Tile icon={Camera} title="Приход от поставщика" note="Фото накладной" onClick={() => setView({ name: "intake" })} />
-        <Tile icon={Trash2} title="Списание" note="Брак, просрочка" onClick={() => setView({ name: "writeOff" })} />
-        <Tile icon={Wallet} title="Под зарплату" note="Сотрудник взял товар" onClick={() => setView({ name: "salary" })} />
+        <Tile icon={ShoppingBag} title="Продажа соседу" onClick={() => setView({ name: "neighbor" })} />
+        <Tile icon={Camera} title="Приход от поставщика" onClick={() => setView({ name: "intake" })} />
+        <Tile icon={Trash2} title="Списание" onClick={() => setView({ name: "writeOff" })} />
+        <Tile icon={Wallet} title="Под зарплату" onClick={() => setView({ name: "salary" })} />
         <Tile
           icon={Snowflake}
           title="Холодильник на завтра"
-          note={fridge ? `Позиций: ${fridge.lines.length}${fridge.status === BakerNoteStatus.POSTED ? " · проведён" : ""}` : "Не заполнен"}
+          note={fridge ? `Позиций: ${fridge.lines.length}` : undefined}
           done={Boolean(fridge)}
           onClick={() => setView({ name: "edit", kind: BakerNoteKind.FRIDGE, recipient: null, note: fridge })}
         />
-        <Tile icon={ClipboardList} title="Остатки на точках" note="Пересчёт кассиров" onClick={() => setView({ name: "counts" })} />
+        <Tile icon={ClipboardList} title="Остатки на точках" onClick={() => setView({ name: "counts" })} />
         {low && (
           <button
             type="button"
@@ -363,14 +363,16 @@ function StatusChip({ status }: { status: BakerNoteStatus }) {
 }
 
 // One action on the home screen: two in a row, so the day's notes stay on the first screen.
-function Tile({ icon: Icon, title, note, done = false, onClick }: { icon: typeof Store; title: string; note: string; done?: boolean; onClick: () => void }) {
+function Tile({ icon: Icon, title, note, done = false, onClick }: { icon: typeof Store; title: string; note?: string; done?: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex min-h-[7.25rem] flex-col items-start rounded-2xl border border-border bg-surface p-3.5 text-left shadow-card active:bg-surface-muted">
-      <span className={clsx("mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl", done ? "bg-green-50 text-green-700" : "bg-surface-muted text-accent")}>
+    <button type="button" onClick={onClick} className="flex min-h-[5rem] items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left shadow-card active:bg-surface-muted">
+      <span className={clsx("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", done ? "bg-green-50 text-green-700" : "bg-surface-muted text-accent")}>
         <Icon className="h-5 w-5" strokeWidth={1.75} />
       </span>
-      <span className="block text-base font-semibold leading-tight text-foreground">{title}</span>
-      <span className={clsx("mt-1 block text-sm leading-snug", done ? "text-green-700" : "text-muted")}>{note}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-semibold leading-tight text-foreground">{title}</span>
+        {note && <span className="mt-0.5 block truncate text-sm text-green-700">{note}</span>}
+      </span>
     </button>
   );
 }
