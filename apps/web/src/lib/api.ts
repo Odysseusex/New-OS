@@ -1,5 +1,5 @@
 import type { BakerLowStockDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
-import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ShelfCountDto, ShelfCountStatusDto, StaffPushSubscribeRequestDto
+import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ZeroUncountedRequestDto, ZeroUncountedResultDto, ShelfCountDto, ShelfCountStatusDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
 import type { CreateDirectionRequestDto, DirectionDto, UpdateDirectionRequestDto } from "@bakery-os/shared";
@@ -653,6 +653,8 @@ export const api = {
   count: {
     get: () => request<ShelfCountDto>("/count"),
     addEntry: (dto: AddShelfCountEntryRequestDto) => request<{ saved: true }>("/count/entries", { method: "POST", body: JSON.stringify(dto) }),
+    zeroUncounted: (dto: ZeroUncountedRequestDto) =>
+      request<ZeroUncountedResultDto>("/count/zero-uncounted", { method: "POST", body: JSON.stringify(dto) }),
     send: () => request<ShelfCountDto>("/count/send", { method: "POST" }),
     report: (date?: string) => request<ShelfCountReportDto>(withQuery("/count/report", { date })),
   },

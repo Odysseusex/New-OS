@@ -1790,6 +1790,11 @@ search (every word, ё = е), category chips, «Не посчитано: N», a 
 - **Blind**: `GET /count` gives the same product list as «Сверка дня» (`ReconciliationService.get`) with every figure
   of the books left out (a spec asserts the answer names no opening / closing / price).
 - **Nothing may stay uncounted** (owner, 28.11.2026): `send` refuses while any listed product has no entry («Не посчитано товаров: N (…)»); a product not on the shelf is «Нет на полке» (0). The phone's button reads «Осталось посчитать: N» and a tap shows the uncounted filter instead of sending.
+- **«Остальные N — нет на полке»** (owner, 02.12.2026: cashiers pressed «Нет на полке» on dozens of products daily): a
+  secondary button above «Отправить», shown once something is counted. A confirm lists the products (first 8) and warns
+  if the other phone typed within 5 minutes; then ONE request `POST /count/zero-uncounted {deviceId, productIds}` writes
+  SET 0 only for products of today's list that have NO entry at that moment (`zeroUncounted`, same sheet lock) — what
+  another phone counted meanwhile is skipped and reported. Each stays fixable with «Исправить» before sending.
 - **«Отправить пересчёт»** (`POST /count/send`): the totals are written into that day's «Сверка дня» through
   `ReconciliationService.save` (its money figures and products the phones did not touch stay), the sheet becomes SENT
   and the phones read-only. It moves NO stock — «Применить к остаткам» stays the manager's press. Refused once the day

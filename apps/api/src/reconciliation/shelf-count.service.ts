@@ -11,6 +11,8 @@ import {
   Unit,
   ShelfCountStatus,
   ShelfCountStatusDto,
+  ZeroUncountedRequestDto,
+  ZeroUncountedResultDto,
 } from "@bakery-os/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuthenticatedUser } from "../auth/auth.types";
@@ -97,6 +99,43 @@ export class ShelfCountService {
       });
     });
     return { saved: true };
+  }
+
+  // «Остальные — нет на полке» (owner, 02.12.2026: the cashiers pressed «Нет на полке» on dozens of
+  // products every evening). Only products of today's list that have NO entry at this moment get a SET 0 —
+  // one another phone counted meanwhile keeps its figure. Same lock as a single entry.
+  async zeroUncounted(user: AuthenticatedUser, dto: ZeroUncountedRequestDto): Promise<ZeroUncountedResultDto> {
+    const { locationId, date } = this.scope(user);
+    const asked = Array.from(new Set(dto.productIds ?? []));
+    if (asked.length === 0) return { zeroed: 0, skipped: 0 };
+    if (asked.length > 2000) throw new BadRequestException("Слишком много товаров");
+    const day = await this.reconciliation.get(user, locationId, date);
+    if (day.appliedAt) throw new BadRequestException("Остатки за этот день уже проведены — пересчёт закрыт");
+    const listed = new Set(day.lines.map((l) => l.productId));
+    return this.prisma.$transaction(async (tx) => {
+      const sheet = await this.sheet(tx, user.organizationId, locationId, date);
+      await tx.$queryRaw`SELECT id FROM shelf_counts WHERE id = ${sheet.id} FOR UPDATE`;
+      const locked = await tx.shelfCount.findUniqueOrThrow({ where: { id: sheet.id } });
+      if (locked.status !== PrismaStatus.OPEN) throw new BadRequestException("Пересчёт уже отправлен — изменить его может только управляющий");
+      const touched = new Set(
+        (await tx.shelfCountEntry.findMany({ where: { countId: sheet.id }, select: { productId: true }, distinct: ["productId"] })).map((e) => e.productId),
+      );
+      const ids = asked.filter((id) => listed.has(id) && !touched.has(id));
+      if (ids.length > 0) {
+        const stamp = Date.now().toString(36);
+        await tx.shelfCountEntry.createMany({
+          data: ids.map((productId) => ({
+            countId: sheet.id,
+            productId,
+            quantity: 0,
+            kind: "SET" as const,
+            clientId: `zero:${stamp}:${productId}`.slice(0, 80),
+            deviceId: dto.deviceId.slice(0, 80),
+          })),
+        });
+      }
+      return { zeroed: ids.length, skipped: asked.length - ids.length };
+    });
   }
 
   // The totals go into the day's «Сверка дня» (its money figures and any product the phones did not

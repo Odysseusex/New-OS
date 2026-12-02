@@ -282,6 +282,18 @@ export interface AddShelfCountEntryRequestDto {
   quantity: number;
 }
 
+// «Остальные — нет на полке»: every product of the list that has NO entry yet becomes 0. The phone sends
+// what it believes is uncounted; the server skips any that another phone counted meanwhile.
+export interface ZeroUncountedRequestDto {
+  deviceId: string;
+  productIds: string[];
+}
+
+export interface ZeroUncountedResultDto {
+  zeroed: number;
+  skipped: number;
+}
+
 // For «Сверка дня»: what the phones have done so far.
 export interface ShelfCountStatusDto {
   status: ShelfCountStatus | null;

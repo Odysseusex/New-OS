@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { Check, CheckCircle2, LogOut, Plus, RefreshCw, Search, Send, WifiOff, X } from "lucide-react";
+import { Ban, Check, CheckCircle2, LogOut, Plus, RefreshCw, Search, Send, WifiOff, X } from "lucide-react";
 import type { AddShelfCountEntryRequestDto, ShelfCountDto, ShelfCountProductDto, ShelfCountReportPointDto } from "@bakery-os/shared";
 import { ShelfCountStatus, UNIT_LABELS_RU, bakerSearchMatches, parseCountInput } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
@@ -62,6 +62,7 @@ export function CountApp({ onLogout }: { onLogout: () => void }) {
   const [open, setOpen] = useState<ShelfCountProductDto | null>(null);
   const [sending, setSending] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [zeroing, setZeroing] = useState(false);
   const me = useMemo(deviceId, []);
   const pendingRef = useRef<Pending[]>([]);
   const flushing = useRef(false);
@@ -200,6 +201,50 @@ export function CountApp({ onLogout }: { onLogout: () => void }) {
     void flush().then(load);
   };
 
+  // Two phones count together: the second may still be typing when this one acts for the whole list.
+  const otherPhoneWarning = (consequence: string) => {
+    const others = sheet.entries.filter((e) => e.deviceId !== me);
+    const lastOther = others.reduce((t, e) => Math.max(t, new Date(e.at).getTime()), 0);
+    const minutes = lastOther ? Math.floor((Date.now() - lastOther) / 60_000) : null;
+    return minutes !== null && minutes < OTHER_PHONE_QUIET_MIN
+      ? `Второй телефон вносил цифры ${minutes === 0 ? "только что" : `${minutes} мин назад`}. Убедитесь, что там тоже закончили считать — ${consequence}.\n\n`
+      : "";
+  };
+
+  // «Остальные — нет на полке» (owner, 02.12.2026): every product nobody counted becomes 0 in one press.
+  // The server zeroes only those still without an entry, so a product the other phone counted meanwhile keeps it.
+  const zeroRest = async () => {
+    if (pendingRef.current.length > 0) {
+      setError("Сначала дождитесь связи: часть цифр ещё не дошла до программы.");
+      return;
+    }
+    const rest = sheet.products.filter((p) => !rows.has(p.productId));
+    if (rest.length === 0) return;
+    const names = rest
+      .slice(0, 8)
+      .map((p) => `• ${p.name}`)
+      .join("\n");
+    const more = rest.length > 8 ? `\n… и ещё ${rest.length - 8}` : "";
+    const warn = otherPhoneWarning("иначе его товары тоже станут нулём");
+    const question =
+      `${warn}Отметить «Нет на полке» (0) все непосчитанные товары — ${rest.length} шт.?\n\n${names}${more}\n\n` +
+      "Нажимайте, только если все остальные товары действительно закончились. Ошибку можно исправить до отправки: откройте товар → «Исправить».";
+    if (!window.confirm(question)) return;
+    setZeroing(true);
+    setError(null);
+    try {
+      const result = await api.count.zeroUncounted({ deviceId: me, productIds: rest.map((p) => p.productId) });
+      await load();
+      setFilter(null);
+      if (result.skipped > 0) setError(`Отмечено нулём: ${result.zeroed}. Ещё ${result.skipped} уже посчитали на другом телефоне — их цифры оставлены.`);
+    } catch (err) {
+      if (err instanceof ApiError) setError(err.message);
+      else setError("Нет связи. Проверьте интернет и нажмите ещё раз.");
+    } finally {
+      setZeroing(false);
+    }
+  };
+
   const send = async () => {
     const left = sheet.products.length - counted;
     if (pendingRef.current.length > 0) {
@@ -214,16 +259,7 @@ export function CountApp({ onLogout }: { onLogout: () => void }) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-    // Two phones count together: the second may still be typing when the first presses «Отправить».
-    const others = sheet.entries.filter((e) => e.deviceId !== me);
-    const lastOther = others.reduce((t, e) => Math.max(t, new Date(e.at).getTime()), 0);
-    const minutes = lastOther ? Math.floor((Date.now() - lastOther) / 60_000) : null;
-    const warn =
-      minutes !== null && minutes < OTHER_PHONE_QUIET_MIN
-        ? `Второй телефон вносил цифры ${minutes === 0 ? "только что" : `${minutes} мин назад`}. Убедитесь, что там тоже закончили считать — после отправки его цифры не примутся.
-
-`
-        : "";
+    const warn = otherPhoneWarning("после отправки его цифры не примутся");
     if (!window.confirm(`${warn}Отправить пересчёт? После этого изменить его сможет только управляющий.`)) return;
     setSending(true);
     setError(null);
@@ -304,7 +340,7 @@ export function CountApp({ onLogout }: { onLogout: () => void }) {
         </div>
       </header>
 
-      <div className="flex-1 px-4 pb-36 pt-3">
+      <div className={clsx("flex-1 px-4 pt-3", !closed && counted > 0 && counted < sheet.products.length ? "pb-56" : "pb-36")}>
         {closed && (
           <div className="mb-3 flex items-center gap-3 rounded-2xl bg-green-50 px-4 py-4 text-base font-medium text-green-800">
             <CheckCircle2 className="h-6 w-6 shrink-0" strokeWidth={1.75} />
@@ -363,6 +399,18 @@ export function CountApp({ onLogout }: { onLogout: () => void }) {
       {!closed && (
         <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           <div className="mx-auto w-full max-w-xl">
+            {/* Only once something is counted: a list zeroed before counting began is a mistake, not a count. */}
+            {counted > 0 && counted < sheet.products.length && (
+              <button
+                type="button"
+                onClick={zeroRest}
+                disabled={zeroing || sending}
+                className="mb-2 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-surface text-base font-medium text-foreground disabled:opacity-40"
+              >
+                <Ban className="h-5 w-5 text-muted" strokeWidth={1.75} />
+                {zeroing ? "Отмечаем…" : `Остальные ${sheet.products.length - counted} — нет на полке`}
+              </button>
+            )}
             <button
               type="button"
               onClick={send}
