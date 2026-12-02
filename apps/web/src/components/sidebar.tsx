@@ -35,7 +35,9 @@ export function Sidebar({
         .catch(() => {});
     };
     load();
-    const interval = setInterval(load, NOTIFICATIONS_POLL_MS);
+    // Only while somebody looks at the screen: a tab left open in the background used to ask every
+    // minute all night, which kept the database awake (Neon bills every hour it is awake).
+    const interval = setInterval(() => document.visibilityState === "visible" && load(), NOTIFICATIONS_POLL_MS);
     window.addEventListener("notifications-updated", load);
     return () => {
       cancelled = true;

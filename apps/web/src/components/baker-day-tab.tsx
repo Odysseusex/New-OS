@@ -76,7 +76,7 @@ export function BakerDayTab() {
   useEffect(() => {
     load();
     // New notes arrive while the screen is open.
-    const timer = window.setInterval(() => load(true), 60_000);
+    const timer = window.setInterval(() => document.visibilityState === "visible" && load(true), 60_000);
     return () => window.clearInterval(timer);
   }, [load]);
 
