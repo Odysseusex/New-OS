@@ -18,7 +18,7 @@ import { LoyaltyBirthdayService } from "../loyalty/loyalty-birthday.service";
 import { LoyaltyPointsService } from "../loyalty/loyalty-points.service";
 import { LoyaltyService } from "../loyalty/loyalty.service";
 import { CrmOrdersService } from "./crm-orders.service";
-import { CrmService } from "./crm.service";
+import { CrmService, telegramHtmlToText } from "./crm.service";
 import { DAY, retailVerdict, rhythmPosition, suggestedText, usualProducts, wholesaleVerdict } from "./rhythm";
 
 const today = Date.UTC(2026, 9, 20) - 5 * 3600_000; // an Almaty midnight
@@ -195,5 +195,11 @@ describe("CrmService (database)", () => {
     await expect(orders.create(org.user, { customerName: " ", title: "x", dueAt: due })).rejects.toThrow(/имя заказчика/);
     await expect(orders.update(org.user, a.id, { price: -1 })).rejects.toThrow(/больше нуля/);
     expect((await orders.list(org.organizationId)).map((o) => o.number)).toEqual([1, 2]);
+  });
+});
+
+describe("timeline text", () => {
+  it("shows a Telegram message as plain text", () => {
+    expect(telegramHtmlToText("Начислено: +19,6\nНа счёте: <b>19,6</b> баллов &amp; &lt;ok&gt;")).toBe("Начислено: +19,6\nНа счёте: 19,6 баллов & <ok>");
   });
 });
