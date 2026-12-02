@@ -5,6 +5,9 @@ import { createPortal } from "react-dom";
 import JsBarcode from "jsbarcode";
 import { Printer } from "lucide-react";
 import type { ProductDto, RecipeDto } from "@bakery-os/shared";
+import { buildWeightBarcode, isWeighedUnit, weighedPrice, weightProductCode } from "@bakery-os/shared";
+import { NumberKeypadModal } from "@/components/numeric-keypad";
+import { formatMoney, formatQuantity } from "@/lib/format";
 import { api } from "@/lib/api";
 import { Modal } from "@/components/modal";
 
@@ -60,14 +63,16 @@ function formatRu(iso: string | null): string {
 // Code 128 — what every cheap thermal printer and USB scanner handles, and
 // unlike EAN-13 it takes letters, so a generated SKU like PRD-000123 goes on
 // the label as-is instead of needing a made-up numeric code.
-function Barcode({ value, heightMm }: { value: string; heightMm: number }) {
+// A weight label is EAN-13 instead (21 + product code + grams), the layout every till scanner and
+// label-printing scale knows; the till reads the weight back out of it.
+function Barcode({ value, heightMm, format = "CODE128" }: { value: string; heightMm: number; format?: "CODE128" | "EAN13" }) {
   const ref = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
     if (!ref.current) return;
     try {
       JsBarcode(ref.current, value, {
-        format: "CODE128",
+        format,
         width: 1.6,
         height: 40,
         displayValue: true,
@@ -93,7 +98,7 @@ function Barcode({ value, heightMm }: { value: string; heightMm: number }) {
       // A value Code 128 cannot encode leaves the barcode blank rather than
       // taking the whole dialog down; the text on the label still prints.
     }
-  }, [value]);
+  }, [value, format]);
 
   return <svg ref={ref} style={{ display: "block", width: "100%", height: `${heightMm}mm` }} />;
 }
@@ -101,19 +106,61 @@ function Barcode({ value, heightMm }: { value: string; heightMm: number }) {
 // One sticker's contents. Shared between the on-screen preview and the sheet
 // that actually prints, so what the person sees before pressing print is the
 // same markup that reaches the printer rather than an approximation of it.
+function shortDate(iso: string | null): string {
+  if (!iso) return "—";
+  const [, m, d] = iso.split("-");
+  return `${d}.${m}`;
+}
+
 function LabelBody({
   name,
   madeOn,
   bestBefore,
   barcodeValue,
   size,
+  weighed,
 }: {
   name: string;
   madeOn: string;
   bestBefore: string | null;
   barcodeValue: string;
   size: LabelSize;
+  // A piece sold by weight: its weight, the price per kg and the piece's price, and the weight
+  // barcode instead of the SKU. The dates shrink to one line to make room.
+  weighed?: { weightKg: number; pricePerKg: number; barcode: string };
 }) {
+  if (weighed) {
+    return (
+      <>
+        <div
+          style={{
+            fontSize: `${size.nameMm}mm`,
+            fontWeight: 700,
+            lineHeight: 1.15,
+            display: "-webkit-box",
+            WebkitBoxOrient: "vertical",
+            WebkitLineClamp: 2,
+            overflow: "hidden",
+          }}
+        >
+          {name}
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: `${size.textMm}mm` }}>
+            {formatQuantity(weighed.weightKg)} кг × {formatMoney(weighed.pricePerKg)}
+          </span>
+          <span style={{ fontSize: `${size.nameMm * 1.15}mm`, fontWeight: 800 }}>
+            {formatMoney(weighedPrice(weighed.weightKg, weighed.pricePerKg))}
+          </span>
+        </div>
+        <div style={{ fontSize: `${size.textMm * 0.9}mm`, lineHeight: 1.2, whiteSpace: "nowrap" }}>
+          Изгот. {shortDate(madeOn)}
+          {bestBefore && <span style={{ fontWeight: 700 }}> · Годен до {formatRu(bestBefore)}</span>}
+        </div>
+        <Barcode value={weighed.barcode} heightMm={size.barcodeMm * 0.8} format="EAN13" />
+      </>
+    );
+  }
   return (
     <>
       {/* Two lines at most: a long name pushing the dates and the barcode off
@@ -178,6 +225,12 @@ export function LabelPrintModal({
     }
   });
   const [copies, setCopies] = useState("1");
+  // Goods sold by weight: one label per piece, each with the weight typed (or read off the scale).
+  const weighedMode = isWeighedUnit(product.unit);
+  const canWeightLabel = weighedMode && weightProductCode(product.sku) !== null;
+  const pricePerKg = product.effectivePrice;
+  const [weights, setWeights] = useState<number[]>([]);
+  const [weightPadOpen, setWeightPadOpen] = useState(false);
   const [sizeId, setSizeId] = useState<LabelSize["id"]>("58x40");
   const [recipeChecked, setRecipeChecked] = useState(false);
   // The label sheet is portalled onto <body> so that printing can hide every
@@ -220,6 +273,17 @@ export function LabelPrintModal({
   const count = Math.max(1, Math.min(200, Number(copies) || 1));
 
   const labels = useMemo(() => Array.from({ length: count }, (_, i) => i), [count]);
+  const weighedLabels = useMemo(
+    () =>
+      weights
+        .map((w) => ({ weightKg: w, pricePerKg, barcode: buildWeightBarcode(product.sku, w) }))
+        .filter((x): x is { weightKg: number; pricePerKg: number; barcode: string } => x.barcode !== null),
+    [weights, pricePerKg, product.sku],
+  );
+  const printCount = weighedMode ? weighedLabels.length : count;
+  const previewWeighed = weighedMode
+    ? weighedLabels[weighedLabels.length - 1] ?? { weightKg: 0.5, pricePerKg, barcode: buildWeightBarcode(product.sku, 0.5) ?? "" }
+    : undefined;
 
   return (
     <>
@@ -248,9 +312,48 @@ export function LabelPrintModal({
               bestBefore={bestBefore}
               barcodeValue={barcodeValue}
               size={size}
+              weighed={previewWeighed && previewWeighed.barcode ? previewWeighed : undefined}
             />
           </div>
         </div>
+
+        {weighedMode && !canWeightLabel && (
+          <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            У артикула «{product.sku}» нет номера в конце — весовую этикетку для него не сделать. Продавайте его на кассе с вводом веса.
+          </p>
+        )}
+        {weighedMode && canWeightLabel && (
+          <div className="mb-4 rounded-xl border border-border px-4 py-3">
+            <div className="mb-2 flex items-baseline justify-between">
+              <span className="text-sm font-medium text-foreground">Куски по весу</span>
+              <span className="text-sm text-muted">{formatMoney(pricePerKg)} / кг</span>
+            </div>
+            {weights.length === 0 ? (
+              <p className="mb-2 text-sm text-muted">Положите кусок на весы и введите вес — по этикетке на каждый кусок.</p>
+            ) : (
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {weights.map((w, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setWeights((list) => list.filter((_, j) => j !== i))}
+                    className="rounded-lg border border-border px-2 py-1 text-sm tabular-nums text-foreground transition hover:border-red-400 hover:text-red-600"
+                    title="Убрать"
+                  >
+                    {formatQuantity(w)} кг · {formatMoney(weighedPrice(w, pricePerKg))} ✕
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setWeightPadOpen(true)}
+              className="w-full rounded-xl bg-surface-muted px-4 py-3 text-base font-semibold text-foreground transition hover:bg-border"
+            >
+              + Кусок (вес, кг)
+            </button>
+          </div>
+        )}
 
         <div className="mb-4 grid grid-cols-2 gap-3">
           <div>
@@ -281,7 +384,7 @@ export function LabelPrintModal({
         </div>
 
         <div className="mb-5 grid grid-cols-2 gap-3">
-          <div>
+          <div className={weighedMode ? "hidden" : undefined}>
             <label className="mb-1.5 block text-sm font-medium text-foreground">Сколько этикеток</label>
             <input
               type="number"
@@ -329,10 +432,11 @@ export function LabelPrintModal({
             }
             window.print();
           }}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+          disabled={printCount === 0}
+          className="flex w-full disabled:opacity-50 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-foreground transition hover:opacity-90"
         >
           <Printer className="h-4 w-4" strokeWidth={1.75} />
-          Напечатать {count} шт
+          Напечатать {printCount} шт
         </button>
         <button
           type="button"
@@ -342,6 +446,23 @@ export function LabelPrintModal({
           Закрыть
         </button>
       </Modal>
+
+      {weightPadOpen && (
+        <NumberKeypadModal
+          title={`Вес куска — ${product.name}`}
+          initial={0}
+          max={99.999}
+          unit="кг"
+          decimal
+          decimals={3}
+          onClose={() => setWeightPadOpen(false)}
+          onDone={(w) => {
+            setWeightPadOpen(false);
+            const kg = Math.round(w * 1000) / 1000;
+            if (kg > 0) setWeights((list) => [...list, kg]);
+          }}
+        />
+      )}
 
       {/* Print-only, and portalled onto <body> on purpose: everything else at
           the top level is hidden when printing, so this sheet is all that
@@ -372,17 +493,30 @@ export function LabelPrintModal({
             .aramir-label:last-child { break-after: auto; page-break-after: auto; }
           }
         `}</style>
-            {labels.map((i) => (
-              <div key={i} className="aramir-label">
-                <LabelBody
-                  name={product.name}
-                  madeOn={madeOn}
-                  bestBefore={bestBefore}
-                  barcodeValue={barcodeValue}
-                  size={size}
-                />
-              </div>
-            ))}
+            {weighedMode
+              ? weighedLabels.map((w, i) => (
+                  <div key={i} className="aramir-label">
+                    <LabelBody
+                      name={product.name}
+                      madeOn={madeOn}
+                      bestBefore={bestBefore}
+                      barcodeValue={barcodeValue}
+                      size={size}
+                      weighed={w}
+                    />
+                  </div>
+                ))
+              : labels.map((i) => (
+                  <div key={i} className="aramir-label">
+                    <LabelBody
+                      name={product.name}
+                      madeOn={madeOn}
+                      bestBefore={bestBefore}
+                      barcodeValue={barcodeValue}
+                      size={size}
+                    />
+                  </div>
+                ))}
           </div>,
           document.body,
         )}
