@@ -140,6 +140,9 @@ export function LoyaltyProgramCard({ canEdit, refreshKey }: { canEdit: boolean; 
         <a href="/poster" target="_blank" rel="noreferrer" className="text-sm font-medium text-accent hover:underline">
           Плакат с QR для кассы (A4)
         </a>
+        <a href="/poster/rules" target="_blank" rel="noreferrer" className="text-sm font-medium text-accent hover:underline">
+          Правила программы (A4)
+        </a>
         {settings && (
           <label className="flex items-center gap-2 text-sm text-foreground">
             <input

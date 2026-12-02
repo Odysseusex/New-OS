@@ -2441,6 +2441,10 @@ with the programme on (else the oldest non-sandbox org).
 - **«Начислить бонусы» in CRM** (client page, OWNER/ADMIN): any amount, «Начислить / Списать», a reason — the existing
   `POST /loyalty/members/:id/points/adjust` (ordinary lifetime, audited). The customer is not notified by it.
 - Still not built: (3) a 2D USB scanner at the till (code done; hardware not bought).
+- `/poster/rules` («Правила программы (A4)» on the programme card; owner, 02.12.2026, to print, laminate and stand by
+  the till): the same look as `/poster`, seven numbered rules + the levels with thresholds + a small QR, every figure
+  read live from `/club/info` (`ClubProgrammeDto` got `welcomeBonusDelayDays`, `birthdayBonusDays`,
+  `birthdayRedeemPercent`, `tiers.holdDays`). Unlike the QR poster it DOES print sums — reprint after a settings change.
 - `/poster` (link on the programme card): ONE A4 design — warm paper, gold hairline frame, Tenor Sans, «Бонусная карта»,
   no slogan, no photo. The owner rejected photo posters, red fills, sage, Cormorant/Playfair titles and slogans.
   The app card's default colour is terracotta (sage stays a choice); do not default to sage anywhere.
