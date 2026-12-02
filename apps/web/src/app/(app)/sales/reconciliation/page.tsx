@@ -616,7 +616,7 @@ function PhoneCount({ locationId, date, isDirty, applied, onSent }: { locationId
         .then((s) => alive && setStatus(s))
         .catch(() => undefined);
     void tick();
-    const timer = window.setInterval(tick, 20_000);
+    const timer = window.setInterval(() => document.visibilityState === "visible" && tick(), 20_000);
     return () => {
       alive = false;
       window.clearInterval(timer);

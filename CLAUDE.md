@@ -1340,6 +1340,12 @@ Only the bakers' notes (owner's choice); sales typed by hand in «Продажи
 
 ## «На ноутбук выдачи» — print on the door laptop from a phone (built 26.11.2026)
 
+**SWITCHED OFF on the screen (owner, 02.12.2026: «мы не пользуемся»).** The door laptop asked every 4 s around the
+clock, which kept the free Neon database awake (compute hours ran out by the 22nd). `/dispatch` no longer mounts
+`RemotePrintAgent` and «Накладные пекарей» has no «на ноутбук» buttons; `components/remote-print.tsx`, the routes and
+the `print_jobs` table stay. To bring it back on a fresh request: put both back AND make the agent rest outside working
+hours. Any auto-refresh must ask only while `document.visibilityState === "visible"`.
+
 The owner's iPhone/iPad cannot print to a USB printer on the laptop (no AirPrint). So the PROGRAM carries the request:
 Производство → «Накладные пекарей» → «Все на ноутбук выдачи» / «На ноутбук выдачи (N)» (also in an opened note) →
 `POST /baker/print-jobs {noteIds, pack}` (BAKER_PRINT_ROLES) → a `PrintJob` row (migration `20261212120000_print_jobs`,

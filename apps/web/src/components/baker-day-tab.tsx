@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
-import { Laptop, Pencil, Printer, RefreshCw, Search, Send, X } from "lucide-react";
+import { Pencil, Printer, RefreshCw, Search, Send, X } from "lucide-react";
 import type { BakerDayDto, BakerDayPostResultDto, BakerDayPreviewDto, BakerNoteDto } from "@bakery-os/shared";
 import { BAKER_AUTO_POST_MAX_DELAY, BAKER_AUTO_POST_ROLES, BAKER_DAY_ROLES, BAKER_NOTE_STATUS_LABELS_RU, BakerNoteStatus, Role, UNIT_LABELS_RU } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
@@ -12,7 +12,7 @@ import { bakerNoteWaybill, printWaybills } from "@/lib/waybill";
 import { WaybillShareModal } from "@/components/waybill-share-modal";
 import { zonedDateKey } from "@/lib/reporting-period";
 import { Modal } from "@/components/modal";
-import { NOTES_PRINTED_EVENT, SendToLaptopStatus, useSendToLaptop } from "@/components/remote-print";
+import { NOTES_PRINTED_EVENT } from "@/components/remote-print";
 
 const PACK_KEY = "baker_print_pack";
 // Search over a day's notes: every typed word must occur in the recipient's name or the number (ё = е). Not products —
@@ -50,8 +50,6 @@ export function BakerDayTab({ printOnly = false }: { printOnly?: boolean } = {})
   // Search (owner / admin, 26.11.2026): find a client's notes to send them to WhatsApp.
   const canSearch = !printOnly && !!user && (user.role === Role.OWNER || user.role === Role.ADMIN);
   const [query, setQuery] = useState("");
-  // «На ноутбук выдачи»: print on the door laptop's printer from here (a phone, an iPad, the office).
-  const laptop = useSendToLaptop();
   // Another day or workshop starts with nothing ticked.
   useEffect(() => setPicked(new Set()), [dayKey, sourceId]);
   useEffect(() => {
@@ -92,7 +90,7 @@ export function BakerDayTab({ printOnly = false }: { printOnly?: boolean } = {})
   useEffect(() => {
     load();
     // New notes arrive while the screen is open.
-    const timer = window.setInterval(() => load(true), 60_000);
+    const timer = window.setInterval(() => document.visibilityState === "visible" && load(true), 60_000);
     const onPrinted = () => void load(true);
     window.addEventListener(NOTES_PRINTED_EVENT, onPrinted);
     return () => {
@@ -242,23 +240,6 @@ export function BakerDayTab({ printOnly = false }: { printOnly?: boolean } = {})
               Печать новых ({fresh.length})
             </button>
           )}
-          {!printOnly && (
-            <button
-              type="button"
-              onClick={() => laptop.send(chosen.length > 0 ? chosen : shown, pack)}
-              disabled={shown.length === 0 || laptop.busy}
-              className={button}
-            >
-              <Laptop className="h-4 w-4" strokeWidth={1.75} />
-              {chosen.length > 0 ? `На ноутбук выдачи (${chosen.length})` : shown.length < day.notes.length ? `Найденные на ноутбук (${shown.length})` : "Все на ноутбук выдачи"}
-            </button>
-          )}
-          {!printOnly && chosen.length === 0 && fresh.length > 0 && fresh.length < shown.length && (
-            <button type="button" onClick={() => laptop.send(fresh, pack)} disabled={laptop.busy} className={button}>
-              <Laptop className="h-4 w-4" strokeWidth={1.75} />
-              Новые на ноутбук ({fresh.length})
-            </button>
-          )}
           {chosen.length === 0 && shown.length > 0 && shown.length < day.notes.length && (
             <button type="button" onClick={() => setSharing(shown)} className={button}>
               <Send className="h-4 w-4" strokeWidth={1.75} />
@@ -295,7 +276,6 @@ export function BakerDayTab({ printOnly = false }: { printOnly?: boolean } = {})
         </div>
       )}
       {error && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-      {!printOnly && <SendToLaptopStatus sent={laptop.sent} error={laptop.error} onClose={laptop.clear} />}
       {!printOnly && user && BAKER_AUTO_POST_ROLES.includes(user.role) && <AutoPostSettings day={day} onSaved={() => void load(true)} />}
       {result && (
         <div className={clsx("mb-4 rounded-xl px-4 py-3 text-sm", result.notes.some((n) => !n.ok) ? "bg-amber-50 text-amber-800" : "bg-green-50 text-green-800")}>
@@ -494,19 +474,6 @@ export function BakerDayTab({ printOnly = false }: { printOnly?: boolean } = {})
               <Printer className="h-4 w-4" strokeWidth={1.75} />
               Печать
             </button>
-            {!printOnly && (
-              <button
-                type="button"
-                onClick={() => {
-                  void laptop.send([opened], pack);
-                  setOpened(null);
-                }}
-                className={button}
-              >
-                <Laptop className="h-4 w-4" strokeWidth={1.75} />
-                На ноутбук выдачи
-              </button>
-            )}
             <button type="button" onClick={() => setSharing([opened])} className={button}>
               <Send className="h-4 w-4" strokeWidth={1.75} />
               Отправить в WhatsApp
