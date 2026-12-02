@@ -71,7 +71,13 @@ it("refuses to send while a product is left uncounted", async () => {
   const cake = await prisma.product.create({ data: { organizationId: org.organizationId, name: "Торт", sku: "SC-CAKE", type: ProductType.FINISHED_GOOD, price: 900, unit: Unit.PCS } });
   expect((await counts.get(counter)).products.map((p) => p.productId)).toContain(cake.id);
   await expect(counts.send(counter)).rejects.toThrow("Не посчитано товаров: 1 (Торт)");
-  await entry("phone-a", cake.id, "SET", 0); // «Нет на полке»
+  // «Остальные — нет на полке»: only products still without an entry become 0; counted ones are skipped.
+  const result = await counts.zeroUncounted(counter, { deviceId: "phone-a", productIds: [cake.id, breadId, "not-on-list"] });
+  expect(result).toEqual({ zeroed: 1, skipped: 2 });
+  const sheet = await counts.get(counter);
+  expect(sheet.entries.filter((e) => e.productId === cake.id).map((e) => [e.kind, e.quantity])).toEqual([["SET", 0]]);
+  expect(sheet.entries.filter((e) => e.productId === breadId).reduce((t, e) => t + e.quantity, 0)).toBe(8);
+  expect(await counts.zeroUncounted(counter, { deviceId: "phone-a", productIds: [cake.id] })).toEqual({ zeroed: 0, skipped: 1 });
 });
 
 it("«Отправить» writes the totals into «Сверка дня», keeps its money, moves no stock and locks the sheet", async () => {

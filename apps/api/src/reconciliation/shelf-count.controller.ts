@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Post, Query, UseGuards } from "@nestjs/common";
-import { IsIn, IsNumber, IsString, Matches, MaxLength, Min } from "class-validator";
+import { ArrayMaxSize, IsArray, IsIn, IsNumber, IsString, Matches, MaxLength, Min } from "class-validator";
 import { RECONCILIATION_ROLES, Role, SHELF_COUNT_REPORT_ROLES } from "@bakery-os/shared";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
@@ -26,6 +26,17 @@ class AddShelfCountEntryInput {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   quantity!: number;
+}
+
+class ZeroUncountedInput {
+  @IsString()
+  @MaxLength(80)
+  deviceId!: string;
+
+  @IsArray()
+  @ArrayMaxSize(2000)
+  @IsString({ each: true })
+  productIds!: string[];
 }
 
 class ShelfCountDayInput {
@@ -60,6 +71,12 @@ export class ShelfCountController {
   @Roles(Role.SHELF_COUNTER)
   add(@CurrentUser() user: AuthenticatedUser, @Body() dto: AddShelfCountEntryInput) {
     return this.service.addEntry(user, dto);
+  }
+
+  @Post("count/zero-uncounted")
+  @Roles(Role.SHELF_COUNTER)
+  zeroUncounted(@CurrentUser() user: AuthenticatedUser, @Body() dto: ZeroUncountedInput) {
+    return this.service.zeroUncounted(user, dto);
   }
 
   @Post("count/send")
