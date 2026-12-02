@@ -396,6 +396,15 @@ page did not scroll (a browser-taken pan = `pointercancel` = no tap); a MOUSE dr
 (cheap touch panels report the finger as a mouse and have no native drag-scroll); `select-none`, images not draggable.
 `ScrollButtons` = big sticky «вверх / вниз» under the grid (lg and up).
 
+**Goods sold by weight** (Керемет's sausages, 02.12.2026; shared `weighed.ts`): a product with unit KG is sold by the
+piece's weight. On the till a tap opens «Вес — …» (`NumberKeypadModal decimal decimals={3}`; an over-limit weight is
+refused, not capped) and a weighed line shows its weight as a button to re-weigh (no ±1 kg). A **weight label** is an
+EAN-13 `21 PPPPP WWWWW C` (P = the number at the end of the SKU, W = grams) — the layout label-printing scales use;
+the till's scan box reads it first (`parseWeightBarcode`) and adds that product with that weight. Labels: Склад /
+till «Этикетки» on a KG product → «+ Кусок (вес, кг)» per piece → one sticker each with weight, price per kg (the
+product's `effectivePrice` — print from the till so it is the point's price), the piece's price and the EAN-13.
+No schema change: a SKU without a trailing number (≤ 99999) cannot have weight labels, only a typed weight.
+
 **Till digit pad** (`components/numeric-keypad.tsx`): the till's monoblocks will have the system on-screen keyboard
 switched off, so every DIGIT entry on the till uses our own pad — no <input> behind it (nothing pops the system keyboard),
 a physical keyboard/scanner still types into it. `PhoneKeypadModal` (+7 and ten digits, mask «+7 (7__) ___ __ __», a
@@ -1787,6 +1796,10 @@ search (every word, ё = е), category chips, «Не посчитано: N», a 
   was applied. «Сверка дня» shows what the phones have done (`GET /reconciliation/phone-count`, read again when a send
   arrives) and «Вернуть на пересчёт» (`POST …/phone-count/reopen`, RECONCILIATION_ROLES, today only, audited
   `shelfCount.reopen`); the next send replaces the phones' figures.
+- **Two phones** (owner, 02.12.2026): sending does NOT wait for the other phone. So the confirm before «Отправить» warns
+  when another phone (`deviceId`) typed within `OTHER_PHONE_QUIET_MIN` (5) minutes — after the send its late figures are
+  refused. Once sent, the phone offers «Поделиться пересчётом»: the same picture as the bakers' «Остатки на точках»
+  (`renderCountPng`, built on the phone from the sheet by `sentPoint`) through `WaybillShareModal` — for WhatsApp groups.
 - `reconciliation/shelf-count.service.ts` + controller, shared types in `reconciliation.ts`, spec
   `reconciliation/shelf-count.spec.ts`. Removed by clean start. Not built: names of who counted (a PIN on top, like the
   bakers), counting a day other than today (a count after midnight belongs to the new day).
