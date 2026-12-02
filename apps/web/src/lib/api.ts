@@ -189,6 +189,7 @@ import type {
   UploadBankStatementRequestDto,
   DirectionPnlDto,
   OpenCrmOrderDto,
+  TillCustomOrderDto,
   CashFlowDto,
   BusinessContextDto,
   BusinessContextLevel,
@@ -504,6 +505,7 @@ export const api = {
   },
 
   products: {
+    customOrder: () => request<ProductDto>("/products/custom-order"),
     // `locationId` resolves each product's effectivePrice against that point
     // of sale; without it effectivePrice is just the default price.
     setPhoto: (id: string, dataUrl: string) =>
@@ -729,6 +731,8 @@ export const api = {
         }),
       ),
     openOrders: () => request<OpenCrmOrderDto[]>("/sales/open-orders"),
+    tillOrders: () => request<TillCustomOrderDto[]>("/sales/till-orders"),
+    handOverOrder: (id: string) => request<{ handed: true }>(`/sales/till-orders/${id}/handed`, { method: "POST" }),
     cashiers: (locationId?: string) => request<{ id: string; name: string }[]>(withQuery("/sales/cashiers", { locationId })),
     summary: (locationId?: string) =>
       request<SalesSummaryDto>(withQuery("/sales/summary", { locationId })),

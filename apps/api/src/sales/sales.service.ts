@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from "@nes
 import { priceListLocationId } from "../common/price-source";
 import { assertTillShiftOpen } from "../till-shifts/till-shift-guard";
 import { resolveTillApproval } from "../auth/till-pin";
-import { directionIdOfSale, FINANCE_VIEW_ROLES, LoyaltyTier, isPointsRedeemableLine, manualDiscountTarget, TILL_ROLES } from "@bakery-os/shared";
+import { directionIdOfSale, FINANCE_VIEW_ROLES, LoyaltyTier, isPointsRedeemableLine, manualDiscountTarget, TILL_ROLES, CRM_ORDER_STAGE_LABELS_RU, CrmOrderStage, TillCustomOrderDto } from "@bakery-os/shared";
 import { loadDirectionContext } from "../directions/direction-context";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
@@ -258,6 +258,45 @@ export class SalesService {
       dueAt: o.dueAt.toISOString(),
       price: o.price ? o.price.toNumber() : null,
     }));
+  }
+
+  async tillOrders(user: AuthenticatedUser): Promise<TillCustomOrderDto[]> {
+    const orders = await this.prisma.crmOrder.findMany({
+      where: { organizationId: user.organizationId, stage: { notIn: ["DONE", "CANCELLED"] } },
+      orderBy: [{ dueAt: "asc" }, { number: "asc" }],
+      take: 200,
+    });
+    return orders.map((o) => ({
+      id: o.id,
+      number: o.number,
+      customerName: o.customerName,
+      phone: o.phone,
+      title: o.title,
+      details: o.details,
+      weightKg: o.weightKg ? o.weightKg.toNumber() : null,
+      price: o.price ? o.price.toNumber() : null,
+      prepaid: o.prepaid,
+      dueAt: o.dueAt.toISOString(),
+      stageLabel: CRM_ORDER_STAGE_LABELS_RU[o.stage as CrmOrderStage],
+      createdByName: o.createdByName,
+      createdAt: o.createdAt.toISOString(),
+    }));
+  }
+
+  // The customer took the cake: the order leaves the till's list (stage «Выдан»). Once, by a conditional update.
+  async handOverOrder(user: AuthenticatedUser, id: string): Promise<{ handed: true }> {
+    const order = await this.prisma.crmOrder.findFirst({ where: { id, organizationId: user.organizationId }, select: { stage: true } });
+    if (!order) throw new NotFoundException("Заказ не найден");
+    if (order.stage === "CANCELLED") throw new BadRequestException("Заказ отменён");
+    if (order.stage === "DONE") return { handed: true };
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.crmOrder.updateMany({
+        where: { id, organizationId: user.organizationId, stage: order.stage },
+        data: { stage: "DONE", stageChangedAt: new Date() },
+      });
+      if (count === 1) await tx.crmOrderEvent.create({ data: { orderId: id, fromStage: order.stage, toStage: "DONE", byName: user.fullName } });
+    });
+    return { handed: true };
   }
 
   async cashiers(user: AuthenticatedUser, requestedLocationId?: string): Promise<{ id: string; name: string }[]> {
@@ -1210,9 +1249,20 @@ export class SalesService {
       throw new BadRequestException("«Произвольная сумма» отключена — пробейте товар из каталога");
     }
 
+    // «Заказ торта» (owner, 02.12.2026): a custom cake taken at the till is paid in full on its own check, at the
+    // price agreed with the customer — the order is created with the sale, below. The «Торт на заказ» line is
+    // never on a check without its order, and a check with a new order holds that one line only.
+    const customOrderProductId =
+      (await this.prisma.product.findFirst({ where: { id: { in: productIds }, organizationId: user.organizationId, isCustomOrder: true }, select: { id: true } }))?.id ?? null;
+    const customOrder = dto.customOrder ? checkTillCustomOrder(dto, customOrderProductId) : null;
+    if (customOrderProductId && !customOrder) {
+      throw new BadRequestException("«Торт на заказ» пробивается только через «Заказ торта» на кассе");
+    }
+
     if (TILL_ROLES.includes(user.role)) {
       await assertTillShiftOpen(this.prisma, user, locationId);
-      await this.assertTillPrices(user.organizationId, locationId, dto.items);
+      // The order's own price was checked above; every other line must be the point's.
+      await this.assertTillPrices(user.organizationId, locationId, dto.items.filter((i) => i.productId !== customOrderProductId));
     }
 
     // --- Promotion coupon, when one was applied at the till --------------
@@ -1522,6 +1572,27 @@ export class SalesService {
         data: { saleSequence: { increment: 1 } },
         select: { saleSequence: true },
       });
+      // A cake order taken at the till: created here, in the sale's transaction, so an order is never on the
+      // board unpaid and a paid check never lacks its order. Paid in full, so it starts at «Предоплата».
+      let crmOrderId = dto.crmOrderId ?? null;
+      if (customOrder) {
+        const last = await tx.crmOrder.findFirst({ where: { organizationId: user.organizationId }, orderBy: { number: "desc" }, select: { number: true } });
+        const order = await tx.crmOrder.create({
+          data: {
+            organizationId: user.organizationId,
+            number: (last?.number ?? 0) + 1,
+            memberId: loyalty?.memberId ?? null,
+            ...customOrder,
+            prepaid: true,
+            stage: "PREPAID",
+            createdById: user.id,
+            createdByName: user.fullName,
+            events: { create: { fromStage: null, toStage: "PREPAID", byName: user.fullName } },
+          },
+          select: { id: true },
+        });
+        crmOrderId = order.id;
+      }
       const sale = await tx.sale.create({
         data: {
           organizationId: user.organizationId,
@@ -1529,7 +1600,7 @@ export class SalesService {
           locationId,
           customerId: dto.customerId,
           loyaltyMemberId: loyalty?.memberId ?? null,
-          crmOrderId: dto.crmOrderId ?? null,
+          crmOrderId,
           ...(manualDiscount
             ? { manualDiscountAmount: manualDiscount.amount, discountApprovedById: manualDiscount.approver.id, discountApprovedByName: manualDiscount.approver.fullName }
             : {}),
@@ -2103,4 +2174,33 @@ export class SalesService {
         }
       : null,
   });
+}
+
+// «Заказ торта» on a check: exactly one line «Торт на заказ» × 1 at the order's price, no other order, no markdown.
+// Returns the order's fields, trimmed.
+export function checkTillCustomOrder(dto: CreateSaleDto, customOrderProductId: string | null) {
+  const order = dto.customOrder!;
+  if (dto.crmOrderId) throw new BadRequestException("К чеку уже привязан другой заказ");
+  const line = dto.items[0];
+  if (!customOrderProductId || dto.items.length !== 1 || line.productId !== customOrderProductId) {
+    throw new BadRequestException("Заказ торта пробивается отдельным чеком — уберите из чека другие товары");
+  }
+  if (line.quantity !== 1 || line.fullUnitPrice !== undefined || Math.round(line.unitPrice * 100) !== Math.round(order.price * 100)) {
+    throw new BadRequestException("Сумма в чеке не совпадает с ценой заказа");
+  }
+  const customerName = order.customerName.trim();
+  const title = order.title.trim();
+  if (!customerName) throw new BadRequestException("Укажите имя заказчика");
+  if (!title) throw new BadRequestException("Укажите, какой торт заказали");
+  const dueAt = new Date(order.dueAt);
+  if (Number.isNaN(dueAt.getTime())) throw new BadRequestException("Укажите, когда заберут заказ");
+  return {
+    customerName,
+    phone: order.phone?.trim() || null,
+    title,
+    details: order.details?.trim() || null,
+    weightKg: order.weightKg ?? null,
+    dueAt,
+    price: Math.round(order.price * 100) / 100,
+  };
 }

@@ -39,6 +39,13 @@ export class ProductsController {
     );
   }
 
+  // «Торт на заказ» — the till's line for a custom cake order (made on first use).
+  @Get("custom-order")
+  @Roles(...SALE_CREATE_ROLES)
+  customOrder(@CurrentUser() user: AuthenticatedUser) {
+    return this.productsService.customOrderProduct(user.organizationId);
+  }
+
   // Prices charged at one point of sale. Read is open to any authenticated
   // role, like the rest of the catalogue; changing a price is a manage
   // action.

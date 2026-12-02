@@ -2432,6 +2432,21 @@ with the programme on (else the oldest non-sandbox org).
   no slogan, no photo. The owner rejected photo posters, red fills, sage, Cormorant/Playfair titles and slogans.
   The app card's default colour is terracotta (sage stays a choice); do not default to sage anywhere.
 
+## «Заказ торта» on the till (built 02.12.2026)
+
+Custom cakes (the customer's photo, an inscription) cannot be catalogue products. The till's «Заказ торта»
+(`components/pos-custom-order.tsx`): name, phone, what cake, comment, weight, pickup day + time, price → the check holds
+ONE line «Торт на заказ» (`Product.isCustomOrder`, migration `20261221120000_custom_order_product`, made on first use by
+`GET /products/custom-order`, untracked, never listed) at the ORDER's price; paid IN FULL on that check (owner: «предоплата»
+here means the whole sum, always). `CreateSaleDto.customOrder` → `SalesService.create` creates the `CrmOrder` (stage
+PREPAID, `prepaid`) inside the sale's transaction and links `Sale.crmOrderId` (direction «Заказы»). `checkTillCustomOrder`:
+exactly one line, qty 1, price = the order's, no other order; the line is refused without an order; till price check
+skips that line only. «Заказы» on the till = `GET /sales/till-orders` (open orders, nearest first) + «Выдан»
+(`POST /sales/till-orders/:id/handed`, stage DONE). Spec `sales/till-custom-order.spec.ts`.
+NOT built yet — the raw materials: the cake has no cost in the P&L. A plain «Списание» would book them as a loss, not
+as the cake's cost; the agreed way is to post them as a production of «Торт на заказ» (first from the confectioners'
+paper notes, later perhaps one average техкарта per kg) — needs the owner's word before building.
+
 ## CRM — `/crm` (built, stage 1)
 
 A separate-looking app inside the same Next.js project and the same API/database: `apps/web/src/app/crm/`
