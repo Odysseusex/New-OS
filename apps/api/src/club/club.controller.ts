@@ -4,6 +4,7 @@ import { ClubService, ClubSession } from "./club.service";
 import { BadRequestException } from "@nestjs/common";
 import { ClubPushService } from "../loyalty/club-push.service";
 import { ClubChatService } from "../loyalty/club-chat.service";
+import { GameService } from "../game/game.service";
 import { ClubChatSendDto, ClubLoginStatusRequestDto, ClubPushSubscribeDto, ClubPushUnsubscribeDto, StartClubLoginDto, UpdateClubProfileDto } from "./club.dto";
 
 // Chrome/Android (FCM), Safari/iOS (Apple), Firefox (Mozilla), Edge (Windows).
@@ -25,6 +26,7 @@ export class ClubController {
     private club: ClubService,
     private push: ClubPushService,
     private chat: ClubChatService,
+    private game: GameService,
   ) {}
 
   @Get("info")
@@ -53,6 +55,13 @@ export class ClubController {
   @UseGuards(ClubAuthGuard)
   rename(@CurrentClubSession() session: ClubSession, @Body() dto: UpdateClubProfileDto) {
     return this.club.rename(session, dto.name);
+  }
+
+  // «Игра»: the weekly streak and the opened cards, worked out from the customer's own checks.
+  @Get("game")
+  @UseGuards(ClubAuthGuard)
+  gameState(@CurrentClubSession() session: ClubSession) {
+    return this.game.state(session.organizationId, session.memberId);
   }
 
   // Notifications: the key the phone subscribes with, then the phone itself.

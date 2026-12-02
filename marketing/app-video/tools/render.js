@@ -1,4 +1,4 @@
-// The whole video:  node tools/render.js [--out out/ar-amir-app.mp4] [--scale 2] [--from 0] [--to <end>] [--crf 15]
+// The whole video:  node tools/render.js [--html game.html] [--out out/ar-amir-app.mp4] [--scale 2] [--from 0] [--to <end>] [--crf 15]
 // Every frame is seek + screenshot, piped straight into ffmpeg (H.264, yuv420p, bt709).
 //   --scale 2 (default): drawn at 3840 × 2160 and scaled down — the final quality (~0.2 s a frame).
 //   --scale 1: drawn at 1920 × 1080, lossless and quick (~0.08 s a frame) — for drafts.
@@ -9,7 +9,7 @@ const { openPage, OUT, mkdir } = require("./lib");
   const argv = process.argv.slice(2);
   const opt = (k, d) => { const i = argv.indexOf("--" + k); return i < 0 ? d : argv[i + 1]; };
   const scale = Number(opt("scale", 2));
-  const { browser, page, duration, errors } = await openPage({ scale });
+  const { browser, page, duration, errors } = await openPage({ scale, html: opt("html", "index.html") });
   const fps = await page.evaluate(() => V.cfg.fps);
   const from = Number(opt("from", 0));
   const to = Number(opt("to", duration));

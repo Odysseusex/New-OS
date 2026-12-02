@@ -31,6 +31,9 @@ enum Role {
   SENIOR_CASHIER
   // «Помощник»: the owner's AI assistant, API key only (see User.assistantKeyId).
   ASSISTANT
+  // «Выдача накладных»: the door laptop — reads and prints the day's bakers' notes, nothing else.
+  DISPATCHER
+  SHELF_COUNTER
 }
 
 enum LocationType {
@@ -92,6 +95,8 @@ enum WriteOffReason {
   QUALITY_ISSUE
   // Given away for tasting (a manual write-off reason).
   TASTING
+  // Goods taken by an employee against their salary (owner, 30.11.2026); who took them is in the movement's reason.
+  SALARY
   OTHER
   // Raw material used in a production batch above its recipe norm (written by
   // ProductionService.complete only, never picked by hand). An abnormal loss:
@@ -326,6 +331,9 @@ model Organization {
   productSkuSequence Int @default(0)
   // Last check number given out (Sale.number), incremented inside the sale's own transaction.
   saleSequence Int @default(0)
+  // «Игра» in the customer app: the moment it was launched. Every customer starts from zero then; null = not launched yet
+  // (only the bakery's own preview shows it).
+  gameStartsAt DateTime?
   // «Накладные пекарей»: the last number given.
   bakerNoteSequence Int @default(0)
   // «Приход от поставщика»: the last number given.
@@ -345,6 +353,10 @@ model Organization {
   // Production and the till may take stock below zero (no stock count yet); the first stocktake then
   // books the opening position (Stocktake.opening). Switched by OWNER/ADMIN, off by default.
   allowNegativeStock Boolean @default(false)
+  // «Проводить накладные пекарей сразу»: set = on since that moment (notes created earlier wait for
+  // «Провести день» as before); a delivery note posts itself this many minutes after its last change.
+  bakerAutoPostSince        DateTime?
+  bakerAutoPostDelayMinutes Int       @default(10)
 
   // The purchasing cutover. Null = the old behaviour (a received purchase
   // order creates no payable; supplier invoices may still be created). Once
@@ -408,6 +420,7 @@ model Organization {
   stockVoids       StockVoid[]
 
   @@map("organizations")
+  gameSets GameSet[]
 }
 
 // Optional grouping of locations used for regional roll-up reporting.
@@ -485,6 +498,7 @@ model Location {
   promotionRedemptions  PromotionCoupon[]
   stocktakes            Stocktake[]
   dailyReconciliations  DailyReconciliation[]
+  shelfCounts           ShelfCount[]
   fixedAssets           FixedAsset[]
 
   tillShifts TillShift[]
@@ -725,6 +739,10 @@ model Product {
   // cut from a whole one (its техкарта = 1 whole → N parts). The sale itself makes the batch
   // (ProductionService.makeForSale), so the whole leaves stock and the parts arrive at its cost.
   makeOnSale     Boolean     @default(false)
+  // «Торт на заказ» (owner, 02.12.2026): the ONE till line a custom cake order is rung up on. Its price is the
+  // order's, never the card's; created on demand by ProductsService.customOrderProduct(), untracked (the cake is
+  // made to order, nothing waits on a shelf). Never listed in the catalogue or on the till's grid.
+  isCustomOrder  Boolean     @default(false)
   // The organization's chosen low-stock threshold for this product, copied
   // onto each StockLevel row (see stockLevel.minQuantity) the first time
   // that product is stocked at a given location, and re-propagated to all
@@ -763,6 +781,8 @@ model Product {
   @@map("products")
   standingOrderLines StandingOrderLine[]
   bakerNoteLines     BakerNoteLine[]
+  gameCards          GameCardProduct[]
+  gameGiftSets       GameSet[]
 }
 
 // The product's picture for the till tile. Stored in the database (no file storage
@@ -881,11 +901,51 @@ model BakerNote {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
-  lines BakerNoteLine[]
+  // When its lines last changed (the automatic posting waits a delay from here), and when an automatic
+  // attempt failed (no second automatic attempt until the note is changed; «Провести день» still takes it).
+  contentChangedAt DateTime        @default(now())
+  autoPostFailedAt DateTime?
+  // The trip («Рейс») it was sent with; set when the trip is launched.
+  tripId           String?
+  trip             BakerTrip?      @relation(fields: [tripId], references: [id], onDelete: SetNull)
 
-  @@unique([organizationId, number])
+  lines     BakerNoteLine[]
+  prints    BakerNotePrint[]
+  documents BakerNoteDocument[]
+  revisions BakerNoteRevision[]
+
+  @@unique([organizationId, day, number])
   @@index([organizationId, sourceLocationId, day])
   @@map("baker_notes")
+}
+
+// Every document a note became: the first posting and each later correction (a document for the difference).
+model BakerNoteDocument {
+  id         String    @id @default(cuid())
+  noteId     String
+  note       BakerNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  // TRANSFER | TRANSFER_BACK | SALE | SALE_RETURN
+  kind       String
+  documentId String
+  label      String
+  createdAt  DateTime  @default(now())
+
+  @@index([noteId])
+  @@map("baker_note_documents")
+}
+
+// A change of an already posted note: who, when, what was and what became (per product).
+model BakerNoteRevision {
+  id        String    @id @default(cuid())
+  noteId    String
+  note      BakerNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  actorId   String
+  actorName String
+  changes   Json
+  createdAt DateTime  @default(now())
+
+  @@index([noteId])
+  @@map("baker_note_revisions")
 }
 
 model BakerNoteLine {
@@ -953,6 +1013,99 @@ model SupplierIntake {
   @@index([organizationId, status])
   @@index([organizationId, createdAt])
   @@map("supplier_intakes")
+}
+
+// Each time a baker's note was printed (a press of «Печать» on a screen, or the door laptop taking a request), so
+// the screens can show what is printed and what is new. `contentKey` = the lines as they were printed: a note edited
+// afterwards reads «Изменена после печати». Append-only in use; moves nothing.
+model BakerNotePrint {
+  id             String    @id @default(cuid())
+  organizationId String
+  noteId         String
+  note           BakerNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  printedAt      DateTime  @default(now())
+  printedById    String
+  printedByName  String
+  remote         Boolean   @default(false)
+  contentKey     String
+
+  @@index([noteId, printedAt])
+  @@index([organizationId])
+  @@map("baker_note_prints")
+}
+
+// «Печать на ноутбуке выдачи»: a request to print bakers' notes on the door laptop's printer. The laptop's
+// screen asks for open requests, claims one (once, by a conditional UPDATE) and prints it. Moves nothing.
+enum BakerTripStatus {
+  WAITING
+  LAUNCHED
+  CANCELLED
+}
+
+// «Рейс»: the driver's run. Every baker presses «Рейс готов» on their phone; when the last one has, the
+// day's new notes go to the door laptop's printer at once. One trip waits at a time (partial unique index).
+model BakerTrip {
+  id             String          @id @default(cuid())
+  organizationId String
+  // The Almaty day (midnight); numbered from 1 each day.
+  day            DateTime
+  number         Int
+  status         BakerTripStatus @default(WAITING)
+  createdAt      DateTime        @default(now())
+  launchedAt     DateTime?
+  // Who launched it without waiting for every baker (null = every baker pressed).
+  forcedByName   String?
+  noteCount      Int             @default(0)
+  printJobId     String?
+
+  confirmations BakerTripConfirmation[]
+  notes         BakerNote[]
+
+  @@unique([organizationId, day, number])
+  @@map("baker_trips")
+}
+
+model BakerTripConfirmation {
+  id        String    @id @default(cuid())
+  tripId    String
+  trip      BakerTrip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  userId    String
+  userName  String
+  createdAt DateTime  @default(now())
+
+  @@unique([tripId, userId])
+  @@map("baker_trip_confirmations")
+}
+
+// A staff phone that allowed notifications (the bakers' screen). Plain userId: a gone user's rows are
+// simply skipped (only active users are sent to).
+model StaffPushSubscription {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  endpoint       String   @unique
+  p256dh         String
+  auth           String
+  createdAt      DateTime @default(now())
+  lastSeenAt     DateTime @default(now())
+
+  @@index([userId])
+  @@map("staff_push_subscriptions")
+}
+
+model PrintJob {
+  id             String    @id @default(cuid())
+  organizationId String
+  noteIds        String[]
+  pack           Boolean   @default(true)
+  createdById    String
+  createdByName  String
+  createdAt      DateTime  @default(now())
+  claimedAt      DateTime?
+  claimedById    String?
+
+  @@index([organizationId, claimedAt, createdAt])
+  @@map("print_jobs")
 }
 
 // A page of the supplier's paper: a JPEG shrunk in the browser, kept in the database (there is no
@@ -3733,6 +3886,50 @@ model DailyReconciliationLine {
   @@map("daily_reconciliation_lines")
 }
 
+// «Пересчёт» on the cashiers' phones: the day's count of one point's shelf, typed by several phones at
+// once under the point's shared login. Entries ADD UP (the shop floor on one phone, the back room on
+// another); «Отправить» writes the totals into that day's «Сверка дня» and locks the sheet.
+enum ShelfCountStatus {
+  OPEN
+  SENT
+}
+
+model ShelfCount {
+  id             String           @id @default(cuid())
+  organizationId String
+  locationId     String
+  location       Location         @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  // "YYYY-MM-DD" on the Almaty wall clock, like DailyReconciliation.
+  businessDate   String
+  status         ShelfCountStatus @default(OPEN)
+  sentAt         DateTime?
+  createdAt      DateTime         @default(now())
+
+  entries ShelfCountEntry[]
+
+  @@unique([organizationId, locationId, businessDate])
+  @@map("shelf_counts")
+}
+
+// One typed amount. A correction («Исправить») is stored as the difference, so the total of a product is
+// always the sum of its entries. clientId makes a resent entry (bad signal) harmless.
+model ShelfCountEntry {
+  id        String     @id @default(cuid())
+  countId   String
+  count     ShelfCount @relation(fields: [countId], references: [id], onDelete: Cascade)
+  productId String
+  quantity  Decimal    @db.Decimal(12, 3)
+  // ADD | SET
+  kind      String
+  clientId  String
+  deviceId  String
+  createdAt DateTime   @default(now())
+
+  @@unique([countId, clientId])
+  @@index([countId])
+  @@map("shelf_count_entries")
+}
+
 // ── CRM (/crm) ───────────────────────────────────────────────────────────────
 // The CRM writes only these tables; everything else (members, sales, points,
 // consents) it reads. No money is recorded here: an order's price is what was
@@ -4021,4 +4218,48 @@ model TillShift {
   @@unique([locationId, number])
   @@index([organizationId, openedAt])
   @@map("till_shifts")
+}
+
+// «Игра» in the customer app. Only the CONFIGURATION is stored: which products are cards and how
+// cards form sets. What a customer has (the weekly streak, the opened cards) is worked out from
+// their real checks every time (game/game.service.ts) — nothing about a player is kept here.
+model GameSet {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  // What a customer gets for the whole set (handed over at the till — not built yet).
+  giftProductId  String?
+  giftProduct    Product?     @relation(fields: [giftProductId], references: [id], onDelete: SetNull)
+  sortOrder      Int          @default(0)
+  createdAt      DateTime     @default(now())
+  cards          GameCard[]
+
+  @@index([organizationId])
+  @@map("game_sets")
+}
+
+model GameCard {
+  id        String            @id @default(cuid())
+  setId     String
+  set       GameSet           @relation(fields: [setId], references: [id], onDelete: Cascade)
+  name      String
+  // File name of the drawn picture in the web app (public/site/app/igra/<picture>.webp).
+  picture   String?
+  sortOrder Int               @default(0)
+  products  GameCardProduct[]
+
+  @@index([setId])
+  @@map("game_cards")
+}
+
+// A card opens when ANY of its products is bought (a cake's whole, half and slice are one card).
+model GameCardProduct {
+  cardId    String
+  card      GameCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  productId String   @unique
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([cardId, productId])
+  @@map("game_card_products")
 }

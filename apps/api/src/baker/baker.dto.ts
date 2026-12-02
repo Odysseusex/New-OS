@@ -1,6 +1,6 @@
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsEnum, IsIn, IsNumber, IsOptional, IsString, Matches, MaxLength, Min, ValidateNested } from "class-validator";
-import { BAKER_NOTE_MAX_LINES, BakerNoteKind, SUPPLIER_INTAKE_PHOTO_MAX_CHARS, SupplierIntakePayment, SupplierIntakeStatus } from "@bakery-os/shared";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsIn, IsNumber, IsOptional, IsString, Matches, MaxLength, Min, ValidateNested } from "class-validator";
+import { BAKER_NOTE_MAX_LINES, NEIGHBOR_SALE_MAX_LINES, BakerNoteKind, PRINT_JOB_MAX_NOTES, SUPPLIER_INTAKE_PHOTO_MAX_CHARS, SupplierIntakePayment, SupplierIntakeStatus, WriteOffReason } from "@bakery-os/shared";
 
 export class BakerNoteLineInput {
   @IsString()
@@ -101,4 +101,101 @@ export class ResolveSupplierIntakeInput {
   @IsString()
   @MaxLength(300)
   reason?: string;
+}
+
+export class CreatePrintJobInput {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(PRINT_JOB_MAX_NOTES)
+  @IsString({ each: true })
+  noteIds!: string[];
+
+  @IsBoolean()
+  pack!: boolean;
+}
+
+export class MarkNotesPrintedInput {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  noteIds!: string[];
+}
+
+export class BakerAutoPostSettingsInput {
+  @IsBoolean()
+  autoPost!: boolean;
+
+  @IsNumber({ maxDecimalPlaces: 0 })
+  @Min(0)
+  delayMinutes!: number;
+}
+
+export class StaffPushSubscribeInput {
+  @IsString()
+  @MaxLength(1000)
+  endpoint!: string;
+
+  @IsString()
+  @MaxLength(300)
+  p256dh!: string;
+
+  @IsString()
+  @MaxLength(300)
+  auth!: string;
+}
+
+export class StaffPushUnsubscribeInput {
+  @IsString()
+  @MaxLength(1000)
+  endpoint!: string;
+}
+
+export class CreateNeighborSaleInput {
+  @IsOptional()
+  @IsString()
+  sourceLocationId?: string;
+
+  @IsOptional()
+  @IsString()
+  priceLocationId?: string | null;
+
+  @IsIn(["CASH", "KASPI"])
+  payment!: "CASH" | "KASPI";
+
+  @IsString()
+  @MaxLength(80)
+  clientId!: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(NEIGHBOR_SALE_MAX_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => BakerNoteLineInput)
+  lines!: BakerNoteLineInput[];
+}
+
+export class CreateBakerWriteOffInput {
+  @IsOptional()
+  @IsString()
+  sourceLocationId?: string;
+
+  @IsEnum(WriteOffReason)
+  reason!: WriteOffReason;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  comment?: string;
+
+  @IsString()
+  @MaxLength(80)
+  clientId!: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(NEIGHBOR_SALE_MAX_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => BakerNoteLineInput)
+  lines!: BakerNoteLineInput[];
 }

@@ -1,0 +1,216 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import clsx from "clsx";
+import { ArrowLeft, CheckCircle2, Search, X } from "lucide-react";
+import type { BakerCatalogDto, BakerWriteOffsDayDto } from "@bakery-os/shared";
+import { BAKER_WRITE_OFF_REASONS, BAKER_WRITE_OFF_REASON_LABELS_RU, UNIT_LABELS_RU, WriteOffReason, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
+import { api, ApiError } from "@/lib/api";
+import { formatMoney, formatQuantity } from "@/lib/format";
+
+type Line = { productId: string; qty: string };
+const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" });
+const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+// «Списание» from the bakers' phone: spoiled / defective goods written off at the workshop. With `salary`:
+// «Под зарплату» — goods an employee takes against their salary; who took them is typed until employees are in the program.
+export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpired }: { catalog: BakerCatalogDto; salary?: boolean; onBack: () => void; onDone: (text: string) => void; onExpired: () => void }) {
+  const productById = useMemo(() => new Map(catalog.products.map((p) => [p.id, p])), [catalog]);
+  const [reason, setReason] = useState<WriteOffReason | null>(salary ? WriteOffReason.SALARY : null);
+  const [comment, setComment] = useState("");
+  const [lines, setLines] = useState<Line[]>([]);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [day, setDay] = useState<BakerWriteOffsDayDto | null>(null);
+  const clientId = useRef(newId());
+  const qtyRefs = useRef(new Map<string, HTMLInputElement>());
+
+  useEffect(() => {
+    api.baker
+      .writeOffs(undefined, catalog.sourceLocationId)
+      .then(setDay)
+      .catch(() => undefined);
+  }, [catalog.sourceLocationId]);
+
+  const matches = useMemo(() => (query.trim() ? catalog.products.filter((p) => bakerSearchMatches(query, p.name, p.sku)).slice(0, 30) : []), [query, catalog]);
+  const filled = lines.filter((l) => parseBakerQuantity(l.qty) > 0);
+  const total = filled.reduce((s, l) => s + Math.round(parseBakerQuantity(l.qty) * (productById.get(l.productId)?.price ?? 0) * 100) / 100, 0);
+  const shown = (day?.writeOffs ?? []).filter((w) => (w.reason === WriteOffReason.SALARY) === salary);
+
+  function add(productId: string) {
+    setQuery("");
+    setLines((cur) => (cur.some((l) => l.productId === productId) ? cur : [...cur, { productId, qty: "" }]));
+    window.setTimeout(() => qtyRefs.current.get(productId)?.focus(), 50);
+  }
+
+  async function save() {
+    setError(null);
+    if (filled.length === 0) return setError("Добавьте товар и количество");
+    if (!reason) return setError("Выберите причину");
+    if (reason === WriteOffReason.OTHER && !comment.trim()) return setError("Напишите, почему списываете");
+    if (salary && comment.trim().length < 2) return setError("Впишите, кто из сотрудников взял");
+    setBusy(true);
+    try {
+      await api.baker.writeOff({
+        sourceLocationId: catalog.sourceLocationId,
+        reason,
+        comment: comment.trim() || undefined,
+        clientId: clientId.current,
+        lines: filled.map((l) => ({ productId: l.productId, quantity: parseBakerQuantity(l.qty) })),
+      });
+      clientId.current = newId();
+      onDone(salary ? `Под зарплату записано: ${comment.trim()}, ${formatMoney(total)}` : `Списание записано: позиций ${filled.length}, ${BAKER_WRITE_OFF_REASON_LABELS_RU[reason]?.toLowerCase()}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) onExpired();
+      else if (err instanceof ApiError) {
+        clientId.current = newId();
+        setError(err.message);
+      } else setError("Нет связи. Проверьте интернет и нажмите «Списать» ещё раз — дважды не запишется.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const chip = (active: boolean) =>
+    clsx("flex h-14 items-center justify-center rounded-2xl border px-4 text-base font-semibold", active ? "border-accent bg-accent text-accent-foreground" : "border-border bg-surface text-foreground");
+
+  return (
+    <main className="mx-auto flex min-h-screen min-h-[100dvh] w-full max-w-xl flex-col">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background px-3 py-3">
+        <button type="button" onClick={onBack} aria-label="Назад" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground">
+          <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
+        </button>
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-semibold text-foreground">{salary ? "Под зарплату" : "Списание"}</h1>
+          <p className="truncate text-base text-muted">{catalog.sourceLocationName}</p>
+        </div>
+      </header>
+
+      <div className="flex-1 px-4 pb-36 pt-4">
+        <div className="relative mb-3">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-muted" strokeWidth={1.75} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Найти товар"
+            enterKeyHint="search"
+            autoComplete="off"
+            className="h-14 w-full rounded-2xl border border-border bg-surface pl-12 pr-12 text-lg text-foreground outline-none focus:border-accent"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery("")} aria-label="Очистить" className="absolute right-1 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center text-muted">
+              <X className="h-6 w-6" strokeWidth={1.75} />
+            </button>
+          )}
+        </div>
+        {query.trim() && (
+          <div className="mb-4 overflow-hidden rounded-2xl border border-border bg-surface">
+            {matches.length === 0 ? (
+              <p className="px-4 py-4 text-base text-muted">Такого товара нет в программе</p>
+            ) : (
+              matches.map((p) => (
+                <button key={p.id} type="button" onClick={() => add(p.id)} className="flex min-h-[3.5rem] w-full items-center gap-3 border-b border-border px-4 py-2 text-left last:border-b-0 active:bg-surface-muted">
+                  <span className="flex-1 text-lg text-foreground">{p.name}</span>
+                  {lines.some((l) => l.productId === p.id) && <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" strokeWidth={1.75} />}
+                </button>
+              ))
+            )}
+          </div>
+        )}
+
+        {lines.length === 0 && !query.trim() ? (
+          <p className="py-6 text-center text-base text-muted">Найдите товар по названию и укажите количество</p>
+        ) : (
+          <ul className="space-y-2">
+            {lines.map((l) => {
+              const p = productById.get(l.productId);
+              return (
+                <li key={l.productId} className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
+                  <span className="min-w-0 flex-1 text-lg font-medium leading-snug text-foreground">{p?.name}</span>
+                  <input
+                    ref={(el) => {
+                      if (el) qtyRefs.current.set(l.productId, el);
+                      else qtyRefs.current.delete(l.productId);
+                    }}
+                    value={l.qty}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/[^\d.,]/g, "");
+                      setLines((cur) => cur.map((x) => (x.productId === l.productId ? { ...x, qty: v } : x)));
+                    }}
+                    onFocus={(e) => e.target.select()}
+                    inputMode="decimal"
+                    enterKeyHint="done"
+                    placeholder="0"
+                    aria-label={`Количество: ${p?.name ?? ""}`}
+                    className="h-14 w-24 rounded-xl border border-border bg-surface text-center text-2xl font-semibold text-foreground outline-none focus:border-accent"
+                  />
+                  <span className="w-8 text-base text-muted">{p ? UNIT_LABELS_RU[p.unit] : ""}</span>
+                  <button type="button" onClick={() => setLines((cur) => cur.filter((x) => x.productId !== l.productId))} aria-label="Убрать" className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center text-muted">
+                    <X className="h-6 w-6" strokeWidth={1.75} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {salary ? (
+          <p className="mb-2 mt-6 text-base font-medium text-foreground">Кто взял</p>
+        ) : (
+          <>
+            <p className="mb-2 mt-6 text-base font-medium text-foreground">Причина</p>
+            <div className="mb-3 grid grid-cols-2 gap-2">
+              {BAKER_WRITE_OFF_REASONS.map((r) => (
+                <button key={r} type="button" onClick={() => setReason(r)} className={chip(reason === r)}>
+                  {BAKER_WRITE_OFF_REASON_LABELS_RU[r]}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <input
+          value={comment}
+          onChange={(e) => setComment(e.target.value.slice(0, 200))}
+          placeholder={salary ? "Имя сотрудника" : reason === WriteOffReason.OTHER ? "Почему списываете" : "Комментарий (необязательно)"}
+          className="mb-3 h-14 w-full rounded-2xl border border-border bg-surface px-4 text-lg text-foreground outline-none focus:border-accent"
+        />
+        {error && <p className="mb-3 rounded-2xl bg-red-50 px-4 py-3 text-base text-red-700">{error}</p>}
+
+        {shown.length > 0 && (
+          <section className="mt-3 rounded-2xl border border-border bg-surface px-4 py-3">
+            <h2 className="mb-1 text-lg font-semibold text-foreground">{salary ? "Сегодня под зарплату" : "Сегодня списано"}</h2>
+            <ul className="divide-y divide-border">
+              {shown.map((w) => (
+                <li key={w.key} className="py-2 text-base">
+                  <p className="flex justify-between gap-3 text-foreground">
+                    <span>
+                      {timeLabel(w.at)} · {salary ? w.comment : `${BAKER_WRITE_OFF_REASON_LABELS_RU[w.reason] ?? "Списание"}${w.comment ? ` · ${w.comment}` : ""}`}
+                    </span>
+                    {salary && <span className="font-semibold">{formatMoney(w.total)}</span>}
+                  </p>
+                  <p className="text-sm text-muted">
+                    {w.lines.map((l) => `${l.productName} ${formatQuantity(l.quantity)} ${UNIT_LABELS_RU[l.unit]}`).join(", ")}
+                    {catalog.seesAll ? ` · ${w.createdByName}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+        <div className="mx-auto flex w-full max-w-xl items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-base text-muted">Позиций: {filled.length}</p>
+            {salary && <p className="truncate text-2xl font-semibold text-foreground">{formatMoney(total)}</p>}
+          </div>
+          <button type="button" onClick={save} disabled={busy} className="h-16 shrink-0 rounded-2xl bg-accent px-8 text-xl font-semibold text-accent-foreground disabled:opacity-40">
+            {busy ? "Записываем…" : salary ? "Записать" : "Списать"}
+          </button>
+        </div>
+      </footer>
+    </main>
+  );
+}

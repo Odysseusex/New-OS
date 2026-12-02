@@ -18,9 +18,16 @@ export function isInTopWindow(el: HTMLElement | null): boolean {
   return roots[roots.length - 1].contains(el);
 }
 
-export function usePhysicalKeys(onDigit: (d: string) => void, onBackspace: () => void, onEnter: () => void, scope?: RefObject<HTMLElement>) {
-  const handlers = useRef({ onDigit, onBackspace, onEnter });
-  handlers.current = { onDigit, onBackspace, onEnter };
+export function usePhysicalKeys(
+  onDigit: (d: string) => void,
+  onBackspace: () => void,
+  onEnter: () => void,
+  scope?: RefObject<HTMLElement>,
+  // Only pads that take parts (a weight in kg): «,» or «.» on a real keyboard.
+  onSeparator?: () => void,
+) {
+  const handlers = useRef({ onDigit, onBackspace, onEnter, onSeparator });
+  handlers.current = { onDigit, onBackspace, onEnter, onSeparator };
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -35,6 +42,9 @@ export function usePhysicalKeys(onDigit: (d: string) => void, onBackspace: () =>
       if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
         handlers.current.onDigit(e.key);
+      } else if ((e.key === "," || e.key === "." || e.key === "Decimal") && handlers.current.onSeparator) {
+        e.preventDefault();
+        handlers.current.onSeparator();
       } else if (e.key === "Backspace") {
         e.preventDefault();
         handlers.current.onBackspace();
@@ -170,11 +180,13 @@ export function NumberKeypadModal({
   maxDigits = 9,
   plain = false,
   decimal = false,
+  decimals = 2,
   onDone,
   onClose,
 }: {
-  // A comma key for parts (кг, %, тиын); two places after it at most.
+  // A comma key for parts (кг, %, тиын); `decimals` places after it at most (3 for a weight in kg).
   decimal?: boolean;
+  decimals?: number;
   title: string;
   initial: number;
   max?: number;
@@ -195,12 +207,17 @@ export function NumberKeypadModal({
       return;
     }
     const [whole, frac] = text.split(".");
-    if (frac !== undefined ? frac.length < 2 : whole.length < maxDigits) set(text + d);
+    if (frac !== undefined ? frac.length < decimals : whole.length < maxDigits) set(text + d);
   };
   const back = () => set(text.slice(0, -1));
-  const done = () => onDone(Math.min(value, max));
+  // A weight over the limit is a typing slip (grams typed as kg): refuse it rather than quietly
+  // ringing up the maximum. Whole numbers keep the old «cap at the limit».
+  const done = () => {
+    if (decimal && over) return;
+    onDone(Math.min(value, max));
+  };
   const scope = useRef<HTMLDivElement>(null);
-  usePhysicalKeys(add, back, done, scope);
+  usePhysicalKeys(add, back, done, scope, decimal ? () => add(".") : undefined);
 
   return (
     <Modal title={title} onClose={onClose} width="max-w-sm">
@@ -208,7 +225,7 @@ export function NumberKeypadModal({
         {text === "" ? (plain ? "—" : "0") : plain ? text : shownNumber(text)}
         {unit && <span className="ml-2 text-base font-medium text-muted">{unit}</span>}
       </div>
-      {plain || max === Number.MAX_SAFE_INTEGER ? (
+      {plain || max === Number.MAX_SAFE_INTEGER || (decimal && !over) ? (
         <div className="mb-3" />
       ) : (
         <p className={clsx("mb-3 text-center text-sm", over ? "text-red-600" : "text-muted")}>

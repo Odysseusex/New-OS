@@ -1,0 +1,167 @@
+import { BadRequestException, ForbiddenException, Injectable } from "@nestjs/common";
+import { LocationType } from "@prisma/client";
+import {
+  CreateNeighborSaleRequestDto,
+  NEIGHBOR_SALE_MAX_LINES,
+  NEIGHBOR_SALE_ROLES,
+  NeighborSaleDto,
+  NeighborSalePayment,
+  NeighborSalesDayDto,
+  PaymentMethod,
+  Role,
+  Unit,
+  debtDateKey,
+} from "@bakery-os/shared";
+import { PrismaService } from "../prisma/prisma.service";
+import { AuthenticatedUser } from "../auth/auth.types";
+import { round2, round3 } from "../common/money";
+import { startOfZonedDate } from "../common/day-ranges";
+import { priceListLocationId } from "../common/price-source";
+import { SalesService } from "../sales/sales.service";
+import { CreateSaleDto } from "../sales/dto/create-sale.dto";
+import { BakerNotesService, NOTE_PRODUCT } from "./baker-notes.service";
+import { BakerAutoPostService } from "./baker-auto-post.service";
+
+// A clientId seen recently → the sale it made. The API is one process; a phone resends within seconds.
+const SEEN_TTL_MS = 30 * 60_000;
+
+// «Продажа соседу» (owner, 29.11.2026): the workshop in the yard sells to its neighbours, paid on the spot.
+// Nothing new in the books: what the workshop is short of is released first (as for a baker's note), then an
+// ordinary retail sale at the workshop is made AS THE BAKER (so «Кассир» on the check is who sold). The price is
+// the server's: the product's base price, or a STORE point's price list when the baker picks «как на точке».
+@Injectable()
+export class NeighborSalesService {
+  private readonly seen = new Map<string, { saleId: string; at: number }>();
+
+  constructor(
+    private prisma: PrismaService,
+    private notes: BakerNotesService,
+    private auto: BakerAutoPostService,
+    private sales: SalesService,
+  ) {}
+
+  private assertRole(user: AuthenticatedUser) {
+    if (!NEIGHBOR_SALE_ROLES.includes(user.role)) throw new ForbiddenException("Продавать соседям могут пекари и руководители");
+  }
+
+  async create(user: AuthenticatedUser, dto: CreateNeighborSaleRequestDto): Promise<NeighborSaleDto> {
+    this.assertRole(user);
+    const { source } = await this.notes.resolveSource(user, dto.sourceLocationId);
+    const key = `${user.organizationId}:${dto.clientId}`;
+    const now = Date.now();
+    for (const [k, v] of this.seen) if (now - v.at > SEEN_TTL_MS) this.seen.delete(k);
+    const earlier = this.seen.get(key);
+    if (earlier) return this.one(user.organizationId, earlier.saleId);
+
+    if (dto.payment !== "CASH" && dto.payment !== "KASPI") throw new BadRequestException("Выберите, как заплатили");
+    const lines = (dto.lines ?? []).filter((l) => l.quantity > 0);
+    if (lines.length === 0) throw new BadRequestException("Добавьте хотя бы один товар");
+    if (lines.length > NEIGHBOR_SALE_MAX_LINES) throw new BadRequestException(`Не больше ${NEIGHBOR_SALE_MAX_LINES} строк`);
+    const ids = lines.map((l) => l.productId);
+    if (new Set(ids).size !== ids.length) throw new BadRequestException("Один и тот же товар указан дважды");
+    if (lines.some((l) => !Number.isFinite(l.quantity) || l.quantity > 10_000)) throw new BadRequestException("Проверьте количество");
+    const products = await this.prisma.product.findMany({
+      where: { organizationId: user.organizationId, id: { in: ids }, ...NOTE_PRODUCT },
+      select: { id: true, name: true, price: true },
+    });
+    if (products.length !== ids.length) throw new BadRequestException("Одного из товаров нет в программе — выберите товар из списка");
+    const byId = new Map(products.map((p) => [p.id, p]));
+
+    const special = new Map<string, number>();
+    if (dto.priceLocationId) {
+      const point = await this.prisma.location.findFirst({
+        where: { id: dto.priceLocationId, organizationId: user.organizationId, type: LocationType.STORE, isActive: true },
+        select: { id: true },
+      });
+      if (!point) throw new BadRequestException("Точка для цен не найдена");
+      const listId = await priceListLocationId(this.prisma, user.organizationId, point.id);
+      const rows = await this.prisma.productLocationPrice.findMany({ where: { locationId: listId, productId: { in: ids } }, select: { productId: true, price: true } });
+      rows.forEach((r) => special.set(r.productId, r.price.toNumber()));
+    }
+    const items = lines.map((l) => {
+      const p = byId.get(l.productId)!;
+      return { productId: l.productId, productName: p.name, quantity: round3(l.quantity), unitPrice: round2(special.get(l.productId) ?? p.price.toNumber()) };
+    });
+    if (items.some((i) => i.unitPrice <= 0)) {
+      throw new BadRequestException(`Нет цены у товара: ${items.filter((i) => i.unitPrice <= 0).map((i) => i.productName).join(", ")}`);
+    }
+
+    // What the workshop does not hold is baked first — the same rule as for a baker's note.
+    const actor = await this.auto.actor(user.organizationId);
+    await this.auto.releaseShortage(actor, source.id, items);
+    const sale = await this.sales.create(user, {
+      locationId: source.id,
+      paymentMethod: dto.payment === "CASH" ? PaymentMethod.CASH : PaymentMethod.TRANSFER,
+      items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, unitPrice: i.unitPrice })),
+    } as CreateSaleDto);
+    this.seen.set(key, { saleId: sale.id, at: Date.now() });
+    return this.one(user.organizationId, sale.id);
+  }
+
+  // The day's sales at the workshop with no customer: a baker sees their own, the day roles everyone's.
+  async day(user: AuthenticatedUser, dayKey?: string, requestedSource?: string): Promise<NeighborSalesDayDto> {
+    this.assertRole(user);
+    const { source } = await this.notes.resolveSource(user, requestedSource);
+    const key = dayKey && /^\d{4}-\d{2}-\d{2}$/.test(dayKey) ? dayKey : debtDateKey(new Date());
+    const own = user.role === Role.PRODUCTION_STAFF;
+    const rows = await this.prisma.sale.findMany({
+      where: {
+        organizationId: user.organizationId,
+        locationId: source.id,
+        customerId: null,
+        soldAt: { gte: startOfZonedDate(key), lt: startOfZonedDate(nextDay(key)) },
+        ...(own ? { createdById: user.id } : {}),
+      },
+      include: SALE_INCLUDE,
+      orderBy: { soldAt: "desc" },
+    });
+    const sales = rows.map(toDto);
+    const sum = (p?: NeighborSalePayment) => round2(sales.filter((s) => !p || s.payment === p).reduce((a, s) => a + s.total, 0));
+    return { day: key, sales, cash: sum("CASH"), kaspi: sum("KASPI"), total: sum() };
+  }
+
+  private async one(organizationId: string, id: string): Promise<NeighborSaleDto> {
+    const row = await this.prisma.sale.findFirstOrThrow({ where: { id, organizationId }, include: SALE_INCLUDE });
+    return toDto(row);
+  }
+}
+
+function nextDay(key: string): string {
+  const d = new Date(`${key}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+const SALE_INCLUDE = {
+  createdBy: { select: { fullName: true } },
+  items: { include: { product: { select: { name: true, unit: true } } }, orderBy: { id: "asc" as const } },
+};
+
+type SaleRow = {
+  id: string;
+  number: number | null;
+  soldAt: Date;
+  paymentMethod: string;
+  totalAmount: { toNumber(): number };
+  createdBy: { fullName: string };
+  items: { productId: string; quantity: { toNumber(): number }; unitPrice: { toNumber(): number }; subtotal: { toNumber(): number }; product: { name: string; unit: string } }[];
+};
+
+function toDto(row: SaleRow): NeighborSaleDto {
+  return {
+    id: row.id,
+    number: row.number,
+    at: row.soldAt.toISOString(),
+    payment: row.paymentMethod === PaymentMethod.CASH ? "CASH" : "KASPI",
+    total: row.totalAmount.toNumber(),
+    createdByName: row.createdBy.fullName,
+    lines: row.items.map((i) => ({
+      productId: i.productId,
+      productName: i.product.name,
+      unit: i.product.unit as Unit,
+      quantity: i.quantity.toNumber(),
+      unitPrice: i.unitPrice.toNumber(),
+      subtotal: i.subtotal.toNumber(),
+    })),
+  };
+}

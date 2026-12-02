@@ -63,10 +63,17 @@ export interface ClubProgrammeDto {
   pointsLifetimeMonths: number;
   welcomeBonusPoints: number;
   welcomeBonusDays: number;
+  // The welcome bonus can be spent from this many days after the first purchase.
+  welcomeBonusDelayDays: number;
   birthdayBonusPoints: number;
+  birthdayBonusDays: number;
+  // Around a birthday points pay up to this share of a check (0 = the ordinary limit).
+  birthdayRedeemPercent: number;
   // Levels, when switched on: spend over `windowDays` → percent.
   tiers: {
     windowDays: number;
+    // A level reached is kept at least this long.
+    holdDays: number;
     silver: { threshold: number; percent: number };
     gold: { threshold: number; percent: number };
     platinum: { threshold: number; percent: number };

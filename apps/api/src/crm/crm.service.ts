@@ -17,6 +17,7 @@ import {
   CRM_CONTACT_OUTCOME_LABELS_RU,
   CRM_ORDER_STAGE_LABELS_RU,
   LOYALTY_POINTS_ENTRY_TYPE_LABELS_RU,
+  MANUAL_WELCOME_BONUS_REASON,
   LoyaltyConsentChannel,
   LoyaltyConsentPurpose,
   LoyaltyMemberStatus,
@@ -654,8 +655,9 @@ export class CrmService {
         id: `points:${e.id}`,
         kind: "POINTS",
         at: e.createdAt,
-        title: `${e.points > 0 ? "+" : "−"}${Math.abs(e.points)} ${pointsWord(Math.abs(e.points))}`,
-        detail: LOYALTY_POINTS_ENTRY_TYPE_LABELS_RU[e.type] + (e.reason ? ` · ${e.reason}` : ""),
+        title: `${e.points > 0 ? "+" : "−"}${pointsNumber.format(Math.abs(e.points))} ${pointsWord(Math.abs(e.points))}`,
+        // A welcome bonus given by hand had no purchase behind it: «Начислено», not «Начислено за покупку».
+        detail: (e.reason === MANUAL_WELCOME_BONUS_REASON ? "Начислено" : LOYALTY_POINTS_ENTRY_TYPE_LABELS_RU[e.type]) + (e.reason ? ` · ${e.reason}` : ""),
         byName: e.createdByName,
         amount: null,
       });
@@ -666,7 +668,8 @@ export class CrmService {
         kind: "MESSAGE",
         at: m.sentAt.toISOString(),
         title: `Сообщение в ${m.channel === LoyaltyConsentChannel.WHATSAPP ? "WhatsApp" : "Telegram"}`,
-        detail: m.text,
+        // Telegram messages are stored as sent (HTML for Telegram): shown here as plain text.
+        detail: m.text ? telegramHtmlToText(m.text) : m.text,
         byName: null,
         amount: null,
       });
@@ -751,7 +754,22 @@ export function toContactDto(row: {
   };
 }
 
+const pointsNumber = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+
+// «На счёте: <b>19,6</b> баллов» → «На счёте: 19,6 баллов».
+export function telegramHtmlToText(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
 function pointsWord(n: number): string {
+  // A fraction («19,6») takes the genitive singular: «19,6 балла».
+  if (!Number.isInteger(n)) return "балла";
   const mod10 = n % 10;
   const mod100 = n % 100;
   if (mod10 === 1 && mod100 !== 11) return "балл";

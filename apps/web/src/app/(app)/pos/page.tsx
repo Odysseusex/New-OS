@@ -24,6 +24,7 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import type {
   OpenCrmOrderDto,
+  TillCustomOrderRequestDto,
   CategoryDto,
   LocationDto,
   ProductDto,
@@ -54,6 +55,9 @@ import {
   manualDiscountTarget,
   parseCardPayload,
   LoyaltyMemberStatus,
+  isWeighedUnit,
+  parseWeightBarcode,
+  weightProductCode,
 } from "@bakery-os/shared";
 import { CheckDiscountModal, PinLoginModal, SeniorPinModal, type AppliedDiscount } from "@/components/till-approval";
 import { Modal } from "@/components/modal";
@@ -62,6 +66,7 @@ import { reloadPage, setReloadGuard } from "@/lib/refresh";
 import { TextKeypadModal } from "@/components/text-keypad";
 import { TillShiftControl } from "@/components/till-shift-control";
 import { NumberPad } from "@/components/number-pad";
+import { NumberKeypadModal } from "@/components/numeric-keypad";
 import { LabelPrintPicker } from "@/components/label-print-modal";
 import { CustomerScreenPickerModal } from "@/components/customer-screen-picker";
 import {
@@ -80,6 +85,7 @@ import { useAuth } from "@/lib/auth-context";
 import { LoyaltyLookupPanel } from "@/components/loyalty-lookup-panel";
 import { PosLoyaltyBlock } from "@/components/pos-loyalty";
 import { PosOrderBlock } from "@/components/pos-order";
+import { CustomOrderModal, formatDue, PosCustomOrderButtons, TillOrdersModal } from "@/components/pos-custom-order";
 import { formatMoney, formatPoints, formatQuantity } from "@/lib/format";
 import { productPhotoUrl } from "@/lib/product-photo";
 import { ScrollButtons, useTapGuard } from "@/components/pos-scroll";
@@ -141,6 +147,8 @@ export default function PosPage() {
   const [categoryId, setCategoryId] = useState("");
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  // A product sold by weight waiting for its weight (a new line, or an existing line being re-weighed).
+  const [weighing, setWeighing] = useState<{ product: ProductDto; lineKey?: string; initial: number } | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
   // Phone only: is the check (under the product grid) on screen? The bar that
   // jumps to it hides while it is.
@@ -186,6 +194,10 @@ export default function PosPage() {
   const [loyaltySettings, setLoyaltySettings] = useState<LoyaltySettingsDto | null>(null);
   const [loyaltyMember, setLoyaltyMember] = useState<LoyaltyMemberDto | null>(null);
   const [crmOrder, setCrmOrder] = useState<OpenCrmOrderDto | null>(null);
+  // «Заказ торта»: the order being taken on this check (its one line is «Торт на заказ» at the order's price).
+  const [customOrder, setCustomOrder] = useState<TillCustomOrderRequestDto | null>(null);
+  const [customOrderOpen, setCustomOrderOpen] = useState(false);
+  const [ordersOpen, setOrdersOpen] = useState(false);
   const [pointsToRedeem, setPointsToRedeem] = useState(0);
   // «Скидка на чек» and the senior cashier's approvals (ТЗ §5.4).
   const [checkDiscount, setCheckDiscount] = useState<AppliedDiscount | null>(null);
@@ -285,6 +297,10 @@ export default function PosPage() {
 
   // «Обновить» reloads the page, which drops a check still being rung up.
   const cartCount = cart.length;
+  // The order's line removed from the check (trash, «Очистить») = the order is not being taken.
+  useEffect(() => {
+    if (customOrder && !cart.some((line) => line.product.isCustomOrder)) setCustomOrder(null);
+  }, [cart, customOrder]);
   useEffect(() => {
     setReloadGuard(() => (cartCount > 0 ? "В чеке есть товары. Обновить экран и очистить чек?" : null));
     return () => setReloadGuard(null);
@@ -423,7 +439,8 @@ export default function PosPage() {
     }
     setLineQuantity(key, quantity);
   }
-  const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
+  // A weighed line is one piece, not «0,532 шт».
+  const itemCount = cart.reduce((sum, line) => sum + (isWeighedUnit(line.product.unit) ? 1 : line.quantity), 0);
 
   async function applyCoupon() {
     const code = couponCode.trim();
@@ -498,6 +515,10 @@ export default function PosPage() {
   useCustomerDisplayPublisher(customerState);
 
   function addToCart(product: ProductDto, step = 1) {
+    if (customOrder) {
+      setError("В чеке заказ торта — он пробивается отдельным чеком. Сначала оплатите или уберите его.");
+      return;
+    }
     setCart((current) => {
       const existing = current.find((line) => line.key === product.id);
       if (!existing) {
@@ -509,7 +530,8 @@ export default function PosPage() {
         ];
       }
       return current.map((line) =>
-        line.key === product.id ? { ...line, quantity: line.quantity + step } : line,
+        // Rounded to the gram: two weighed pieces of the same sausage add up without float dust.
+        line.key === product.id ? { ...line, quantity: Math.round((line.quantity + step) * 1000) / 1000 } : line,
       );
     });
     setError(null);
@@ -519,6 +541,43 @@ export default function PosPage() {
     // clean before that.
     setReceipt(null);
     setFlash(null);
+  }
+
+  // A tap on a product: goods sold by weight first ask for the piece's weight (our pad, «Вес, кг»),
+  // everything else goes straight into the check.
+  function pickProduct(product: ProductDto) {
+    if (isWeighedUnit(product.unit)) {
+      if (customOrder) {
+        setError("В чеке заказ торта — он пробивается отдельным чеком. Сначала оплатите или уберите его.");
+        return;
+      }
+      setWeighing({ product, initial: 0 });
+      return;
+    }
+    addToCart(product);
+  }
+
+  // «Заказ торта» → the check holds the one line «Торт на заказ» at the order's price.
+  async function putCustomOrder(order: TillCustomOrderRequestDto) {
+    setError(null);
+    try {
+      const product = await api.products.customOrder();
+      const line: CartLine = {
+        key: "custom-order",
+        product: { ...product, name: `Торт на заказ: ${order.title}`, effectivePrice: order.price },
+        quantity: 1,
+        unitPrice: order.price,
+        markedDown: false,
+      };
+      setCart([line]);
+      setCustomOrder(order);
+      setCrmOrder(null);
+      setCustomOrderOpen(false);
+      setReceipt(null);
+      setFlash(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Не удалось добавить заказ в чек");
+    }
   }
 
   function toggleMarkdown(key: string) {
@@ -554,6 +613,19 @@ export default function PosPage() {
     if (!raw) return;
     const lower = raw.toLowerCase();
 
+    // A weight label (21 + product code + grams): the piece goes in with its own weight.
+    const weighed = parseWeightBarcode(raw);
+    if (weighed) {
+      const matches = products.filter(
+        (p) => isWeighedUnit(p.unit) && weightProductCode(p.sku) === weighed.productCode,
+      );
+      setQuery("");
+      if (matches.length === 1) addToCart(matches[0], weighed.weightKg);
+      else if (matches.length > 1) setError(`Весовая этикетка ${raw}: код ${weighed.productCode} у нескольких товаров — исправьте артикулы`);
+      else setError(`Весовая этикетка ${raw}: товара с кодом ${weighed.productCode} нет на этой кассе`);
+      return;
+    }
+
     // Barcode first, then SKU. Own production — bread, cakes — carries no
     // manufacturer's barcode, so the label printed for it encodes the SKU
     // instead; matching both is what makes that label ring the product up
@@ -562,7 +634,7 @@ export default function PosPage() {
       (p) => (p.barcode ?? "").toLowerCase() === lower || p.sku.toLowerCase() === lower,
     );
     if (byCode.length === 1) {
-      addToCart(byCode[0]);
+      pickProduct(byCode[0]);
       setQuery("");
       return;
     }
@@ -598,7 +670,7 @@ export default function PosPage() {
     }
 
     if (visibleProducts.length === 1) {
-      addToCart(visibleProducts[0]);
+      pickProduct(visibleProducts[0]);
       setQuery("");
       return;
     }
@@ -636,6 +708,7 @@ export default function PosPage() {
           ? { loyaltyMemberId: loyaltyMember.id, ...(pointsRequested > 0 ? { loyaltyPointsToRedeem: pointsRequested } : {}) }
           : {}),
         ...(crmOrder ? { crmOrderId: crmOrder.id } : {}),
+        ...(customOrder ? { customOrder } : {}),
         ...(checkDiscountSpread && checkDiscount
           ? {
               manualDiscount: checkDiscount.percent !== undefined ? { percent: checkDiscount.percent } : { amount: checkDiscount.amount },
@@ -671,6 +744,7 @@ export default function PosPage() {
       removeCoupon();
       setLoyaltyMember(null);
       setCrmOrder(null);
+      setCustomOrder(null);
       setPointsToRedeem(0);
       setCheckDiscount(null);
       setChargedButUnrecorded(null);
@@ -990,20 +1064,23 @@ export default function PosPage() {
                 <button
                   key={`quick-${p.id}`}
                   onClick={() => {
-                    addToCart(p);
+                    pickProduct(p);
                     focusScan();
                   }}
                   className="flex min-h-[5.5rem] flex-col justify-between gap-2 rounded-2xl border border-accent bg-accent/5 p-2.5 text-left transition hover:shadow-card active:scale-[0.98]"
                 >
                   <span className="line-clamp-3 text-base font-semibold text-foreground">{p.name}</span>
-                  <span className="text-lg font-bold text-accent">{formatMoney(p.effectivePrice)}</span>
+                  <span className="text-lg font-bold text-accent">
+                    {formatMoney(p.effectivePrice)}
+                    {isWeighedUnit(p.unit) && <span className="text-sm font-semibold"> / кг</span>}
+                  </span>
                 </button>
               ))}
             {visibleProducts.map((p) => (
               <button
                 key={p.id}
                 onClick={() => {
-                  addToCart(p);
+                  pickProduct(p);
                   focusScan();
                 }}
                 // Bigger and heavier than the rest of the app on purpose: this
@@ -1020,7 +1097,10 @@ export default function PosPage() {
                   <img src={productPhotoUrl(p) ?? undefined} alt="" loading="lazy" draggable={false} className="aspect-[4/3] w-full rounded-xl object-cover" />
                 ) : null}
                 <span className="line-clamp-3 text-base font-semibold text-foreground">{p.name}</span>
-                <span className="text-lg font-bold text-accent">{formatMoney(p.effectivePrice)}</span>
+                <span className="text-lg font-bold text-accent">
+                    {formatMoney(p.effectivePrice)}
+                    {isWeighedUnit(p.unit) && <span className="text-sm font-semibold"> / кг</span>}
+                  </span>
               </button>
             ))}
             {visibleProducts.length === 0 && (
@@ -1042,6 +1122,7 @@ export default function PosPage() {
                   removeCoupon();
                   setLoyaltyMember(null);
                   setCrmOrder(null);
+                  setCustomOrder(null);
                   setPointsToRedeem(0);
                   focusScan();
                 }}
@@ -1066,6 +1147,14 @@ export default function PosPage() {
                       {line.product.isOpenPrice && (
                         <span className="ml-1 text-muted">· {formatMoney(line.unitPrice)}</span>
                       )}
+                      {line.product.isCustomOrder && customOrder && (
+                        <button
+                          onClick={() => setCustomOrderOpen(true)}
+                          className="mt-0.5 block text-left text-xs font-normal text-muted hover:text-foreground"
+                        >
+                          {customOrder.customerName} · заберут {formatDue(customOrder.dueAt)} · изменить
+                        </button>
+                      )}
                     </span>
                     <button
                       onClick={() => changeLine(line.key, 0)}
@@ -1076,22 +1165,35 @@ export default function PosPage() {
                     </button>
                   </div>
                   <div className="mt-2 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <QtyButton
-                        onClick={() => changeLine(line.key, line.quantity - 1)}
-                        label={`Меньше ${line.product.name}`}
-                      >
-                        <Minus className="h-3.5 w-3.5" strokeWidth={2} />
-                      </QtyButton>
-                      <span className="min-w-[3rem] text-center text-base font-semibold text-foreground">
-                        {formatQuantity(line.quantity)} {UNIT_LABELS_RU[line.product.unit]}
-                      </span>
-                      <QtyButton
-                        onClick={() => setLineQuantity(line.key, line.quantity + 1)}
-                        label={`Больше ${line.product.name}`}
-                      >
-                        <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-                      </QtyButton>
+                    <div className={clsx("flex items-center gap-2", line.product.isCustomOrder && "invisible")}>
+                      {isWeighedUnit(line.product.unit) ? (
+                        // Sold by weight: no ±1 kg; a tap re-weighs the line on our pad.
+                        <button
+                          type="button"
+                          onClick={() => setWeighing({ product: line.product, lineKey: line.key, initial: line.quantity })}
+                          className="rounded-xl border border-border px-3 py-1.5 text-base font-semibold tabular-nums text-foreground transition hover:border-accent"
+                        >
+                          {formatQuantity(line.quantity)} кг
+                        </button>
+                      ) : (
+                        <>
+                          <QtyButton
+                            onClick={() => changeLine(line.key, line.quantity - 1)}
+                            label={`Меньше ${line.product.name}`}
+                          >
+                            <Minus className="h-3.5 w-3.5" strokeWidth={2} />
+                          </QtyButton>
+                          <span className="min-w-[3rem] text-center text-base font-semibold text-foreground">
+                            {formatQuantity(line.quantity)} {UNIT_LABELS_RU[line.product.unit]}
+                          </span>
+                          <QtyButton
+                            onClick={() => setLineQuantity(line.key, line.quantity + 1)}
+                            label={`Больше ${line.product.name}`}
+                          >
+                            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+                          </QtyButton>
+                        </>
+                      )}
                     </div>
                     <div className="text-right">
                       {(line.markedDown || couponPercent !== null) && (
@@ -1119,7 +1221,7 @@ export default function PosPage() {
                       discounts by category — the two never stack, and there
                       is nothing for the cashier to toggle: the coupon's
                       discount is automatic. */}
-                  {!line.product.isOpenPrice && couponPercent === null && (
+                  {!line.product.isOpenPrice && !line.product.isCustomOrder && couponPercent === null && (
                     <button
                       onClick={() => {
                         toggleMarkdown(line.key);
@@ -1192,8 +1294,18 @@ export default function PosPage() {
             {couponError && <p className="mt-1.5 text-xs text-red-600">{couponError}</p>}
           </div>
 
-          <div className="border-t border-border px-5 py-3">
-            <PosOrderBlock order={crmOrder} onChange={setCrmOrder} />
+          <div className="space-y-2 border-t border-border px-5 py-3">
+            <PosCustomOrderButtons
+              onNew={() => {
+                if (cart.length > 0 && !customOrder) {
+                  setError("Заказ торта пробивается отдельным чеком — сначала пробейте или очистите этот чек.");
+                  return;
+                }
+                setCustomOrderOpen(true);
+              }}
+              onList={() => setOrdersOpen(true)}
+            />
+            {!customOrder && <PosOrderBlock order={crmOrder} onChange={setCrmOrder} />}
           </div>
 
           <div className="border-t border-border px-5 py-3">
@@ -1336,6 +1448,29 @@ export default function PosPage() {
         }}
       />
     )}
+    {weighing && (
+      <NumberKeypadModal
+        title={`Вес — ${weighing.product.name}`}
+        initial={weighing.initial}
+        max={99.999}
+        unit="кг"
+        decimal
+        decimals={3}
+        onClose={() => {
+          setWeighing(null);
+          focusScan();
+        }}
+        onDone={(weight) => {
+          const kg = Math.round(weight * 1000) / 1000;
+          const target = weighing;
+          setWeighing(null);
+          focusScan();
+          if (!(kg > 0)) return;
+          if (target.lineKey) changeLine(target.lineKey, kg);
+          else addToCart(target.product, kg);
+        }}
+      />
+    )}
     {searchOpen && (
       <TextKeypadModal
         title="Поиск товара"
@@ -1352,7 +1487,7 @@ export default function PosPage() {
                   key={p.id}
                   type="button"
                   onClick={() => {
-                    addToCart(p);
+                    pickProduct(p);
                     setSearchOpen(false);
                     setQuery("");
                     focusScan();
@@ -1435,6 +1570,10 @@ export default function PosPage() {
       />
     )}
     {pinLoginOpen && <PinLoginModal fromDeviceLogin={!!user?.sharedTill} onClose={() => setPinLoginOpen(false)} />}
+    {customOrderOpen && (
+      <CustomOrderModal initial={customOrder} onClose={() => setCustomOrderOpen(false)} onDone={putCustomOrder} />
+    )}
+    {ordersOpen && <TillOrdersModal onClose={() => setOrdersOpen(false)} />}
     {pendingLine && (
       <SeniorPinModal
         action="LINE_REMOVAL"

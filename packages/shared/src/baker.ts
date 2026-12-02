@@ -1,4 +1,5 @@
 import type { Unit } from "./catalog";
+import { WriteOffReason } from "./inventory";
 import type { ProductionReleasePreviewDto } from "./production";
 import { Role } from "./roles";
 
@@ -33,6 +34,34 @@ export const BAKER_NOTE_STATUS_LABELS_RU: Record<BakerNoteStatus, string> = {
 export const BAKER_NOTE_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.PRODUCTION_MANAGER, Role.PRODUCTION_STAFF, Role.OPERATOR, Role.ASSISTANT];
 // Who sees every baker's notes, corrects them and presses «Провести день».
 export const BAKER_DAY_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.PRODUCTION_MANAGER, Role.OPERATOR, Role.ASSISTANT];
+// Who may read and print every note of a day without changing anything (the door laptop).
+export const BAKER_PRINT_ROLES: Role[] = [...BAKER_DAY_ROLES, Role.DISPATCHER];
+// «Печать на ноутбуке выдачи»: notes sent from a phone or a computer to the door laptop's printer.
+export const PRINT_JOB_MAX_NOTES = 100;
+// A request nobody printed within this time is dropped (yesterday's request must not come out tomorrow morning).
+export const PRINT_JOB_TTL_MINUTES = 120;
+
+export interface CreatePrintJobRequestDto {
+  noteIds: string[];
+  pack: boolean;
+}
+
+export interface PrintJobStatusDto {
+  id: string;
+  createdAt: string;
+  claimedAt: string | null;
+  // When the door laptop last asked for work (null = not since the server started).
+  laptopSeenAt: string | null;
+}
+
+export interface PendingPrintJobDto {
+  id: string;
+  pack: boolean;
+  createdByName: string;
+  createdAt: string;
+  notes: BakerNoteDto[];
+}
+
 // Who signs in on a baker's phone with a PIN.
 export const BAKER_PHONE_ROLES: Role[] = [Role.PRODUCTION_STAFF, Role.PRODUCTION_MANAGER];
 
@@ -81,6 +110,49 @@ export interface BakerNoteDto {
   postError: string | null;
   // May the asking user still change it.
   editable: boolean;
+  // The last time it was printed (null = never), how many times, and whether its lines changed since.
+  printedAt: string | null;
+  printedByName: string | null;
+  printCount: number;
+  changedSincePrint: boolean;
+  // «Рейс N» it went with (null = not sent with a trip yet).
+  tripNumber: number | null;
+  // When its lines last changed: the automatic posting waits its delay from here.
+  contentChangedAt: string;
+  // The automatic posting tried and could not (see postError); «Провести день» will take it.
+  autoPostFailed: boolean;
+  // A posted delivery note the asking user may still correct (a document for the difference is made).
+  // Only meaningful while «Проводить накладные сразу» is on (BakerDayDto / BakerCatalogDto.autoPost).
+  correctable: boolean;
+  // Every document it became, oldest first, and the corrections made after posting.
+  documents: BakerNoteDocumentDto[];
+  revisions: BakerNoteRevisionDto[];
+}
+
+export type BakerNoteDocumentKind = "TRANSFER" | "TRANSFER_BACK" | "SALE" | "SALE_RETURN";
+
+export interface BakerNoteDocumentDto {
+  kind: BakerNoteDocumentKind;
+  label: string;
+  at: string;
+}
+
+export interface BakerNoteRevisionDto {
+  at: string;
+  byName: string;
+  changes: { productId: string; productName: string; before: number; after: number }[];
+}
+
+// «Проводить накладные пекарей сразу».
+export interface BakerAutoPostSettingsDto {
+  autoPost: boolean;
+  delayMinutes: number;
+}
+export const BAKER_AUTO_POST_MAX_DELAY = 180;
+export const BAKER_AUTO_POST_ROLES: Role[] = [Role.OWNER, Role.ADMIN];
+
+export interface MarkNotesPrintedRequestDto {
+  noteIds: string[];
 }
 
 export interface SaveBakerNoteRequestDto {
@@ -109,6 +181,11 @@ export interface BakerCatalogDto {
   seesAll: boolean;
   // Participants who pay suppliers with their own money («Как оплатили» on a supplier intake).
   personalAccounts: { id: string; name: string }[];
+  // «Проводить накладные сразу»: a sent note posts itself after the delay; a posted one can be corrected.
+  autoPost: boolean;
+  autoPostDelayMinutes: number;
+  // Notes created before this moment wait for «Провести день» as before (null = off).
+  autoPostSince: string | null;
 }
 
 export interface BakerDayDto {
@@ -120,6 +197,10 @@ export interface BakerDayDto {
   fridge: BakerNoteDto | null;
   // Other days that still have notes nobody posted (for whoever posts the day).
   pendingDays: { day: string; count: number }[];
+  autoPost: boolean;
+  autoPostDelayMinutes: number;
+  // Notes created before this moment wait for «Провести день» as before (null = off).
+  autoPostSince: string | null;
 }
 
 export interface BakerDayOutputLineDto {
@@ -290,4 +371,167 @@ export interface ResolveSupplierIntakeRequestDto {
   purchaseOrderId?: string;
   document?: string;
   reason?: string;
+}
+
+// ── «Рейс» ──
+// Every baker presses «Рейс готов» when the driver is loaded; the others get a notification. When the last
+// one has pressed, the day's new notes (never printed, or changed since) go to the door laptop's printer.
+export enum BakerTripStatus {
+  WAITING = "WAITING",
+  LAUNCHED = "LAUNCHED",
+  CANCELLED = "CANCELLED",
+}
+
+// Who may launch a waiting trip without the bakers who have not pressed.
+export const BAKER_TRIP_FORCE_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.PRODUCTION_MANAGER, Role.OPERATOR];
+
+export interface BakerTripDto {
+  id: string;
+  number: number;
+  status: BakerTripStatus;
+  day: string;
+  createdAt: string;
+  launchedAt: string | null;
+  forcedByName: string | null;
+  noteCount: number;
+  confirmed: { userId: string; userName: string; at: string }[];
+  // Bakers who still have to press (only while waiting).
+  missing: { userId: string; userName: string }[];
+}
+
+export interface BakerTripStateDto {
+  waiting: BakerTripDto | null;
+  // Today's last launched trip.
+  last: BakerTripDto | null;
+  // Notes of the day the next trip would print.
+  newNotes: number;
+  youConfirmed: boolean;
+  // May this user press «Рейс готов» (a baker) / «Запустить рейс сейчас».
+  canConfirm: boolean;
+  canForce: boolean;
+  laptopSeenAt: string | null;
+}
+
+export interface BakerTripActionResultDto {
+  state: BakerTripStateDto;
+  // The trip just launched by this press.
+  launched: BakerTripDto | null;
+}
+
+export interface StaffPushSubscribeRequestDto {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+// ── «Продажа соседу» (owner, 29.11.2026) ──
+// The workshop in the yard sells to its neighbours (people from the buildings around), paid on the
+// spot. A baker rings it up on the phone: products and quantities; the price is the program's — the
+// base one or a point's price list — never typed. It is an ordinary retail sale at the workshop.
+export type NeighborSalePayment = "CASH" | "KASPI";
+
+export const NEIGHBOR_SALE_PAYMENT_LABELS_RU: Record<NeighborSalePayment, string> = {
+  CASH: "Наличные",
+  KASPI: "Kaspi",
+};
+
+// Who may ring up a neighbour's sale: the bakers and the people who run their day.
+export const NEIGHBOR_SALE_ROLES: Role[] = [...new Set([...BAKER_PHONE_ROLES, Role.OWNER, Role.ADMIN])];
+
+export const NEIGHBOR_SALE_MAX_LINES = 60;
+
+export interface CreateNeighborSaleRequestDto {
+  sourceLocationId?: string;
+  // A STORE point whose price list to charge; null / absent = the product's base price.
+  priceLocationId?: string | null;
+  payment: NeighborSalePayment;
+  // Same id sent again after a lost answer = the same sale, never a second one.
+  clientId: string;
+  lines: { productId: string; quantity: number }[];
+}
+
+export interface NeighborSaleDto {
+  id: string;
+  number: number | null;
+  at: string;
+  payment: NeighborSalePayment;
+  total: number;
+  createdByName: string;
+  lines: { productId: string; productName: string; unit: Unit; quantity: number; unitPrice: number; subtotal: number }[];
+}
+
+export interface NeighborSalesDayDto {
+  day: string;
+  sales: NeighborSaleDto[];
+  cash: number;
+  kaspi: number;
+  total: number;
+}
+
+// ── «Списание» from the bakers' phone (owner, 30.11.2026) ──
+// A baker writes off spoiled / defective goods at the workshop. An ordinary Склад → «Списание»
+// document made as the baker; what the workshop's books do not hold yet is released first.
+export const BAKER_WRITE_OFF_ROLES: Role[] = NEIGHBOR_SALE_ROLES;
+
+// The reasons a baker picks from (a subset of the manual ones, most frequent first).
+export const BAKER_WRITE_OFF_REASONS: WriteOffReason[] = [
+  WriteOffReason.PRODUCTION_DEFECT,
+  WriteOffReason.EXPIRED,
+  WriteOffReason.DAMAGED,
+  WriteOffReason.TASTING,
+  WriteOffReason.OTHER,
+];
+
+// Short words for the phone's big buttons.
+export const BAKER_WRITE_OFF_REASON_LABELS_RU: Partial<Record<WriteOffReason, string>> = {
+  [WriteOffReason.PRODUCTION_DEFECT]: "Брак",
+  [WriteOffReason.EXPIRED]: "Просрочка",
+  [WriteOffReason.DAMAGED]: "Повреждено",
+  [WriteOffReason.TASTING]: "Дегустация",
+  [WriteOffReason.SALARY]: "Под зарплату",
+  [WriteOffReason.OTHER]: "Другое",
+};
+
+export interface CreateBakerWriteOffRequestDto {
+  sourceLocationId?: string;
+  reason: WriteOffReason;
+  comment?: string;
+  clientId: string;
+  lines: { productId: string; quantity: number }[];
+}
+
+export interface BakerWriteOffDto {
+  // One document = the movements written together (same moment, author and reason).
+  key: string;
+  at: string;
+  reason: WriteOffReason;
+  comment: string | null;
+  createdByName: string;
+  // Each line at the product's base price — what «Под зарплату» is worth (to take off the salary later).
+  lines: { productId: string; productName: string; unit: Unit; quantity: number; unitPrice: number }[];
+  total: number;
+}
+
+export interface BakerWriteOffsDayDto {
+  day: string;
+  writeOffs: BakerWriteOffDto[];
+}
+
+// ── «Низкие остатки» on the bakers' phone (owner, 30.11.2026) ──
+// Everything at the workshop (it is the warehouse too) at or under its minimum, raw materials first.
+export const BAKER_LOW_STOCK_ROLES: Role[] = [...new Set([...BAKER_PHONE_ROLES, ...BAKER_DAY_ROLES])];
+
+export interface BakerLowStockItemDto {
+  productId: string;
+  productName: string;
+  unit: Unit;
+  quantity: number;
+  minQuantity: number;
+  rawMaterial: boolean;
+}
+
+export interface BakerLowStockDto {
+  locationId: string;
+  locationName: string;
+  items: BakerLowStockItemDto[];
 }

@@ -1,4 +1,6 @@
-import type { RequisitionIssueReportDto } from "@bakery-os/shared";
+import type { BakerLowStockDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
+import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ShelfCountDto, ShelfCountStatusDto, StaffPushSubscribeRequestDto
+} from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
 import type { CreateDirectionRequestDto, DirectionDto, UpdateDirectionRequestDto } from "@bakery-os/shared";
 import type { CleanStartPreviewDto, CleanStartResultDto } from "@bakery-os/shared";
@@ -7,6 +9,9 @@ import type {
   BakerDayDto,
   BakerDayPostRequestDto,
   BakerDayPostResultDto,
+  CreatePrintJobRequestDto,
+  PendingPrintJobDto,
+  PrintJobStatusDto,
   BakerDayPreviewDto,
   BakerNoteDto,
   SaveBakerNoteRequestDto,
@@ -184,6 +189,7 @@ import type {
   UploadBankStatementRequestDto,
   DirectionPnlDto,
   OpenCrmOrderDto,
+  TillCustomOrderDto,
   CashFlowDto,
   BusinessContextDto,
   BusinessContextLevel,
@@ -387,6 +393,24 @@ export const api = {
     cancel: (id: string) => request<BakerNoteDto>(`/baker/notes/${id}/cancel`, { method: "POST" }),
     preview: (day: string, sourceLocationId: string) => request<BakerDayPreviewDto>(withQuery("/baker/day/preview", { day, sourceLocationId })),
     post: (dto: BakerDayPostRequestDto) => request<BakerDayPostResultDto>("/baker/day/post", { method: "POST", body: JSON.stringify(dto) }),
+    // «Проводить накладные сразу».
+    saveSettings: (dto: BakerAutoPostSettingsDto) => request<BakerAutoPostSettingsDto>("/baker/settings", { method: "PUT", body: JSON.stringify(dto) }),
+    // «Рейс»: bakers press «Рейс готов»; when all have, the new notes print on the door laptop.
+    neighborSales: (day?: string, sourceLocationId?: string) => request<NeighborSalesDayDto>(withQuery("/baker/neighbor-sales", { day, sourceLocationId })),
+    lowStock: (sourceLocationId?: string) => request<BakerLowStockDto>(withQuery("/baker/low-stock", { sourceLocationId })),
+    writeOffs: (day?: string, sourceLocationId?: string) => request<BakerWriteOffsDayDto>(withQuery("/baker/write-offs", { day, sourceLocationId })),
+    writeOff: (dto: CreateBakerWriteOffRequestDto) => request<BakerWriteOffsDayDto>("/baker/write-offs", { method: "POST", body: JSON.stringify(dto) }),
+    sellToNeighbor: (dto: CreateNeighborSaleRequestDto) => request<NeighborSaleDto>("/baker/neighbor-sales", { method: "POST", body: JSON.stringify(dto) }),
+    pushKey: () => request<{ publicKey: string }>("/baker/push/key"),
+    pushSubscribe: (dto: StaffPushSubscribeRequestDto) => request<{ subscribed: true }>("/baker/push/subscribe", { method: "POST", body: JSON.stringify(dto) }),
+    pushUnsubscribe: (endpoint: string) => request<{ subscribed: false }>("/baker/push/unsubscribe", { method: "POST", body: JSON.stringify({ endpoint }) }),
+    markPrinted: (noteIds: string[]) => request<{ marked: number }>("/baker/notes/print-marks", { method: "POST", body: JSON.stringify({ noteIds }) }),
+    // «Печать на ноутбуке выдачи».
+    sendToLaptop: (dto: CreatePrintJobRequestDto) => request<PrintJobStatusDto>("/baker/print-jobs", { method: "POST", body: JSON.stringify(dto) }),
+    printJob: (id: string) => request<PrintJobStatusDto>(`/baker/print-jobs/${id}`),
+    printLaptop: () => request<{ laptopSeenAt: string | null }>("/baker/print-jobs/laptop"),
+    pendingPrintJobs: () => request<PendingPrintJobDto[]>("/baker/print-jobs/pending"),
+    claimPrintJob: (id: string) => request<{ claimed: boolean }>(`/baker/print-jobs/${id}/claim`, { method: "POST" }),
     // «Приход от поставщика»: photographs of a supplier's накладная.
     intakes: (params: { day?: string; pending?: string }) => request<SupplierIntakeDto[]>(withQuery("/baker/intakes", params)),
     myIntakes: () => request<SupplierIntakeDto[]>("/baker/intakes/mine"),
@@ -481,6 +505,7 @@ export const api = {
   },
 
   products: {
+    customOrder: () => request<ProductDto>("/products/custom-order"),
     // `locationId` resolves each product's effectivePrice against that point
     // of sale; without it effectivePrice is just the default price.
     setPhoto: (id: string, dataUrl: string) =>
@@ -624,7 +649,17 @@ export const api = {
     voids: (productId?: string) => request<StockVoidDto[]>(withQuery("/inventory/voids", { productId })),
   },
 
+  // «Пересчёт» on the cashiers' phones.
+  count: {
+    get: () => request<ShelfCountDto>("/count"),
+    addEntry: (dto: AddShelfCountEntryRequestDto) => request<{ saved: true }>("/count/entries", { method: "POST", body: JSON.stringify(dto) }),
+    send: () => request<ShelfCountDto>("/count/send", { method: "POST" }),
+    report: (date?: string) => request<ShelfCountReportDto>(withQuery("/count/report", { date })),
+  },
   reconciliation: {
+    phoneCount: (locationId: string, date: string) => request<ShelfCountStatusDto>(withQuery("/reconciliation/phone-count", { locationId, date })),
+    reopenPhoneCount: (locationId: string, date: string) =>
+      request<ShelfCountStatusDto>("/reconciliation/phone-count/reopen", { method: "POST", body: JSON.stringify({ locationId, date }) }),
     get: (locationId: string | undefined, date: string) =>
       request<DailyReconciliationDto>(withQuery("/reconciliation", { locationId, date })),
     save: (dto: SaveDailyReconciliationRequestDto) =>
@@ -696,6 +731,8 @@ export const api = {
         }),
       ),
     openOrders: () => request<OpenCrmOrderDto[]>("/sales/open-orders"),
+    tillOrders: () => request<TillCustomOrderDto[]>("/sales/till-orders"),
+    handOverOrder: (id: string) => request<{ handed: true }>(`/sales/till-orders/${id}/handed`, { method: "POST" }),
     cashiers: (locationId?: string) => request<{ id: string; name: string }[]>(withQuery("/sales/cashiers", { locationId })),
     summary: (locationId?: string) =>
       request<SalesSummaryDto>(withQuery("/sales/summary", { locationId })),
@@ -773,6 +810,15 @@ export const api = {
     archive: (id: string) => request<CustomerDto>(`/customers/${id}/archive`, { method: "POST" }),
     restore: (id: string) => request<CustomerDto>(`/customers/${id}/restore`, { method: "POST" }),
     remove: (id: string) => request<{ deleted: true }>(`/customers/${id}`, { method: "DELETE" }),
+  },
+
+  // «Игра» in the customer app: which products are cards, and the game as one customer sees it.
+  game: {
+    config: () => request<import("@bakery-os/shared").GameConfigSetDto[]>("/game/config"),
+    save: (sets: import("@bakery-os/shared").GameConfigSetDto[]) =>
+      request<import("@bakery-os/shared").GameConfigSetDto[]>("/game/config", { method: "PUT", body: JSON.stringify({ sets }) }),
+    previewMembers: () => request<{ id: string; name: string | null; phoneTail: string; checks: number }[]>("/game/preview/members"),
+    preview: (memberId: string) => request<import("@bakery-os/shared").ClubGameDto & { memberName: string | null }>(`/game/preview/${memberId}`),
   },
 
   loyalty: {

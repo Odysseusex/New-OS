@@ -64,6 +64,39 @@ export class CreateSaleTerminalPaymentDto {
   cardMask?: string;
 }
 
+// «Заказ торта» taken at the till and paid in full on this check.
+export class TillCustomOrderBodyDto {
+  @IsString()
+  @MaxLength(120)
+  customerName!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  phone?: string | null;
+
+  @IsString()
+  @MaxLength(300)
+  title!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  details?: string | null;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsPositive()
+  weightKg?: number | null;
+
+  @IsString()
+  dueAt!: string;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive()
+  price!: number;
+}
+
 // A discount on the whole check at the till: a percent or a sum.
 export class ManualDiscountBodyDto {
   @IsOptional()
@@ -148,6 +181,12 @@ export class CreateSaleDto {
   @IsOptional()
   @IsString()
   crmOrderId?: string;
+
+  // A new cake order taken at the till, created with this sale.
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TillCustomOrderBodyDto)
+  customOrder?: TillCustomOrderBodyDto;
 
   @IsArray()
   @ArrayMinSize(1)

@@ -240,11 +240,170 @@ copy the MP4 over. Owner's rules for it: the poster's look, the QR permanently o
 **For now the film plays ALL the time, over the order too** (owner, 14.11.2026, «пока так, потом изменю»): `FILM_ALWAYS`
 in `app/customer/page.tsx`; set it to false to bring back the order / «Спасибо» panels (the code is all there).
 
+**Idea film «Своя пекарня»** (28.11.2026, same pipeline, `src/game.html` + `src/game/`; `node tools/render.js --html game.html
+--out out/svoya-pekarnya.mp4`, `tools/still.js --html game.html`): a 99 s explanation for the owner's father and staff of a
+game for schoolchildren in the customer app (collection, weekly streak, baker levels, mini-game, friends, school battle).
+NOTHING of it is built — every screen is a drawn mock-up, names and numbers are examples. Building it waits for the
+owner's answers (monthly prize budget, first stage).
+The owner found the film's quiet poster look too dull for a game (28.11.2026: «скучно… огоньков как в Duolingo не чувствую»).
+The look he is judging now is the tappable demo `ar-amir.com/app/igra` (`apps/web/src/app/app/igra/`, styles scoped under
+`.gd`, Nunito): bright colours, 3D buttons, a bun mascot, a living flame, and a chain of full-screen rewards after
+«Покупка в магазине» (streak → new card → set gift → points / new level) with confetti, WebAudio sounds and vibration
+(Android `navigator.vibrate`; iPhone = one light tap through a hidden `<input type="checkbox" switch>`, to be checked on
+a real phone). State lives in the component only: no login, no API, nothing saved. A game, if built, takes this look,
+not the poster's. The demo also holds the mini-game «Башня торта» (tab «Игра», `tower.tsx`: one canvas, a
+time-based loop, layers speed up and from the 12th change pace; sounds in `fx.ts`; attempts shown as hearts, +2 per demo
+purchase; best score in localStorage `gd.tower.best`; the week's rating is invented names). Owner's wish (28.11.2026):
+skilled players must not win big — the agreed principle is prizes for the week's top places (a fixed number, so the cost
+is known), never per score. He leans to a SEPARATE app for the game; my advice given was a tab inside the bonus app (one
+install, the card is needed anyway) — his decision is still open. A score counted on the phone can be faked: real prizes
+need the server to check it, which is not built.
+Card pictures (29.11.2026): the owner chose style «А» — kawaii food with a small face, thick brown outline, glossy —
+out of three Higgsfield samples (model `gpt_image_2_6`, transparent background, the croissant job
+`52731b3d-7cf3-4194-af32-7bd51ef16bac` as the style reference for every further card; ~1 credit each, he allowed the
+spend). Twelve cards built on what really sells (bread, пирожки, самса, булочки, cakes — croissants hardly sell) are in
+`apps/web/public/site/app/igra/*.webp` (320 px); `Art` in the demo shows a picture when its name is in `PICTURES`, else
+the old drawn shape. The owner now wants the game for ADULTS too, not only schoolchildren (a «шарики» / match-3 kind
+of game was his example). Advice given and waiting for his word: one app (a bright «Игра» section inside the bonus
+app, the bonus programme itself unchanged), and no second level ladder — the bonus levels Бронза…Платина stay the only
+levels. Live figures read as «Помощник» on 29.11.2026 (one week after the clean start): the game's gifts are cheap
+(a bun costs 60–150 ₸, the week's prizes ~3 150 ₸), 75 % of retail checks go without a card, discounts already 7.4 % of
+sales; expenses were barely entered and «Фрамбини» had no cost, so overall profit could not be judged.
+DECIDED by the owner (29.11.2026): ONE app — a bright «Игра» section inside the bonus app, the bonus programme
+unchanged; NO separate game levels (Бронза…Платина stay the only ones — the demo's Ученик/Пекарь/Шеф go when the real
+thing is built); the next step is the REAL foundation (streak and collection from real checks, a gift coupon at the
+till), a match-3 for adults after it. He also wants the bun mascot replaced by a cute girl baker: three samples were
+drawn (kawaii like the cards / anime / 3D toy; jobs `f9e67936-…`, `b0906a6f-…`, `648b4642-…`), his choice is awaited.
+Waiting for his word before the build: which products are cards (proposal: a card = a product subcategory, e.g.
+«Булочки», «Хлеб», «Торты»), and how a gift is booked at the till (it touches stock and money — needs his yes).
+**Real foundation, step 1 — the server side is BUILT (29.11.2026)**: `apps/api/src/game/` (`GameService`), shared
+`packages/shared/src/game.ts`, migration `20261218120000_game_cards` (additive: `GameSet` → `GameCard` →
+`GameCardProduct`; only `game_sets` carries `organizationId`, KEPT by clean start), spec `game/game.spec.ts`.
+- Only the CONFIGURATION is stored. A card = one or several concrete products the owner picks from the best sellers
+  (his choice over «card = subcategory»; a cake's whole / half / slice sit on ONE card; a product is in at most one
+  card; only own finished goods). `GET /game/config` (LOYALTY_MANAGE_ROLES), `PUT /game/config` (OWNER/ADMIN,
+  replaces everything, audited `game.config`) — no screen for it yet.
+- What a customer has is COMPUTED from their real checks on every `GET /club/game` (club token): the weekly «огонёк»
+  (`gameStreak`: Monday–Sunday Almaty weeks with a check holding our own goods; the run stands while the current week is
+  open and is lost after a whole empty week) and the opened cards (any product of the card ever bought, merged records
+  counted). The sale's transaction is not touched. Known limits: returns are not taken off; a clean start wipes the
+  checks, so everyone's streak and collection start again.
+- Decided by the owner the same day: a gift is handed over as an ordinary check with a 100 % discount by a one-time
+  coupon scanned at the till (NOT built yet); the mascot is a kawaii pastry, not a girl (three samples drawn — cupcake
+  with a cherry / strawberry cake piece / cream puff in a chef's hat; his pick is awaited).
+- Next: the «Игра» tab in the real app on this data, a screen to pick the cards, then the coupon at the till.
+- Decided by the owner (29.11.2026, later): mascot = sample 2, the strawberry cake piece (job `ce3937a0-…`). Cards =
+  17 concrete best sellers in three sets — Хлеб: Патыр «Юбилейный», Деревенский, Керемет, Багет, Бородинский; Выпечка:
+  Пирожок (ливер/картошка/капуста one card), Самса (говяжья+куриная), Ватрушка с вишней, Булочка с орехами, Булочка с
+  маком, Плюшка; Торты: Фрамбини, Банан в шоколаде, Наполеон, Испанский чизкейк, Норвежский торт, Медовый (no croissant).
+  Set gifts: Хлеб → багет, Выпечка → ватрушка с вишней (owner, 30.11.2026, for the first month; was булочка с маком — the gift SAVED in production is changed by him in Клиенты → «Игра»), Торты → порционный кусок. Game attempts (NOT built): issued by the
+  server only — +2 per real check with the card (at most 5 held) and 1 free per day; the demo's fake «Покупка» button
+  and page reload make it endless there. The streak is one flame + weeks in a row (any check with own goods, amount
+  irrelevant); rewards for streaks (proposal 4/8/12 weeks → bun / better / cake slice) await his word.
+- **The owner made me the lead of the game project (29.11.2026)**: propose, find weak spots myself, do more than asked —
+  but one clear improvement at a time, shown on a screen («не превращай в кашу»); anything touching money, stock, live
+  data or the till still needs his yes. He judges by looking, not by description: show a screenshot / the demo.
+- Demo after the audit (same day): the mascot is the drawn strawberry cake (`mascot-hi|joy|worry.webp`, jobs `508b2bb4-…`,
+  `262925e4-…`, `50d38bef-…`, reference `ce3937a0-…`); NO game levels / XP any more — the top shows flame, attempts
+  (hearts) and BONUS points, the reward chain ends with «+N баллов» on the bonus card; a set is ONE block everywhere
+  (`SetBlock`: gift as a picture tile, a step per card, silhouettes with a lock); `color-scheme: only light`.
+- Theme: ONE light warm theme for everyone (advice given: food looks right on warm light, he sees what every customer
+  sees, half the testing) — no dark theme unless he asks.
+- Found by the audit, to be built WITH the next steps (not yet): (1) cards must count from a SEASON start, not «ever
+  bought» — otherwise on launch day every regular customer opens most cards at once and the gifts fall due together,
+  and a finished collection ends the game (proposal: seasons of ~3 months, some cards change); (2) returns must take the
+  card / the week back before gift coupons exist (buy, open, return = a free gift); (3) the reward screens only when
+  something NEW happened (first check of the week, a new card) — an ordinary check is one small line, not four screens;
+  (4) the rating shows a first name + initial only, and only customers with a check that week can take a prize place
+  (fake accounts win nothing); (5) a push on Saturday «огонёк погаснет через 2 дня»; (6) one «заморозка» (a missed week
+  forgiven) earned by a 4-week run — school holidays; (7) the paid Render/Neon plans before launch (a sleeping server =
+  a 30–50 s first open). Enough features for a launch: flame + collection + gift coupon + «Башня торта» with the weekly
+  rating; match-3, friends and the school battle wait until the pilot shows people play.
+- **Rules decided by the owner (29.11.2026, evening) and BUILT on the server** (`GameService.state`, shared `game.ts`
+  `gameSeason` / `openGameCards` / `nextStreakGift`, migration `20261219120000_game_start` = `Organization.gameStartsAt`):
+  the collection is a SEASON = one Almaty calendar month (on the 1st everyone's cards start again); ONE new card a day
+  at most, however many products are in the checks (the card whose set is closest to its gift opens, then card order;
+  `heldBackToday` = the others, which need a purchase on another day) — so 17 cards need 17 days with a purchase;
+  everyone starts from ZERO on the launch day (`gameStartsAt`: the streak counts checks from it, the cards from the later
+  of it and the month start; null = not launched, the preview then reads all checks); a product returned in full opens
+  no card and a check returned in full keeps no week; streak gifts at 4 / 8 / 12 weeks (`GAME_STREAK_GIFT_WEEKS`, shown
+  as the next goal — which product each one is has NOT been chosen). Nothing sets `gameStartsAt` yet.
+- **Preview for the owner, on live data** (he asked to SEE the real thing before customers do): `/game-preview` on the
+  ERP's address (outside `(app)`, staff login, LOYALTY_MANAGE_ROLES; the bright look, `components/game/parts.tsx` is
+  shared with the demo: `Art`, `Flame`, `Mascot`, `SetBlock`, `GAME_PICTURES`) — the game as ANY customer sees it
+  (`GET /game/preview/:memberId`; «Чьими глазами смотреть» = the month's most frequent buyers from
+  `GET /game/preview/members`, or a search). Tabs Пекарня / Коллекция / Подарки; no «Башня торта» there (attempts are
+  not on the server yet). Customers have no such section: the app was not touched.
+- **Клиенты → «Игра»** (`components/game-config-tab.tsx`, view LOYALTY_MANAGE_ROLES, save OWNER/ADMIN): sets, a gift per
+  set, cards (name, picture, products). «Заполнить по списку» fills the 17 agreed cards by product NAME (checked against
+  the live product names read as «Помощник»; the cakes' gift defaults to «Фрамбини порционный») — the owner presses
+  «Сохранить» himself. 17 pictures exist (`keremet`, `nut-bun`, `plushka`, `frambini`, `banana`, `norwegian` drawn
+  29.11.2026, jobs `0a1fac75-…` … `32719b2a-…`).
+  The same list is one press on the preview's empty screen: «Поставить 17 карточек» (OWNER/ADMIN; `lib/game-agreed.ts`
+  `agreedGameSets`) — added after the owner picked a customer and saw nothing because no cards were saved.
+- Owner's remarks on the preview (30.11.2026), all applied: nothing stays fixed at the top while scrolling (the chips
+  are inside the scroll — a fixed strip cutting the content looked «непрофессионально»); the customer is NOT told about
+  gifts for 4 / 8 / 12 weeks (the gifts are small, a promise would disappoint — the streak card names no gift;
+  `streakGift` stays in the DTO unused); no «Эта неделя засчитана» / «в безопасности» wording — now «Огонёк горит!
+  Загляни на следующей неделе…» and «Купишь на следующей неделе — будет N»; the preview has the «Игра» tab («Башня
+  торта», nothing recorded for the customer, 3 attempts that are not spent, the rating is an example). The cake cards
+  drawn from names may not look like his cakes («Фрамбини» is wrong): he sends photos, redraw from them.
+  Second round the same day: he found my explanatory sentences «странные / кринж» twice — so the streak card now
+  carries NO sentence when the week is done (a row of week tiles: lit flames, the next week dashed), and the mascot
+  says ONE short line picked by the day from `PHRASES` (done / waiting / start) in `game-preview/page.tsx`. Keep game
+  copy short and in the mascot's voice; don't explain the rules in a sentence under a number.
+- **What the flame is FOR — extra bonus points (owner's yes, 30.11.2026; it replaced the 4 / 8 / 12-week gifts, which are
+  gone).** He saw that a streak with no stated reward gives nobody a reason to keep it. `GAME_STREAK_BONUS` (shared):
+  2 weeks in a row +1 %, 4 weeks +2 %, 8 weeks and more +3 %, ADDED to the member's own percent (the level's, or
+  `earnPercent`); a lost streak loses it. `game/streak-bonus.ts` `memberStreakBonus(tx, org, member, soldAt, saleId)` —
+  the streak the customer CAME with (this purchase left out, merged records counted) — is called in
+  `LoyaltyPointsService.recordSale`; never on a first purchase (welcome bonus / first-purchase percent keep their rule);
+  the EARN row stores the total in `ratePercent` and the reason «В том числе за огонёк: +N %». **It pays NOTHING until
+  the game is launched** (`gameStartsAt` null → 0), so production earns exactly as before today. `ClubGameDto.streakBonus
+  {percent, next}`; the streak card shows «+N % баллов к каждой покупке, пока горит огонёк» and the next step. The
+  warning «До воскресенья N дня» and the worried mascot appear only in the last 3 days of the week. Estimate told to
+  him: card checks ≈ 1.4 M ₸ a week, so the ceiling is ≈ 40 k ₸ of points a week, expected 10–15 k. Spec in
+  `game.spec.ts`. Offered and not built: a second free game attempt a day from a 4-week flame.
+- **No explaining text on the game's cards** (owner, 30.11.2026, third time: «как к ребёнку объясняешь»). The rules are
+  told ONCE — a sheet «Как это работает» on the first visit (localStorage `gd.intro.seen`) — and stay behind the «?» on
+  the streak card (`Help` in `game-preview/page.tsx`: Огонёк with the three steps, Коллекция, Игра). On the cards only
+  facts: a pill «+N % баллов» in the streak card's head, the next bonus step written on its week tile («+2%»), «Новая
+  карточка: …», «Открыто 6 из 17 · до 30 ноября». Same rule as the ERP's «no glossary lines under a number».
+
+**Film «Игра» for the buyer's screen** (30.11.2026, owner: «офигенное видео», 16:9): `marketing/app-video/src/igra.html` +
+`src/igra/` → `out/igra.mp4` (52 s, silent, loops; `node tools/clips.js` then `node tools/render.js --html igra.html --out
+out/igra.mp4`), a copy at `apps/web/public/site/igra.mp4`. The bright game look (Nunito, 3D pills), NOT the poster's. The
+living characters are five Higgsfield clips (`assets/igra/src/k1…k5.mp4`: key art by `gpt_image_2_6` from the mascot
+reference, animated by `seedance_2_5` mode `omni_reference`, 1080p, 5 s, start image = end image so each loops; 80
+credits a clip) drawn on the flat cream `#fdf3e9`, which is also the frame's ground — so a clip can be scaled and moved
+freely; frames are extracted to `assets/igra/clips/` (gitignored) and shown per seek (`__seek` is async there).
+Scenes: Игра → Огонёк (+1 / +2 / +3 % at 2 / 4 / 8 weeks, mirrors `GAME_STREAK_BONUS`) → Коллекция (17 cards) → Подарок
+→ Башня торта → «Наведите камеру»; the QR to ar-amir.com/app never leaves the screen. It is NOT on `/customer` yet
+(the game is not in the customers' app; `bonus-card.mp4` still plays) — switch it when the game launches and he says so.
+
+**Film «Игра: как это устроено»** (30.11.2026, owner asked for an explainer of the INTERFACE, no Higgsfield): `src/igra-ui.html` +
+`src/igra/ui.js|ui.css` → `out/igra-ui.mp4` (62 s; copy at `public/site/igra-ui.mp4`). One phone built with the game's REAL
+stylesheet (`apps/web/src/app/app/igra/igra.css` loaded straight from the app; its CSS animations are switched off — a frame
+must depend on the timeline only) and the preview's markup, an invented customer; a "camera" (`look`) zooms on Огонёк →
+new card finishing a set → Коллекция → Подарки (the coupon — shown as designed, the till scan is NOT built) → Башня торта
+(a drawn mock, not the canvas) → the «?» sheet. Elements are measured by layout offsets BEFORE the starting state is set.
+Both films joined, the interface one first (owner, 30.11.2026): `public/site/igra-full.mp4` (114 s) = `ffmpeg -f concat` with `-c copy`
+of `out/igra-ui.mp4` + `out/igra.mp4` — each starts and ends under the same coloured wipe, so the joins and the loop are clean.
+
 **Scrolling the till's grid on the monoblock** (cashier's complaint: scrolling by dragging over tiles added products):
 `components/pos-scroll.tsx` — `useTapGuard` on the grid counts a press as a tap only if the finger moved < 12 px and the
 page did not scroll (a browser-taken pan = `pointercancel` = no tap); a MOUSE drag over the grid scrolls the page by hand
 (cheap touch panels report the finger as a mouse and have no native drag-scroll); `select-none`, images not draggable.
 `ScrollButtons` = big sticky «вверх / вниз» under the grid (lg and up).
+
+**Goods sold by weight** (Керемет's sausages, 02.12.2026; shared `weighed.ts`): a product with unit KG is sold by the
+piece's weight. On the till a tap opens «Вес — …» (`NumberKeypadModal decimal decimals={3}`; an over-limit weight is
+refused, not capped) and a weighed line shows its weight as a button to re-weigh (no ±1 kg). A **weight label** is an
+EAN-13 `21 PPPPP WWWWW C` (P = the number at the end of the SKU, W = grams) — the layout label-printing scales use;
+the till's scan box reads it first (`parseWeightBarcode`) and adds that product with that weight. Labels: Склад /
+till «Этикетки» on a KG product → «+ Кусок (вес, кг)» per piece → one sticker each with weight, price per kg (the
+product's `effectivePrice` — print from the till so it is the point's price), the piece's price and the EAN-13.
+No schema change: a SKU without a trailing number (≤ 99999) cannot have weight labels, only a typed weight.
 
 **Till digit pad** (`components/numeric-keypad.tsx`): the till's monoblocks will have the system on-screen keyboard
 switched off, so every DIGIT entry on the till uses our own pad — no <input> behind it (nothing pops the system keyboard),
@@ -998,7 +1157,9 @@ not development.** What the code holds:
 - `Role.ASSISTANT` «Помощник» (migration `20261205120000_assistant_role`): in the day-to-day arrays (stock, production,
   recipes, products, purchasing incl. revise/return, sales by document, customers, suppliers, bank import, ledger VIEW)
   and `ORG_WIDE_ROLES` (finance view, expenses, supplier payments). NOT in hard delete, period close, users, voids,
-  ledger manage, cash adjustment, stocktake approve, sale returns, till shifts, loyalty.
+  ledger manage, cash adjustment, stocktake approve, sale returns, till shifts, loyalty/CRM writes. It READS the
+  customer base and the CRM (owner, 28.11.2026, for customer analysis): `LOYALTY_VIEW_ROLES` / `CRM_VIEW_ROLES` sit only
+  on GET routes, and `/loyalty`, `/crm` stay in `ASSISTANT_REFUSALS.readOnly`, so it can send, give or change nothing there.
 - **A second lock in one place**: `common/role-scope.ts` `ASSISTANT_REFUSALS` (checked by `JwtAuthGuard` with the
   request method) — no DELETE anywhere, `closed` prefixes take no request, `readOnly` prefixes only GET. `refusedActions`
   = single routes inside an open area: it fills a stock count (create, lines, submit — owner, 24.11.2026) but
@@ -1037,7 +1198,9 @@ The two bakers used to write накладные on paper and photograph them; in
 - **A note is a DRAFT: it moves no stock and no money**, and no report reads it. `BakerNoteKind` DELIVERY (to an own STORE
   point or a wholesale customer) / FRIDGE («Холодильник на завтра», one per workshop and day — saving again replaces it,
   partial unique index). Status SENT → POSTING → POSTED, or CANCELLED. Editable only while SENT: a baker their own, the
-  day roles any; the recipient never changes. Numbered per organization. Removed by clean start.
+  day roles any; the recipient never changes. Numbered per organization AND Almaty day — №1 again every morning (owner,
+  26.11.2026; unique `(organizationId, day, number)`, migration `20261214120000`); so the transfer it posts is named
+  «Накладная пекаря № N от ДД.ММ.ГГГГ» (the date keeps `recoverStuck` from finding another day's). Removed by clean start.
 - **A baker never types a price.** The server sets it on every save (`BakerNotesService.cleanLines`): a point = its price
   list (through `price-source`), a wholesale customer = the agreed price (`StandingOrderLine.unitPrice`, the «цены» of
   «Распределение»), else the product's base price. Only own, tracked, active finished goods can be put on a note.
@@ -1079,10 +1242,149 @@ The two bakers used to write накладные on paper and photograph them; in
   (`recoverStuck`). One posting at a time per workshop (in-memory — the API is one process). A user tied to a point must
   be tied to the workshop (the sale and the transfer are made as that user).
 
+## «Проводить накладные пекарей сразу» — notes post themselves during the day (built 27.11.2026)
+
+Why (26.11.2026): halves of a cake delivered at 09:52 were not on the shop's books at 12:05 (notes were posted at
+night), so the sale of a half «cut» a whole cake on paper (`makeForSale`); the evening count showed a false shortage of
+halves and surplus of wholes, and cashiers were blamed. The cut-on-sale is NOT switched off (owner) — the books were
+made to keep up. `baker/baker-auto-post.service.ts`, migration `20261216120000_baker_auto_post` (additive), spec
+`baker/baker-auto-post.spec.ts` (ledger on, diagnostics clean). OFF by default; Производство → «Накладные пекарей» has
+the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings`, audited `bakerSettings.update`).
+- `Organization.bakerAutoPostSince` (null = off; notes CREATED before it wait for «Провести день» as before) +
+  `bakerAutoPostDelayMinutes` (10). A SENT delivery note is due when `BakerNote.contentChangedAt` (set on create and on
+  every edit — NOT `updatedAt`, which trips and errors also move) is older than the delay.
+- Posting one note = what «Провести день» does for it: `releaseShortage` (per product `bakerDayOutput(qty, 0, workshop
+  stock)`, through `ProductionService.release`; a short product without a техкарта is a refusal), then
+  `BakerDayService.postNote(actor, note, auto)` (same SENT → POSTING claim, plus «the note did not change since read»;
+  the same per-workshop lock as «Провести день» via `tryLock`). So the night's formula needs no change: SENT notes are
+  none, выпуск = холодильник − what the workshop holds.
+- **Made as the organization's first active OWNER (else ADMIN)** — a baker may not make transfers or sales; the
+  transfer's note ends «· автоматически (<пекарь>)», `postedByName` = «Автоматически», audit `bakerNote.autoPost` names
+  the baker. A sale has no note field: the link is the note's document list.
+- A refusal leaves the note SENT with `postError` + `autoPostFailedAt` (no second automatic attempt until the baker
+  edits it; «Провести день» still takes it), the live notification becomes a WARNING «…не провелась: причина», and a
+  Telegram line goes to linked BAKER_DAY_ROLES. Other notes go on.
+- Runs: a 60 s timer (not under jest), at boot, and `kick()` on `/baker/day`, `/baker/trip`, `/baker/print-jobs/pending`
+  (the door laptop asks every 4 s, so the free server stays awake while it is on).
+- **Correcting a POSTED note** (only while the switch is on; the baker their own, day roles any; `PUT /baker/notes/:id`
+  → `BakerAutoPostService.save`): the posted document is never edited — the difference becomes documents, each applied
+  to the note's lines at once (`apply`), so the note always says what is really posted, also after a refused step.
+  To a point: «−» a transfer point → workshop, «+» release of the shortage + a transfer. To a customer: «−» a
+  `SaleReturn` on the note's own sales, newest first (restocked, the debt is cancelled first), «+» another sale on
+  account at the price the line was posted at. `BakerNoteDocument` (every document of a note) and `BakerNoteRevision`
+  (who, when, было → стало) — no `organizationId`, they cascade with the note. POSTED → POSTING → POSTED guards it;
+  `recoverStuck` puts a stuck correction back to POSTED. Audited `bakerNote.correct`. Cancelling a posted note is still
+  refused (correct it to what is true instead; at least one line must stay).
+- The first live run was not watched from here: check the first day after the owner switches it on.
+
+## «Продажа соседу» + «Остатки на точках» (built 29.11.2026)
+
+- **«Продажа соседу»** (owner: the workshop in the yard sells to neighbours, some at the base price, some at the
+  points' price, ALWAYS paid on the spot): `/baker` → «Продажа соседу» (`app/baker/neighbor.tsx`), `POST|GET
+  /baker/neighbor-sales` (`NEIGHBOR_SALE_ROLES` = bakers + OWNER/ADMIN), `baker/neighbor-sales.service.ts`, spec
+  `baker/neighbor-sales.spec.ts`. No new tables: what the workshop lacks is released first
+  (`BakerAutoPostService.releaseShortage` as the org's owner, the same rule as a note), then an ORDINARY retail sale at
+  the workshop is made AS THE BAKER (`SalesService.create`, no customer, paid in full; CASH → the workshop's own till
+  account, created on first use; Kaspi → `PaymentMethod.TRANSFER` → `nonCashAccountFor`). Price = the product's base
+  price or a STORE point's list (`priceLocationId`, through `priceListLocationId`; points sharing one list are one
+  button «Цена точки»); a baker never types one. A resent request with the same `clientId` returns the same sale
+  (in-memory, 30 min). The day's list = the workshop's sales without a customer (a baker sees their own).
+- **«Списание» from `/baker`** (owner, 30.11.2026; `app/baker/write-off.tsx`, `baker/baker-write-offs.service.ts`,
+  `GET|POST /baker/write-offs`, `BAKER_WRITE_OFF_ROLES` = NEIGHBOR_SALE_ROLES, spec `baker/baker-write-offs.spec.ts`): the
+  baker picks catalog finished goods + a reason (`BAKER_WRITE_OFF_REASONS`: Брак / Просрочка / Повреждено / Дегустация /
+  Другое — «Другое» needs a comment). What the workshop's books lack is released first (`releaseShortage` as the owner),
+  then an ORDINARY `InventoryService.applyBatch(baker, "write-off")` at the workshop (reason «С телефона пекаря[: comment]»).
+  No new tables; the day's list groups the workshop's manual write-offs by author / reason / time. `clientId` dedup in memory.
+  Raw materials are not offered (only the bakers' catalog).
+- **«Под зарплату»** (owner, 30.11.2026: bakers take goods against their salary): `WriteOffReason.SALARY` (migration
+  `20261220120000_write_off_salary`, enum value only; also in `MANUAL_WRITE_OFF_REASONS`), a `/baker` button «Под
+  зарплату» = the same write-off screen with `salary` (no reason chips; «Кто взял» = the employee's name typed into the
+  comment, required — employees are not in the program yet; the next step the owner named is picking the employee and
+  their salary). The day list shows it apart with Σ qty × base price (`BakerWriteOffDto.total`). In the books it is an
+  ordinary write-off at cost (a loss line «Под зарплату»), nothing is deducted from any salary yet.
+- **«Низкие остатки» on `/baker`** (owner, 01.12.2026; `app/baker/low-stock.tsx`, `baker/baker-low-stock.service.ts`,
+  `GET /baker/low-stock`, `BAKER_LOW_STOCK_ROLES`, spec `baker/baker-low-stock.spec.ts`): everything at the workshop
+  (the warehouse is the same place) with `isStockLow` — raw materials first; a home row turns amber with «Заканчивается:
+  N». Web Push to the bakers' phones (the staff push infra left from the trips; «Включить уведомления» is on that
+  screen): ONE notice per baker listing the products that are newly low, once per product per Almaty day (cron every
+  30 min + a throttled kick when the list is opened — the free server sleeps); sent keys `bakerLow:{productId}:{day}`
+  are kept in `telegram_notification_logs` (user + key), marked only when a phone took the push. A tap opens
+  `/baker?low=1`. Nothing shows until products have a «Минимальный остаток» (0 = never alert). The first real push to
+  a baker's phone is still to be seen.
+- **`/baker` home layout** (owner's yes, 01.12.2026, after «оцени интерфейс»): the seven full-width rows became a 2-column
+  grid of compact tiles (`Tile` in `baker-app.tsx`: small icon beside a title, no subtitle — only the fridge shows
+  «Позиций: N») + one full-width «Низкие остатки» bar with a count badge, so the day's notes are on the first screen.
+- The bakers' «Приход от поставщика» no longer offers «В долг» (owner, 30.11.2026: a debt to a participant is that
+  participant's personal account, e.g. Гауһар); the enum value stays for old intakes.
+- **«Остатки на точках» / Склад → «Пересчёты»**: `GET /count/report?date=` (`SHELF_COUNT_REPORT_ROLES` =
+  RECONCILIATION_ROLES + ASSISTANT + PRODUCTION_MANAGER + PRODUCTION_STAFF): every STORE point's phone count of a day —
+  sent ones with their counted quantities only (blind, like the phones); shown in-stock first (by category), then one «Нет на полке · N» block (owner, 30.11.2026; `inStockFirst`, also the picture), «ещё считают» / «ещё не присылали» otherwise.
+  One component `components/shelf-count-report.tsx` (phone variant on `/baker`, Excel/PDF on Склад), pictures for
+  WhatsApp drawn by `lib/count-image.ts` and sent through `WaybillShareModal make=…`. No Telegram message (owner chose
+  the app and the program).
+
+## «Выдача накладных» — the door laptop (built 25.11.2026)
+
+The laptop at Тәуелсіздік (next to the till's monoblock) has a printer; drivers collect goods and накладные there.
+`Role.DISPATCHER` «Выдача накладных» (migration `20261211120000_dispatcher_role`, enum value only): ONE shared login
+for that laptop (owner chose one login over one per person — the screen only prints), tied to its point like any
+non-org-wide role, but it reads the WORKSHOP's day (`BakerNotesService.pickedByPoint` lets it pick a workshop).
+Screen `/dispatch` (outside `(app)`; `homeFor` → `/dispatch`, the `(app)` layout sends it there) = `BakerDayTab
+printOnly`: the day's notes, print (one / ticked / all, «Несколько на листе»), «Отправить в WhatsApp» — no «Провести
+день», no «Новая накладная», no edit/cancel. Server: `BAKER_PRINT_ROLES` = day roles + DISPATCHER read every note
+(`readsAll`), `canEdit` is always false for it, only `GET /baker/day` and `GET /baker/notes/:id` admit it, and
+`ROLE_API_SCOPE` keeps it to `/auth`, `/baker/day`, `/baker/notes`. Out of revenue views and the staff Telegram bot.
+Only the bakers' notes (owner's choice); sales typed by hand in «Продажи» are not on it. Open it in a second browser
+(or Chrome profile) beside the till so the two logins do not replace each other. Specs: `baker-notes.spec.ts`,
+`role-scope.spec.ts`.
+
+## «На ноутбук выдачи» — print on the door laptop from a phone (built 26.11.2026)
+
+The owner's iPhone/iPad cannot print to a USB printer on the laptop (no AirPrint). So the PROGRAM carries the request:
+Производство → «Накладные пекарей» → «Все на ноутбук выдачи» / «На ноутбук выдачи (N)» (also in an opened note) →
+`POST /baker/print-jobs {noteIds, pack}` (BAKER_PRINT_ROLES) → a `PrintJob` row (migration `20261212120000_print_jobs`,
+additive; plain `organizationId`, `noteIds String[]`, `claimedAt`; removed by clean start, left out of backups). The
+door laptop's `/dispatch` screen — only under the DISPATCHER login (`RemotePrintAgent`, `components/remote-print.tsx`) —
+asks `GET /baker/print-jobs/pending` every 4 s (Role.DISPATCHER only, so an owner's /dispatch never takes a job), claims
+each job with one conditional UPDATE (`POST …/:id/claim`, two laptops never print twice) and prints it in a hidden
+iframe (`printWaybillsInFrame` — a timer may not open a window). Jobs older than `PRINT_JOB_TTL_MINUTES` (2 h) are never
+printed. The sender's screen follows `GET /baker/print-jobs/:id` («печатается…» / «напечатал … (время)» / «не на связи»
+from the in-memory `laptopSeenAt`). SILENT printing needs the laptop's browser started with `--kiosk-printing` (plus
+`--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows` so a
+minimised window keeps asking) and its own `--user-data-dir` (a Chrome already running ignores flags; also keeps the
+till's login apart); prints go to Windows' default printer. Without the flag the print dialog appears. Spec in
+`baker-notes.spec.ts`.
+
+## «Рейс готов» — REMOVED (30.11.2026)
+
+Built 27.11.2026 (each baker pressed «Рейс готов», the notes printed on the door laptop once all had pressed) and
+removed on the owner's word: the bakers send all day, the confectioners only twice, and they had to phone each other
+to press. Printing is by hand again (the confectioners print themselves). Gone: `baker-trips.service.ts` + spec,
+`/baker/trip*` routes, `app/baker/trip.tsx`, the `TripPanel` on «Накладные пекарей». Left untouched (no destructive
+migration): tables `baker_trips` / `baker_trip_confirmations`, `BakerNote.tripId`, shared trip types, and the staff push
+infra (`StaffPushService`, `/baker/push/*`, `public/baker/sw.js`) — nothing calls them now. Don't bring trips back
+without a fresh request.
+
+## Print marks on the bakers' notes (built 26.11.2026)
+
+Owner: «понимать что уже распечатано что еще нет». `BakerNotePrint` (migration `20261213120000_baker_note_prints`,
+additive; cascade with the note; removed by clean start): one row per print — a press of «Печать» on a screen
+(`POST /baker/notes/print-marks`, BAKER_PRINT_ROLES, sent right after the print window opens; a cancelled dialog still
+counts) or the door laptop claiming a request (`PrintJobsService.claim` → `markPrinted(…, remote)`). `contentKey` =
+recipient + lines as printed (`noteContentKey`); `BakerNoteDto.printedAt / printedByName / printCount /
+changedSincePrint` (a later edit by the baker → «Изменена после печати»; posting the day does NOT count as a change).
+`BakerDayTab`: column «Печать» (`PrintMark`: «Не печаталась» rose / «Напечатана 10:42» sky / «Изменена после печати»
+amber), a coloured left edge per row, «Печать новых (N)» and «Новые на ноутбук (N)» (new = never printed or changed
+since). The laptop's agent fires `NOTES_PRINTED_EVENT` so the list refreshes at once. Moves nothing.
+**Search** (owner, 26.11.2026, OWNER/ADMIN only, not on /dispatch): a field above the list filters the day's notes —
+every typed word in the recipient or the number, «ё» = «е» (`matchesNote`; NOT products — a product named «Керемет» matched every note carrying it); the print / laptop / select-all
+buttons then act on the found ones («Печать найденных (N)», «Найденные на ноутбук (N)»), plus «Найденные в WhatsApp
+(N)» — one tap on a phone, where the table's header (select-all) is hidden. The search is within the chosen day.
+
 ## One look for every накладная — picture for WhatsApp + print (built 25.11.2026)
 
-`lib/waybill.ts` (`Waybill` = brand, number, date and time, «Отгружено с», recipient, lines, total, paid / debt, who
-handed over) is the ONE description of a накладная, made by `bakerNoteWaybill(note)` or `saleWaybill(sale, units)` (a
+`lib/waybill.ts` (`Waybill` = brand, number, date and time, recipient, lines, total, paid / debt;
+NO person's name and NO signature lines — owner, 25.11.2026: neither «Сдал» nor «Принял») is the ONE description of a накладная, made by `bakerNoteWaybill(note)` or `saleWaybill(sale, units)` (a
 sale's lines carry no unit — `lib/sale-waybills.ts` reads the products' units once, archived ones too). Two forms of it:
 - **The look is deliberately quiet** (owner, 25.11.2026, after a first version with a filled recipient block, large
   bold type and heavy rules: «не такими большими и жирными… минимализма и эстетики»): regular weights, semibold only for
@@ -1091,9 +1393,11 @@ sale's lines carry no unit — `lib/sale-waybills.ts` reads the products' units 
   rejected, Tenor Sans has no ӘҒҚҢӨҰҮҺ) on a soft warm rounded ground. The face is served from `public/fonts/Forum-*`
   (`WAYBILL_DISPLAY_FACES`): loaded with `FontFace` before a picture is drawn, and the print window gets `@font-face` with
   the page's origin and prints via `printWhenReady` (waits ≤ 2.5 s for the face).
+- **Header** (owner, 25.11.2026): «Накладная № N» + date on the left, «Ar-Amir» on the right; no «Отгружено с» (the
+  number stays: it is how a point and the operator name one накладная).
 - **Print** `waybillsPrintHtml(list, pack)` / `printWaybills`: A4, 15 mm margins, full width — header, the
   «Получатель» block between two hairlines (for an own point «Перемещение на точку»), table № / Товар / Кол-во / Ед. / Цена / Сумма, «Итого: N
-  позиций, M шт — сумма», «Оплачено» / «Остаток долга» for a sale to a customer, «Сдал / Принял». `pack` = «Несколько на
+  позиций, M шт — сумма», «Оплачено» / «Остаток долга» for a sale to a customer; no signature lines. `pack` = «Несколько на
   листе»: the BROWSER places them (`break-inside: avoid` on each, a dashed «✂» line under each) — three one-line ones fit
   on A4 at 100 %, five at 70 %. NO script that measures and forces page breaks (the first version had one: it fixed two
   per sheet and the print dialog's «Масштаб» could not change it — operator, 25.11.2026). Preference in localStorage
@@ -1105,6 +1409,10 @@ sale's lines carry no unit — `lib/sale-waybills.ts` reads the products' units 
   «Поделиться» (Web Share with every file at once; the press must be fresh — loading a list of sales first would lose the
   browser's permission to open the menu) or «Скачать» (one PNG, several = a zip by `fflate`). The program never posts into
   a chat itself: the person picks WhatsApp and the chat in the system menu.
+- **Earlier days on `/baker`** (owner, 28.11.2026: the bakers could not open yesterday's notes): «‹ date ›» above the list (`GET /baker/day?day=`, a baker sees their own); a past day's note opens READ-ONLY (`editable`/`correctable` forced false on the phone) — view and share only.
+- The bakers share their own notes too (owner, 27.11.2026): on `/baker` a send button beside every note of the day,
+  «Отправить в WhatsApp» in an opened note and «Поделиться» in the green message right after sending — the same
+  `WaybillShareModal` (share or download), one note at a time.
 - Where: Производство → «Накладные пекарей» (ticked notes, and in an opened note), the sale card («Печать накладной» for
   any sale, «Отправить в WhatsApp» for a wholesale one), Продажи list — a checkbox in the «Время» cell of wholesale sales →
   «Отправить в WhatsApp» / «Печать». Never on a накладная: cost, gross profit, margin, markup, staff notes.
@@ -1464,6 +1772,37 @@ sales figures/«Средние продажи». The web hides Дашборд/О
 a product twice is refused; an adjustment line that already matches is skipped and reported. An empty quantity is
 never read as 0 (that would empty the shelf on a correction). The single-product endpoints are unchanged — the
 Telegram bot still uses them.
+
+## «Пересчёт» — the cashiers count the shelf on their phones (built 28.11.2026)
+
+Owner: the cashiers wrote the count on a printed sheet and it was typed into «Сверка дня» afterwards; finding a product
+in the whole list was slow. Now `/count` (outside `(app)`, own manifest `public/count/`, `app/count/count-app.tsx`):
+search (every word, ё = е), category chips, «Не посчитано: N», a progress line, big rows.
+- **One login per point** (owner's choice): `Role.SHELF_COUNTER` «Пересчёт остатков» (migration
+  `20261217120000_shelf_count`, additive), tied to its point, made in Настройки like any employee; `ROLE_API_SCOPE`
+  keeps it to `/auth` + `/count`; its login token lives 30 days (`AuthService.signLogin`; a password change ends every
+  phone's session); out of revenue views and the staff bot. `homeFor` → `/count`.
+- **Several phones at once, amounts ADD UP**: `ShelfCount` (one per point + Almaty day) + `ShelfCountEntry` (quantity,
+  kind ADD | SET, `deviceId` from the phone's localStorage, unique `clientId`). A product's total = Σ its entries; «Исправить»
+  (SET) is stored as the difference (computed under a row lock), «Нет на полке» = SET 0. A product is counted once it
+  has an entry. The phone keeps what is typed in localStorage (`count_pending`) until the server has it and resends
+  with the same `clientId` — a lost signal loses nothing and doubles nothing; it reads the sheet every 6 s.
+- **Blind**: `GET /count` gives the same product list as «Сверка дня» (`ReconciliationService.get`) with every figure
+  of the books left out (a spec asserts the answer names no opening / closing / price).
+- **Nothing may stay uncounted** (owner, 28.11.2026): `send` refuses while any listed product has no entry («Не посчитано товаров: N (…)»); a product not on the shelf is «Нет на полке» (0). The phone's button reads «Осталось посчитать: N» and a tap shows the uncounted filter instead of sending.
+- **«Отправить пересчёт»** (`POST /count/send`): the totals are written into that day's «Сверка дня» through
+  `ReconciliationService.save` (its money figures and products the phones did not touch stay), the sheet becomes SENT
+  and the phones read-only. It moves NO stock — «Применить к остаткам» stays the manager's press. Refused once the day
+  was applied. «Сверка дня» shows what the phones have done (`GET /reconciliation/phone-count`, read again when a send
+  arrives) and «Вернуть на пересчёт» (`POST …/phone-count/reopen`, RECONCILIATION_ROLES, today only, audited
+  `shelfCount.reopen`); the next send replaces the phones' figures.
+- **Two phones** (owner, 02.12.2026): sending does NOT wait for the other phone. So the confirm before «Отправить» warns
+  when another phone (`deviceId`) typed within `OTHER_PHONE_QUIET_MIN` (5) minutes — after the send its late figures are
+  refused. Once sent, the phone offers «Поделиться пересчётом»: the same picture as the bakers' «Остатки на точках»
+  (`renderCountPng`, built on the phone from the sheet by `sentPoint`) through `WaybillShareModal` — for WhatsApp groups.
+- `reconciliation/shelf-count.service.ts` + controller, shared types in `reconciliation.ts`, spec
+  `reconciliation/shelf-count.spec.ts`. Removed by clean start. Not built: names of who counted (a PIN on top, like the
+  bakers), counting a day other than today (a count after midnight belongs to the new day).
 
 ## Кассовая смена (till shift, ТЗ §5.4) — built
 
@@ -2102,9 +2441,28 @@ with the programme on (else the oldest non-sandbox org).
 - **«Начислить бонусы» in CRM** (client page, OWNER/ADMIN): any amount, «Начислить / Списать», a reason — the existing
   `POST /loyalty/members/:id/points/adjust` (ordinary lifetime, audited). The customer is not notified by it.
 - Still not built: (3) a 2D USB scanner at the till (code done; hardware not bought).
+- `/poster/rules` («Правила программы (A4)» on the programme card; owner, 02.12.2026, to print, laminate and stand by
+  the till): the same look as `/poster`, seven numbered rules + the levels with thresholds + a small QR, every figure
+  read live from `/club/info` (`ClubProgrammeDto` got `welcomeBonusDelayDays`, `birthdayBonusDays`,
+  `birthdayRedeemPercent`, `tiers.holdDays`). Unlike the QR poster it DOES print sums — reprint after a settings change.
 - `/poster` (link on the programme card): ONE A4 design — warm paper, gold hairline frame, Tenor Sans, «Бонусная карта»,
   no slogan, no photo. The owner rejected photo posters, red fills, sage, Cormorant/Playfair titles and slogans.
   The app card's default colour is terracotta (sage stays a choice); do not default to sage anywhere.
+
+## «Заказ торта» on the till (built 02.12.2026)
+
+Custom cakes (the customer's photo, an inscription) cannot be catalogue products. The till's «Заказ торта»
+(`components/pos-custom-order.tsx`): name, phone, what cake, comment, weight, pickup day + time, price → the check holds
+ONE line «Торт на заказ» (`Product.isCustomOrder`, migration `20261221120000_custom_order_product`, made on first use by
+`GET /products/custom-order`, untracked, never listed) at the ORDER's price; paid IN FULL on that check (owner: «предоплата»
+here means the whole sum, always). `CreateSaleDto.customOrder` → `SalesService.create` creates the `CrmOrder` (stage
+PREPAID, `prepaid`) inside the sale's transaction and links `Sale.crmOrderId` (direction «Заказы»). `checkTillCustomOrder`:
+exactly one line, qty 1, price = the order's, no other order; the line is refused without an order; till price check
+skips that line only. «Заказы» on the till = `GET /sales/till-orders` (open orders, nearest first) + «Выдан»
+(`POST /sales/till-orders/:id/handed`, stage DONE). Spec `sales/till-custom-order.spec.ts`.
+NOT built yet — the raw materials: the cake has no cost in the P&L. A plain «Списание» would book them as a loss, not
+as the cake's cost; the agreed way is to post them as a production of «Торт на заказ» (first from the confectioners'
+paper notes, later perhaps one average техкарта per kg) — needs the owner's word before building.
 
 ## CRM — `/crm` (built, stage 1)
 

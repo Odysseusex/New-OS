@@ -190,6 +190,8 @@ export interface ProductDto {
   // here. At most one per organization — the POS hides it from the product
   // grid and offers it as its own button instead.
   isOpenPrice: boolean;
+  // «Торт на заказ»: the line a custom cake order is rung up on at the till, at the ORDER's price (never listed).
+  isCustomOrder: boolean;
   // Pins this product as its own one-tap button on the POS screen, ahead of
   // the category grid — for small incidentals (e.g. Пакет) a cashier needs
   // without hunting through categories/search.

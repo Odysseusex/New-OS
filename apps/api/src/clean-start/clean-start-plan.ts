@@ -47,6 +47,8 @@ export const CLEAN_START_DELETES: string[] = [
   byOrg("material_requisitions"),
   byParent("daily_reconciliation_lines", "reconciliationId", "daily_reconciliations"),
   byOrg("daily_reconciliations"),
+  // The phone counts behind those worksheets (their entries go with them).
+  byOrg("shelf_counts"),
   byOrg("till_shifts"),
   `DELETE FROM "route_stop_items" WHERE "routeStopId" IN (SELECT s.id FROM "route_stops" s JOIN "delivery_routes" r ON r.id = s."routeId" WHERE r."organizationId" = $1)`,
   byParent("route_stops", "routeId", "delivery_routes"),
@@ -60,10 +62,15 @@ export const CLEAN_START_DELETES: string[] = [
   byOrg("period_snapshots"),
   byOrg("financial_periods"),
   byOrg("notification_dismissals"),
-  // The bakers' notes of the wiped days (their lines go with them).
+  // The bakers' notes of the wiped days (their lines and print marks go with them).
+  byOrg("baker_note_prints"),
   byOrg("baker_notes"),
+  // The trips those notes went with (their confirmations go with them).
+  byOrg("baker_trips"),
   // Photographs of suppliers' papers for receipts that are gone (the pictures go with them).
   byOrg("supplier_intakes"),
+  // Requests to print notes that are gone.
+  byOrg("print_jobs"),
 ];
 
 // Cached figures on what stays, put back to «nothing has happened yet».
@@ -80,16 +87,17 @@ export const CLEAN_START_REMOVED_TABLES = [
   "stock_void_lines", "stock_voids", "stock_movements", "stocktakes", "bank_statement_lines", "stock_levels", "fiscal_receipts",
   "customer_advance_applications", "cash_movements", "bank_statements", "purchase_order_payments", "supplier_returns",
   "purchase_order_revisions", "purchase_orders", "invoices", "consignment_payments", "sale_payments", "sale_returns", "sales",
-  "depreciation_entries", "fixed_assets", "expenses", "production_batches", "material_requisitions", "daily_reconciliations",
+  "depreciation_entries", "fixed_assets", "expenses", "production_batches", "material_requisitions", "daily_reconciliations", "shelf_counts",
   "till_shifts", "delivery_routes", "shifts", "time_entries", "journal_lines", "journal_entries", "accounting_events",
-  "cost_corrections", "period_snapshots", "financial_periods", "notification_dismissals", "baker_notes", "supplier_intakes",
+  "cost_corrections", "period_snapshots", "financial_periods", "notification_dismissals", "baker_note_prints", "baker_notes", "baker_trips", "supplier_intakes",
+  "print_jobs",
 ];
 
 // … and those that stay: reference data, settings, people and the record of who did what.
 export const CLEAN_START_KEPT_TABLES = [
   "accounting_policies", "audit_logs", "bank_import_profiles", "bank_rules", "cash_accounts", "categories",
-  "classification_batches", "club_chat_broadcasts", "club_chat_messages", "club_login_requests", "club_push_notices", "club_push_subscriptions", "crm_contacts", "crm_orders", "customers", "directions", "employee_compensations", "employees",
-  "finance_categories", "financial_model_scenarios", "ledger_accounts", "locations", "loyalty_birthday_grants",
+  "classification_batches", "club_chat_broadcasts", "club_chat_messages", "club_login_requests", "club_push_notices", "club_push_subscriptions", "staff_push_subscriptions", "crm_contacts", "crm_orders", "customers", "directions", "employee_compensations", "employees",
+  "finance_categories", "financial_model_scenarios", "game_sets", "ledger_accounts", "locations", "loyalty_birthday_grants",
   "loyalty_consents", "loyalty_family_members", "loyalty_points_entries", "loyalty_members", "loyalty_message_logs", "loyalty_settings",
   "loyalty_telegram_links", "management_plan_lines", "planned_fixed_costs", "product_location_prices", "product_photos",
   "products", "promotion_coupons", "promotions", "recipe_stage_types", "recipe_versions", "recipes", "regions", "standing_order_lines",

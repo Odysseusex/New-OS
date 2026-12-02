@@ -180,6 +180,9 @@ export interface CreateSaleRequestDto {
   approvalToken?: string;
   // The cake order (CRM) this sale pays for — puts it in «Заказы».
   crmOrderId?: string;
+  // A custom cake order taken at the till and paid in full on this check (owner, 02.12.2026): the order is created
+  // with the sale, in its transaction. The check then holds exactly one line, «Торт на заказ» × 1 at `price`.
+  customOrder?: TillCustomOrderRequestDto;
   items: CreateSaleItemRequestDto[];
 }
 
@@ -572,4 +575,35 @@ export function splitSaleReturn(
   const owed = Math.max(0, r2(sale.totalAmount - sale.amountPaid - sale.creditedAmount));
   const creditedAmount = r2(Math.min(returnTotal, owed));
   return { creditedAmount, refundedAmount: r2(returnTotal - creditedAmount) };
+}
+
+// «Заказ торта» at the till: what the cashier writes down. Paid in full when it is taken.
+export interface TillCustomOrderRequestDto {
+  customerName: string;
+  phone?: string | null;
+  // What cake: the kind, the inscription, the print.
+  title: string;
+  details?: string | null;
+  weightKg?: number | null;
+  // When the customer comes for it (ISO).
+  dueAt: string;
+  price: number;
+}
+
+// An order as the till lists it (open ones, nearest first).
+export interface TillCustomOrderDto {
+  id: string;
+  number: number;
+  customerName: string;
+  phone: string | null;
+  title: string;
+  details: string | null;
+  weightKg: number | null;
+  price: number | null;
+  prepaid: boolean;
+  dueAt: string;
+  // Stage label (Russian), e.g. «Предоплата», «Готов к выдаче».
+  stageLabel: string;
+  createdByName: string | null;
+  createdAt: string;
 }

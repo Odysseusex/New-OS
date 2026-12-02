@@ -1,0 +1,41 @@
+/* «Игра»: how the screen works. The phone holds the REAL styles of the game (apps/web …/igra.css, .gd);
+   here is only the film around it. The app's own CSS animations are switched off: a frame must depend
+   on the timeline alone. */
+.gd, .gd * { animation: none !important; }
+.stage-r { position: absolute; left: 800px; top: 0; width: 1120px; height: 1080px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 90px); mask-image: linear-gradient(90deg, transparent 0, #000 90px); }
+.cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.ph { position: relative; width: 414px; height: 868px; border-radius: 64px; background: #2a1c12; padding: 12px; box-shadow: 0 30px 60px rgba(90, 50, 10, 0.28), 0 6px 0 #1a100a; }
+.ph-in { position: relative; width: 390px; height: 844px; border-radius: 52px; overflow: hidden; background: #fff7ea; }
+.ph .gd { position: absolute; inset: 0; z-index: 0; --font-gd: "Nunito"; }
+.ph .gd-app { max-width: none; }
+.ph .gd-scroll { position: relative; overflow: hidden; padding: 0; }
+.ph .scr { position: absolute; left: 0; top: 0; width: 100%; padding: 0 16px 24px; }
+.ph .gd-top { padding: 54px 0 10px; }
+.ph .gd-tabs { padding-bottom: 22px; position: relative; z-index: 5; }
+.ph .gd-tab img, .ph .gd-tab svg { display: block; }
+.ph-status { background: #fff7ea; position: absolute; left: 0; right: 0; top: 0; height: 46px; z-index: 40; display: flex; align-items: center; justify-content: space-between; padding: 6px 30px 0 34px; font-size: 16px; font-weight: 900; color: #3c2a1e; }
+.ph-status i { width: 112px; height: 30px; border-radius: 16px; background: #1a100a; position: absolute; left: 50%; top: 9px; margin-left: -56px; }
+.ph-status span { display: flex; gap: 5px; align-items: center; }
+.ph-home { position: absolute; left: 50%; bottom: 7px; width: 130px; height: 5px; margin-left: -65px; border-radius: 3px; background: #3c2a1e; opacity: .55; z-index: 40; }
+.ph .gd-item { position: relative; }
+.ph .gd-sheet { z-index: 30; }
+.tapdot { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(60, 42, 30, 0.28); border: 3px solid rgba(255, 255, 255, 0.9); z-index: 60; pointer-events: none; }
+.ring { position: absolute; border: 4px solid var(--orange); border-radius: 22px; box-shadow: 0 0 0 6px rgba(255, 150, 0, 0.22); z-index: 20; pointer-events: none; }
+
+/* the words on the left */
+.say { position: absolute; left: 110px; top: 150px; width: 700px; }
+.say .num { display: inline-grid; place-items: center; width: 84px; height: 84px; border-radius: 28px; color: #fff; font-size: 50px; font-weight: 1000; border-bottom: 9px solid rgba(0, 0, 0, 0.18); margin-bottom: 26px; }
+.say .title { font-size: 124px; margin-bottom: 34px; white-space: normal; line-height: 1.02; }
+.say .line { font-size: 54px; line-height: 1.2; }
+.say .line + .line { margin-top: 18px; }
+.say .eyebrow { margin-bottom: 26px; }
+.qrcard.ui { left: 110px; bottom: 40px; transform-origin: 0 100%; display: flex; align-items: center; gap: 22px; width: auto; padding: 16px 30px 16px 16px; text-align: left; }
+.qrcard.ui .qr { width: 190px; height: 190px; flex-shrink: 0; }
+.qrcard.ui b { margin: 0; font-size: 34px; white-space: nowrap; }
+.qrcard.ui em { font-size: 28px; margin-top: 6px; }
+
+/* the tower mock */
+.tw { position: absolute; inset: 0; background: linear-gradient(180deg, #dff3ff 0%, #fff3dc 78%, #ffe7bf 100%); }
+.tw .plate { position: absolute; left: 50%; bottom: 26px; width: 230px; height: 16px; margin-left: -115px; border-radius: 10px; background: #fff; border: 3px solid #7a4a1e; }
+.tw .lay { position: absolute; left: 50%; width: 176px; height: 38px; margin-left: -88px; border-radius: 14px; border: 3px solid #7a4a1e; box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.1), inset 0 6px 0 rgba(255, 255, 255, 0.35); }

@@ -250,10 +250,14 @@ export class ClubService {
       pointsLifetimeMonths: s.pointsLifetimeMonths,
       welcomeBonusPoints: s.welcomeBonusPoints,
       welcomeBonusDays: s.welcomeBonusDays,
+      welcomeBonusDelayDays: s.welcomeBonusDelayDays,
       birthdayBonusPoints: s.birthdayBonusPoints,
+      birthdayBonusDays: s.birthdayBonusDays,
+      birthdayRedeemPercent: s.birthdayRedeemPercent,
       tiers: s.tiersEnabled
         ? {
             windowDays: s.tierWindowDays,
+            holdDays: s.tierHoldDays,
             silver: { threshold: s.silverThreshold, percent: s.silverPercent },
             gold: { threshold: s.goldThreshold, percent: s.goldPercent },
             platinum: { threshold: s.platinumThreshold, percent: s.platinumPercent },

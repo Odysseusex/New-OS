@@ -6,13 +6,23 @@ import type { Waybill } from "@/lib/waybill";
 import { renderWaybillPng, waybillFileName } from "@/lib/waybill-image";
 import { Modal } from "@/components/modal";
 
-type Picture = { waybill: Waybill; file: File; url: string };
+type Picture = { key: string; alt: string; file: File; url: string };
+// Any other picture to send the same way (a count sheet): made by the caller.
+export type SharePicture = { key: string; alt: string; blob: Blob; name: string };
 
 // «Отправить в WhatsApp»: each накладная becomes a picture, and the device's own «Поделиться» menu
 // sends them all at once — the person picks WhatsApp and the chat there (the program does not post into
 // a chat by itself). Where the browser cannot share files, the pictures are saved to attach by hand.
 // `load` lets a caller that holds only the list (Продажи) fetch what the накладные need first.
-export function WaybillShareModal({ load, onClose }: { load: () => Promise<Waybill[]>; onClose: () => void }) {
+export function WaybillShareModal({
+  load,
+  make,
+  onClose,
+}: {
+  load?: () => Promise<Waybill[]>;
+  make?: () => Promise<SharePicture[]>;
+  onClose: () => void;
+}) {
   const [pictures, setPictures] = useState<Picture[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -24,7 +34,14 @@ export function WaybillShareModal({ load, onClose }: { load: () => Promise<Waybi
     (async () => {
       const made: Picture[] = [];
       const names = new Set<string>();
-      for (const waybill of await load()) {
+      if (make) {
+        for (const p of await make()) {
+          const url = URL.createObjectURL(p.blob);
+          urls.push(url);
+          made.push({ key: p.key, alt: p.alt, file: new File([p.blob], p.name, { type: "image/png" }), url });
+        }
+      }
+      for (const waybill of load ? await load() : []) {
         const blob = await renderWaybillPng(waybill);
         // Two накладные to one customer must not share a file name.
         let name = waybillFileName(waybill);
@@ -32,7 +49,7 @@ export function WaybillShareModal({ load, onClose }: { load: () => Promise<Waybi
         names.add(name);
         const url = URL.createObjectURL(blob);
         urls.push(url);
-        made.push({ waybill, file: new File([blob], name, { type: "image/png" }), url });
+        made.push({ key: waybill.id, alt: `Накладная № ${waybill.number}, ${waybill.recipient}`, file: new File([blob], name, { type: "image/png" }), url });
       }
       if (alive) setPictures(made);
     })().catch((err) => alive && setError(err instanceof Error ? err.message : "Не удалось подготовить картинки"));
@@ -80,7 +97,7 @@ export function WaybillShareModal({ load, onClose }: { load: () => Promise<Waybi
         const entries: Record<string, Uint8Array> = {};
         for (const p of pictures) entries[p.file.name] = new Uint8Array(await p.file.arrayBuffer());
         blob = new Blob([zipSync(entries, { level: 0 })], { type: "application/zip" });
-        name = `Накладные (${pictures.length}).zip`;
+        name = `${make ? "Картинки" : "Накладные"} (${pictures.length}).zip`;
       }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -103,16 +120,16 @@ export function WaybillShareModal({ load, onClose }: { load: () => Promise<Waybi
     <Modal title="Отправить в WhatsApp" onClose={onClose} width="max-w-2xl">
       {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
       {!pictures && !error && <p className="py-10 text-center text-sm text-muted">Готовим картинки…</p>}
-      {pictures && pictures.length === 0 && <p className="py-10 text-center text-sm text-muted">Нет накладных для отправки</p>}
+      {pictures && pictures.length === 0 && <p className="py-10 text-center text-sm text-muted">Нечего отправлять</p>}
       {pictures && pictures.length > 0 && (
         <>
           <div className="mb-4 flex max-h-[52dvh] flex-wrap justify-center gap-3 overflow-y-auto rounded-2xl bg-surface-muted p-3">
             {pictures.map((p) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                key={p.waybill.id}
+                key={p.key}
                 src={p.url}
-                alt={`Накладная № ${p.waybill.number}, ${p.waybill.recipient}`}
+                alt={p.alt}
                 className={pictures.length === 1 ? "w-full max-w-sm rounded-xl border border-border bg-white" : "w-40 rounded-xl border border-border bg-white sm:w-48"}
               />
             ))}

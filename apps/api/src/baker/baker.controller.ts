@@ -1,6 +1,9 @@
-import { Body, Controller, Get, Param, Post, Put, Query, Res, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Param, Post, Put, Query, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
-import { BAKER_DAY_ROLES, BAKER_NOTE_ROLES } from "@bakery-os/shared";
+import { BAKER_DAY_ROLES, BAKER_NOTE_ROLES, BAKER_PRINT_ROLES, BAKER_AUTO_POST_ROLES, NEIGHBOR_SALE_ROLES, BAKER_WRITE_OFF_ROLES, BAKER_LOW_STOCK_ROLES, Role } from "@bakery-os/shared";
+
+// Reading a day / one note: the bakers and the door laptop («Выдача накладных»).
+const NOTE_READ_ROLES = [...new Set([...BAKER_NOTE_ROLES, ...BAKER_PRINT_ROLES])];
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -8,8 +11,14 @@ import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { BakerNotesService } from "./baker-notes.service";
 import { BakerDayService } from "./baker-day.service";
-import { AddIntakePhotoInput, BakerDayPostInput, CreateSupplierIntakeInput, ResolveSupplierIntakeInput, SaveBakerNoteInput } from "./baker.dto";
+import { AddIntakePhotoInput, BakerDayPostInput, CreatePrintJobInput, MarkNotesPrintedInput, CreateSupplierIntakeInput, ResolveSupplierIntakeInput, SaveBakerNoteInput, BakerAutoPostSettingsInput, CreateNeighborSaleInput, CreateBakerWriteOffInput, StaffPushSubscribeInput, StaffPushUnsubscribeInput } from "./baker.dto";
 import { SupplierIntakesService } from "./supplier-intakes.service";
+import { PrintJobsService } from "./print-jobs.service";
+import { isPushEndpoint, StaffPushService } from "./staff-push.service";
+import { BakerAutoPostService } from "./baker-auto-post.service";
+import { NeighborSalesService } from "./neighbor-sales.service";
+import { BakerWriteOffsService } from "./baker-write-offs.service";
+import { BakerLowStockService } from "./baker-low-stock.service";
 
 // «Накладные пекарей»: the phone screen (/baker) and the operator's «Накладные за день».
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -20,7 +29,108 @@ export class BakerController {
     private notes: BakerNotesService,
     private days: BakerDayService,
     private intakes: SupplierIntakesService,
+    private printJobs: PrintJobsService,
+    private staffPush: StaffPushService,
+    private auto: BakerAutoPostService,
+    private neighbors: NeighborSalesService,
+    private writeOffs: BakerWriteOffsService,
+    private lowStock: BakerLowStockService,
   ) {}
+
+  // ── «Продажа соседу»: a retail sale at the workshop, paid on the spot ──
+  @Get("neighbor-sales")
+  @Roles(...NEIGHBOR_SALE_ROLES)
+  neighborSales(@CurrentUser() user: AuthenticatedUser, @Query("day") day?: string, @Query("sourceLocationId") sourceLocationId?: string) {
+    return this.neighbors.day(user, day, sourceLocationId);
+  }
+
+  @Post("neighbor-sales")
+  @Roles(...NEIGHBOR_SALE_ROLES)
+  sellToNeighbor(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateNeighborSaleInput) {
+    return this.neighbors.create(user, dto);
+  }
+
+  // ── «Низкие остатки» of the workshop ──
+  @Get("low-stock")
+  @Roles(...BAKER_LOW_STOCK_ROLES)
+  lowStockList(@CurrentUser() user: AuthenticatedUser, @Query("sourceLocationId") sourceLocationId?: string) {
+    return this.lowStock.list(user, sourceLocationId);
+  }
+
+  // ── «Списание» from the bakers' phone ──
+  @Get("write-offs")
+  @Roles(...BAKER_WRITE_OFF_ROLES)
+  writeOffList(@CurrentUser() user: AuthenticatedUser, @Query("day") day?: string, @Query("sourceLocationId") sourceLocationId?: string) {
+    return this.writeOffs.day(user, day, sourceLocationId);
+  }
+
+  @Post("write-offs")
+  @Roles(...BAKER_WRITE_OFF_ROLES)
+  writeOff(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateBakerWriteOffInput) {
+    return this.writeOffs.create(user, dto);
+  }
+
+  // ── «Проводить накладные сразу» ──
+  @Get("settings")
+  @Roles(...BAKER_DAY_ROLES)
+  settings(@CurrentUser() user: AuthenticatedUser) {
+    return this.auto.settings(user);
+  }
+
+  @Put("settings")
+  @Roles(...BAKER_AUTO_POST_ROLES)
+  saveSettings(@CurrentUser() user: AuthenticatedUser, @Body() dto: BakerAutoPostSettingsInput) {
+    return this.auto.saveSettings(user, dto);
+  }
+
+  @Get("push/key")
+  pushKey() {
+    return this.staffPush.publicKey();
+  }
+
+  @Post("push/subscribe")
+  pushSubscribe(@CurrentUser() user: AuthenticatedUser, @Body() dto: StaffPushSubscribeInput) {
+    if (!isPushEndpoint(dto.endpoint)) throw new BadRequestException("Неизвестный адрес уведомлений");
+    return this.staffPush.subscribe(user.organizationId, user.id, dto);
+  }
+
+  @Post("push/unsubscribe")
+  pushUnsubscribe(@CurrentUser() user: AuthenticatedUser, @Body() dto: StaffPushUnsubscribeInput) {
+    return this.staffPush.unsubscribe(user.id, dto.endpoint);
+  }
+
+  // ── «Печать на ноутбуке выдачи» ── (named routes before «print-jobs/:id»)
+  @Post("print-jobs")
+  @Roles(...BAKER_PRINT_ROLES)
+  createPrintJob(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreatePrintJobInput) {
+    return this.printJobs.create(user, dto);
+  }
+
+  @Get("print-jobs/laptop")
+  @Roles(...BAKER_PRINT_ROLES)
+  printLaptop(@CurrentUser() user: AuthenticatedUser) {
+    return this.printJobs.laptop(user);
+  }
+
+  // Only the door laptop's own login prints, so an owner's screen open elsewhere never takes the job.
+  @Get("print-jobs/pending")
+  @Roles(Role.DISPATCHER)
+  pendingPrintJobs(@CurrentUser() user: AuthenticatedUser) {
+    this.auto.kick();
+    return this.printJobs.pending(user);
+  }
+
+  @Post("print-jobs/:id/claim")
+  @Roles(Role.DISPATCHER)
+  claimPrintJob(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.printJobs.claim(user, id);
+  }
+
+  @Get("print-jobs/:id")
+  @Roles(...BAKER_PRINT_ROLES)
+  printJob(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.printJobs.findOne(user, id);
+  }
 
   // ── «Приход от поставщика» ──
   @Get("intakes")
@@ -75,7 +185,9 @@ export class BakerController {
   }
 
   @Get("day")
+  @Roles(...NOTE_READ_ROLES)
   day(@CurrentUser() user: AuthenticatedUser, @Query("day") day?: string, @Query("sourceLocationId") sourceLocationId?: string) {
+    this.auto.kick();
     return this.notes.day(user, day, sourceLocationId);
   }
 
@@ -102,19 +214,27 @@ export class BakerController {
     return this.notes.previous(user, { kind, customerId, locationId, sourceLocationId });
   }
 
+  @Post("notes/print-marks")
+  @Roles(...BAKER_PRINT_ROLES)
+  markPrinted(@CurrentUser() user: AuthenticatedUser, @Body() dto: MarkNotesPrintedInput) {
+    return this.notes.markPrinted(user, dto.noteIds);
+  }
+
   @Post("notes")
   create(@CurrentUser() user: AuthenticatedUser, @Body() dto: SaveBakerNoteInput) {
     return this.notes.create(user, dto);
   }
 
   @Get("notes/:id")
+  @Roles(...NOTE_READ_ROLES)
   findOne(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.notes.findOne(user, id);
   }
 
   @Put("notes/:id")
   update(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: SaveBakerNoteInput) {
-    return this.notes.update(user, id, dto);
+    // A sent note is edited; a posted one is corrected by documents for the difference.
+    return this.auto.save(user, id, dto);
   }
 
   @Post("notes/:id/cancel")
