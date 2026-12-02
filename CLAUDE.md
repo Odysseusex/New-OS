@@ -1805,6 +1805,8 @@ search (every word, ё = е), category chips, «Не посчитано: N», a 
   when another phone (`deviceId`) typed within `OTHER_PHONE_QUIET_MIN` (5) minutes — after the send its late figures are
   refused. Once sent, the phone offers «Поделиться пересчётом»: the same picture as the bakers' «Остатки на точках»
   (`renderCountPng`, built on the phone from the sheet by `sentPoint`) through `WaybillShareModal` — for WhatsApp groups.
+- Own home-screen icon (owner, 02.12.2026: boxes + checklist + «+ −» on orange): `public/count/icon-192|512.png`,
+  `icon-maskable-512.png` and `apple-touch-icon.png` (corners filled, iOS rounds them itself), set in `app/count/layout.tsx`.
 - `reconciliation/shelf-count.service.ts` + controller, shared types in `reconciliation.ts`, spec
   `reconciliation/shelf-count.spec.ts`. Removed by clean start. Not built: names of who counted (a PIN on top, like the
   bakers), counting a day other than today (a count after midnight belongs to the new day).
