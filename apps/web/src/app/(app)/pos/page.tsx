@@ -24,6 +24,7 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import type {
   OpenCrmOrderDto,
+  TillCustomOrderRequestDto,
   CategoryDto,
   LocationDto,
   ProductDto,
@@ -80,6 +81,7 @@ import { useAuth } from "@/lib/auth-context";
 import { LoyaltyLookupPanel } from "@/components/loyalty-lookup-panel";
 import { PosLoyaltyBlock } from "@/components/pos-loyalty";
 import { PosOrderBlock } from "@/components/pos-order";
+import { CustomOrderModal, formatDue, PosCustomOrderButtons, TillOrdersModal } from "@/components/pos-custom-order";
 import { formatMoney, formatPoints, formatQuantity } from "@/lib/format";
 import { productPhotoUrl } from "@/lib/product-photo";
 import { ScrollButtons, useTapGuard } from "@/components/pos-scroll";
@@ -186,6 +188,10 @@ export default function PosPage() {
   const [loyaltySettings, setLoyaltySettings] = useState<LoyaltySettingsDto | null>(null);
   const [loyaltyMember, setLoyaltyMember] = useState<LoyaltyMemberDto | null>(null);
   const [crmOrder, setCrmOrder] = useState<OpenCrmOrderDto | null>(null);
+  // «Заказ торта»: the order being taken on this check (its one line is «Торт на заказ» at the order's price).
+  const [customOrder, setCustomOrder] = useState<TillCustomOrderRequestDto | null>(null);
+  const [customOrderOpen, setCustomOrderOpen] = useState(false);
+  const [ordersOpen, setOrdersOpen] = useState(false);
   const [pointsToRedeem, setPointsToRedeem] = useState(0);
   // «Скидка на чек» and the senior cashier's approvals (ТЗ §5.4).
   const [checkDiscount, setCheckDiscount] = useState<AppliedDiscount | null>(null);
@@ -285,6 +291,10 @@ export default function PosPage() {
 
   // «Обновить» reloads the page, which drops a check still being rung up.
   const cartCount = cart.length;
+  // The order's line removed from the check (trash, «Очистить») = the order is not being taken.
+  useEffect(() => {
+    if (customOrder && !cart.some((line) => line.product.isCustomOrder)) setCustomOrder(null);
+  }, [cart, customOrder]);
   useEffect(() => {
     setReloadGuard(() => (cartCount > 0 ? "В чеке есть товары. Обновить экран и очистить чек?" : null));
     return () => setReloadGuard(null);
@@ -498,6 +508,10 @@ export default function PosPage() {
   useCustomerDisplayPublisher(customerState);
 
   function addToCart(product: ProductDto, step = 1) {
+    if (customOrder) {
+      setError("В чеке заказ торта — он пробивается отдельным чеком. Сначала оплатите или уберите его.");
+      return;
+    }
     setCart((current) => {
       const existing = current.find((line) => line.key === product.id);
       if (!existing) {
@@ -519,6 +533,29 @@ export default function PosPage() {
     // clean before that.
     setReceipt(null);
     setFlash(null);
+  }
+
+  // «Заказ торта» → the check holds the one line «Торт на заказ» at the order's price.
+  async function putCustomOrder(order: TillCustomOrderRequestDto) {
+    setError(null);
+    try {
+      const product = await api.products.customOrder();
+      const line: CartLine = {
+        key: "custom-order",
+        product: { ...product, name: `Торт на заказ: ${order.title}`, effectivePrice: order.price },
+        quantity: 1,
+        unitPrice: order.price,
+        markedDown: false,
+      };
+      setCart([line]);
+      setCustomOrder(order);
+      setCrmOrder(null);
+      setCustomOrderOpen(false);
+      setReceipt(null);
+      setFlash(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Не удалось добавить заказ в чек");
+    }
   }
 
   function toggleMarkdown(key: string) {
@@ -636,6 +673,7 @@ export default function PosPage() {
           ? { loyaltyMemberId: loyaltyMember.id, ...(pointsRequested > 0 ? { loyaltyPointsToRedeem: pointsRequested } : {}) }
           : {}),
         ...(crmOrder ? { crmOrderId: crmOrder.id } : {}),
+        ...(customOrder ? { customOrder } : {}),
         ...(checkDiscountSpread && checkDiscount
           ? {
               manualDiscount: checkDiscount.percent !== undefined ? { percent: checkDiscount.percent } : { amount: checkDiscount.amount },
@@ -671,6 +709,7 @@ export default function PosPage() {
       removeCoupon();
       setLoyaltyMember(null);
       setCrmOrder(null);
+      setCustomOrder(null);
       setPointsToRedeem(0);
       setCheckDiscount(null);
       setChargedButUnrecorded(null);
@@ -1042,6 +1081,7 @@ export default function PosPage() {
                   removeCoupon();
                   setLoyaltyMember(null);
                   setCrmOrder(null);
+                  setCustomOrder(null);
                   setPointsToRedeem(0);
                   focusScan();
                 }}
@@ -1066,6 +1106,14 @@ export default function PosPage() {
                       {line.product.isOpenPrice && (
                         <span className="ml-1 text-muted">· {formatMoney(line.unitPrice)}</span>
                       )}
+                      {line.product.isCustomOrder && customOrder && (
+                        <button
+                          onClick={() => setCustomOrderOpen(true)}
+                          className="mt-0.5 block text-left text-xs font-normal text-muted hover:text-foreground"
+                        >
+                          {customOrder.customerName} · заберут {formatDue(customOrder.dueAt)} · изменить
+                        </button>
+                      )}
                     </span>
                     <button
                       onClick={() => changeLine(line.key, 0)}
@@ -1076,7 +1124,7 @@ export default function PosPage() {
                     </button>
                   </div>
                   <div className="mt-2 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className={clsx("flex items-center gap-2", line.product.isCustomOrder && "invisible")}>
                       <QtyButton
                         onClick={() => changeLine(line.key, line.quantity - 1)}
                         label={`Меньше ${line.product.name}`}
@@ -1119,7 +1167,7 @@ export default function PosPage() {
                       discounts by category — the two never stack, and there
                       is nothing for the cashier to toggle: the coupon's
                       discount is automatic. */}
-                  {!line.product.isOpenPrice && couponPercent === null && (
+                  {!line.product.isOpenPrice && !line.product.isCustomOrder && couponPercent === null && (
                     <button
                       onClick={() => {
                         toggleMarkdown(line.key);
@@ -1192,8 +1240,18 @@ export default function PosPage() {
             {couponError && <p className="mt-1.5 text-xs text-red-600">{couponError}</p>}
           </div>
 
-          <div className="border-t border-border px-5 py-3">
-            <PosOrderBlock order={crmOrder} onChange={setCrmOrder} />
+          <div className="space-y-2 border-t border-border px-5 py-3">
+            <PosCustomOrderButtons
+              onNew={() => {
+                if (cart.length > 0 && !customOrder) {
+                  setError("Заказ торта пробивается отдельным чеком — сначала пробейте или очистите этот чек.");
+                  return;
+                }
+                setCustomOrderOpen(true);
+              }}
+              onList={() => setOrdersOpen(true)}
+            />
+            {!customOrder && <PosOrderBlock order={crmOrder} onChange={setCrmOrder} />}
           </div>
 
           <div className="border-t border-border px-5 py-3">
@@ -1435,6 +1493,10 @@ export default function PosPage() {
       />
     )}
     {pinLoginOpen && <PinLoginModal fromDeviceLogin={!!user?.sharedTill} onClose={() => setPinLoginOpen(false)} />}
+    {customOrderOpen && (
+      <CustomOrderModal initial={customOrder} onClose={() => setCustomOrderOpen(false)} onDone={putCustomOrder} />
+    )}
+    {ordersOpen && <TillOrdersModal onClose={() => setOrdersOpen(false)} />}
     {pendingLine && (
       <SeniorPinModal
         action="LINE_REMOVAL"

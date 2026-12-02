@@ -83,6 +83,19 @@ export class SalesController {
     return this.salesService.openCrmOrders(user);
   }
 
+  // «Заказы тортов» on the till: open orders, nearest first, and «Выдан» when the customer collects one.
+  @Get("till-orders")
+  @Roles(...SALE_CREATE_ROLES)
+  tillOrders(@CurrentUser() user: AuthenticatedUser) {
+    return this.salesService.tillOrders(user);
+  }
+
+  @Post("till-orders/:id/handed")
+  @Roles(...SALE_CREATE_ROLES)
+  handOverOrder(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.salesService.handOverOrder(user, id);
+  }
+
   @Get("cashiers")
   cashiers(@CurrentUser() user: AuthenticatedUser, @Query("locationId") locationId?: string) {
     return this.salesService.cashiers(user, locationId);

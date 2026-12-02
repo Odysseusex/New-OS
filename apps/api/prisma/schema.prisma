@@ -739,6 +739,10 @@ model Product {
   // cut from a whole one (its техкарта = 1 whole → N parts). The sale itself makes the batch
   // (ProductionService.makeForSale), so the whole leaves stock and the parts arrive at its cost.
   makeOnSale     Boolean     @default(false)
+  // «Торт на заказ» (owner, 02.12.2026): the ONE till line a custom cake order is rung up on. Its price is the
+  // order's, never the card's; created on demand by ProductsService.customOrderProduct(), untracked (the cake is
+  // made to order, nothing waits on a shelf). Never listed in the catalogue or on the till's grid.
+  isCustomOrder  Boolean     @default(false)
   // The organization's chosen low-stock threshold for this product, copied
   // onto each StockLevel row (see stockLevel.minQuantity) the first time
   // that product is stocked at a given location, and re-propagated to all

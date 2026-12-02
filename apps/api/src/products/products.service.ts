@@ -82,7 +82,7 @@ export class ProductsService {
     const [products, overrides] = await Promise.all([
       this.prisma.product.findMany({
         // The retired «Произвольная сумма» row is never listed (removed 24.11.2026).
-        where: { organizationId, isOpenPrice: false, ...(includeArchived ? {} : { isActive: true }) },
+        where: { organizationId, isOpenPrice: false, isCustomOrder: false, ...(includeArchived ? {} : { isActive: true }) },
         include: PRODUCT_INCLUDE,
         orderBy: { name: "asc" },
       }),
@@ -125,7 +125,7 @@ export class ProductsService {
       this.prisma.product.findMany({
         // Raw materials are never rung up at a till, so a price for them here
         // would be a field nobody can ever use.
-        where: { organizationId, isActive: true, type: ProductType.FINISHED_GOOD, isOpenPrice: false },
+        where: { organizationId, isActive: true, type: ProductType.FINISHED_GOOD, isOpenPrice: false, isCustomOrder: false },
         include: PRODUCT_INCLUDE,
         orderBy: { name: "asc" },
       }),
@@ -732,6 +732,28 @@ export class ProductsService {
     return row ? { mime: row.mime, bytes: Buffer.from(row.data, "base64"), updatedAt: row.updatedAt } : null;
   }
 
+  // «Торт на заказ»: the one line a custom cake order is rung up on at the till (owner, 02.12.2026). Made the first
+  // time a till asks for it; the price on a check is always the order's, so the card price stays 0.
+  async customOrderProduct(organizationId: string): Promise<ProductDto> {
+    const existing = await this.prisma.product.findFirst({ where: { organizationId, isCustomOrder: true }, select: { id: true } });
+    if (existing) return this.findOneDto(organizationId, existing.id);
+    const sku = await this.generateSku(organizationId, ProductType.FINISHED_GOOD);
+    const created = await this.prisma.product.create({
+      data: {
+        organizationId,
+        name: "Торт на заказ",
+        sku,
+        unit: "PCS",
+        type: ProductType.FINISHED_GOOD,
+        price: 0,
+        trackInventory: false,
+        isCustomOrder: true,
+      },
+      select: { id: true },
+    });
+    return this.findOneDto(organizationId, created.id);
+  }
+
   private async findOneDto(organizationId: string, productId: string): Promise<ProductDto> {
     const product = await this.prisma.product.findFirstOrThrow({ where: { id: productId, organizationId }, include: PRODUCT_INCLUDE });
     return this.withCutLink(organizationId, this.toDto(product));
@@ -752,6 +774,7 @@ export class ProductsService {
     trackInventory: boolean;
     averageUnitCost?: { toNumber: () => number } | null;
     isOpenPrice: boolean;
+    isCustomOrder?: boolean;
     isPosQuickItem: boolean;
     consignmentSupplierId: string | null;
     consignmentSupplier: { name: string } | null;
@@ -777,6 +800,7 @@ export class ProductsService {
       trackInventory: product.trackInventory,
       averageUnitCost: product.averageUnitCost?.toNumber() ?? null,
       isOpenPrice: product.isOpenPrice,
+      isCustomOrder: product.isCustomOrder === true,
       isPosQuickItem: product.isPosQuickItem,
       photoVersion: product.photo ? product.photo.updatedAt.getTime() : null,
       consignmentSupplierId: product.consignmentSupplierId,
