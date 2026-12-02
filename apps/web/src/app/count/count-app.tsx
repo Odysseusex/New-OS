@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { Check, CheckCircle2, LogOut, Plus, RefreshCw, Search, Send, WifiOff, X } from "lucide-react";
-import type { AddShelfCountEntryRequestDto, ShelfCountDto, ShelfCountProductDto } from "@bakery-os/shared";
+import type { AddShelfCountEntryRequestDto, ShelfCountDto, ShelfCountProductDto, ShelfCountReportPointDto } from "@bakery-os/shared";
 import { ShelfCountStatus, UNIT_LABELS_RU, bakerSearchMatches, parseCountInput } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatQuantity } from "@/lib/format";
+import { countFileName, renderCountPng } from "@/lib/count-image";
+import { WaybillShareModal } from "@/components/waybill-share-modal";
 
 // «Пересчёт»: the cashiers count the shelf on their phones instead of a printed sheet. One login per
 // point, any number of phones at once: every typed amount ADDS to the product's total (the shop floor on
@@ -21,6 +23,8 @@ const PENDING_KEY = "count_pending";
 const POLL_MS = 6000;
 const UNCOUNTED = "__uncounted";
 const NO_CATEGORY = "Без категории";
+// Another phone that typed within this many minutes is probably still counting.
+const OTHER_PHONE_QUIET_MIN = 5;
 
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -57,6 +61,7 @@ export function CountApp({ onLogout }: { onLogout: () => void }) {
   const [filter, setFilter] = useState<string | null>(null);
   const [open, setOpen] = useState<ShelfCountProductDto | null>(null);
   const [sending, setSending] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const me = useMemo(deviceId, []);
   const pendingRef = useRef<Pending[]>([]);
   const flushing = useRef(false);
@@ -209,7 +214,17 @@ export function CountApp({ onLogout }: { onLogout: () => void }) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-    if (!window.confirm("Отправить пересчёт? После этого изменить его сможет только управляющий.")) return;
+    // Two phones count together: the second may still be typing when the first presses «Отправить».
+    const others = sheet.entries.filter((e) => e.deviceId !== me);
+    const lastOther = others.reduce((t, e) => Math.max(t, new Date(e.at).getTime()), 0);
+    const minutes = lastOther ? Math.floor((Date.now() - lastOther) / 60_000) : null;
+    const warn =
+      minutes !== null && minutes < OTHER_PHONE_QUIET_MIN
+        ? `Второй телефон вносил цифры ${minutes === 0 ? "только что" : `${minutes} мин назад`}. Убедитесь, что там тоже закончили считать — после отправки его цифры не примутся.
+
+`
+        : "";
+    if (!window.confirm(`${warn}Отправить пересчёт? После этого изменить его сможет только управляющий.`)) return;
     setSending(true);
     setError(null);
     try {
@@ -361,6 +376,26 @@ export function CountApp({ onLogout }: { onLogout: () => void }) {
         </footer>
       )}
 
+      {closed && !sheet.applied && (
+        <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+          <div className="mx-auto w-full max-w-xl">
+            <button type="button" onClick={() => setSharing(true)} className="flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-xl font-semibold text-accent-foreground">
+              <Send className="h-6 w-6" strokeWidth={2} />
+              Поделиться пересчётом
+            </button>
+          </div>
+        </footer>
+      )}
+      {sharing && (
+        <WaybillShareModal
+          make={async () => {
+            const point = sentPoint(sheet, rows);
+            return [{ key: point.locationId, alt: `Пересчёт: ${point.locationName}`, blob: await renderCountPng(point, sheet.date), name: countFileName(point, sheet.date) }];
+          }}
+          onClose={() => setSharing(false)}
+        />
+      )}
+
       {open && !closed && <EntrySheet product={open} row={rows.get(open.productId) ?? null} deviceName={deviceName} onClose={() => setOpen(null)} onRecord={record} />}
     </main>
   );
@@ -472,4 +507,20 @@ function EntrySheet({
       </div>
     </div>
   );
+}
+
+// The sent sheet as the bakers' «Остатки на точках» draw it: every product with its counted total.
+function sentPoint(sheet: ShelfCountDto, rows: Map<string, Row>): ShelfCountReportPointDto {
+  const lines = sheet.products
+    .map((p) => ({ productId: p.productId, productName: p.name, categoryName: p.categoryName, unit: p.unit, quantity: Math.max(0, rows.get(p.productId)?.total ?? 0) }))
+    .sort((a, b) => (a.categoryName ?? "").localeCompare(b.categoryName ?? "", "ru") || a.productName.localeCompare(b.productName, "ru"));
+  return {
+    locationId: sheet.locationId,
+    locationName: sheet.locationName,
+    status: sheet.status,
+    sentAt: sheet.sentAt,
+    countedProducts: lines.length,
+    devices: new Set(sheet.entries.map((e) => e.deviceId)).size,
+    lines,
+  };
 }

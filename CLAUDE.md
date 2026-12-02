@@ -1787,6 +1787,10 @@ search (every word, ё = е), category chips, «Не посчитано: N», a 
   was applied. «Сверка дня» shows what the phones have done (`GET /reconciliation/phone-count`, read again when a send
   arrives) and «Вернуть на пересчёт» (`POST …/phone-count/reopen`, RECONCILIATION_ROLES, today only, audited
   `shelfCount.reopen`); the next send replaces the phones' figures.
+- **Two phones** (owner, 02.12.2026): sending does NOT wait for the other phone. So the confirm before «Отправить» warns
+  when another phone (`deviceId`) typed within `OTHER_PHONE_QUIET_MIN` (5) minutes — after the send its late figures are
+  refused. Once sent, the phone offers «Поделиться пересчётом»: the same picture as the bakers' «Остатки на точках»
+  (`renderCountPng`, built on the phone from the sheet by `sentPoint`) through `WaybillShareModal` — for WhatsApp groups.
 - `reconciliation/shelf-count.service.ts` + controller, shared types in `reconciliation.ts`, spec
   `reconciliation/shelf-count.spec.ts`. Removed by clean start. Not built: names of who counted (a PIN on top, like the
   bakers), counting a day other than today (a count after midnight belongs to the new day).
