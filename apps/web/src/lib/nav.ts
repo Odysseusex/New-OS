@@ -192,7 +192,7 @@ export function canOpen(item: NavItem, role: Role): boolean {
 // The page a role lands on after login, or when it opens one it may not see.
 export function homeFor(role: Role): string {
   if (TILL_ROLES.includes(role)) return "/pos";
-  if (role === Role.CLIENT_MANAGER) return "/crm";
+  if (role === Role.CLIENT_MANAGER || role === Role.CRM_VIEWER) return "/crm";
   // The door laptop: only the day's bakers' notes, to print.
   if (role === Role.DISPATCHER) return "/dispatch";
   // The cashiers' phone count has one screen of its own.

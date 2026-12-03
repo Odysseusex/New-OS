@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import { useCrm } from "@/components/crm/shell";
 import { OrderDialog } from "@/components/crm/order-dialog";
 import { Avatar, ErrorBox, fmtMoney, fmtWhen, PageHeader, Skeleton, Tag, Tone } from "@/components/crm/ui";
+import { useCrmReadOnly } from "@/components/crm/read-only";
 
 const STAGE_TONES: Record<CrmOrderStage, Tone> = {
   [CrmOrderStage.NEW]: "gray",
@@ -29,6 +30,7 @@ function dueTone(order: CrmOrderDto): Tone {
 }
 
 export default function CrmOrdersPage() {
+  const readOnly = useCrmReadOnly();
   const { refreshCounts } = useCrm();
   const [orders, setOrders] = useState<CrmOrderDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,9 +67,11 @@ export default function CrmOrdersPage() {
   return (
     <div className="crm-wrap" style={{ maxWidth: 1600 }}>
       <PageHeader icon={<Cake size={30} strokeWidth={1.6} />} tone="pink" title="Торты на заказ" subtitle={orders ? `${active.filter((o) => o.stage !== CrmOrderStage.DONE).length} в работе` : undefined}>
-        <button type="button" className="crm-btn primary" onClick={() => setEditing("new")}>
-          <Plus size={15} /> Новый заказ
-        </button>
+        {!readOnly && (
+          <button type="button" className="crm-btn primary" onClick={() => setEditing("new")}>
+            <Plus size={15} /> Новый заказ
+          </button>
+        )}
       </PageHeader>
       {error && <ErrorBox message={error} onRetry={load} />}
 
@@ -101,14 +105,14 @@ export default function CrmOrdersPage() {
                 <article
                   key={o.id}
                   className={`crm-card clickable${dragId === o.id ? " dragging" : ""}`}
-                  draggable
+                  draggable={!readOnly}
                   onDragStart={(e) => {
                     setDragId(o.id);
                     e.dataTransfer.effectAllowed = "move";
                   }}
                   onDragEnd={() => setDragId(null)}
-                  onClick={() => setEditing(o)}
-                  onKeyDown={(e) => e.key === "Enter" && setEditing(o)}
+                  onClick={() => !readOnly && setEditing(o)}
+                  onKeyDown={(e) => !readOnly && e.key === "Enter" && setEditing(o)}
                   tabIndex={0}
                 >
                   <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>

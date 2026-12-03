@@ -71,7 +71,8 @@ export class AuthService {
     const payload = { sub: user.id, organizationId: user.organizationId, pv: this.passwordStamp(user.passwordHash) } satisfies JwtPayload;
     // The cashiers' phone count: the phone stays signed in for a month (the login opens one blind screen
     // and nothing else; changing its password ends every phone's session at once).
-    return user.role === Role.SHELF_COUNTER ? this.jwtService.signAsync(payload, { expiresIn: "30d" }) : this.jwtService.signAsync(payload);
+    // The same for «CRM: просмотр» — read on the person's own phone.
+    return user.role === Role.SHELF_COUNTER || user.role === Role.CRM_VIEWER ? this.jwtService.signAsync(payload, { expiresIn: "30d" }) : this.jwtService.signAsync(payload);
   }
 
   private passwordStamp(passwordHash: string): string {

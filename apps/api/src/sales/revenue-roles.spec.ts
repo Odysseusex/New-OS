@@ -17,7 +17,11 @@ describe("revenue totals", () => {
     // The till closes its shift by a blind count: the day's takings as a total would give the answer.
     expect(REVENUE_VIEW_ROLES).not.toContain(Role.CASHIER);
     expect(REVENUE_VIEW_ROLES).not.toContain(Role.SENIOR_CASHIER);
-    expect(REVENUE_VIEW_ROLES).toHaveLength(Object.values(Role).length - 4);
+    // One-screen logins: the door laptop, the phone count, the CRM viewer.
+    expect(REVENUE_VIEW_ROLES).not.toContain(Role.DISPATCHER);
+    expect(REVENUE_VIEW_ROLES).not.toContain(Role.SHELF_COUNTER);
+    expect(REVENUE_VIEW_ROLES).not.toContain(Role.CRM_VIEWER);
+    expect(REVENUE_VIEW_ROLES).toHaveLength(Object.values(Role).length - 7);
   });
 
   it("gate every totals route, but not the list of checks or selling", () => {

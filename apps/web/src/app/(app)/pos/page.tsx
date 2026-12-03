@@ -155,6 +155,32 @@ export default function PosPage() {
   // Phone only: is the check (under the product grid) on screen? The bar that
   // jumps to it hides while it is.
   const [checkInView, setCheckInView] = useState(false);
+  // The check never reaches below the screen on a wide screen: its height = from where it stands to the
+  // bottom of the window (it is sticky, so this grows as the page scrolls), measured, not guessed — the
+  // monoblocks differ in size and in their screen scale.
+  const checkPanelRef = useRef<HTMLDivElement | null>(null);
+  const [checkMaxHeight, setCheckMaxHeight] = useState<number | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const el = checkPanelRef.current;
+        if (!el || window.innerWidth < 1024) return setCheckMaxHeight(null);
+        const top = Math.max(el.getBoundingClientRect().top, 0);
+        setCheckMaxHeight(Math.max(Math.floor(window.innerHeight - top - 12), 320));
+      });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    // The page scrolls inside <main>, not the window: listen on every scroll (capture).
+    document.addEventListener("scroll", measure, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
+      document.removeEventListener("scroll", measure, true);
+    };
+  }, []);
   useEffect(() => {
     const el = document.getElementById("pos-check");
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -1134,7 +1160,7 @@ export default function PosPage() {
           <ScrollButtons targetRef={gridTap.ref} />
         </div>
 
-        <div id="pos-check" className="flex h-fit scroll-mt-4 flex-col rounded-2xl border border-border bg-surface shadow-card lg:sticky lg:top-4">
+        <div id="pos-check" ref={checkPanelRef} style={checkMaxHeight ? { maxHeight: checkMaxHeight } : undefined} className="flex h-fit scroll-mt-4 flex-col rounded-2xl border border-border bg-surface shadow-card lg:sticky lg:top-4 lg:overflow-hidden">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <h2 className="text-sm font-semibold text-foreground">Чек</h2>
             {cart.length > 0 && (
@@ -1155,7 +1181,11 @@ export default function PosPage() {
             )}
           </div>
 
-          <div className="max-h-[45vh] overflow-y-auto">
+          {/* Lines, coupon, orders, discount and the bonus card scroll together INSIDE the check on a
+              wide screen; «Итого» and the pay buttons below stay on screen whatever the monoblock's size
+              (owner, 03.12.2026: on some monoblocks the pay buttons went below the screen). */}
+          <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          <div className="max-h-[45vh] overflow-y-auto lg:max-h-none lg:overflow-visible">
             {cart.length === 0 ? (
               <p className="px-5 py-12 text-center text-sm text-muted">Отсканируйте или выберите товар</p>
             ) : (
@@ -1367,7 +1397,9 @@ export default function PosPage() {
             </div>
           )}
 
-          <div className="border-t border-border px-5 py-4">
+          </div>
+
+          <div className="shrink-0 border-t border-border px-5 py-4">
             <div className="mb-4 flex items-end justify-between">
               <span className="text-base text-muted">Итого{itemCount > 0 ? ` · ${formatQuantity(itemCount)} шт` : ""}</span>
               <span className="text-3xl font-bold text-foreground">{formatMoney(total)}</span>

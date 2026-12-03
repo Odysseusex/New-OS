@@ -21,6 +21,7 @@ import { ContactDialog } from "@/components/crm/contact-dialog";
 import { OrderDialog } from "@/components/crm/order-dialog";
 import { MemberEditDialog } from "@/components/crm/member-edit-dialog";
 import { Avatar, CrmModal, daysWord, ErrorBox, everyDays, fmtDayKey, fmtDayMonth, fmtMoney, fmtPhone, fmtWhen, plural, SegmentTag, Skeleton, Tag, telLink, Tone } from "@/components/crm/ui";
+import { useCrmReadOnly } from "@/components/crm/read-only";
 
 const KIND: Record<CrmTimelineKind, { icon: React.ElementType; tone: Tone | "tx3" }> = {
   SALE: { icon: ShoppingBag, tone: "tx3" },
@@ -42,6 +43,7 @@ export default function CrmClientPage() {
   const [ordering, setOrdering] = useState(false);
   const [editing, setEditing] = useState(false);
   const { user } = useAuth();
+  const readOnly = useCrmReadOnly();
   const canGiveWelcome = !!user && LOYALTY_MANAGE_ROLES.includes(user.role);
   // Points given (or taken back) by hand: owner / admin, always with a reason.
   const canAdjust = !!user && LOYALTY_ADMIN_ROLES.includes(user.role);
@@ -106,9 +108,11 @@ export default function CrmClientPage() {
         <span className="muted">›</span>
         <span style={{ fontWeight: 500 }}>{name}</span>
         <span style={{ flex: 1 }} />
-        <button type="button" className="crm-btn" onClick={() => setEditing(true)} disabled={member.status === LoyaltyMemberStatus.MERGED}>
-          <Pencil size={15} /> Изменить
-        </button>
+        {!readOnly && (
+          <button type="button" className="crm-btn" onClick={() => setEditing(true)} disabled={member.status === LoyaltyMemberStatus.MERGED}>
+            <Pencil size={15} /> Изменить
+          </button>
+        )}
         {canGiveWelcome && member.welcomeBonusAvailable !== null && (
           <button
             type="button"
@@ -139,9 +143,11 @@ export default function CrmClientPage() {
         <Link className="crm-btn" href={`/crm/chats?m=${member.id}`}>
           <MessagesSquare size={15} /> Чат
         </Link>
-        <button type="button" className="crm-btn" onClick={() => setOrdering(true)}>
-          <Cake size={15} /> Заказ торта
-        </button>
+        {!readOnly && (
+          <button type="button" className="crm-btn" onClick={() => setOrdering(true)}>
+            <Cake size={15} /> Заказ торта
+          </button>
+        )}
         {data.channels.call && (
           <a className="crm-btn" href={telLink(member.phone)}>
             <Phone size={15} /> Позвонить
