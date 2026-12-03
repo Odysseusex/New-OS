@@ -59,6 +59,7 @@ import {
   parseWeightBarcode,
   fromRussianLayout,
   parsePieceBarcode,
+  ean13CheckDigit,
   weightProductCode,
 } from "@bakery-os/shared";
 import { CheckDiscountModal, PinLoginModal, SeniorPinModal, type AppliedDiscount } from "@/components/till-approval";
@@ -637,6 +638,33 @@ export default function PosPage() {
   // wins over a name match: a scanned code must never be ambiguous just
   // because some product name happens to contain the same digits.
   // `scanned` = a code typed into the search keypad (a scanner fires while it is open).
+  const scanSubmitRef = useRef<(scanned?: string) => void>(() => {});
+  const completeScanRef = useRef<(text: string) => boolean>(() => false);
+  useEffect(() => {
+    if (!completeScanRef.current(query)) return;
+    const timer = window.setTimeout(() => {
+      if (completeScanRef.current(query)) scanSubmitRef.current(query.trim());
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  // Some scanners send the code WITHOUT Enter afterwards (owner, 03.12.2026: labels never rang up).
+  // A text that is a whole code on its own — one of our labels, or exactly a product's barcode — is
+  // rung up by itself once typing stops for a moment; a name being typed never looks like that.
+  function isCompleteScan(text: string): boolean {
+    const raw = text.trim();
+    if (raw.length < 8 || /\s/.test(raw)) return false;
+    if (/^\d{13}$/.test(raw) && ean13CheckDigit(raw.slice(0, 12)) === raw[12]) return true;
+    if (parseWeightBarcode(raw) || parsePieceBarcode(raw)) return true;
+    const lower = raw.toLowerCase();
+    const keyed = fromRussianLayout(raw).toLowerCase();
+    return products.some((p) => {
+      const barcode = (p.barcode ?? "").toLowerCase();
+      const sku = p.sku.toLowerCase();
+      return barcode === lower || barcode === keyed || (/-\d{6}$/.test(lower) && (sku === lower || sku === keyed));
+    });
+  }
+
   function handleScanSubmit(scanned?: string) {
     const raw = (scanned ?? query).trim();
     if (!raw) return;
@@ -736,6 +764,9 @@ export default function PosPage() {
       setQuery("");
     }
   }
+
+  scanSubmitRef.current = handleScanSubmit;
+  completeScanRef.current = isCompleteScan;
 
   // `cashGiven` is the note the buyer handed over — it is never sent to the
   // server (a walk-in sale is always settled in full, so `amountPaid` is the
@@ -870,7 +901,7 @@ export default function PosPage() {
             // keyboard is switched off. A scanner or a physical keyboard still types straight in.
             onClick={() => setSearchOpen(true)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" || (e.key === "Tab" && query.trim())) {
                 e.preventDefault();
                 handleScanSubmit();
               }
@@ -1561,10 +1592,11 @@ export default function PosPage() {
             </div>
           );
         }}
+        autoDone={isCompleteScan}
         onDone={(text) => {
           // A scanner fired while the keypad was open (digits + Enter): ring it up like the scan box does.
           const code = text.replace(/\s+/g, "");
-          if (/^\d{8,}$/.test(code) || /^[^\s-]+-\d+$/.test(code)) {
+          if (/^\d{8,}$/.test(code) || /^[^\s-]+-\d+$/.test(code) || isCompleteScan(code)) {
             setSearchOpen(false);
             setQuery("");
             handleScanSubmit(code);

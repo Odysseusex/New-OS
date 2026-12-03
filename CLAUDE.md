@@ -417,6 +417,9 @@ owner, 03.12.2026: «на тортах до сих пор PRD») — shared `bui
 the one product without a barcode whose SKU number is P (several → an error naming the clash). Old PRD labels still scan.
 A scan that lands in the open «Поиск товара» keypad (the cashier tapped the scan field first — physical keys go to
 the pad) is rung up too: its «Готово»/Enter with a code (8+ digits, or «XXX-123») runs `handleScanSubmit(code)` (owner, 03.12.2026).
+Some scanners send NO Enter after the code (owner's labels never rang up): a text that is a whole code by itself
+(a valid EAN-13, a 21/22 label, exactly a product's barcode, or a full «XXX-000123» SKU — `isCompleteScan` in the POS page)
+is rung up 150 ms after typing stops, in the scan box AND in the search keypad (`TextKeypadModal autoDone`); Tab counts as Enter.
 
 **Till digit pad** (`components/numeric-keypad.tsx`): the till's monoblocks will have the system on-screen keyboard
 switched off, so every DIGIT entry on the till uses our own pad — no <input> behind it (nothing pops the system keyboard),
