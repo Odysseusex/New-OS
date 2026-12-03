@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ArrowLeft, CheckCircle2, Search, X } from "lucide-react";
-import type { BakerCatalogDto, BakerWriteOffsDayDto } from "@bakery-os/shared";
-import { BAKER_WRITE_OFF_REASONS, BAKER_WRITE_OFF_REASON_LABELS_RU, UNIT_LABELS_RU, WriteOffReason, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
+import type { BakerCatalogDto, BakerWriteOffProductDto, BakerWriteOffsDayDto } from "@bakery-os/shared";
+import { BAKER_WRITE_OFF_REASONS, BAKER_WRITE_OFF_REASON_LABELS_RU, PRODUCT_TYPE_LABELS_RU, ProductType, UNIT_LABELS_RU, WriteOffReason, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatQuantity } from "@/lib/format";
 
@@ -15,7 +15,17 @@ const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? c
 // «Списание» from the bakers' phone: spoiled / defective goods written off at the workshop. With `salary`:
 // «Под зарплату» — goods an employee takes against their salary; who took them is typed until employees are in the program.
 export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpired }: { catalog: BakerCatalogDto; salary?: boolean; onBack: () => void; onDone: (text: string) => void; onExpired: () => void }) {
-  const productById = useMemo(() => new Map(catalog.products.map((p) => [p.id, p])), [catalog]);
+  // «Списание» offers every stocked product of the workshop (raw materials too); «Под зарплату» only the bakers' goods.
+  const [all, setAll] = useState<BakerWriteOffProductDto[] | null>(null);
+  const prices = useMemo(() => new Map(catalog.products.map((p) => [p.id, p.price])), [catalog]);
+  const products = useMemo(
+    () =>
+      salary || !all
+        ? catalog.products.map((p) => ({ id: p.id, name: p.name, sku: p.sku, unit: p.unit, type: ProductType.FINISHED_GOOD, onHand: null as number | null }))
+        : all.map((p) => ({ ...p, onHand: p.onHand as number | null })),
+    [salary, all, catalog],
+  );
+  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const [reason, setReason] = useState<WriteOffReason | null>(salary ? WriteOffReason.SALARY : null);
   const [comment, setComment] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
@@ -33,9 +43,17 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
       .catch(() => undefined);
   }, [catalog.sourceLocationId]);
 
-  const matches = useMemo(() => (query.trim() ? catalog.products.filter((p) => bakerSearchMatches(query, p.name, p.sku)).slice(0, 30) : []), [query, catalog]);
+  useEffect(() => {
+    if (salary) return;
+    api.baker
+      .writeOffProducts(catalog.sourceLocationId)
+      .then(setAll)
+      .catch(() => undefined);
+  }, [salary, catalog.sourceLocationId]);
+
+  const matches = useMemo(() => (query.trim() ? products.filter((p) => bakerSearchMatches(query, p.name, p.sku)).slice(0, 30) : []), [query, products]);
   const filled = lines.filter((l) => parseBakerQuantity(l.qty) > 0);
-  const total = filled.reduce((s, l) => s + Math.round(parseBakerQuantity(l.qty) * (productById.get(l.productId)?.price ?? 0) * 100) / 100, 0);
+  const total = filled.reduce((s, l) => s + Math.round(parseBakerQuantity(l.qty) * (prices.get(l.productId) ?? 0) * 100) / 100, 0);
   const shown = (day?.writeOffs ?? []).filter((w) => (w.reason === WriteOffReason.SALARY) === salary);
 
   function add(productId: string) {
@@ -111,7 +129,14 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
             ) : (
               matches.map((p) => (
                 <button key={p.id} type="button" onClick={() => add(p.id)} className="flex min-h-[3.5rem] w-full items-center gap-3 border-b border-border px-4 py-2 text-left last:border-b-0 active:bg-surface-muted">
-                  <span className="flex-1 text-lg text-foreground">{p.name}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-lg leading-snug text-foreground">{p.name}</span>
+                    {p.onHand !== null && (
+                      <span className="block text-sm text-muted">
+                        {p.type !== ProductType.FINISHED_GOOD ? `${PRODUCT_TYPE_LABELS_RU[p.type]} · ` : ""}в цехе {formatQuantity(p.onHand)} {UNIT_LABELS_RU[p.unit]}
+                      </span>
+                    )}
+                  </span>
                   {lines.some((l) => l.productId === p.id) && <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" strokeWidth={1.75} />}
                 </button>
               ))
@@ -127,7 +152,14 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
               const p = productById.get(l.productId);
               return (
                 <li key={l.productId} className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
-                  <span className="min-w-0 flex-1 text-lg font-medium leading-snug text-foreground">{p?.name}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-lg font-medium leading-snug text-foreground">{p?.name}</span>
+                    {p && p.onHand !== null && (
+                      <span className="block text-sm text-muted">
+                        в цехе {formatQuantity(p.onHand)} {UNIT_LABELS_RU[p.unit]}
+                      </span>
+                    )}
+                  </span>
                   <input
                     ref={(el) => {
                       if (el) qtyRefs.current.set(l.productId, el);
