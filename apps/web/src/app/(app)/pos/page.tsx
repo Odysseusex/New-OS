@@ -636,8 +636,9 @@ export default function PosPage() {
   // Enter is what a scanner presses after the digits. An exact barcode match
   // wins over a name match: a scanned code must never be ambiguous just
   // because some product name happens to contain the same digits.
-  function handleScanSubmit() {
-    const raw = query.trim();
+  // `scanned` = a code typed into the search keypad (a scanner fires while it is open).
+  function handleScanSubmit(scanned?: string) {
+    const raw = (scanned ?? query).trim();
     if (!raw) return;
     const lower = raw.toLowerCase();
 
@@ -717,6 +718,11 @@ export default function PosPage() {
       return;
     }
 
+    if (scanned !== undefined) {
+      setError(`Товар «${raw}» не найден`);
+      setQuery("");
+      return;
+    }
     if (visibleProducts.length === 1) {
       pickProduct(visibleProducts[0]);
       setQuery("");
@@ -1556,6 +1562,15 @@ export default function PosPage() {
           );
         }}
         onDone={(text) => {
+          // A scanner fired while the keypad was open (digits + Enter): ring it up like the scan box does.
+          const code = text.replace(/\s+/g, "");
+          if (/^\d{8,}$/.test(code) || /^[^\s-]+-\d+$/.test(code)) {
+            setSearchOpen(false);
+            setQuery("");
+            handleScanSubmit(code);
+            focusScan();
+            return;
+          }
           // «Готово» leaves the words in the search box, so the grid below shows every match.
           setQuery(text);
           setSearchOpen(false);

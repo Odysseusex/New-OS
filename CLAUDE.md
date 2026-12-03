@@ -415,6 +415,8 @@ shared `fromRussianLayout` (ЙЦУКЕН → QWERTY keys), so the cakes' SKU lab
 A product WITHOUT its own barcode now prints a digits-only EAN-13 `22 PPPPP 00000 C` (P = the SKU's trailing number;
 owner, 03.12.2026: «на тортах до сих пор PRD») — shared `buildPieceBarcode`/`parsePieceBarcode`; the till matches it to
 the one product without a barcode whose SKU number is P (several → an error naming the clash). Old PRD labels still scan.
+A scan that lands in the open «Поиск товара» keypad (the cashier tapped the scan field first — physical keys go to
+the pad) is rung up too: its «Готово»/Enter with a code (8+ digits, or «XXX-123») runs `handleScanSubmit(code)` (owner, 03.12.2026).
 
 **Till digit pad** (`components/numeric-keypad.tsx`): the till's monoblocks will have the system on-screen keyboard
 switched off, so every DIGIT entry on the till uses our own pad — no <input> behind it (nothing pops the system keyboard),
