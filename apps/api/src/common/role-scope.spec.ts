@@ -13,6 +13,28 @@ describe("role scope", () => {
     }
   });
 
+  it("«CRM: просмотр» reads the CRM and marks contacts, and writes nothing else", () => {
+    for (const path of ["/api/crm/today", "/api/crm/members/abc", "/api/crm/orders", "/api/crm/chats/abc", "/api/loyalty/members/abc"]) {
+      expect(pathAllowedForRole(Role.CRM_VIEWER, path, "GET")).toBe(true);
+    }
+    expect(pathAllowedForRole(Role.CRM_VIEWER, "/api/crm/contacts", "POST")).toBe(true);
+    for (const [path, method] of [
+      ["/api/crm/orders", "POST"],
+      ["/api/crm/orders/abc", "PATCH"],
+      ["/api/crm/chats/abc", "POST"],
+      ["/api/crm/chats/broadcast", "POST"],
+      ["/api/loyalty/members/abc/points/welcome", "POST"],
+      ["/api/loyalty/members/abc/points/adjust", "POST"],
+      ["/api/loyalty/members/welcome-bonus/bulk", "POST"],
+      ["/api/loyalty/members/abc", "PATCH"],
+    ]) {
+      expect(pathAllowedForRole(Role.CRM_VIEWER, path, method)).toBe(false);
+    }
+    for (const path of ["/api/sales", "/api/products", "/api/finance/pnl", "/api/dashboard/summary"]) {
+      expect(pathAllowedForRole(Role.CRM_VIEWER, path)).toBe(false);
+    }
+  });
+
   it("keeps «Выдача накладных» to the day's bakers' notes", () => {
     for (const path of ["/api/auth/me", "/api/baker/day?day=2026-11-25", "/api/baker/notes/abc", "/api/baker/print-jobs/pending"]) {
       expect(pathAllowedForRole(Role.DISPATCHER, path)).toBe(true);

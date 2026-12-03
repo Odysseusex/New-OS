@@ -2502,6 +2502,13 @@ backend `apps/api/src/crm/`, shared `packages/shared/src/crm.ts`, migration `202
   every path outside `ROLE_API_SCOPE` (`common/role-scope.ts`: `/auth`, `/crm`, `/loyalty`) with 403, the staff
   Telegram bot treats them as unlinked (`STAFF_BOT_EXCLUDED_ROLES`), and they are out of `REVENUE_VIEW_ROLES`. A new
   CRM screen that calls another module's endpoint must add its prefix to the scope deliberately.
+- **«CRM: просмотр»** (`Role.CRM_VIEWER`, owner, 03.12.2026; migration `20261222120000_crm_viewer_role`, enum value
+  only): the new administrator who answers WhatsApp, on her own phone (`/crm`, 30-day login like `SHELF_COUNTER`).
+  Reads the whole CRM (in `CRM_VIEW_ROLES`, `LOYALTY_VIEW_ROLES`, `CRM_SCREEN_ROLES`, `ORG_WIDE_ROLES`) and marks
+  «написали» (`CRM_CONTACT_ROLES` on `POST /crm/contacts`) — nothing else: a second lock in `role-scope.ts` refuses her
+  every non-GET except that one, `ROLE_API_SCOPE` keeps her to `/auth`, `/crm`, `/loyalty`; out of revenue views and
+  the staff bot. Screens hide what she cannot do (`components/crm/read-only.ts` `useCrmReadOnly`: «Изменить», bonuses,
+  bulk selection, cake orders, chat reply / «Рассылка», «Отправить в приложение»).
 - Not built yet (next): a WhatsApp inbox («Чаты») once Meta approves the number (or via Wazzup's API), automatic
   welcome/win-back chains, campaign results. The ERP's Клиенты → «Розница» still exists alongside.
 

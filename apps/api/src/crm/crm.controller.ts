@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
-import { CRM_ROLES, CRM_VIEW_ROLES } from "@bakery-os/shared";
+import { CRM_CONTACT_ROLES, CRM_ROLES, CRM_VIEW_ROLES } from "@bakery-os/shared";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -28,6 +28,7 @@ export class CrmController {
   }
 
   @Post("contacts")
+  @Roles(...CRM_CONTACT_ROLES)
   recordContact(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateCrmContactDto) {
     return this.crm.recordContact(user, dto);
   }

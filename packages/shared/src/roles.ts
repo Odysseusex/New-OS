@@ -32,6 +32,10 @@ export enum Role {
   DISPATCHER = "DISPATCHER",
   // A point's shared phone login for counting the shelf («Пересчёт»): one screen, blind.
   SHELF_COUNTER = "SHELF_COUNTER",
+  // «CRM: просмотр» (owner, 03.12.2026): the person answering WhatsApp, on her own phone. Reads the whole CRM
+  // (today's board, clients, groups, orders, chats) and marks «написали» — nothing else: no points, no edits,
+  // no orders, no messages from the program. The API holds it to that (ROLE_API_SCOPE + CRM_VIEWER write lock).
+  CRM_VIEWER = "CRM_VIEWER",
 }
 
 export const ROLE_LABELS_RU: Record<Role, string> = {
@@ -52,6 +56,7 @@ export const ROLE_LABELS_RU: Record<Role, string> = {
   [Role.ASSISTANT]: "Помощник",
   [Role.DISPATCHER]: "Выдача накладных",
   [Role.SHELF_COUNTER]: "Пересчёт остатков",
+  [Role.CRM_VIEWER]: "CRM: просмотр",
 };
 
 // The till's own people: kept on /pos, their price at the till is the point's.
@@ -73,6 +78,7 @@ export const ORG_WIDE_ROLES: Role[] = [
   Role.HR_MANAGER,
   Role.CLIENT_MANAGER,
   Role.ASSISTANT,
+  Role.CRM_VIEWER,
 ];
 
 // Who sees the business's takings as figures: today's/weekly revenue, average
@@ -83,7 +89,7 @@ export const ORG_WIDE_ROLES: Role[] = [
 // The till's own staff are out as well (25.11.2026): they close the shift by a blind count, and the
 // day's takings as a total would hand them the figure the count is meant to check.
 export const REVENUE_VIEW_ROLES: Role[] = Object.values(Role).filter(
-  (role) => role !== Role.OPERATOR && role !== Role.CLIENT_MANAGER && role !== Role.DISPATCHER && role !== Role.SHELF_COUNTER && !TILL_ROLES.includes(role),
+  (role) => role !== Role.OPERATOR && role !== Role.CLIENT_MANAGER && role !== Role.DISPATCHER && role !== Role.SHELF_COUNTER && role !== Role.CRM_VIEWER && !TILL_ROLES.includes(role),
 );
 
 export const SALE_CREATE_ROLES: Role[] = [
@@ -426,8 +432,12 @@ export const CRM_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.REGIONAL_MANAGER,
 // Reading the base and the CRM without changing anything: «Помощник» was added on the owner's request
 // (28.11.2026) so it can analyse customers. Writes stay refused twice: these lists sit only on GET routes,
 // and `ASSISTANT_REFUSALS.readOnly` (/loyalty, /crm) refuses any other method for the role.
-export const LOYALTY_VIEW_ROLES: Role[] = [...LOYALTY_MANAGE_ROLES, Role.ASSISTANT];
-export const CRM_VIEW_ROLES: Role[] = [...CRM_ROLES, Role.ASSISTANT];
+export const LOYALTY_VIEW_ROLES: Role[] = [...LOYALTY_MANAGE_ROLES, Role.ASSISTANT, Role.CRM_VIEWER];
+export const CRM_VIEW_ROLES: Role[] = [...CRM_ROLES, Role.ASSISTANT, Role.CRM_VIEWER];
+// Who opens the CRM screens (the assistant works through the API only).
+export const CRM_SCREEN_ROLES: Role[] = [...CRM_ROLES, Role.CRM_VIEWER];
+// Marking «написали» (a contact record — moves nothing): the CRM roles and the viewer.
+export const CRM_CONTACT_ROLES: Role[] = [...CRM_ROLES, Role.CRM_VIEWER];
 
 // Merging duplicates (one-way) and importing a file of customers.
 export const LOYALTY_ADMIN_ROLES: Role[] = HARD_DELETE_ROLES;
