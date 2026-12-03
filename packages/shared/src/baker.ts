@@ -1,5 +1,6 @@
 import type { Unit } from "./catalog";
 import { WriteOffReason } from "./inventory";
+import type { ProductType } from "./catalog";
 import type { ProductionReleasePreviewDto } from "./production";
 import { Role } from "./roles";
 
@@ -510,6 +511,17 @@ export interface BakerWriteOffDto {
   // Each line at the product's base price — what «Под зарплату» is worth (to take off the salary later).
   lines: { productId: string; productName: string; unit: Unit; quantity: number; unitPrice: number }[];
   total: number;
+}
+
+// Every product that can be written off at the workshop (owner, 03.12.2026: raw materials too) — only for «Списание»,
+// never for notes or neighbours' sales. `onHand` = the workshop's books now.
+export interface BakerWriteOffProductDto {
+  id: string;
+  name: string;
+  sku: string | null;
+  unit: Unit;
+  type: ProductType;
+  onHand: number;
 }
 
 export interface BakerWriteOffsDayDto {

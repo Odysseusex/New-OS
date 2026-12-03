@@ -404,6 +404,9 @@ the till's scan box reads it first (`parseWeightBarcode`) and adds that product 
 till «Этикетки» on a KG product → «+ Кусок (вес, кг)» per piece → one sticker each with weight, price per kg (the
 product's `effectivePrice` — print from the till so it is the point's price), the piece's price and the EAN-13.
 No schema change: a SKU without a trailing number (≤ 99999) cannot have weight labels, only a typed weight.
+A label printed from Склад asks «Цена точки» (the till's own «Этикетки» already has its point's price). A scanner under
+the Russian layout types «PRD-000121» as «ЗКВ-000121»: the till's scan box also matches the code read back through
+shared `fromRussianLayout` (ЙЦУКЕН → QWERTY keys), so the cakes' SKU labels ring up either way.
 
 **Till digit pad** (`components/numeric-keypad.tsx`): the till's monoblocks will have the system on-screen keyboard
 switched off, so every DIGIT entry on the till uses our own pad — no <input> behind it (nothing pops the system keyboard),
@@ -1295,7 +1298,9 @@ the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings
   Другое — «Другое» needs a comment). What the workshop's books lack is released first (`releaseShortage` as the owner),
   then an ORDINARY `InventoryService.applyBatch(baker, "write-off")` at the workshop (reason «С телефона пекаря[: comment]»).
   No new tables; the day's list groups the workshop's manual write-offs by author / reason / time. `clientId` dedup in memory.
-  Raw materials are not offered (only the bakers' catalog).
+  Since 03.12.2026 (owner) «Списание» offers EVERY own stocked product (raw materials, semi-finished, packaging, finished;
+  `GET /baker/write-offs/products` with «в цехе N» from the workshop's books): only FINISHED_GOOD lines are released first,
+  anything else is a strict write-off (refused above the books). «Под зарплату» keeps the bakers' catalog only.
 - **«Под зарплату»** (owner, 30.11.2026: bakers take goods against their salary): `WriteOffReason.SALARY` (migration
   `20261220120000_write_off_salary`, enum value only; also in `MANUAL_WRITE_OFF_REASONS`), a `/baker` button «Под
   зарплату» = the same write-off screen with `salary` (no reason chips; «Кто взял» = the employee's name typed into the
@@ -1339,6 +1344,12 @@ Only the bakers' notes (owner's choice); sales typed by hand in «Продажи
 `role-scope.spec.ts`.
 
 ## «На ноутбук выдачи» — print on the door laptop from a phone (built 26.11.2026)
+
+**SWITCHED OFF on the screen (owner, 02.12.2026: «мы не пользуемся»).** The door laptop asked every 4 s around the
+clock, which kept the free Neon database awake (compute hours ran out by the 22nd). `/dispatch` no longer mounts
+`RemotePrintAgent` and «Накладные пекарей» has no «на ноутбук» buttons; `components/remote-print.tsx`, the routes and
+the `print_jobs` table stay. To bring it back on a fresh request: put both back AND make the agent rest outside working
+hours. Any auto-refresh must ask only while `document.visibilityState === "visible"`.
 
 The owner's iPhone/iPad cannot print to a USB printer on the laptop (no AirPrint). So the PROGRAM carries the request:
 Производство → «Накладные пекарей» → «Все на ноутбук выдачи» / «На ноутбук выдачи (N)» (also in an opened note) →
@@ -1790,6 +1801,11 @@ search (every word, ё = е), category chips, «Не посчитано: N», a 
 - **Blind**: `GET /count` gives the same product list as «Сверка дня» (`ReconciliationService.get`) with every figure
   of the books left out (a spec asserts the answer names no opening / closing / price).
 - **Nothing may stay uncounted** (owner, 28.11.2026): `send` refuses while any listed product has no entry («Не посчитано товаров: N (…)»); a product not on the shelf is «Нет на полке» (0). The phone's button reads «Осталось посчитать: N» and a tap shows the uncounted filter instead of sending.
+- **«Остальные N — нет на полке»** (owner, 02.12.2026: cashiers pressed «Нет на полке» on dozens of products daily): a
+  secondary button above «Отправить», shown once something is counted. A confirm lists the products (first 8) and warns
+  if the other phone typed within 5 minutes; then ONE request `POST /count/zero-uncounted {deviceId, productIds}` writes
+  SET 0 only for products of today's list that have NO entry at that moment (`zeroUncounted`, same sheet lock) — what
+  another phone counted meanwhile is skipped and reported. Each stays fixable with «Исправить» before sending.
 - **«Отправить пересчёт»** (`POST /count/send`): the totals are written into that day's «Сверка дня» through
   `ReconciliationService.save` (its money figures and products the phones did not touch stay), the sheet becomes SENT
   and the phones read-only. It moves NO stock — «Применить к остаткам» stays the manager's press. Refused once the day
@@ -1800,6 +1816,8 @@ search (every word, ё = е), category chips, «Не посчитано: N», a 
   when another phone (`deviceId`) typed within `OTHER_PHONE_QUIET_MIN` (5) minutes — after the send its late figures are
   refused. Once sent, the phone offers «Поделиться пересчётом»: the same picture as the bakers' «Остатки на точках»
   (`renderCountPng`, built on the phone from the sheet by `sentPoint`) through `WaybillShareModal` — for WhatsApp groups.
+- Own home-screen icon (owner, 02.12.2026: boxes + checklist + «+ −» on orange): `public/count/icon-192|512.png`,
+  `icon-maskable-512.png` and `apple-touch-icon.png` (corners filled, iOS rounds them itself), set in `app/count/layout.tsx`.
 - `reconciliation/shelf-count.service.ts` + controller, shared types in `reconciliation.ts`, spec
   `reconciliation/shelf-count.spec.ts`. Removed by clean start. Not built: names of who counted (a PIN on top, like the
   bakers), counting a day other than today (a count after midnight belongs to the new day).

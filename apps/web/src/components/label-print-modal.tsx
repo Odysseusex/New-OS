@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import JsBarcode from "jsbarcode";
 import { Printer } from "lucide-react";
-import type { ProductDto, RecipeDto } from "@bakery-os/shared";
-import { buildWeightBarcode, isWeighedUnit, weighedPrice, weightProductCode } from "@bakery-os/shared";
+import type { LocationDto, ProductDto, RecipeDto } from "@bakery-os/shared";
+import { LocationType, buildWeightBarcode, isWeighedUnit, weighedPrice, weightProductCode } from "@bakery-os/shared";
 import { NumberKeypadModal } from "@/components/numeric-keypad";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { api } from "@/lib/api";
@@ -207,9 +207,13 @@ function LabelBody({
 export function LabelPrintModal({
   product,
   onClose,
+  pricedAtPoint = false,
 }: {
   product: ProductDto;
   onClose: () => void;
+  // The product came from the till's list, so its effectivePrice is already that point's price.
+  // From Склад it is the base price, and a weight label for a shop must carry the shop's price.
+  pricedAtPoint?: boolean;
 }) {
   const [madeOn, setMadeOn] = useState(todayIso());
   // Seeded from what was last printed for this product, so a shelf life typed
@@ -228,7 +232,42 @@ export function LabelPrintModal({
   // Goods sold by weight: one label per piece, each with the weight typed (or read off the scale).
   const weighedMode = isWeighedUnit(product.unit);
   const canWeightLabel = weighedMode && weightProductCode(product.sku) !== null;
-  const pricePerKg = product.effectivePrice;
+  const choosePoint = weighedMode && !pricedAtPoint;
+  const [points, setPoints] = useState<LocationDto[]>([]);
+  const [pointId, setPointId] = useState("");
+  const [pointPrice, setPointPrice] = useState<number | null>(null);
+  useEffect(() => {
+    if (!choosePoint) return;
+    let cancelled = false;
+    api.locations
+      .list()
+      .then((all) => {
+        if (cancelled) return;
+        const stores = all.filter((l) => l.type === LocationType.STORE && l.isActive);
+        setPoints(stores);
+        setPointId((current) => current || stores[0]?.id || "");
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [choosePoint]);
+  useEffect(() => {
+    if (!choosePoint || !pointId) return;
+    let cancelled = false;
+    setPointPrice(null);
+    api.products
+      .list(false, pointId)
+      .then((all) => {
+        if (cancelled) return;
+        setPointPrice(all.find((p) => p.id === product.id)?.effectivePrice ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [choosePoint, pointId, product.id]);
+  const pricePerKg = choosePoint && pointPrice !== null ? pointPrice : product.effectivePrice;
   const [weights, setWeights] = useState<number[]>([]);
   const [weightPadOpen, setWeightPadOpen] = useState(false);
   const [sizeId, setSizeId] = useState<LabelSize["id"]>("58x40");
@@ -324,6 +363,22 @@ export function LabelPrintModal({
         )}
         {weighedMode && canWeightLabel && (
           <div className="mb-4 rounded-xl border border-border px-4 py-3">
+            {choosePoint && points.length > 0 && (
+              <label className="mb-3 flex items-center justify-between gap-3 text-sm">
+                <span className="text-muted">Цена точки</span>
+                <select
+                  value={pointId}
+                  onChange={(e) => setPointId(e.target.value)}
+                  className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-foreground"
+                >
+                  {points.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="mb-2 flex items-baseline justify-between">
               <span className="text-sm font-medium text-foreground">Куски по весу</span>
               <span className="text-sm text-muted">{formatMoney(pricePerKg)} / кг</span>
@@ -553,7 +608,7 @@ export function LabelPrintPicker({
       )
     : products;
 
-  if (picked) return <LabelPrintModal product={picked} onClose={onClose} />;
+  if (picked) return <LabelPrintModal product={picked} onClose={onClose} pricedAtPoint />;
 
   return (
     <Modal title="Печать этикеток" onClose={onClose} width="max-w-lg">
