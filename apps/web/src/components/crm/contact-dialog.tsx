@@ -12,6 +12,7 @@ import {
 } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { Avatar, CrmModal, fmtPhone, telLink, whatsappLink } from "./ui";
+import { useCrmReadOnly } from "@/components/crm/read-only";
 
 export interface ContactTarget {
   memberId: string | null;
@@ -27,9 +28,12 @@ const OUTCOMES = [CrmContactOutcome.SENT, CrmContactOutcome.TALKED, CrmContactOu
 const CHANNELS = [CrmContactChannel.APP, CrmContactChannel.WHATSAPP, CrmContactChannel.CALL, CrmContactChannel.IN_PERSON, CrmContactChannel.TELEGRAM, CrmContactChannel.SMS];
 
 export function ContactDialog({ target, onClose, onSaved }: { target: ContactTarget; onClose: () => void; onSaved: () => void }) {
+  // «CRM: просмотр» writes in WhatsApp by hand; sending from the program is not hers.
+  const readOnly = useCrmReadOnly();
+  const canApp = target.channels.app && !readOnly;
   const [text, setText] = useState(target.suggestedText);
   const [channel, setChannel] = useState<CrmContactChannel>(
-    target.channels.app ? CrmContactChannel.APP : target.channels.whatsapp ? CrmContactChannel.WHATSAPP : CrmContactChannel.CALL,
+    canApp ? CrmContactChannel.APP : target.channels.whatsapp ? CrmContactChannel.WHATSAPP : CrmContactChannel.CALL,
   );
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<CrmContactOutcome>(CrmContactOutcome.SENT);
@@ -123,7 +127,7 @@ export function ContactDialog({ target, onClose, onSaved }: { target: ContactTar
         <textarea className="crm-textarea" rows={9} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {target.memberId && target.channels.app && (
+        {target.memberId && canApp && (
           <button type="button" className="crm-btn primary" onClick={sendToApp} disabled={sending || saving || !text.trim()}>
             <Send size={15} /> {sending ? "Отправляю…" : "Отправить в приложение"}
           </button>

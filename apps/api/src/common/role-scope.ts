@@ -10,7 +10,12 @@ export const ROLE_API_SCOPE: Partial<Record<Role, string[]>> = {
   [Role.DISPATCHER]: ["/auth", "/baker/day", "/baker/notes", "/baker/print-jobs"],
   // The cashiers' phone count: its own screen only.
   [Role.SHELF_COUNTER]: ["/auth", "/count"],
+  // «CRM: просмотр»: reading the CRM; the only write is marking a contact (see CRM_VIEWER_WRITES).
+  [Role.CRM_VIEWER]: ["/auth", "/crm", "/loyalty"],
 };
+
+// Everything the viewer may send besides reading: a «написали» mark, and its own sign-in.
+const CRM_VIEWER_WRITES = [/^\/crm\/contacts$/, /^\/auth\/(login|logout|refresh)$/];
 
 // The till's own staff (cashier, senior cashier) are kept on /pos by the screen, but a login token
 // is a login token: asked directly, the server used to hand a cashier the техкарты, purchase prices,
@@ -46,7 +51,7 @@ export const TILL_REFUSED_PREFIXES = [
 
 // Roles kept out of the staff Telegram bot, which reads stock, sales and
 // finance through the services directly.
-export const STAFF_BOT_EXCLUDED_ROLES: Role[] = [Role.CLIENT_MANAGER, Role.ASSISTANT, Role.DISPATCHER, Role.SHELF_COUNTER];
+export const STAFF_BOT_EXCLUDED_ROLES: Role[] = [Role.CLIENT_MANAGER, Role.ASSISTANT, Role.DISPATCHER, Role.SHELF_COUNTER, Role.CRM_VIEWER];
 
 // «Помощник» (the owner's AI assistant) does documents and reads reports. What cannot be undone, and
 // everything about people, access and settings, is refused HERE as well as by each route's own roles —
@@ -95,6 +100,8 @@ export function pathAllowedForRole(role: Role, path: string, method = "GET"): bo
     return true;
   }
   if ((TILL_ROLES as readonly Role[]).includes(role) && under(clean, TILL_REFUSED_PREFIXES)) return false;
+  // A second lock for the CRM viewer: whatever a route's own role list says, it only reads.
+  if (role === Role.CRM_VIEWER && method.toUpperCase() !== "GET" && !CRM_VIEWER_WRITES.some((route) => route.test(clean))) return false;
   const scope = ROLE_API_SCOPE[role];
   if (!scope) return true;
   return under(clean, scope);

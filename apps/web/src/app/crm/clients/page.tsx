@@ -6,6 +6,7 @@ import { Gift, Search, Users } from "lucide-react";
 import { CrmMemberListDto, LOYALTY_SEGMENT_LABELS_RU, LOYALTY_SEGMENTS, LoyaltySegment } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { agoDays, Avatar, CrmModal, ErrorBox, plural, everyDays, fmtMoney, fmtPhone, PageHeader, SegmentTag, SEGMENT_TONES, Skeleton } from "@/components/crm/ui";
+import { useCrmReadOnly } from "@/components/crm/read-only";
 
 const SORTS = [
   { key: "recent", label: "Недавние" },
@@ -23,6 +24,7 @@ export default function CrmClientsPage() {
 }
 
 function ClientsList() {
+  const readOnly = useCrmReadOnly();
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState("");
@@ -116,7 +118,7 @@ function ClientsList() {
 
       {error && <ErrorBox message={error} />}
 
-      {pickedCount > 0 && (
+      {!readOnly && pickedCount > 0 && (
         <div className="crm-panel crm-bulk">
           <span style={{ fontWeight: 600 }}>
             {everyone ? `Выбраны все в базе: ${pickedCount}` : `Выбрано: ${pickedCount}`}
@@ -138,7 +140,7 @@ function ClientsList() {
 
       <section className="crm-panel" style={{ overflow: "hidden" }} aria-label="Список клиентов">
         <div className="crm-row" style={{ borderTop: 0, color: "var(--tx3)", fontSize: 12.5, fontWeight: 500 }}>
-          <input type="checkbox" className="crm-check" checked={everyone || allShown} onChange={toggleShown} aria-label="Выбрать всех в списке" />
+          {!readOnly && <input type="checkbox" className="crm-check" checked={everyone || allShown} onChange={toggleShown} aria-label="Выбрать всех в списке" />}
           <span style={{ flex: "2 1 220px" }}>Клиент</span>
           <span className="hide-sm" style={{ flex: "1 1 130px" }}>Группа</span>
           <span className="hide-sm" style={{ width: 70, textAlign: "right" }}>Визиты</span>
@@ -151,14 +153,14 @@ function ClientsList() {
         {data && data.items.length === 0 && <div className="crm-row muted">Никого не нашли</div>}
         {data?.items.map((m) => (
           <div key={m.id} className="crm-row clickable" onClick={() => router.push(`/crm/clients/${m.id}`)} style={{ opacity: loading ? 0.6 : 1 }}>
-            <input
+            {!readOnly && <input
               type="checkbox"
               className="crm-check"
               checked={everyone || picked.has(m.id)}
               onClick={(e) => e.stopPropagation()}
               onChange={() => toggle(m.id)}
               aria-label={`Выбрать: ${m.name ?? m.phone}`}
-            />
+            />}
             <span style={{ flex: "2 1 220px", display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
               <Avatar name={m.name} size={26} />
               <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>

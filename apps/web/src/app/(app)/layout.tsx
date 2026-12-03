@@ -22,7 +22,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isCashier = !!user && TILL_ROLES.includes(user.role);
   // The client manager works only in the CRM, which lives outside this layout.
-  const isClientManager = user?.role === Role.CLIENT_MANAGER;
+  const isClientManager = user?.role === Role.CLIENT_MANAGER || user?.role === Role.CRM_VIEWER;
   // «Выдача накладных» has one screen of its own, outside this layout.
   const isDispatcher = user?.role === Role.DISPATCHER;
   // «Пересчёт остатков»: the cashiers' phone screen, also outside this layout.

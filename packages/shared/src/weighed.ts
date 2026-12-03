@@ -60,3 +60,43 @@ export function parseWeightBarcode(raw: string): { productCode: string; weightKg
 export function weighedPrice(weightKg: number, pricePerKg: number): number {
   return Math.round(weightKg * pricePerKg * 100) / 100;
 }
+
+// A USB scanner is a keyboard: it presses the keys for «PRD-000121», and with the Russian layout
+// switched on the till receives «ЗКВ-000121». This turns such text back into what the keys meant
+// (the standard ЙЦУКЕН ↔ QWERTY positions), so a label with letters in its code still rings up.
+const RU_KEYS = "йцукенгшщзхъфывапролджэячсмитьбюё";
+const EN_KEYS = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
+export function fromRussianLayout(text: string): string {
+  let out = "";
+  for (const ch of text) {
+    const lower = ch.toLowerCase();
+    const i = RU_KEYS.indexOf(lower);
+    if (i < 0) {
+      out += ch;
+      continue;
+    }
+    const en = EN_KEYS[i];
+    out += ch === lower ? en : en.toUpperCase();
+  }
+  return out;
+}
+
+// A piece label (a cake, anything counted in pieces) carries only digits too: EAN-13
+// `22 PPPPP 00000 C`, P = the number at the end of the SKU. Letters in a barcode («PRD-000121») are
+// typed wrong by a scanner under the Russian layout; digits are the same on every layout.
+export const PIECE_BARCODE_PREFIX = "22";
+
+export function buildPieceBarcode(sku: string): string | null {
+  const code = weightProductCode(sku);
+  if (!code) return null;
+  const first12 = `${PIECE_BARCODE_PREFIX}${code}00000`;
+  return first12 + ean13CheckDigit(first12);
+}
+
+// The product code of one of our piece labels; null for anything else.
+export function parsePieceBarcode(raw: string): string | null {
+  const code = raw.trim();
+  if (!/^\d{13}$/.test(code) || !code.startsWith(PIECE_BARCODE_PREFIX)) return null;
+  if (ean13CheckDigit(code.slice(0, 12)) !== code[12]) return null;
+  return code.slice(2, 7);
+}

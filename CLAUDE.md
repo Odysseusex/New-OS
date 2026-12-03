@@ -214,6 +214,11 @@ Brought back on 25.11.2026 (no emoji, icons instead) and rolled back AGAIN the s
 (`bg-accent/10`, `border-accent/40`, `text-muted/70`) generate NOTHING here — the colours are plain `var()` without
 `<alpha-value>` — so such classes in existing screens are silent no-ops.
 
+**The till's check never goes below the screen** (owner, 03.12.2026, some monoblocks pushed the pay buttons off it):
+from `lg` up the check's height is MEASURED (`checkMaxHeight` = window bottom − where the sticky panel stands, on
+resize and on every scroll), lines + coupon + orders + discount + bonus card scroll together inside it, and «Итого» with
+the pay buttons is pinned at its bottom. Below `lg` (phone) nothing changed.
+
 **«Обновить»** (`lib/refresh.ts` `reloadPage`): an icon in the topbar on every screen plus a labelled button on the till;
 a full page reload (fresh data and, after a deploy, the new app version). The till registers `setReloadGuard` while the
 check has lines, so it asks «В чеке есть товары. Обновить экран и очистить чек?» first.
@@ -404,6 +409,17 @@ the till's scan box reads it first (`parseWeightBarcode`) and adds that product 
 till «Этикетки» on a KG product → «+ Кусок (вес, кг)» per piece → one sticker each with weight, price per kg (the
 product's `effectivePrice` — print from the till so it is the point's price), the piece's price and the EAN-13.
 No schema change: a SKU without a trailing number (≤ 99999) cannot have weight labels, only a typed weight.
+A label printed from Склад asks «Цена точки» (the till's own «Этикетки» already has its point's price). A scanner under
+the Russian layout types «PRD-000121» as «ЗКВ-000121»: the till's scan box also matches the code read back through
+shared `fromRussianLayout` (ЙЦУКЕН → QWERTY keys), so the cakes' SKU labels ring up either way.
+A product WITHOUT its own barcode now prints a digits-only EAN-13 `22 PPPPP 00000 C` (P = the SKU's trailing number;
+owner, 03.12.2026: «на тортах до сих пор PRD») — shared `buildPieceBarcode`/`parsePieceBarcode`; the till matches it to
+the one product without a barcode whose SKU number is P (several → an error naming the clash). Old PRD labels still scan.
+A scan that lands in the open «Поиск товара» keypad (the cashier tapped the scan field first — physical keys go to
+the pad) is rung up too: its «Готово»/Enter with a code (8+ digits, or «XXX-123») runs `handleScanSubmit(code)` (owner, 03.12.2026).
+Some scanners send NO Enter after the code (owner's labels never rang up): a text that is a whole code by itself
+(a valid EAN-13, a 21/22 label, exactly a product's barcode, or a full «XXX-000123» SKU — `isCompleteScan` in the POS page)
+is rung up 150 ms after typing stops, in the scan box AND in the search keypad (`TextKeypadModal autoDone`); Tab counts as Enter.
 
 **Till digit pad** (`components/numeric-keypad.tsx`): the till's monoblocks will have the system on-screen keyboard
 switched off, so every DIGIT entry on the till uses our own pad — no <input> behind it (nothing pops the system keyboard),
@@ -2520,6 +2536,13 @@ backend `apps/api/src/crm/`, shared `packages/shared/src/crm.ts`, migration `202
   every path outside `ROLE_API_SCOPE` (`common/role-scope.ts`: `/auth`, `/crm`, `/loyalty`) with 403, the staff
   Telegram bot treats them as unlinked (`STAFF_BOT_EXCLUDED_ROLES`), and they are out of `REVENUE_VIEW_ROLES`. A new
   CRM screen that calls another module's endpoint must add its prefix to the scope deliberately.
+- **«CRM: просмотр»** (`Role.CRM_VIEWER`, owner, 03.12.2026; migration `20261222120000_crm_viewer_role`, enum value
+  only): the new administrator who answers WhatsApp, on her own phone (`/crm`, 30-day login like `SHELF_COUNTER`).
+  Reads the whole CRM (in `CRM_VIEW_ROLES`, `LOYALTY_VIEW_ROLES`, `CRM_SCREEN_ROLES`, `ORG_WIDE_ROLES`) and marks
+  «написали» (`CRM_CONTACT_ROLES` on `POST /crm/contacts`) — nothing else: a second lock in `role-scope.ts` refuses her
+  every non-GET except that one, `ROLE_API_SCOPE` keeps her to `/auth`, `/crm`, `/loyalty`; out of revenue views and
+  the staff bot. Screens hide what she cannot do (`components/crm/read-only.ts` `useCrmReadOnly`: «Изменить», bonuses,
+  bulk selection, cake orders, chat reply / «Рассылка», «Отправить в приложение»).
 - Not built yet (next): a WhatsApp inbox («Чаты») once Meta approves the number (or via Wazzup's API), automatic
   welcome/win-back chains, campaign results. The ERP's Клиенты → «Розница» still exists alongside.
 

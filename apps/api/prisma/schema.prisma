@@ -34,6 +34,8 @@ enum Role {
   // «Выдача накладных»: the door laptop — reads and prints the day's bakers' notes, nothing else.
   DISPATCHER
   SHELF_COUNTER
+  // «CRM: просмотр»: reads the CRM on a phone and marks contacts, changes nothing else.
+  CRM_VIEWER
 }
 
 enum LocationType {

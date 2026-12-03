@@ -8,6 +8,7 @@ import { CLUB_CHAT_MAX_LENGTH, type ClubChatMessageDto, type CrmChatListDto, typ
 import { api, ApiError } from "@/lib/api";
 import { useCrm } from "@/components/crm/shell";
 import { Avatar, CrmModal, ErrorBox, fmtPhone, fmtWhen, PageHeader, plural, Skeleton } from "@/components/crm/ui";
+import { useCrmReadOnly } from "@/components/crm/read-only";
 
 const POLL_MS = 15_000;
 const clientsWord = (n: number) => plural(n, "клиент", "клиента", "клиентов");
@@ -21,6 +22,7 @@ export default function CrmChatsPage() {
 }
 
 function Chats() {
+  const readOnly = useCrmReadOnly();
   const router = useRouter();
   const memberId = useSearchParams().get("m");
   const { refreshCounts } = useCrm();
@@ -51,9 +53,11 @@ function Chats() {
   return (
     <div className="crm-wrap">
       <PageHeader icon={<MessagesSquare size={30} strokeWidth={1.6} />} tone="green" title="Чаты" subtitle={list && list.unread > 0 ? `Непрочитанных: ${list.unread}` : undefined}>
-        <button type="button" className="crm-btn primary" onClick={() => setBroadcasting(true)}>
-          <Megaphone size={15} /> Рассылка
-        </button>
+        {!readOnly && (
+          <button type="button" className="crm-btn primary" onClick={() => setBroadcasting(true)}>
+            <Megaphone size={15} /> Рассылка
+          </button>
+        )}
       </PageHeader>
       {error && <ErrorBox message={error} onRetry={load} />}
 
@@ -104,6 +108,7 @@ function Chats() {
 }
 
 function Thread({ memberId, onChanged, onBack }: { memberId: string; onChanged: () => void; onBack: () => void }) {
+  const readOnly = useCrmReadOnly();
   const [data, setData] = useState<CrmChatThreadDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -186,7 +191,7 @@ function Thread({ memberId, onChanged, onBack }: { memberId: string; onChanged: 
         <div ref={endRef} />
       </div>
 
-      {member.inApp ? (
+      {readOnly ? null : member.inApp ? (
         <form
           className="crm-chat-form"
           onSubmit={(e) => {

@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import JsBarcode from "jsbarcode";
 import { Printer } from "lucide-react";
-import type { ProductDto, RecipeDto } from "@bakery-os/shared";
-import { buildWeightBarcode, isWeighedUnit, weighedPrice, weightProductCode } from "@bakery-os/shared";
+import type { LocationDto, ProductDto, RecipeDto } from "@bakery-os/shared";
+import { LocationType, buildPieceBarcode, buildWeightBarcode, isWeighedUnit, weighedPrice, weightProductCode } from "@bakery-os/shared";
 import { NumberKeypadModal } from "@/components/numeric-keypad";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { api } from "@/lib/api";
@@ -117,6 +117,7 @@ function LabelBody({
   madeOn,
   bestBefore,
   barcodeValue,
+  barcodeFormat = "CODE128",
   size,
   weighed,
 }: {
@@ -124,6 +125,7 @@ function LabelBody({
   madeOn: string;
   bestBefore: string | null;
   barcodeValue: string;
+  barcodeFormat?: "CODE128" | "EAN13";
   size: LabelSize;
   // A piece sold by weight: its weight, the price per kg and the piece's price, and the weight
   // barcode instead of the SKU. The dates shrink to one line to make room.
@@ -192,7 +194,7 @@ function LabelBody({
         <span>Изгот.: {formatRu(madeOn)}</span>
         {bestBefore && <span style={{ fontWeight: 700 }}>Годен до: {formatRu(bestBefore)}</span>}
       </div>
-      <Barcode value={barcodeValue} heightMm={size.barcodeMm} />
+      <Barcode value={barcodeValue} heightMm={size.barcodeMm} format={barcodeFormat} />
     </>
   );
 }
@@ -207,9 +209,13 @@ function LabelBody({
 export function LabelPrintModal({
   product,
   onClose,
+  pricedAtPoint = false,
 }: {
   product: ProductDto;
   onClose: () => void;
+  // The product came from the till's list, so its effectivePrice is already that point's price.
+  // From Склад it is the base price, and a weight label for a shop must carry the shop's price.
+  pricedAtPoint?: boolean;
 }) {
   const [madeOn, setMadeOn] = useState(todayIso());
   // Seeded from what was last printed for this product, so a shelf life typed
@@ -228,7 +234,42 @@ export function LabelPrintModal({
   // Goods sold by weight: one label per piece, each with the weight typed (or read off the scale).
   const weighedMode = isWeighedUnit(product.unit);
   const canWeightLabel = weighedMode && weightProductCode(product.sku) !== null;
-  const pricePerKg = product.effectivePrice;
+  const choosePoint = weighedMode && !pricedAtPoint;
+  const [points, setPoints] = useState<LocationDto[]>([]);
+  const [pointId, setPointId] = useState("");
+  const [pointPrice, setPointPrice] = useState<number | null>(null);
+  useEffect(() => {
+    if (!choosePoint) return;
+    let cancelled = false;
+    api.locations
+      .list()
+      .then((all) => {
+        if (cancelled) return;
+        const stores = all.filter((l) => l.type === LocationType.STORE && l.isActive);
+        setPoints(stores);
+        setPointId((current) => current || stores[0]?.id || "");
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [choosePoint]);
+  useEffect(() => {
+    if (!choosePoint || !pointId) return;
+    let cancelled = false;
+    setPointPrice(null);
+    api.products
+      .list(false, pointId)
+      .then((all) => {
+        if (cancelled) return;
+        setPointPrice(all.find((p) => p.id === product.id)?.effectivePrice ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [choosePoint, pointId, product.id]);
+  const pricePerKg = choosePoint && pointPrice !== null ? pointPrice : product.effectivePrice;
   const [weights, setWeights] = useState<number[]>([]);
   const [weightPadOpen, setWeightPadOpen] = useState(false);
   const [sizeId, setSizeId] = useState<LabelSize["id"]>("58x40");
@@ -269,7 +310,12 @@ export function LabelPrintModal({
   const size = LABEL_SIZES.find((s) => s.id === sizeId) ?? LABEL_SIZES[0];
   const days = Number(shelfLifeDays);
   const bestBefore = shelfLifeDays.trim() && Number.isFinite(days) ? addDays(madeOn, days) : null;
-  const barcodeValue = (product.barcode ?? "").trim() || product.sku;
+  // The maker's own barcode when there is one; else digits only (22 + the SKU's number), so a scanner
+  // reads it right whatever keyboard layout the till has on; a SKU with no number keeps the old code.
+  const ownBarcode = (product.barcode ?? "").trim();
+  const pieceBarcode = ownBarcode ? null : buildPieceBarcode(product.sku);
+  const barcodeValue = ownBarcode || pieceBarcode || product.sku;
+  const barcodeFormat = pieceBarcode ? "EAN13" : "CODE128";
   const count = Math.max(1, Math.min(200, Number(copies) || 1));
 
   const labels = useMemo(() => Array.from({ length: count }, (_, i) => i), [count]);
@@ -311,6 +357,7 @@ export function LabelPrintModal({
               madeOn={madeOn}
               bestBefore={bestBefore}
               barcodeValue={barcodeValue}
+              barcodeFormat={barcodeFormat}
               size={size}
               weighed={previewWeighed && previewWeighed.barcode ? previewWeighed : undefined}
             />
@@ -324,6 +371,22 @@ export function LabelPrintModal({
         )}
         {weighedMode && canWeightLabel && (
           <div className="mb-4 rounded-xl border border-border px-4 py-3">
+            {choosePoint && points.length > 0 && (
+              <label className="mb-3 flex items-center justify-between gap-3 text-sm">
+                <span className="text-muted">Цена точки</span>
+                <select
+                  value={pointId}
+                  onChange={(e) => setPointId(e.target.value)}
+                  className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-foreground"
+                >
+                  {points.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="mb-2 flex items-baseline justify-between">
               <span className="text-sm font-medium text-foreground">Куски по весу</span>
               <span className="text-sm text-muted">{formatMoney(pricePerKg)} / кг</span>
@@ -501,6 +564,7 @@ export function LabelPrintModal({
                       madeOn={madeOn}
                       bestBefore={bestBefore}
                       barcodeValue={barcodeValue}
+                      barcodeFormat={barcodeFormat}
                       size={size}
                       weighed={w}
                     />
@@ -513,6 +577,7 @@ export function LabelPrintModal({
                       madeOn={madeOn}
                       bestBefore={bestBefore}
                       barcodeValue={barcodeValue}
+                      barcodeFormat={barcodeFormat}
                       size={size}
                     />
                   </div>
@@ -553,7 +618,7 @@ export function LabelPrintPicker({
       )
     : products;
 
-  if (picked) return <LabelPrintModal product={picked} onClose={onClose} />;
+  if (picked) return <LabelPrintModal product={picked} onClose={onClose} pricedAtPoint />;
 
   return (
     <Modal title="Печать этикеток" onClose={onClose} width="max-w-lg">

@@ -57,6 +57,9 @@ import {
   LoyaltyMemberStatus,
   isWeighedUnit,
   parseWeightBarcode,
+  fromRussianLayout,
+  parsePieceBarcode,
+  ean13CheckDigit,
   weightProductCode,
 } from "@bakery-os/shared";
 import { CheckDiscountModal, PinLoginModal, SeniorPinModal, type AppliedDiscount } from "@/components/till-approval";
@@ -153,6 +156,32 @@ export default function PosPage() {
   // Phone only: is the check (under the product grid) on screen? The bar that
   // jumps to it hides while it is.
   const [checkInView, setCheckInView] = useState(false);
+  // The check never reaches below the screen on a wide screen: its height = from where it stands to the
+  // bottom of the window (it is sticky, so this grows as the page scrolls), measured, not guessed — the
+  // monoblocks differ in size and in their screen scale.
+  const checkPanelRef = useRef<HTMLDivElement | null>(null);
+  const [checkMaxHeight, setCheckMaxHeight] = useState<number | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const el = checkPanelRef.current;
+        if (!el || window.innerWidth < 1024) return setCheckMaxHeight(null);
+        const top = Math.max(el.getBoundingClientRect().top, 0);
+        setCheckMaxHeight(Math.max(Math.floor(window.innerHeight - top - 12), 320));
+      });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    // The page scrolls inside <main>, not the window: listen on every scroll (capture).
+    document.addEventListener("scroll", measure, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
+      document.removeEventListener("scroll", measure, true);
+    };
+  }, []);
   useEffect(() => {
     const el = document.getElementById("pos-check");
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -608,8 +637,36 @@ export default function PosPage() {
   // Enter is what a scanner presses after the digits. An exact barcode match
   // wins over a name match: a scanned code must never be ambiguous just
   // because some product name happens to contain the same digits.
-  function handleScanSubmit() {
-    const raw = query.trim();
+  // `scanned` = a code typed into the search keypad (a scanner fires while it is open).
+  const scanSubmitRef = useRef<(scanned?: string) => void>(() => {});
+  const completeScanRef = useRef<(text: string) => boolean>(() => false);
+  useEffect(() => {
+    if (!completeScanRef.current(query)) return;
+    const timer = window.setTimeout(() => {
+      if (completeScanRef.current(query)) scanSubmitRef.current(query.trim());
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  // Some scanners send the code WITHOUT Enter afterwards (owner, 03.12.2026: labels never rang up).
+  // A text that is a whole code on its own — one of our labels, or exactly a product's barcode — is
+  // rung up by itself once typing stops for a moment; a name being typed never looks like that.
+  function isCompleteScan(text: string): boolean {
+    const raw = text.trim();
+    if (raw.length < 8 || /\s/.test(raw)) return false;
+    if (/^\d{13}$/.test(raw) && ean13CheckDigit(raw.slice(0, 12)) === raw[12]) return true;
+    if (parseWeightBarcode(raw) || parsePieceBarcode(raw)) return true;
+    const lower = raw.toLowerCase();
+    const keyed = fromRussianLayout(raw).toLowerCase();
+    return products.some((p) => {
+      const barcode = (p.barcode ?? "").toLowerCase();
+      const sku = p.sku.toLowerCase();
+      return barcode === lower || barcode === keyed || (/-\d{6}$/.test(lower) && (sku === lower || sku === keyed));
+    });
+  }
+
+  function handleScanSubmit(scanned?: string) {
+    const raw = (scanned ?? query).trim();
     if (!raw) return;
     const lower = raw.toLowerCase();
 
@@ -626,13 +683,33 @@ export default function PosPage() {
       return;
     }
 
+    // Our piece label (a cake): 22 + the SKU's number, digits only.
+    const pieceCode = parsePieceBarcode(raw);
+    if (pieceCode) {
+      const matches = products.filter((p) => !(p.barcode ?? "").trim() && weightProductCode(p.sku) === pieceCode);
+      if (matches.length === 1) {
+        pickProduct(matches[0]);
+        setQuery("");
+        return;
+      }
+      if (matches.length > 1) {
+        setError(`Этикетка ${raw}: код ${pieceCode} у нескольких товаров — исправьте артикулы`);
+        setQuery("");
+        return;
+      }
+    }
+
     // Barcode first, then SKU. Own production — bread, cakes — carries no
     // manufacturer's barcode, so the label printed for it encodes the SKU
     // instead; matching both is what makes that label ring the product up
     // rather than land as an unrecognised code.
-    const byCode = products.filter(
-      (p) => (p.barcode ?? "").toLowerCase() === lower || p.sku.toLowerCase() === lower,
-    );
+    // Also as the keys meant it: a scan under the Russian layout turns «PRD-000121» into «ЗКВ-000121».
+    const keyed = fromRussianLayout(raw).toLowerCase();
+    const byCode = products.filter((p) => {
+      const barcode = (p.barcode ?? "").toLowerCase();
+      const sku = p.sku.toLowerCase();
+      return barcode === lower || sku === lower || (keyed !== lower && (barcode === keyed || sku === keyed));
+    });
     if (byCode.length === 1) {
       pickProduct(byCode[0]);
       setQuery("");
@@ -669,6 +746,11 @@ export default function PosPage() {
       return;
     }
 
+    if (scanned !== undefined) {
+      setError(`Товар «${raw}» не найден`);
+      setQuery("");
+      return;
+    }
     if (visibleProducts.length === 1) {
       pickProduct(visibleProducts[0]);
       setQuery("");
@@ -682,6 +764,9 @@ export default function PosPage() {
       setQuery("");
     }
   }
+
+  scanSubmitRef.current = handleScanSubmit;
+  completeScanRef.current = isCompleteScan;
 
   // `cashGiven` is the note the buyer handed over — it is never sent to the
   // server (a walk-in sale is always settled in full, so `amountPaid` is the
@@ -816,7 +901,7 @@ export default function PosPage() {
             // keyboard is switched off. A scanner or a physical keyboard still types straight in.
             onClick={() => setSearchOpen(true)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" || (e.key === "Tab" && query.trim())) {
                 e.preventDefault();
                 handleScanSubmit();
               }
@@ -1112,7 +1197,7 @@ export default function PosPage() {
           <ScrollButtons targetRef={gridTap.ref} />
         </div>
 
-        <div id="pos-check" className="flex h-fit scroll-mt-4 flex-col rounded-2xl border border-border bg-surface shadow-card lg:sticky lg:top-4">
+        <div id="pos-check" ref={checkPanelRef} style={checkMaxHeight ? { maxHeight: checkMaxHeight } : undefined} className="flex h-fit scroll-mt-4 flex-col rounded-2xl border border-border bg-surface shadow-card lg:sticky lg:top-4 lg:overflow-hidden">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <h2 className="text-sm font-semibold text-foreground">Чек</h2>
             {cart.length > 0 && (
@@ -1133,7 +1218,11 @@ export default function PosPage() {
             )}
           </div>
 
-          <div className="max-h-[45vh] overflow-y-auto">
+          {/* Lines, coupon, orders, discount and the bonus card scroll together INSIDE the check on a
+              wide screen; «Итого» and the pay buttons below stay on screen whatever the monoblock's size
+              (owner, 03.12.2026: on some monoblocks the pay buttons went below the screen). */}
+          <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          <div className="max-h-[45vh] overflow-y-auto lg:max-h-none lg:overflow-visible">
             {cart.length === 0 ? (
               <p className="px-5 py-12 text-center text-sm text-muted">Отсканируйте или выберите товар</p>
             ) : (
@@ -1345,7 +1434,9 @@ export default function PosPage() {
             </div>
           )}
 
-          <div className="border-t border-border px-5 py-4">
+          </div>
+
+          <div className="shrink-0 border-t border-border px-5 py-4">
             <div className="mb-4 flex items-end justify-between">
               <span className="text-base text-muted">Итого{itemCount > 0 ? ` · ${formatQuantity(itemCount)} шт` : ""}</span>
               <span className="text-3xl font-bold text-foreground">{formatMoney(total)}</span>
@@ -1501,7 +1592,17 @@ export default function PosPage() {
             </div>
           );
         }}
+        autoDone={isCompleteScan}
         onDone={(text) => {
+          // A scanner fired while the keypad was open (digits + Enter): ring it up like the scan box does.
+          const code = text.replace(/\s+/g, "");
+          if (/^\d{8,}$/.test(code) || /^[^\s-]+-\d+$/.test(code) || isCompleteScan(code)) {
+            setSearchOpen(false);
+            setQuery("");
+            handleScanSubmit(code);
+            focusScan();
+            return;
+          }
           // «Готово» leaves the words in the search box, so the grid below shows every match.
           setQuery(text);
           setSearchOpen(false);

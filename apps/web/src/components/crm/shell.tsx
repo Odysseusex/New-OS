@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Cake, LayoutGrid, MessagesSquare, Layers, LogOut, Menu, Moon, Sun, Sunrise, Users } from "lucide-react";
-import { CRM_ROLES, CrmOrderStage, Role, ROLE_LABELS_RU } from "@bakery-os/shared";
+import { CRM_SCREEN_ROLES, CrmOrderStage, Role, ROLE_LABELS_RU } from "@bakery-os/shared";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { Avatar } from "./ui";
@@ -50,7 +50,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
     if (!isLoading && !user) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
   }, [isLoading, user, router, pathname]);
 
-  const allowed = !!user && CRM_ROLES.includes(user.role);
+  const allowed = !!user && CRM_SCREEN_ROLES.includes(user.role);
 
   const refreshCounts = useCallback(() => {
     if (!allowed) return;
@@ -134,7 +134,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
             </nav>
 
             <div className="crm-grp">Платформа</div>
-            {user.role !== Role.CLIENT_MANAGER && (
+            {user.role !== Role.CLIENT_MANAGER && user.role !== Role.CRM_VIEWER && (
               <Link href="/dashboard" className="crm-si">
                 <span className="crm-tile" style={{ background: "var(--gray-bg)", color: "var(--tx2)" }}>
                   <LayoutGrid size={14} strokeWidth={2.2} />

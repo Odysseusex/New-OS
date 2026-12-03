@@ -42,6 +42,7 @@ export function TextKeypadModal({
   latin = false,
   secret = false,
   live,
+  autoDone,
   onDone,
   onClose,
 }: {
@@ -54,6 +55,9 @@ export function TextKeypadModal({
   // Shown between the typed text and the keys, recomputed as the text changes (the till's
   // product search lists matches here).
   live?: (text: string) => ReactNode;
+  // Finishes by itself once the text is complete for the caller (a scanner that sends no Enter
+  // after the code — the till's search); checked when typing stops for a moment.
+  autoDone?: (text: string) => boolean;
   title: string;
   // A row of digits on top (comments: «Инкассация 2»), not needed for names.
   withDigits?: boolean;
@@ -81,6 +85,15 @@ export function TextKeypadModal({
 
   const handlers = useRef({ add, back, done });
   handlers.current = { add, back, done };
+  const autoDoneRef = useRef(autoDone);
+  autoDoneRef.current = autoDone;
+  useEffect(() => {
+    if (!autoDoneRef.current?.(text)) return;
+    const timer = window.setTimeout(() => {
+      if (autoDoneRef.current?.(text)) handlers.current.done();
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [text]);
   const scope = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -89,7 +102,7 @@ export function TextKeypadModal({
       if (e.key === "Backspace") {
         e.preventDefault();
         handlers.current.back();
-      } else if (e.key === "Enter") {
+      } else if (e.key === "Enter" || (e.key === "Tab" && autoDoneRef.current)) {
         e.preventDefault();
         handlers.current.done();
       } else if (e.key.length === 1) {
