@@ -407,6 +407,9 @@ No schema change: a SKU without a trailing number (≤ 99999) cannot have weight
 A label printed from Склад asks «Цена точки» (the till's own «Этикетки» already has its point's price). A scanner under
 the Russian layout types «PRD-000121» as «ЗКВ-000121»: the till's scan box also matches the code read back through
 shared `fromRussianLayout` (ЙЦУКЕН → QWERTY keys), so the cakes' SKU labels ring up either way.
+A product WITHOUT its own barcode now prints a digits-only EAN-13 `22 PPPPP 00000 C` (P = the SKU's trailing number;
+owner, 03.12.2026: «на тортах до сих пор PRD») — shared `buildPieceBarcode`/`parsePieceBarcode`; the till matches it to
+the one product without a barcode whose SKU number is P (several → an error naming the clash). Old PRD labels still scan.
 
 **Till digit pad** (`components/numeric-keypad.tsx`): the till's monoblocks will have the system on-screen keyboard
 switched off, so every DIGIT entry on the till uses our own pad — no <input> behind it (nothing pops the system keyboard),

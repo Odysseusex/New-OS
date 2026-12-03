@@ -58,6 +58,7 @@ import {
   isWeighedUnit,
   parseWeightBarcode,
   fromRussianLayout,
+  parsePieceBarcode,
   weightProductCode,
 } from "@bakery-os/shared";
 import { CheckDiscountModal, PinLoginModal, SeniorPinModal, type AppliedDiscount } from "@/components/till-approval";
@@ -625,6 +626,22 @@ export default function PosPage() {
       else if (matches.length > 1) setError(`Весовая этикетка ${raw}: код ${weighed.productCode} у нескольких товаров — исправьте артикулы`);
       else setError(`Весовая этикетка ${raw}: товара с кодом ${weighed.productCode} нет на этой кассе`);
       return;
+    }
+
+    // Our piece label (a cake): 22 + the SKU's number, digits only.
+    const pieceCode = parsePieceBarcode(raw);
+    if (pieceCode) {
+      const matches = products.filter((p) => !(p.barcode ?? "").trim() && weightProductCode(p.sku) === pieceCode);
+      if (matches.length === 1) {
+        pickProduct(matches[0]);
+        setQuery("");
+        return;
+      }
+      if (matches.length > 1) {
+        setError(`Этикетка ${raw}: код ${pieceCode} у нескольких товаров — исправьте артикулы`);
+        setQuery("");
+        return;
+      }
     }
 
     // Barcode first, then SKU. Own production — bread, cakes — carries no

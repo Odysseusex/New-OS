@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import JsBarcode from "jsbarcode";
 import { Printer } from "lucide-react";
 import type { LocationDto, ProductDto, RecipeDto } from "@bakery-os/shared";
-import { LocationType, buildWeightBarcode, isWeighedUnit, weighedPrice, weightProductCode } from "@bakery-os/shared";
+import { LocationType, buildPieceBarcode, buildWeightBarcode, isWeighedUnit, weighedPrice, weightProductCode } from "@bakery-os/shared";
 import { NumberKeypadModal } from "@/components/numeric-keypad";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { api } from "@/lib/api";
@@ -117,6 +117,7 @@ function LabelBody({
   madeOn,
   bestBefore,
   barcodeValue,
+  barcodeFormat = "CODE128",
   size,
   weighed,
 }: {
@@ -124,6 +125,7 @@ function LabelBody({
   madeOn: string;
   bestBefore: string | null;
   barcodeValue: string;
+  barcodeFormat?: "CODE128" | "EAN13";
   size: LabelSize;
   // A piece sold by weight: its weight, the price per kg and the piece's price, and the weight
   // barcode instead of the SKU. The dates shrink to one line to make room.
@@ -192,7 +194,7 @@ function LabelBody({
         <span>Изгот.: {formatRu(madeOn)}</span>
         {bestBefore && <span style={{ fontWeight: 700 }}>Годен до: {formatRu(bestBefore)}</span>}
       </div>
-      <Barcode value={barcodeValue} heightMm={size.barcodeMm} />
+      <Barcode value={barcodeValue} heightMm={size.barcodeMm} format={barcodeFormat} />
     </>
   );
 }
@@ -308,7 +310,12 @@ export function LabelPrintModal({
   const size = LABEL_SIZES.find((s) => s.id === sizeId) ?? LABEL_SIZES[0];
   const days = Number(shelfLifeDays);
   const bestBefore = shelfLifeDays.trim() && Number.isFinite(days) ? addDays(madeOn, days) : null;
-  const barcodeValue = (product.barcode ?? "").trim() || product.sku;
+  // The maker's own barcode when there is one; else digits only (22 + the SKU's number), so a scanner
+  // reads it right whatever keyboard layout the till has on; a SKU with no number keeps the old code.
+  const ownBarcode = (product.barcode ?? "").trim();
+  const pieceBarcode = ownBarcode ? null : buildPieceBarcode(product.sku);
+  const barcodeValue = ownBarcode || pieceBarcode || product.sku;
+  const barcodeFormat = pieceBarcode ? "EAN13" : "CODE128";
   const count = Math.max(1, Math.min(200, Number(copies) || 1));
 
   const labels = useMemo(() => Array.from({ length: count }, (_, i) => i), [count]);
@@ -350,6 +357,7 @@ export function LabelPrintModal({
               madeOn={madeOn}
               bestBefore={bestBefore}
               barcodeValue={barcodeValue}
+              barcodeFormat={barcodeFormat}
               size={size}
               weighed={previewWeighed && previewWeighed.barcode ? previewWeighed : undefined}
             />
@@ -556,6 +564,7 @@ export function LabelPrintModal({
                       madeOn={madeOn}
                       bestBefore={bestBefore}
                       barcodeValue={barcodeValue}
+                      barcodeFormat={barcodeFormat}
                       size={size}
                       weighed={w}
                     />
@@ -568,6 +577,7 @@ export function LabelPrintModal({
                       madeOn={madeOn}
                       bestBefore={bestBefore}
                       barcodeValue={barcodeValue}
+                      barcodeFormat={barcodeFormat}
                       size={size}
                     />
                   </div>
