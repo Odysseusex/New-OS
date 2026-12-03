@@ -3,9 +3,11 @@ import {
   BAKER_WRITE_OFF_REASONS,
   BAKER_WRITE_OFF_ROLES,
   BakerWriteOffDto,
+  BakerWriteOffProductDto,
   BakerWriteOffsDayDto,
   CreateBakerWriteOffRequestDto,
   NEIGHBOR_SALE_MAX_LINES,
+  ProductType,
   Role,
   Unit,
   WriteOffReason,
@@ -23,6 +25,9 @@ const SEEN_TTL_MS = 30 * 60_000;
 // Movements of one write-off are written in one transaction: same author and reason, within seconds.
 const SAME_DOCUMENT_MS = 5_000;
 export const BAKER_WRITE_OFF_NOTE = "С телефона пекаря";
+// «Списание» takes any own stocked product (owner, 03.12.2026: raw materials too); «Под зарплату» only the bakers' goods.
+const WRITE_OFF_PRODUCT = { isActive: true, trackInventory: true, consignmentSupplierId: null };
+const TYPE_ORDER: Record<string, number> = { RAW_MATERIAL: 0, SEMI_FINISHED: 1, PACKAGING: 2, FINISHED_GOOD: 3 };
 
 // «Списание» from the bakers' phone (owner, 30.11.2026). Nothing new in the books: what the workshop's
 // books do not hold yet is released first (the same rule as a note or a neighbour's sale — the bread WAS
@@ -63,15 +68,20 @@ export class BakerWriteOffsService {
     if (new Set(ids).size !== ids.length) throw new BadRequestException("Один и тот же товар указан дважды");
     if (lines.some((l) => !Number.isFinite(l.quantity) || l.quantity > 10_000)) throw new BadRequestException("Проверьте количество");
     const products = await this.prisma.product.findMany({
-      where: { organizationId: user.organizationId, id: { in: ids }, ...NOTE_PRODUCT },
-      select: { id: true, name: true },
+      where: { organizationId: user.organizationId, id: { in: ids }, ...(salary ? NOTE_PRODUCT : WRITE_OFF_PRODUCT) },
+      select: { id: true, name: true, type: true },
     });
     if (products.length !== ids.length) throw new BadRequestException("Одного из товаров нет в программе — выберите товар из списка");
-    const names = new Map(products.map((p) => [p.id, p.name]));
-    const items = lines.map((l) => ({ productId: l.productId, productName: names.get(l.productId)!, quantity: round3(l.quantity) }));
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const items = lines.map((l) => ({ productId: l.productId, productName: byId.get(l.productId)!.name, quantity: round3(l.quantity) }));
 
-    const actor = await this.auto.actor(user.organizationId);
-    await this.auto.releaseShortage(actor, source.id, items);
+    // Only baked goods may be «released» first (the bread was baked); a raw material is written off strictly
+    // from what the workshop's books hold — the ordinary write-off refuses more than that.
+    const baked = items.filter((i) => byId.get(i.productId)!.type === ProductType.FINISHED_GOOD);
+    if (baked.length > 0) {
+      const actor = await this.auto.actor(user.organizationId);
+      await this.auto.releaseShortage(actor, source.id, baked);
+    }
     await this.inventory.applyBatch(user, "write-off", {
       locationId: source.id,
       writeOffReason: dto.reason,
@@ -80,6 +90,22 @@ export class BakerWriteOffsService {
     });
     this.seen.set(key, Date.now());
     return this.day(user, undefined, source.id);
+  }
+
+  async products(user: AuthenticatedUser, requestedSource?: string): Promise<BakerWriteOffProductDto[]> {
+    this.assertRole(user);
+    const { source } = await this.notes.resolveSource(user, requestedSource);
+    const [products, levels] = await Promise.all([
+      this.prisma.product.findMany({
+        where: { organizationId: user.organizationId, ...WRITE_OFF_PRODUCT },
+        select: { id: true, name: true, sku: true, unit: true, type: true },
+      }),
+      this.prisma.stockLevel.findMany({ where: { organizationId: user.organizationId, locationId: source.id }, select: { productId: true, quantity: true } }),
+    ]);
+    const onHand = new Map(levels.map((l) => [l.productId, l.quantity.toNumber()]));
+    return products
+      .map((p) => ({ id: p.id, name: p.name, sku: p.sku, unit: p.unit as Unit, type: p.type as ProductType, onHand: onHand.get(p.id) ?? 0 }))
+      .sort((a, b) => (TYPE_ORDER[a.type] ?? 9) - (TYPE_ORDER[b.type] ?? 9) || a.name.localeCompare(b.name, "ru"));
   }
 
   // The day's write-offs at the workshop: a baker sees their own, the day roles everyone's.

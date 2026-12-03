@@ -64,6 +64,12 @@ export class BakerController {
     return this.writeOffs.day(user, day, sourceLocationId);
   }
 
+  @Get("write-offs/products")
+  @Roles(...BAKER_WRITE_OFF_ROLES)
+  writeOffProducts(@CurrentUser() user: AuthenticatedUser, @Query("sourceLocationId") sourceLocationId?: string) {
+    return this.writeOffs.products(user, sourceLocationId);
+  }
+
   @Post("write-offs")
   @Roles(...BAKER_WRITE_OFF_ROLES)
   writeOff(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateBakerWriteOffInput) {

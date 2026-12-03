@@ -1298,7 +1298,9 @@ the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings
   Другое — «Другое» needs a comment). What the workshop's books lack is released first (`releaseShortage` as the owner),
   then an ORDINARY `InventoryService.applyBatch(baker, "write-off")` at the workshop (reason «С телефона пекаря[: comment]»).
   No new tables; the day's list groups the workshop's manual write-offs by author / reason / time. `clientId` dedup in memory.
-  Raw materials are not offered (only the bakers' catalog).
+  Since 03.12.2026 (owner) «Списание» offers EVERY own stocked product (raw materials, semi-finished, packaging, finished;
+  `GET /baker/write-offs/products` with «в цехе N» from the workshop's books): only FINISHED_GOOD lines are released first,
+  anything else is a strict write-off (refused above the books). «Под зарплату» keeps the bakers' catalog only.
 - **«Под зарплату»** (owner, 30.11.2026: bakers take goods against their salary): `WriteOffReason.SALARY` (migration
   `20261220120000_write_off_salary`, enum value only; also in `MANUAL_WRITE_OFF_REASONS`), a `/baker` button «Под
   зарплату» = the same write-off screen with `salary` (no reason chips; «Кто взял» = the employee's name typed into the

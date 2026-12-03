@@ -26,6 +26,7 @@ let org: IsolatedOrg;
 let workshopId: string;
 let baker: AuthenticatedUser;
 let breadId: string;
+let flourId: string;
 
 const stock = async (productId: string) =>
   (await prisma.stockLevel.findUnique({ where: { locationId_productId: { locationId: workshopId, productId } } }))?.quantity.toNumber() ?? 0;
@@ -35,7 +36,7 @@ beforeAll(async () => {
   org = await createIsolatedOrg(prisma, "baker-write-offs");
   const id = org.organizationId;
   workshopId = (await prisma.location.create({ data: { organizationId: id, name: "Цех", type: LocationType.BAKERY_PRODUCTION, city: "Тест", address: "—" } })).id;
-  const flour = (await prisma.product.create({ data: { organizationId: id, name: "Мука", sku: "WO-1", type: ProductType.RAW_MATERIAL, price: 400, unit: Unit.KG } })).id;
+  const flour = flourId = (await prisma.product.create({ data: { organizationId: id, name: "Мука", sku: "WO-1", type: ProductType.RAW_MATERIAL, price: 400, unit: Unit.KG } })).id;
   breadId = (await prisma.product.create({ data: { organizationId: id, name: "Хлеб", sku: "WO-2", type: ProductType.FINISHED_GOOD, price: 250, unit: Unit.PCS } })).id;
   const supplier = await prisma.supplier.create({ data: { organizationId: id, name: "Мельница" } });
   await services.procurement.activateCutover(org.user);
@@ -84,4 +85,18 @@ it("«Под зарплату» needs who took it and is valued at the base pric
   const doc = day.writeOffs.find((w) => w.reason === WriteOffReason.SALARY)!;
   expect(doc.comment).toBe("Айгуль");
   expect(doc.total).toBe(500);
+});
+
+it("«Списание» takes raw materials too — strictly from the books, never baking anything", async () => {
+  const list = await writeOffs.products(baker);
+  expect(list.map((p) => p.name)).toEqual(["Мука", "Хлеб"]);
+  const before = await stock(flourId);
+  expect(list[0].onHand).toBe(before);
+  const batches = await prisma.productionBatch.count({ where: { organizationId: org.organizationId } });
+  await writeOffs.create(baker, { reason: WriteOffReason.DAMAGED, clientId: "r1", lines: [{ productId: flourId, quantity: 2.5 }] });
+  expect(await stock(flourId)).toBeCloseTo(before - 2.5, 3);
+  await expect(writeOffs.create(baker, { reason: WriteOffReason.DAMAGED, clientId: "r2", lines: [{ productId: flourId, quantity: 10_000 }] })).rejects.toThrow();
+  expect(await prisma.productionBatch.count({ where: { organizationId: org.organizationId } })).toBe(batches);
+  // «Под зарплату» stays the bakers' goods only.
+  await expect(writeOffs.create(baker, { reason: WriteOffReason.SALARY, comment: "Айгуль", clientId: "r3", lines: [{ productId: flourId, quantity: 1 }] })).rejects.toThrow("нет в программе");
 });
