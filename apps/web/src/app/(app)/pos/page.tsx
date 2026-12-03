@@ -57,6 +57,7 @@ import {
   LoyaltyMemberStatus,
   isWeighedUnit,
   parseWeightBarcode,
+  fromRussianLayout,
   weightProductCode,
 } from "@bakery-os/shared";
 import { CheckDiscountModal, PinLoginModal, SeniorPinModal, type AppliedDiscount } from "@/components/till-approval";
@@ -630,9 +631,13 @@ export default function PosPage() {
     // manufacturer's barcode, so the label printed for it encodes the SKU
     // instead; matching both is what makes that label ring the product up
     // rather than land as an unrecognised code.
-    const byCode = products.filter(
-      (p) => (p.barcode ?? "").toLowerCase() === lower || p.sku.toLowerCase() === lower,
-    );
+    // Also as the keys meant it: a scan under the Russian layout turns «PRD-000121» into «ЗКВ-000121».
+    const keyed = fromRussianLayout(raw).toLowerCase();
+    const byCode = products.filter((p) => {
+      const barcode = (p.barcode ?? "").toLowerCase();
+      const sku = p.sku.toLowerCase();
+      return barcode === lower || sku === lower || (keyed !== lower && (barcode === keyed || sku === keyed));
+    });
     if (byCode.length === 1) {
       pickProduct(byCode[0]);
       setQuery("");

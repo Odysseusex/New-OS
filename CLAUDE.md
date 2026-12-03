@@ -404,6 +404,9 @@ the till's scan box reads it first (`parseWeightBarcode`) and adds that product 
 till «Этикетки» on a KG product → «+ Кусок (вес, кг)» per piece → one sticker each with weight, price per kg (the
 product's `effectivePrice` — print from the till so it is the point's price), the piece's price and the EAN-13.
 No schema change: a SKU without a trailing number (≤ 99999) cannot have weight labels, only a typed weight.
+A label printed from Склад asks «Цена точки» (the till's own «Этикетки» already has its point's price). A scanner under
+the Russian layout types «PRD-000121» as «ЗКВ-000121»: the till's scan box also matches the code read back through
+shared `fromRussianLayout` (ЙЦУКЕН → QWERTY keys), so the cakes' SKU labels ring up either way.
 
 **Till digit pad** (`components/numeric-keypad.tsx`): the till's monoblocks will have the system on-screen keyboard
 switched off, so every DIGIT entry on the till uses our own pad — no <input> behind it (nothing pops the system keyboard),
