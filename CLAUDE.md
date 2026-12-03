@@ -214,6 +214,11 @@ Brought back on 25.11.2026 (no emoji, icons instead) and rolled back AGAIN the s
 (`bg-accent/10`, `border-accent/40`, `text-muted/70`) generate NOTHING here — the colours are plain `var()` without
 `<alpha-value>` — so such classes in existing screens are silent no-ops.
 
+**The till's check never goes below the screen** (owner, 03.12.2026, some monoblocks pushed the pay buttons off it):
+from `lg` up the check's height is MEASURED (`checkMaxHeight` = window bottom − where the sticky panel stands, on
+resize and on every scroll), lines + coupon + orders + discount + bonus card scroll together inside it, and «Итого» with
+the pay buttons is pinned at its bottom. Below `lg` (phone) nothing changed.
+
 **«Обновить»** (`lib/refresh.ts` `reloadPage`): an icon in the topbar on every screen plus a labelled button on the till;
 a full page reload (fresh data and, after a deploy, the new app version). The till registers `setReloadGuard` while the
 check has lines, so it asks «В чеке есть товары. Обновить экран и очистить чек?» first.
