@@ -515,7 +515,12 @@ export function BakerDayTab({ printOnly = false }: { printOnly?: boolean } = {})
                         {l.productName}
                         {l.output > 0 && !l.hasRecipe && <span className="ml-2 text-xs text-red-700">нет техкарты</span>}
                       </td>
-                      <td className="py-1.5 text-right text-foreground">{formatQuantity(l.shipped)}</td>
+                      <td className="py-1.5 text-right text-foreground">
+                        {formatQuantity(l.shipped)}
+                        {l.forRecipes > 0 && (
+                          <span className="block text-xs text-muted">+ {formatQuantity(l.forRecipes)} в другие изделия</span>
+                        )}
+                      </td>
                       <td className="py-1.5 text-right text-foreground">{formatQuantity(l.fridge)}</td>
                       <td className="py-1.5 text-right text-muted">{formatQuantity(l.onHand)}</td>
                       <td className="py-1.5 text-right font-semibold text-foreground">

@@ -24,6 +24,7 @@ import { MaterialRequisitionsService } from "../production/requisitions.service"
 import { SalesService } from "../sales/sales.service";
 import { CreateSaleDto } from "../sales/dto/create-sale.dto";
 import { BAKER_NOTE_INCLUDE, BakerNoteRow, BakerNotesService } from "./baker-notes.service";
+import { componentDemand } from "./component-demand";
 
 const STUCK_AFTER_MS = 3 * 60_000;
 // Numbers restart every day, so the date is part of the text that names the transfer.
@@ -290,6 +291,15 @@ export class BakerDayService {
       select: { productId: true, quantity: true, product: { select: { name: true, unit: true } } },
     });
     const onHand = new Map(levels.map((l) => [l.productId, l.quantity.toNumber()]));
+    // A half cut from a whole (a product made from another stocked finished good) takes the whole off the
+    // shelf when it is made: that whole is baked for the halves too (see component-demand.ts).
+    const wanted = new Map([...info.keys()].map((id) => [id, round3((shipped.get(id) ?? 0) + (left.get(id) ?? 0))]));
+    const forRecipes = await componentDemand(this.prisma, organizationId, source.id, wanted, onHand);
+    const extra = [...forRecipes.keys()].filter((id) => !info.has(id));
+    if (extra.length > 0) {
+      const products = await this.prisma.product.findMany({ where: { organizationId, id: { in: extra } }, select: { id: true, name: true, unit: true } });
+      for (const p of products) info.set(p.id, { name: p.name, unit: p.unit as Unit });
+    }
     const recipes = await this.prisma.recipe.findMany({
       where: { organizationId, isActive: true, productId: { in: [...info.keys()] } },
       select: { productId: true },
@@ -301,7 +311,18 @@ export class BakerDayService {
         const s = shipped.get(productId) ?? 0;
         const f = left.get(productId) ?? 0;
         const have = round3(onHand.get(productId) ?? 0);
-        return { productId, productName: p.name, unit: p.unit, shipped: s, fridge: f, onHand: have, ...bakerDayOutput(s, f, have), hasRecipe: withRecipe.has(productId) };
+        const d = forRecipes.get(productId) ?? 0;
+        return {
+          productId,
+          productName: p.name,
+          unit: p.unit,
+          shipped: s,
+          fridge: f,
+          forRecipes: d,
+          onHand: have,
+          ...bakerDayOutput(s + d, f, have),
+          hasRecipe: withRecipe.has(productId),
+        };
       })
       .sort((a, b) => a.productName.localeCompare(b.productName, "ru"));
 

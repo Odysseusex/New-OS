@@ -212,9 +212,12 @@ export interface BakerDayOutputLineDto {
   shipped: number;
   // «Холодильник на завтра».
   fridge: number;
+  // Taken by other products of this output from the workshop's shelf (a whole cake cut into the halves
+  // being made); baked on top of what is shipped and left.
+  forRecipes: number;
   // On the workshop's books right now (what stayed from yesterday).
   onHand: number;
-  // shipped + fridge − onHand, never below zero.
+  // shipped + forRecipes + fridge − onHand, never below zero.
   output: number;
   // By the books there is more than was shipped and left: nothing is baked, the rest stays on the books.
   surplus: number;

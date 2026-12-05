@@ -1292,6 +1292,11 @@ the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings
   `recoverStuck` puts a stuck correction back to POSTED. Audited `bakerNote.correct`. Cancelling a posted note is still
   refused (correct it to what is true instead; at least one line must stay).
 - The first live run was not watched from here: check the first day after the owner switches it on.
+- **Wholes for halves** (note №17, 04.12.2026: wholes + halves in one note failed «Недостаточно «Медовый Карамельный 1»»):
+  both «Провести день» and `releaseShortage` add `componentDemand` (`baker/component-demand.ts`) — what the planned
+  output takes off the workshop's shelf as a stocked FINISHED_GOOD ingredient (a whole cut into halves, a plain
+  croissant in a filled one) — to that component's wanted quantity. `BakerDayOutputLineDto.forRecipes` shows it
+  («+ N в другие изделия»). Spec in `baker-auto-post.spec.ts`.
 
 ## «Продажа соседу» + «Остатки на точках» (built 29.11.2026)
 

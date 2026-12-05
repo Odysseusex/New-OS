@@ -27,6 +27,7 @@ import { CreateSaleDto } from "../sales/dto/create-sale.dto";
 import { TelegramBotService } from "../telegram/telegram-bot.service";
 import { BAKER_NOTE_INCLUDE, BakerNoteRow, BakerNotesService } from "./baker-notes.service";
 import { BakerDayService, messageOf, transferNote } from "./baker-day.service";
+import { componentDemand } from "./component-demand";
 
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const TICK_MS = 60_000;
@@ -123,7 +124,26 @@ export class BakerAutoPostService implements OnModuleInit {
     const ids = lines.map((l) => l.productId);
     const levels = await this.prisma.stockLevel.findMany({ where: { locationId: sourceLocationId, productId: { in: ids } }, select: { productId: true, quantity: true } });
     const onHand = new Map(levels.map((l) => [l.productId, l.quantity.toNumber()]));
-    const short = lines.map((l) => ({ ...l, quantity: bakerDayOutput(l.quantity, 0, round3(onHand.get(l.productId) ?? 0)).output })).filter((l) => l.quantity > 0);
+    const wanted = new Map<string, number>();
+    const names = new Map<string, string>();
+    for (const l of lines) {
+      wanted.set(l.productId, round3((wanted.get(l.productId) ?? 0) + l.quantity));
+      names.set(l.productId, l.productName);
+    }
+    // A whole cut into halves made here is baked for the halves too (see component-demand.ts).
+    const forRecipes = await componentDemand(this.prisma, actor.organizationId, sourceLocationId, wanted, onHand);
+    const extra = [...forRecipes.keys()].filter((id) => !names.has(id));
+    if (extra.length > 0) {
+      const products = await this.prisma.product.findMany({ where: { organizationId: actor.organizationId, id: { in: extra } }, select: { id: true, name: true } });
+      for (const p of products) names.set(p.id, p.name);
+    }
+    const short = [...new Set([...wanted.keys(), ...forRecipes.keys()])]
+      .map((productId) => ({
+        productId,
+        productName: names.get(productId) ?? productId,
+        quantity: bakerDayOutput((wanted.get(productId) ?? 0) + (forRecipes.get(productId) ?? 0), 0, round3(onHand.get(productId) ?? 0)).output,
+      }))
+      .filter((l) => l.quantity > 0);
     if (short.length === 0) return;
     const recipes = await this.prisma.recipe.findMany({
       where: { organizationId: actor.organizationId, isActive: true, productId: { in: short.map((l) => l.productId) } },

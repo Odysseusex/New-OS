@@ -208,6 +208,34 @@ it("the night's «Провести день» bakes only the fridge, never again
   expect(await stock(ids.bread, workshopId)).toBe(5);
 });
 
+it("04.12: wholes and halves in one note — the wholes the halves are cut from are baked too", async () => {
+  // Note №17: 6 whole «Медовый Карамельный» + halves. The release baked the wholes for the note only, the
+  // halves' batch then took two of them off the shelf, and the transfer of the wholes failed.
+  await setDelay(10);
+  const wholesHere = await stock(ids.cake, workshopId);
+  const note = await notes.create(baker2, {
+    kind: BakerNoteKind.DELIVERY,
+    locationId: org.storeId,
+    lines: [
+      { productId: ids.cake, quantity: wholesHere + 1 },
+      { productId: ids.half, quantity: 4 },
+    ],
+  });
+  const preview = await days.preview(org.user, debtDateKey(new Date()), workshopId);
+  const cake = preview.output.find((l) => l.productId === ids.cake)!;
+  const half = preview.output.find((l) => l.productId === ids.half)!;
+  expect([cake.shipped, cake.forRecipes, cake.onHand, cake.output]).toEqual([wholesHere + 1, 2, wholesHere, 3]);
+  expect([half.shipped, half.forRecipes, half.output]).toEqual([4, 0, 4]);
+
+  const storeCakes = await stock(ids.cake, org.storeId);
+  const storeHalves = await stock(ids.half, org.storeId);
+  await setDelay(0);
+  expect(await auto.runDue()).toBe(1);
+  expect((await notes.findOne(baker2, note.id)).status).toBe(BakerNoteStatus.POSTED);
+  expect([await stock(ids.cake, org.storeId), await stock(ids.half, org.storeId)]).toEqual([storeCakes + wholesHere + 1, storeHalves + 4]);
+  expect([await stock(ids.cake, workshopId), await stock(ids.half, workshopId)]).toEqual([0, 0]);
+});
+
 it("switched off, a posted note cannot be changed any more", async () => {
   await setDelay(10, false);
   const day = await notes.day(org.user, debtDateKey(new Date()), workshopId);
