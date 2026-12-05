@@ -8,7 +8,7 @@ import { ShelfCountStatus, UNIT_LABELS_RU } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatQuantity } from "@/lib/format";
 import { zonedDateKey } from "@/lib/reporting-period";
-import { countFileName, renderCountPng } from "@/lib/count-image";
+import { renderCountPages } from "@/lib/count-image";
 import { downloadTable, withExportTarget } from "@/lib/export-table";
 import { WaybillShareModal, type SharePicture } from "@/components/waybill-share-modal";
 
@@ -86,7 +86,7 @@ export function ShelfCountReport({ phone = false, onExpired }: { phone?: boolean
 
   const pictures = (points: ShelfCountReportPointDto[]) => async (): Promise<SharePicture[]> => {
     const out: SharePicture[] = [];
-    for (const p of points) out.push({ key: p.locationId, alt: `Пересчёт: ${p.locationName}`, blob: await renderCountPng(p, day), name: countFileName(p, day) });
+    for (const p of points) out.push(...(await renderCountPages(p, day)));
     return out;
   };
 

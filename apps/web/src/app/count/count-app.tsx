@@ -7,7 +7,7 @@ import type { AddShelfCountEntryRequestDto, ShelfCountDto, ShelfCountProductDto,
 import { ShelfCountStatus, UNIT_LABELS_RU, bakerSearchMatches, parseCountInput } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatQuantity } from "@/lib/format";
-import { countFileName, renderCountPng } from "@/lib/count-image";
+import { renderCountPages } from "@/lib/count-image";
 import { WaybillShareModal } from "@/components/waybill-share-modal";
 
 // «Пересчёт»: the cashiers count the shelf on their phones instead of a printed sheet. One login per
@@ -437,8 +437,7 @@ export function CountApp({ onLogout }: { onLogout: () => void }) {
       {sharing && (
         <WaybillShareModal
           make={async () => {
-            const point = sentPoint(sheet, rows);
-            return [{ key: point.locationId, alt: `Пересчёт: ${point.locationName}`, blob: await renderCountPng(point, sheet.date), name: countFileName(point, sheet.date) }];
+            return renderCountPages(sentPoint(sheet, rows), sheet.date);
           }}
           onClose={() => setSharing(false)}
         />

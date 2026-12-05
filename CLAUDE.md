@@ -1833,7 +1833,10 @@ search (every word, ё = е), category chips, «Не посчитано: N», a 
 - **Two phones** (owner, 02.12.2026): sending does NOT wait for the other phone. So the confirm before «Отправить» warns
   when another phone (`deviceId`) typed within `OTHER_PHONE_QUIET_MIN` (5) minutes — after the send its late figures are
   refused. Once sent, the phone offers «Поделиться пересчётом»: the same picture as the bakers' «Остатки на точках»
-  (`renderCountPng`, built on the phone from the sheet by `sentPoint`) through `WaybillShareModal` — for WhatsApp groups.
+  (`renderCountPages`, built on the phone from the sheet by `sentPoint`) through `WaybillShareModal` — for WhatsApp groups.
+  Since 03.12.2026 it is PAGES, not one tall picture (owner: a cashier's ~250-row picture was unreadable once WhatsApp
+  shrank it): phone-shaped 1080×1920 pages «N из M», the shelf one row per product, «Нет на полке» as a run-on paragraph
+  of names, a section continued on the next page repeats its heading «(продолжение)». Shared with Склад → «Пересчёты».
 - Own home-screen icon (owner, 02.12.2026: boxes + checklist + «+ −» on orange): `public/count/icon-192|512.png`,
   `icon-maskable-512.png` and `apple-touch-icon.png` (corners filled, iOS rounds them itself), set in `app/count/layout.tsx`.
 - `reconciliation/shelf-count.service.ts` + controller, shared types in `reconciliation.ts`, spec
