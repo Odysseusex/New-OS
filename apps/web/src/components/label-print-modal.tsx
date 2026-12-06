@@ -120,6 +120,7 @@ function LabelBody({
   barcodeFormat = "CODE128",
   size,
   weighed,
+  price,
 }: {
   name: string;
   madeOn: string;
@@ -130,6 +131,8 @@ function LabelBody({
   // A piece sold by weight: its weight, the price per kg and the piece's price, and the weight
   // barcode instead of the SKU. The dates shrink to one line to make room.
   weighed?: { weightKg: number; pricePerKg: number; barcode: string };
+  // A piece label carries the point's price too (owner, 06.12.2026: «в этикетках цены не видны»).
+  price?: number | null;
 }) {
   if (weighed) {
     return (
@@ -181,18 +184,23 @@ function LabelBody({
       >
         {name}
       </div>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "0.5mm",
-          fontSize: `${size.textMm}mm`,
-          lineHeight: 1.2,
-          whiteSpace: "nowrap",
-        }}
-      >
-        <span>Изгот.: {formatRu(madeOn)}</span>
-        {bestBefore && <span style={{ fontWeight: 700 }}>Годен до: {formatRu(bestBefore)}</span>}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1mm" }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "0.5mm",
+            fontSize: `${size.textMm}mm`,
+            lineHeight: 1.2,
+            whiteSpace: "nowrap",
+          }}
+        >
+          <span>Изгот.: {formatRu(madeOn)}</span>
+          {bestBefore && <span style={{ fontWeight: 700 }}>Годен до: {formatRu(bestBefore)}</span>}
+        </div>
+        {price != null && price > 0 && (
+          <span style={{ fontSize: `${size.nameMm * 1.15}mm`, fontWeight: 800, whiteSpace: "nowrap" }}>{formatMoney(price)}</span>
+        )}
       </div>
       <Barcode value={barcodeValue} heightMm={size.barcodeMm} format={barcodeFormat} />
     </>
@@ -234,7 +242,8 @@ export function LabelPrintModal({
   // Goods sold by weight: one label per piece, each with the weight typed (or read off the scale).
   const weighedMode = isWeighedUnit(product.unit);
   const canWeightLabel = weighedMode && weightProductCode(product.sku) !== null;
-  const choosePoint = weighedMode && !pricedAtPoint;
+  // From Склад the product carries the base price; a shop's sticker must carry that shop's price.
+  const choosePoint = !pricedAtPoint;
   const [points, setPoints] = useState<LocationDto[]>([]);
   const [pointId, setPointId] = useState("");
   const [pointPrice, setPointPrice] = useState<number | null>(null);
@@ -269,7 +278,9 @@ export function LabelPrintModal({
       cancelled = true;
     };
   }, [choosePoint, pointId, product.id]);
+  // Per kg for goods sold by weight, per piece otherwise.
   const pricePerKg = choosePoint && pointPrice !== null ? pointPrice : product.effectivePrice;
+  const piecePrice = choosePoint && pointPrice === null ? null : pricePerKg;
   const [weights, setWeights] = useState<number[]>([]);
   const [weightPadOpen, setWeightPadOpen] = useState(false);
   const [sizeId, setSizeId] = useState<LabelSize["id"]>("58x40");
@@ -360,9 +371,27 @@ export function LabelPrintModal({
               barcodeFormat={barcodeFormat}
               size={size}
               weighed={previewWeighed && previewWeighed.barcode ? previewWeighed : undefined}
+              price={piecePrice}
             />
           </div>
         </div>
+
+        {choosePoint && points.length > 0 && (
+          <label className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3 text-sm">
+            <span className="text-muted">Цена точки</span>
+            <select
+              value={pointId}
+              onChange={(e) => setPointId(e.target.value)}
+              className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-foreground"
+            >
+              {points.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         {weighedMode && !canWeightLabel && (
           <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -371,22 +400,6 @@ export function LabelPrintModal({
         )}
         {weighedMode && canWeightLabel && (
           <div className="mb-4 rounded-xl border border-border px-4 py-3">
-            {choosePoint && points.length > 0 && (
-              <label className="mb-3 flex items-center justify-between gap-3 text-sm">
-                <span className="text-muted">Цена точки</span>
-                <select
-                  value={pointId}
-                  onChange={(e) => setPointId(e.target.value)}
-                  className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-foreground"
-                >
-                  {points.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
             <div className="mb-2 flex items-baseline justify-between">
               <span className="text-sm font-medium text-foreground">Куски по весу</span>
               <span className="text-sm text-muted">{formatMoney(pricePerKg)} / кг</span>
@@ -579,6 +592,7 @@ export function LabelPrintModal({
                       barcodeValue={barcodeValue}
                       barcodeFormat={barcodeFormat}
                       size={size}
+                      price={piecePrice}
                     />
                   </div>
                 ))}
