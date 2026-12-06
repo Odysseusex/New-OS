@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
-import { ArrowBigUp, Delete } from "lucide-react";
+import { ArrowBigUp, Delete, Globe } from "lucide-react";
 import { Modal } from "@/components/modal";
 import { isInTopWindow } from "@/components/numeric-keypad";
 
@@ -70,10 +70,13 @@ export function TextKeypadModal({
   const [text, setText] = useState(initial);
   const [shift, setShift] = useState(false);
   const [reveal, setReveal] = useState(false);
+  // English letters on the Russian keyboard (owner, 06.12.2026: drinks are named in English on the till).
+  const [english, setEnglish] = useState(false);
+  const latinLetters = latin || english;
   // Names start each word with a capital; free text only the first word.
   const upper = (lowercase || latin ? false : withDigits ? text === "" : startsWord(text)) !== shift;
   const digits = withDigits || latin;
-  const rows = latin ? LATIN_ROWS : ROWS;
+  const rows = latinLetters ? LATIN_ROWS : ROWS;
 
   const add = (ch: string) => {
     setText((t) => (t.length >= maxLength ? t : t + ch));
@@ -156,9 +159,9 @@ export function TextKeypadModal({
             key={i}
             className={clsx(
               "flex gap-1.5",
-              latin ? i === 1 && "px-[5%]" : i === 0 && "px-[12%]",
-              latin ? i === 2 && "px-[15%]" : i === 2 && "px-[2%]",
-              !latin && i === 3 && "px-[12%]",
+              latinLetters ? i === 1 && "px-[5%]" : i === 0 && "px-[12%]",
+              latinLetters ? i === 2 && "px-[15%]" : i === 2 && "px-[2%]",
+              !latinLetters && i === 3 && "px-[12%]",
             )}
           >
             {row.map((l) => (
@@ -177,6 +180,17 @@ export function TextKeypadModal({
           >
             <ArrowBigUp className="h-6 w-6" strokeWidth={1.75} />
           </button>
+          {!latin && (
+            <button
+              type="button"
+              onClick={() => setEnglish((e) => !e)}
+              aria-label={english ? "Русская раскладка" : "Английская раскладка"}
+              className={clsx(key, "max-w-[7rem] gap-1.5 !text-base font-semibold", english && "border-accent text-accent")}
+            >
+              <Globe className="h-5 w-5" strokeWidth={1.75} />
+              {english ? "РУС" : "ENG"}
+            </button>
+          )}
           {latin ? (
             <button type="button" onClick={() => add("@gmail.com")} className={clsx(key, "max-w-[12rem] flex-[2] !text-base")}>
               @gmail.com
