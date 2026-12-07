@@ -1,17 +1,19 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft, Camera, ChevronRight, Images, X } from "lucide-react";
+import { ArrowLeft, Camera, ChevronRight, Images, Send, X } from "lucide-react";
 import type { BakerCatalogDto, SupplierIntakeDto } from "@bakery-os/shared";
 import {
   SUPPLIER_INTAKE_MAX_PHOTOS,
+  SUPPLIER_INTAKE_MINE_PAGE,
   SUPPLIER_INTAKE_PAYMENT_LABELS_RU,
   SUPPLIER_INTAKE_STATUS_LABELS_RU,
   SupplierIntakePayment,
   SupplierIntakeStatus,
 } from "@bakery-os/shared";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, fetchApiBlob } from "@/lib/api";
+import { WaybillShareModal } from "@/components/waybill-share-modal";
 import { formatMoney } from "@/lib/format";
 import { shrinkIntakePhoto } from "@/lib/intake-photo";
 import { AuthedImage } from "@/components/authed-image";
@@ -236,38 +238,141 @@ export function IntakeForm({
 }
 
 // The baker's own intakes of the last days with what became of each; a tap opens one.
-export function MyIntakes({ intakes, onOpen }: { intakes: SupplierIntakeDto[]; onOpen: (intake: SupplierIntakeDto) => void }) {
+// On the home screen: the latest few, and the way to every earlier one.
+export function MyIntakes({ intakes, onOpen, onAll }: { intakes: SupplierIntakeDto[]; onOpen: (intake: SupplierIntakeDto) => void; onAll: () => void }) {
   if (intakes.length === 0) return null;
   return (
     <section className="mt-6">
       <h2 className="mb-2 text-lg font-semibold text-foreground">Мои приходы</h2>
       <ul className="space-y-2">
-        {intakes.map((i) => (
+        {intakes.slice(0, HOME_INTAKES).map((i) => (
           <li key={i.id}>
-            <button
-              type="button"
-              onClick={() => onOpen(i)}
-              className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block text-lg font-semibold leading-snug text-foreground">
-                  № {i.number} · {i.locationName}
-                </span>
-                <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-muted">
-                  <span>
-                    {timeLabel(i.createdAt)} · фото {i.photos.length} · {i.paymentLabel}
-                    {i.total !== null ? ` · ${formatMoney(i.total)}` : ""}
-                  </span>
-                  <IntakeStatus status={i.status} />
-                </span>
-                {i.status === SupplierIntakeStatus.REJECTED && i.rejectReason && <span className="mt-2 block text-base text-red-700">Причина: {i.rejectReason}</span>}
-              </span>
-              <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
-            </button>
+            <IntakeRow intake={i} onOpen={onOpen} />
           </li>
         ))}
       </ul>
+      <button
+        type="button"
+        onClick={onAll}
+        className="mt-2 flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-surface text-lg font-medium text-foreground active:bg-surface-muted"
+      >
+        Все мои приходы
+        <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
+      </button>
     </section>
+  );
+}
+
+const HOME_INTAKES = 3;
+
+function IntakeRow({ intake: i, onOpen }: { intake: SupplierIntakeDto; onOpen: (intake: SupplierIntakeDto) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(i)}
+      className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg font-semibold leading-snug text-foreground">
+          № {i.number} · {i.locationName}
+        </span>
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-muted">
+          <span>
+            {timeLabel(i.createdAt)} · фото {i.photos.length} · {i.paymentLabel}
+            {i.total !== null ? ` · ${formatMoney(i.total)}` : ""}
+          </span>
+          <IntakeStatus status={i.status} />
+        </span>
+        {i.supplierName && <span className="mt-1 block truncate text-base text-muted">{i.supplierName}</span>}
+        {i.status === SupplierIntakeStatus.REJECTED && i.rejectReason && <span className="mt-2 block text-base text-red-700">Причина: {i.rejectReason}</span>}
+      </span>
+      <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
+    </button>
+  );
+}
+
+const dayKey = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" });
+function dayTitle(key: string): string {
+  const today = dayKey(new Date().toISOString());
+  const yesterday = dayKey(new Date(Date.now() - 86_400_000).toISOString());
+  if (key === today) return "Сегодня";
+  if (key === yesterday) return "Вчера";
+  const [y, m, d] = key.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d, 12));
+  const sameYear = key.slice(0, 4) === today.slice(0, 4);
+  return date.toLocaleDateString("ru-RU", { timeZone: "UTC", day: "numeric", month: "long", ...(sameYear ? {} : { year: "numeric" }), weekday: "short" });
+}
+
+// «Все мои приходы»: every intake the baker ever sent, by day, newest first, read in pages.
+export function AllIntakes({ onOpen, onBack, onExpired }: { onOpen: (intake: SupplierIntakeDto) => void; onBack: () => void; onExpired: () => void }) {
+  const [list, setList] = useState<SupplierIntakeDto[] | null>(null);
+  const [more, setMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function load(before?: number) {
+    setBusy(true);
+    setError(null);
+    try {
+      const page = await api.baker.myIntakes(before);
+      setList((prev) => (before === undefined ? page : [...(prev ?? []), ...page]));
+      setMore(page.length >= SUPPLIER_INTAKE_MINE_PAGE);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return onExpired();
+      setError(err instanceof Error ? err.message : "Не удалось загрузить приходы");
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const groups: { key: string; items: SupplierIntakeDto[] }[] = [];
+  for (const i of list ?? []) {
+    const key = i.day;
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.items.push(i);
+    else groups.push({ key, items: [i] });
+  }
+
+  return (
+    <main className="mx-auto flex min-h-screen min-h-[100dvh] w-full max-w-xl flex-col">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background px-3 py-3">
+        <button type="button" onClick={onBack} aria-label="Назад" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground">
+          <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
+        </button>
+        <h1 className="truncate text-xl font-semibold text-foreground">Все мои приходы</h1>
+      </header>
+      <div className="flex-1 px-4 pb-10 pt-4">
+        {error && <p className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-base text-red-700">{error}</p>}
+        {list === null && !error && <p className="py-10 text-center text-base text-muted">Загрузка…</p>}
+        {list && list.length === 0 && <p className="py-10 text-center text-base text-muted">Приходов ещё нет</p>}
+        {groups.map((g) => (
+          <section key={g.key} className="mb-5">
+            <h2 className="mb-2 text-base font-semibold text-muted first-letter:uppercase">{dayTitle(g.key)}</h2>
+            <ul className="space-y-2">
+              {g.items.map((i) => (
+                <li key={i.id}>
+                  <IntakeRow intake={i} onOpen={onOpen} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {list && more && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => load(list[list.length - 1].number)}
+            className="flex h-14 w-full items-center justify-center rounded-2xl border border-border bg-surface text-lg font-medium text-foreground active:bg-surface-muted disabled:opacity-50"
+          >
+            {busy ? "Загрузка…" : "Показать ещё"}
+          </button>
+        )}
+      </div>
+    </main>
   );
 }
 
@@ -287,6 +392,8 @@ function IntakeStatus({ status }: { status: SupplierIntakeStatus }) {
 // One sent intake, read back: where, how paid, what became of it, and its photos (a tap shows one full screen).
 export function IntakeView({ intake, onBack }: { intake: SupplierIntakeDto; onBack: () => void }) {
   const [zoom, setZoom] = useState<number | null>(null);
+  // Which photos go to WhatsApp: all of them, or the one open full screen.
+  const [sharing, setSharing] = useState<number[] | null>(null);
   const row = (label: string, value: string) => (
     <div className="flex justify-between gap-4 border-b border-border py-2.5 text-base last:border-0">
       <span className="text-muted">{label}</span>
@@ -330,6 +437,16 @@ export function IntakeView({ intake, onBack }: { intake: SupplierIntakeDto; onBa
             />
           ))}
         </div>
+        {intake.photos.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setSharing(intake.photos.map((_, index) => index))}
+            className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-lg font-medium text-accent-foreground active:opacity-90"
+          >
+            <Send className="h-5 w-5" strokeWidth={1.75} />
+            {intake.photos.length > 1 ? `Отправить фото (${intake.photos.length}) в WhatsApp` : "Отправить фото в WhatsApp"}
+          </button>
+        )}
       </div>
       {zoom !== null && (
         <div className="fixed inset-0 z-50 flex flex-col bg-black" role="dialog" aria-label="Фото накладной">
@@ -337,9 +454,15 @@ export function IntakeView({ intake, onBack }: { intake: SupplierIntakeDto; onBa
             <span className="text-base">
               Фото {zoom + 1} из {intake.photos.length}
             </span>
-            <button type="button" onClick={() => setZoom(null)} aria-label="Закрыть" className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-black">
-              <X className="h-6 w-6" strokeWidth={2} />
-            </button>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setSharing([zoom])} aria-label="Отправить это фото" className="flex h-12 items-center gap-2 rounded-full bg-white px-4 text-base font-medium text-black">
+                <Send className="h-5 w-5" strokeWidth={1.75} />
+                Отправить
+              </button>
+              <button type="button" onClick={() => setZoom(null)} aria-label="Закрыть" className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-black">
+                <X className="h-6 w-6" strokeWidth={2} />
+              </button>
+            </div>
           </div>
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
             <AuthedImage path={intake.photos[zoom].path} alt={`Фото ${zoom + 1}`} className="max-h-full max-w-full object-contain text-white" />
@@ -355,6 +478,22 @@ export function IntakeView({ intake, onBack }: { intake: SupplierIntakeDto; onBa
             </div>
           )}
         </div>
+      )}
+      {sharing && (
+        <WaybillShareModal
+          make={async () =>
+            Promise.all(
+              sharing.map(async (index) => {
+                const photo = intake.photos[index];
+                const blob = await fetchApiBlob(photo.path);
+                const ext = blob.type === "image/png" ? "png" : "jpg";
+                const name = intake.photos.length > 1 ? `Приход № ${intake.number}, фото ${index + 1}.${ext}` : `Приход № ${intake.number}.${ext}`;
+                return { key: photo.id, alt: `Приход № ${intake.number}, фото ${index + 1}`, blob, name };
+              }),
+            )
+          }
+          onClose={() => setSharing(null)}
+        />
       )}
     </main>
   );
