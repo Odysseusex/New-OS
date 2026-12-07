@@ -325,6 +325,8 @@ export const supplierIntakePaymentLabel = (payment: SupplierIntakePayment, perso
   payment === SupplierIntakePayment.PERSONAL && personalAccountName ? personalAccountName : SUPPLIER_INTAKE_PAYMENT_LABELS_RU[payment];
 
 export const SUPPLIER_INTAKE_MAX_PHOTOS = 8;
+// «Мои приходы» on a baker's phone are read back in pages of this many (every date, newest first).
+export const SUPPLIER_INTAKE_MINE_PAGE = 20;
 // One photo as it travels (a JPEG data URL): the API's JSON body limit is 1 MB.
 export const SUPPLIER_INTAKE_PHOTO_MAX_CHARS = 900_000;
 

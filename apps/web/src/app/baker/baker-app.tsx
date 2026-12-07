@@ -7,7 +7,7 @@ import type { BakerCatalogDto, BakerDayDto, BakerLowStockDto, BakerNoteDto, Bake
 import { BAKER_NOTE_STATUS_LABELS_RU, BakerNoteKind, BakerNoteStatus, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatQuantity } from "@/lib/format";
-import { IntakeForm, IntakeView, MyIntakes } from "./intake";
+import { AllIntakes, IntakeForm, IntakeView, MyIntakes } from "./intake";
 import { NeighborSale } from "./neighbor";
 import { BakerWriteOff } from "./write-off";
 import { LowStock } from "./low-stock";
@@ -18,7 +18,8 @@ import { WaybillShareModal } from "@/components/waybill-share-modal";
 type View =
   | { name: "home" }
   | { name: "intake" }
-  | { name: "intakeView"; intake: SupplierIntakeDto }
+  | { name: "intakeView"; intake: SupplierIntakeDto; fromAll?: boolean }
+  | { name: "allIntakes" }
   | { name: "recipient" }
   | { name: "neighbor" }
   | { name: "writeOff" }
@@ -172,7 +173,10 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
     );
   }
   if (view.name === "intakeView") {
-    return <IntakeView intake={view.intake} onBack={() => setView({ name: "home" })} />;
+    return <IntakeView intake={view.intake} onBack={() => setView(view.fromAll ? { name: "allIntakes" } : { name: "home" })} />;
+  }
+  if (view.name === "allIntakes") {
+    return <AllIntakes onOpen={(intake) => setView({ name: "intakeView", intake, fromAll: true })} onBack={() => setView({ name: "home" })} onExpired={onLock} />;
   }
   if (view.name === "edit") {
     return (
@@ -348,7 +352,7 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
         </ul>
       )}
       {sharing && <WaybillShareModal load={async () => [bakerNoteWaybill(sharing)]} onClose={() => setSharing(null)} />}
-      <MyIntakes intakes={intakes} onOpen={(intake) => setView({ name: "intakeView", intake })} />
+      <MyIntakes intakes={intakes} onOpen={(intake) => setView({ name: "intakeView", intake })} onAll={() => setView({ name: "allIntakes" })} />
     </main>
   );
 }

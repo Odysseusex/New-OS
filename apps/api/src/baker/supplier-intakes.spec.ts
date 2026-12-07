@@ -99,6 +99,14 @@ it("refuses what is not a photo, a ninth photo and a foreign point", async () =>
 
 it("a baker sees only their own intakes; the operator's roles see everyone's and get a notification", async () => {
   expect((await intakes.mine(baker)).map((i) => i.id)).toEqual([firstId]);
+  // Every date (an intake sent long ago is still there), read in pages by number.
+  const firstNumber = (await intakes.findOne(baker, firstId)).number;
+  const sentAt = (await prisma.supplierIntake.findUniqueOrThrow({ where: { id: firstId } })).sentAt;
+  await prisma.supplierIntake.update({ where: { id: firstId }, data: { sentAt: new Date(Date.now() - 90 * 86_400_000) } });
+  expect((await intakes.mine(baker)).map((i) => i.id)).toEqual([firstId]);
+  await prisma.supplierIntake.update({ where: { id: firstId }, data: { sentAt } });
+  expect(await intakes.mine(baker, firstNumber)).toEqual([]);
+  expect((await intakes.mine(baker, firstNumber + 1)).map((i) => i.id)).toEqual([firstId]);
   await expect(intakes.findOne(baker, secondId)).rejects.toThrow(/другого пекаря/);
   await expect(intakes.photo(baker, secondId, "x")).rejects.toThrow(/другого пекаря/);
   expect((await intakes.list(org.user, {})).map((i) => i.id)).toEqual([secondId, firstId]);

@@ -24,8 +24,9 @@ export const SITE_INFO = {
 // The bonus programme as the owner set it (Клиенты → Розница). Shown on the
 // site as marketing copy; change both together.
 export const BONUS = {
-  firstPurchasePercent: 5,
+  welcomeBonusPoints: 5000,
   earnPercent: 2,
+  maxEarnPercent: 5,
   maxRedeemPercent: 30,
   lifetimeMonths: 12,
 };
