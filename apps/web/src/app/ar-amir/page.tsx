@@ -276,12 +276,14 @@ export default function SitePage() {
                 style={{ ["--d" as string]: "0.18s" }}
               >
                 <div>
-                  <b>{BONUS.firstPurchasePercent}%</b>
-                  <span>баллами с первой покупки</span>
+                  <b>{BONUS.welcomeBonusPoints.toLocaleString("ru-RU")}</b>
+                  <span>баллов за первую покупку</span>
                 </div>
                 <div>
-                  <b>{BONUS.earnPercent}%</b>
-                  <span>с каждой следующей</span>
+                  <b>
+                    {BONUS.earnPercent}–{BONUS.maxEarnPercent}%
+                  </b>
+                  <span>с каждой покупки, по уровню</span>
                 </div>
                 <div>
                   <b>{BONUS.maxRedeemPercent}%</b>
@@ -297,9 +299,16 @@ export default function SitePage() {
                 style={{ ["--d" as string]: "0.24s" }}
               >
                 <i />
-                Чтобы стать участником, просто назовите на кассе свой номер
-                телефона — это займёт минуту.
+                Чтобы стать участником, установите приложение Ar Amir с бонусной
+                картой — это займёт минуту.
               </p>
+              <a
+                href="/app"
+                className="s-btn s-bonus__app s-reveal"
+                style={{ ["--d" as string]: "0.3s" }}
+              >
+                Открыть приложение
+              </a>
             </div>
             <div className="s-bonus__media s-reveal">
               <div className="s-arch">

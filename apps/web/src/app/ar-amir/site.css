@@ -650,6 +650,14 @@
   border-radius: 999px;
   background: var(--s-wheat);
 }
+.s-bonus__app {
+  margin-top: 24px;
+  background: var(--s-wheat);
+  color: var(--s-brown-deep);
+}
+.s-bonus__app:hover {
+  background: var(--s-paper);
+}
 .s-bonus__media {
   justify-self: center;
   width: min(100%, 460px);
