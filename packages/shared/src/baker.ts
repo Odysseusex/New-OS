@@ -271,8 +271,14 @@ export function parseBakerQuantity(value: string | undefined): number {
 }
 
 // The same formula the server uses for «Провести день».
+// A product that is wanted (shipped or left in the fridge) also covers a MINUS on the workshop's books:
+// a transfer to a point never goes below zero, so baking only «wanted − 0» left the shelf short and the
+// note was refused (note №21, 06.12.2026: plain croissants at −18, taken as fillings without a release,
+// so 14 were baked, the shelf stood at −4 and the transfer of 14 failed). A product nobody wants leaves
+// its minus alone — nothing is baked for it.
 export function bakerDayOutput(shipped: number, fridge: number, onHand: number): { output: number; surplus: number } {
-  const need = Math.round((shipped + fridge - Math.max(onHand, 0)) * 1000) / 1000;
+  const wanted = shipped + fridge;
+  const need = Math.round((wanted - (wanted > 0 ? onHand : Math.max(onHand, 0))) * 1000) / 1000;
   return need >= 0 ? { output: need, surplus: 0 } : { output: 0, surplus: -need };
 }
 
