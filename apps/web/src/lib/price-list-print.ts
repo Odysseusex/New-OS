@@ -68,19 +68,22 @@ export function printPriceList(groups: PriceSheetGroup[], point: string | null):
 
 // «Ценники» for the shop window (owner, 08.12.2026: «на витрину… Coca-Cola 410 тенге… 6 или 9 на А4, порежем
 // ножницами»). A grid of equal cards on A4 with dashed cut lines; a card = the brand, the name, a big price.
-export type TagsPerSheet = 6 | 9;
-const TAG_LAYOUT: Record<TagsPerSheet, { cols: number; rows: number; name: number; price: number }> = {
-  6: { cols: 2, rows: 3, name: 20, price: 54 },
-  9: { cols: 3, rows: 3, name: 15, price: 40 },
+export type TagsPerSheet = 4 | 9;
+// Every card is 3:2 (owner, 08.12.2026: «соотношение 3:2»), on A4 landscape: 4 = 2×2 of 140.5 × 93.7 mm,
+// 9 = 3×3 of 93.7 × 62.4 mm.
+const TAG_LAYOUT: Record<TagsPerSheet, { cols: number; rows: number; name: number; price: number; pad: number }> = {
+  4: { cols: 2, rows: 2, name: 24, price: 66, pad: 6 },
+  9: { cols: 3, rows: 3, name: 15, price: 40, pad: 4 },
 };
-// Sheet area inside the 8 mm page margin: 194 × 281 mm.
-const SHEET_W = 194;
-const SHEET_H = 281;
+// Sheet area inside the 8 mm page margin of A4 landscape: 281 × 194 mm.
+const SHEET_W = 281;
+const SHEET_H = 194;
+const TAG_RATIO = 3 / 2;
 
 export function priceTagsHtml(products: PriceSheetGroup["products"], perSheet: TagsPerSheet, origin = window.location.origin): string {
   const l = TAG_LAYOUT[perSheet];
-  const w = SHEET_W / l.cols;
-  const h = SHEET_H / l.rows;
+  const w = Math.floor(Math.min(SHEET_W / l.cols, (SHEET_H / l.rows) * TAG_RATIO) * 10) / 10;
+  const h = Math.floor((w / TAG_RATIO) * 10) / 10;
   const sheets: string[] = [];
   for (let i = 0; i < products.length; i += perSheet) {
     const cards = products
@@ -97,21 +100,21 @@ export function priceTagsHtml(products: PriceSheetGroup["products"], perSheet: T
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Ценники</title>
 <style>
 ${displayFaceCss(origin)}
-@page{size:A4 portrait;margin:8mm}
+@page{size:A4 landscape;margin:8mm}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{font-family:-apple-system,"Segoe UI",Roboto,Arial,Helvetica,sans-serif;color:#1c1917;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 p{margin:0}
-.sheet{display:grid;grid-template-columns:repeat(${l.cols},${w}mm);grid-auto-rows:${h}mm;width:${SHEET_W}mm;border-top:0.3mm dashed #a8a29e;border-left:0.3mm dashed #a8a29e}
+.sheet{display:grid;grid-template-columns:repeat(${l.cols},${w}mm);grid-auto-rows:${h}mm;width:${w * l.cols}mm;margin:0 auto;border-top:0.3mm dashed #a8a29e;border-left:0.3mm dashed #a8a29e}
 .sheet+.sheet{break-before:page;page-break-before:always}
-.tag{border-right:0.3mm dashed #a8a29e;border-bottom:0.3mm dashed #a8a29e;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6mm 5mm;overflow:hidden;break-inside:avoid}
+.tag{border-right:0.3mm dashed #a8a29e;border-bottom:0.3mm dashed #a8a29e;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:${l.pad}mm 5mm;overflow:hidden;break-inside:avoid}
 .brand{font-family:"${WAYBILL_DISPLAY_FAMILY}",Georgia,serif;font-size:11pt;color:#a8a29e;letter-spacing:0.08em;margin-bottom:auto}
 .name{font-weight:500;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.price{font-weight:700;font-size:${l.price}pt;line-height:1;margin-top:5mm;white-space:nowrap;letter-spacing:-0.01em}
+.price{font-weight:700;font-size:${l.price}pt;line-height:1;margin-top:${l.pad - 1}mm;white-space:nowrap;letter-spacing:-0.01em}
 .cur{font-weight:600;font-size:0.6em}
 .unit{font-size:11pt;color:#78716c;margin-top:1.5mm}
 .tag::after{content:"";margin-top:auto}
-@media screen{body{padding:8mm;width:210mm;margin:0 auto}.sheet+.sheet{margin-top:8mm}}
+@media screen{body{padding:8mm;width:297mm;margin:0 auto}.sheet+.sheet{margin-top:8mm}}
 </style></head><body>
 ${sheets.join("\n")}
 </body></html>`;

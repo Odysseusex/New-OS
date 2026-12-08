@@ -42,12 +42,12 @@ export function PriceListPanel() {
   const [off, setOff] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [ready, setReady] = useState(false);
-  // Ценники on a sheet: 6 big ones or 9 smaller ones (remembered on this computer).
+  // Ценники on a sheet: 4 big ones or 9 smaller ones (remembered on this computer).
   const [perSheet, setPerSheet] = useState<TagsPerSheet>(() => {
     try {
-      return localStorage.getItem("price_tags_per_sheet") === "9" ? 9 : 6;
+      return localStorage.getItem("price_tags_per_sheet") === "9" ? 9 : 4;
     } catch {
-      return 6;
+      return 4;
     }
   });
   const choosePerSheet = (n: TagsPerSheet) => {
@@ -126,7 +126,7 @@ export function PriceListPanel() {
         </label>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div className="flex rounded-xl bg-surface-muted p-1">
-            {([6, 9] as const).map((n) => (
+            {([4, 9] as const).map((n) => (
               <button
                 key={n}
                 type="button"
