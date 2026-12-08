@@ -1364,7 +1364,14 @@ printOnly`: the day's notes, print (one / ticked / all, «Несколько н�
 день», no «Новая накладная», no edit/cancel. Server: `BAKER_PRINT_ROLES` = day roles + DISPATCHER read every note
 (`readsAll`), `canEdit` is always false for it, only `GET /baker/day` and `GET /baker/notes/:id` admit it, and
 `ROLE_API_SCOPE` keeps it to `/auth`, `/baker/day`, `/baker/notes`. Out of revenue views and the staff Telegram bot.
-Only the bakers' notes (owner's choice); sales typed by hand in «Продажи» are not on it. Open it in a second browser
+Only the bakers' notes (owner's choice); sales typed by hand in «Продажи» are not on it.
+**«Прайс-лист»** tab on `/dispatch` (owner, 08.12.2026: drinks and water with their prices on paper):
+`GET /baker/price-list?locationId=` (BAKER_PRINT_ROLES, in the DISPATCHER scope; `baker/price-list.service.ts`, reads
+only) = active own finished goods (consignment only at its own point) with the point's prices through
+`priceListLocationId`, grouped by category; default point = the login's own shop. `components/price-list-panel.tsx`:
+tick groups (default: names matching напит/вод/сок/чай/кофе/лимонад), untick single products, remembered in
+localStorage `price_list_pick`; print = `lib/price-list-print.ts` (A4, the накладные's quiet look, Forum headings,
+dotted leaders, «за кг» for non-piece units, two columns past ~34 lines). Open it in a second browser
 (or Chrome profile) beside the till so the two logins do not replace each other. Specs: `baker-notes.spec.ts`,
 `role-scope.spec.ts`.
 
