@@ -110,6 +110,16 @@ describe("welcome bonus on real sales (database)", () => {
     expect(card.pointsPending).toBeNull();
   });
 
+  it("a marked-down first purchase brings the bonus too, and its return takes it back", async () => {
+    const memberId = await register("+77071000110");
+    const sale = await sell([{ productId: bread, quantity: 1, unitPrice: 295, fullUnitPrice: 590 }], { loyaltyMemberId: memberId });
+    expect(sale.loyalty?.pointsEarned).toBe(5000);
+    await services.returns.create(org.user, sale.id, { items: [{ productId: bread, quantity: 1 }] } as never);
+    const card = await loyalty.findOne(org.organizationId, memberId);
+    expect(card.pointsBalance).toBe(0);
+    expect(card.pointsPending).toBeNull();
+  });
+
   it("a basket of consignment goods only earns no bonus", async () => {
     const memberId = await register("+77071000103");
     const sale = await sell([{ productId: consigned, quantity: 1, unitPrice: 1000 }], { loyaltyMemberId: memberId });

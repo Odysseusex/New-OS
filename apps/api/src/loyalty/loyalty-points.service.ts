@@ -273,10 +273,10 @@ export class LoyaltyPointsService {
       (await tx.sale.count({ where: { loyaltyMemberId: memberId, id: { not: saleId }, totalAmount: { gt: tx.sale.fields.consignmentAmount } } })) +
       ((await this.manualWelcomeGiven(tx, user.organizationId, memberId)) ? 1 : 0);
     const base = round2(input.lines.filter((l) => isPointsEarningLine({ ...l, quantity: l.quantity, unitPrice: 0 })).reduce((s, l) => s + l.subtotal, 0));
-    // A fixed welcome bonus replaces the first-purchase percent. It still needs
-    // some of our own goods bought at their normal price (a basket of consignment
-    // or marked-down goods earns nothing, as with the percent).
-    const welcome = earlier === 0 && settings.welcomeBonusPoints > 0 && base > 0;
+    // A fixed welcome bonus replaces the first-purchase percent. Any of our own goods
+    // bring it — marked-down ones too (owner, 08.12.2026: a customer whose first buy was
+    // yesterday's bread at half price lost the 5 000 for good). Consignment goods only do not.
+    const welcome = earlier === 0 && settings.welcomeBonusPoints > 0 && input.lines.some((l) => !l.consignment && l.subtotal > 0);
     // With levels on, a later purchase earns the percent of the level the member
     // came with (this sale does not count toward its own percent).
     const tier = earlier === 0 ? null : await memberTier(tx, memberId, settings, soldAt, saleId);
@@ -339,13 +339,16 @@ export class LoyaltyPointsService {
     const redeemed = -sum(entries.filter((e) => e.type === T.REDEEM));
     const earned = sum(entries.filter((e) => e.type === T.EARN));
     if (redeemed <= 0 && earned <= 0) return { memberId, pointsRefunded: 0, pointsReversed: 0 };
+    // A welcome bonus came for any own goods (marked-down ones too), so it goes back in
+    // proportion to the own goods returned; a percent follows the lines that earned it.
+    const welcomeEarn = entries.some((e) => e.type === T.EARN && e.ratePercent === null && e.reason === "Бонус за первую покупку");
 
     const byProduct = new Map<string, { qty: number; discount: number; earnBase: number }>();
     for (const l of input.saleLines) {
       const p = byProduct.get(l.productId) ?? { qty: 0, discount: 0, earnBase: 0 };
       p.qty += l.quantity;
       p.discount += l.loyaltyDiscount ?? 0;
-      if (isPointsEarningLine({ ...l, unitPrice: 0 })) p.earnBase += l.subtotal;
+      if (welcomeEarn ? !l.consignment : isPointsEarningLine({ ...l, unitPrice: 0 })) p.earnBase += l.subtotal;
       byProduct.set(l.productId, p);
     }
     let refundTarget = 0;
