@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from "@nes
 import { priceListLocationId } from "../common/price-source";
 import { assertTillShiftOpen } from "../till-shifts/till-shift-guard";
 import { resolveTillApproval } from "../auth/till-pin";
-import { directionIdOfSale, FINANCE_VIEW_ROLES, LoyaltyTier, isPointsRedeemableLine, manualDiscountTarget, TILL_ROLES, CRM_ORDER_STAGE_LABELS_RU, CrmOrderStage, TillCustomOrderDto } from "@bakery-os/shared";
+import { directionIdOfSale, FINANCE_VIEW_ROLES, LoyaltyTier, isPointsRedeemableLine, manualDiscountTarget, TILL_ROLES, CRM_ORDER_STAGE_LABELS_RU, CrmOrderStage, TillCustomOrderDto, TillCardShareDto, TILL_CARD_SHARE_GOAL_PERCENT } from "@bakery-os/shared";
 import { loadDirectionContext } from "../directions/direction-context";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
@@ -258,6 +258,28 @@ export class SalesService {
       dueAt: o.dueAt.toISOString(),
       price: o.price ? o.price.toNumber() : null,
     }));
+  }
+
+  // «Бонусная карта сегодня» on the till: the point's retail checks (no wholesale customer) with a member attached.
+  // A user tied to a point always sees that point. Counts only — no money is shown to the till.
+  async tillCardShare(user: AuthenticatedUser, requestedLocationId?: string): Promise<TillCardShareDto> {
+    const locationId = user.locationId ?? requestedLocationId;
+    if (!locationId) throw new BadRequestException("Не выбрана точка");
+    const now = new Date();
+    const today = startOfZonedDay(now);
+    const yesterday = startOfZonedDay(now, 1);
+    const rows = await this.prisma.sale.findMany({
+      where: { organizationId: user.organizationId, locationId, customerId: null, soldAt: { gte: yesterday } },
+      select: { soldAt: true, loyaltyMemberId: true },
+    });
+    const day = () => ({ checks: 0, withCard: 0 });
+    const result: TillCardShareDto = { today: day(), yesterday: day(), goalPercent: TILL_CARD_SHARE_GOAL_PERCENT };
+    for (const r of rows) {
+      const slot = r.soldAt >= today ? result.today : result.yesterday;
+      slot.checks += 1;
+      if (r.loyaltyMemberId) slot.withCard += 1;
+    }
+    return result;
   }
 
   async tillOrders(user: AuthenticatedUser): Promise<TillCustomOrderDto[]> {

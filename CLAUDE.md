@@ -219,6 +219,13 @@ from `lg` up the check's height is MEASURED (`checkMaxHeight` = window bottom �
 resize and on every scroll), lines + coupon + orders + discount + bonus card scroll together inside it, and «Итого» with
 the pay buttons is pinned at its bottom. Below `lg` (phone) nothing changed.
 
+**«Чеки с бонусной картой» on the till** (owner, 08.12.2026: 75 % of checks went without a card, goal 65 %):
+`components/pos-card-share.tsx` under the check's «Чек» heading — today's retail checks of the point (no wholesale
+customer) with a member attached, a bar with the goal tick, «N из M · цель 65%», «до цели: ещё K с картой» / «Цель дня
+выполнена!», colour rose → amber (within 20 points) → green. `GET /sales/till-card-share?locationId` (SALE_CREATE_ROLES,
+a user tied to a point sees that point; counts only, no money), goal = shared `TILL_CARD_SHARE_GOAL_PERCENT` (a
+constant, not a setting yet). Re-read after every sale and every 2 min while the screen is visible.
+
 **«Обновить»** (`lib/refresh.ts` `reloadPage`): an icon in the topbar on every screen plus a labelled button on the till;
 a full page reload (fresh data and, after a deploy, the new app version). The till registers `setReloadGuard` while the
 check has lines, so it asks «В чеке есть товары. Обновить экран и очистить чек?» first.

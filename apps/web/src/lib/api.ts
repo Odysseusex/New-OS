@@ -190,6 +190,7 @@ import type {
   DirectionPnlDto,
   OpenCrmOrderDto,
   TillCustomOrderDto,
+  TillCardShareDto,
   CashFlowDto,
   BusinessContextDto,
   BusinessContextLevel,
@@ -735,6 +736,8 @@ export const api = {
       ),
     openOrders: () => request<OpenCrmOrderDto[]>("/sales/open-orders"),
     tillOrders: () => request<TillCustomOrderDto[]>("/sales/till-orders"),
+    tillCardShare: (locationId: string) =>
+      request<TillCardShareDto>(`/sales/till-card-share?locationId=${encodeURIComponent(locationId)}`),
     handOverOrder: (id: string) => request<{ handed: true }>(`/sales/till-orders/${id}/handed`, { method: "POST" }),
     cashiers: (locationId?: string) => request<{ id: string; name: string }[]>(withQuery("/sales/cashiers", { locationId })),
     summary: (locationId?: string) =>

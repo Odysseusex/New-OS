@@ -88,6 +88,7 @@ import { useAuth } from "@/lib/auth-context";
 import { LoyaltyLookupPanel } from "@/components/loyalty-lookup-panel";
 import { PosLoyaltyBlock } from "@/components/pos-loyalty";
 import { PosOrderBlock } from "@/components/pos-order";
+import { PosCardShare } from "@/components/pos-card-share";
 import { CustomOrderModal, formatDue, PosCustomOrderButtons, TillOrdersModal } from "@/components/pos-custom-order";
 import { formatMoney, formatPoints, formatQuantity } from "@/lib/format";
 import { productPhotoUrl } from "@/lib/product-photo";
@@ -1217,6 +1218,7 @@ export default function PosPage() {
               </button>
             )}
           </div>
+          {locationId && <PosCardShare locationId={locationId} reloadKey={lastSale} />}
 
           {/* Lines, coupon, orders, discount and the bonus card scroll together INSIDE the check on a
               wide screen; «Итого» and the pay buttons below stay on screen whatever the monoblock's size

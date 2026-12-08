@@ -607,3 +607,16 @@ export interface TillCustomOrderDto {
   createdByName: string | null;
   createdAt: string;
 }
+
+// The till's «Бонусная карта сегодня» meter (owner, 08.12.2026): retail checks of the point with and without a member
+// attached, today and yesterday (Almaty days), against the goal share.
+export const TILL_CARD_SHARE_GOAL_PERCENT = 65;
+export interface TillCardShareDayDto {
+  checks: number;
+  withCard: number;
+}
+export interface TillCardShareDto {
+  today: TillCardShareDayDto;
+  yesterday: TillCardShareDayDto;
+  goalPercent: number;
+}

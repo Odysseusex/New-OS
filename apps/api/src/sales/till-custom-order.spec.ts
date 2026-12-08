@@ -119,4 +119,10 @@ describe("a cake order rung up at the till", () => {
     expect(sale.totalAmount).toBe(400);
     expect((await prisma.sale.findUniqueOrThrow({ where: { id: sale.id } })).crmOrderId).toBeNull();
   });
+
+  it("the till's card meter counts today's retail checks of the point", async () => {
+    const share = await services.sales.tillCardShare(cashier);
+    const checks = await prisma.sale.count({ where: { organizationId: org.organizationId, locationId: org.storeId, customerId: null } });
+    expect(share).toMatchObject({ today: { checks, withCard: 0 }, goalPercent: 65 });
+  });
 });
