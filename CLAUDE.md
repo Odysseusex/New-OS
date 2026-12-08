@@ -1373,7 +1373,7 @@ tick groups (default: names matching напит/вод/сок/чай/кофе/л
 localStorage `price_list_pick`; print = `lib/price-list-print.ts` (A4, the накладные's quiet look, Forum headings,
 dotted leaders, «за кг» for non-piece units, two columns past ~34 lines). The owner then said what he really wanted (same day): **ценники for the shop
 window**, cut with scissors — so the tab is «Ценники» and its main button prints `priceTagsHtml` (equal cards in a
-grid with dashed cut lines, every card 3:2 on A4 landscape — 4 = 2×2 of 14 × 9.4 cm or 9 = 3×3 of 9.4 × 6.2 cm (owner asked for 3:2), localStorage `price_tags_per_sheet`; a card = small «Ar-Amir»,
+grid with dashed cut lines, every card 3:2 on A4 PORTRAIT — 32 = 4×8 of 4.85 × 3.2 cm (default) or 18 = 3×6 of 6.4 × 4.3 cm (owner: 3:2, «книжным», 14 × 9.4 cm landscape cards were «в три раза» too big), localStorage `price_tags_per_sheet`; a card = small «Ar-Amir»,
 the name, a big price, «за кг» when not a piece); the list print stays as «Списком». Open it in a second browser
 (or Chrome profile) beside the till so the two logins do not replace each other. Specs: `baker-notes.spec.ts`,
 `role-scope.spec.ts`.
