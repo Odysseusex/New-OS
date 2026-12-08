@@ -558,3 +558,24 @@ export interface BakerLowStockDto {
   locationName: string;
   items: BakerLowStockItemDto[];
 }
+
+// «Прайс-лист» on the door laptop (owner, 08.12.2026: drinks and water printed on paper with their prices).
+// The point's own prices (its price list, through «Цены: как на точке …»), grouped by category.
+export interface PriceListProductDto {
+  id: string;
+  name: string;
+  unit: Unit;
+  price: number;
+}
+export interface PriceListGroupDto {
+  // null = products without a category.
+  categoryId: string | null;
+  label: string;
+  products: PriceListProductDto[];
+}
+export interface PriceListDto {
+  locationId: string | null;
+  locationName: string | null;
+  points: { id: string; name: string }[];
+  groups: PriceListGroupDto[];
+}

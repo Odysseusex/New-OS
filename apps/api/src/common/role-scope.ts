@@ -7,7 +7,7 @@ import { Role, TILL_ROLES } from "@bakery-os/shared";
 export const ROLE_API_SCOPE: Partial<Record<Role, string[]>> = {
   [Role.CLIENT_MANAGER]: ["/auth", "/crm", "/loyalty"],
   // The door laptop: the day's bakers' notes only (reading; every write route there is gated to other roles).
-  [Role.DISPATCHER]: ["/auth", "/baker/day", "/baker/notes", "/baker/print-jobs"],
+  [Role.DISPATCHER]: ["/auth", "/baker/day", "/baker/notes", "/baker/print-jobs", "/baker/price-list"],
   // The cashiers' phone count: its own screen only.
   [Role.SHELF_COUNTER]: ["/auth", "/count"],
   // «CRM: просмотр»: reading the CRM; the only write is marking a contact (see CRM_VIEWER_WRITES).

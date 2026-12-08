@@ -19,6 +19,7 @@ import { BakerAutoPostService } from "./baker-auto-post.service";
 import { NeighborSalesService } from "./neighbor-sales.service";
 import { BakerWriteOffsService } from "./baker-write-offs.service";
 import { BakerLowStockService } from "./baker-low-stock.service";
+import { PriceListService } from "./price-list.service";
 
 // «Накладные пекарей»: the phone screen (/baker) and the operator's «Накладные за день».
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -35,6 +36,7 @@ export class BakerController {
     private neighbors: NeighborSalesService,
     private writeOffs: BakerWriteOffsService,
     private lowStock: BakerLowStockService,
+    private priceList: PriceListService,
   ) {}
 
   // ── «Продажа соседу»: a retail sale at the workshop, paid on the spot ──
@@ -103,6 +105,13 @@ export class BakerController {
   @Post("push/unsubscribe")
   pushUnsubscribe(@CurrentUser() user: AuthenticatedUser, @Body() dto: StaffPushUnsubscribeInput) {
     return this.staffPush.unsubscribe(user.id, dto.endpoint);
+  }
+
+  // ── «Прайс-лист» on the door laptop: a point's prices for a printed sheet ──
+  @Get("price-list")
+  @Roles(...BAKER_PRINT_ROLES)
+  getPriceList(@CurrentUser() user: AuthenticatedUser, @Query("locationId") locationId?: string) {
+    return this.priceList.get(user, locationId);
   }
 
   // ── «Печать на ноутбуке выдачи» ── (named routes before «print-jobs/:id»)

@@ -18,6 +18,7 @@ import type {
   CreateSupplierIntakeRequestDto,
   ResolveSupplierIntakeRequestDto,
   SupplierIntakeDto,
+  PriceListDto,
 } from "@bakery-os/shared";
 import type {
   CashFlowMonthlyDto,
@@ -415,6 +416,7 @@ export const api = {
     claimPrintJob: (id: string) => request<{ claimed: boolean }>(`/baker/print-jobs/${id}/claim`, { method: "POST" }),
     // «Приход от поставщика»: photographs of a supplier's накладная.
     intakes: (params: { day?: string; pending?: string }) => request<SupplierIntakeDto[]>(withQuery("/baker/intakes", params)),
+    priceList: (locationId?: string) => request<PriceListDto>(withQuery("/baker/price-list", { locationId })),
     myIntakes: (before?: number) => request<SupplierIntakeDto[]>(withQuery("/baker/intakes/mine", { before: before !== undefined ? String(before) : undefined })),
     createIntake: (dto: CreateSupplierIntakeRequestDto) => request<SupplierIntakeDto>("/baker/intakes", { method: "POST", body: JSON.stringify(dto) }),
     addIntakePhoto: (id: string, dataUrl: string) =>

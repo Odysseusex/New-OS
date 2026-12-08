@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
@@ -8,12 +8,15 @@ import { BAKER_PRINT_ROLES } from "@bakery-os/shared";
 import { useAuth } from "@/lib/auth-context";
 import { homeFor } from "@/lib/nav";
 import { BakerDayTab } from "@/components/baker-day-tab";
+import { PriceListPanel } from "@/components/price-list-panel";
 
 // «Выдача накладных» (owner, 25.11.2026): the laptop by the door where drivers collect goods, with a
-// printer. One screen — the day's bakers' notes, print and WhatsApp; nothing on it changes a note.
+// printer. The day's bakers' notes (print, WhatsApp) and «Прайс-лист» (a point's prices on paper, 08.12.2026);
+// nothing on it changes anything.
 export default function DispatchPage() {
   const { user, isLoading, logout } = useAuth();
   const router = useRouter();
+  const [tab, setTab] = useState<"notes" | "prices">("notes");
 
   useEffect(() => {
     if (!isLoading && !user) router.replace("/login?next=/dispatch");
@@ -36,7 +39,23 @@ export default function DispatchPage() {
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-5 sm:px-6 lg:px-8">
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold text-foreground">Накладные пекарей</h1>
+        <div className="flex rounded-xl bg-surface-muted p-1">
+          {(
+            [
+              ["notes", "Накладные пекарей"],
+              ["prices", "Ценники"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className={tab === key ? "rounded-lg bg-surface px-4 py-2 text-sm font-semibold text-foreground shadow-sm" : "rounded-lg px-4 py-2 text-sm text-muted hover:text-foreground"}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="ml-auto flex items-center gap-3">
           <span className="text-sm text-muted">{user.fullName}</span>
           <button type="button" onClick={logout} className="flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm text-foreground hover:bg-surface-muted">
@@ -45,8 +64,7 @@ export default function DispatchPage() {
           </button>
         </div>
       </div>
-      {/* Only the laptop's own login prints requests sent from elsewhere. */}
-      <BakerDayTab printOnly />
+      {tab === "notes" ? <BakerDayTab printOnly /> : <PriceListPanel />}
     </div>
   );
 }
