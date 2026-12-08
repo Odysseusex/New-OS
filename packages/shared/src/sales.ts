@@ -3,15 +3,17 @@ import { PaymentStatus } from "./customers";
 import { PaymentMethod } from "./finance";
 import { FiscalReceiptStatus } from "./fiscal";
 
-// The one markdown this business uses: stale goods, after 18:00 and again
-// the next day, go for 50% off. A single constant rather than a setting
-// screen — there is exactly one rate, and changing it is a one-line edit.
+// The markdowns this business uses on the till: stale goods, after 18:00 and
+// again the next day, go for 50% off; a lighter 10% was added on the owner's
+// request (08.12.2026). Constants rather than a setting screen — the server
+// accepts exactly these, so a cashier cannot type any other discount.
 export const MARKDOWN_PERCENT = 50;
+export const MARKDOWN_PERCENTS = [10, MARKDOWN_PERCENT] as const;
 
 // Whole tenge: the till's keypad has no decimal key, and asking a cashier
 // for 172.5 ₸ at a bread counter is not a real thing.
-export function markdownPrice(fullPrice: number): number {
-  return Math.round((fullPrice * (100 - MARKDOWN_PERCENT)) / 100);
+export function markdownPrice(fullPrice: number, percent: number = MARKDOWN_PERCENT): number {
+  return Math.round((fullPrice * (100 - percent)) / 100);
 }
 
 export interface SaleItemDto {

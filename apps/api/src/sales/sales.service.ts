@@ -38,6 +38,7 @@ import {
   distributePointsDiscount,
   loyaltyRedeemCap,
   markdownPrice,
+  MARKDOWN_PERCENTS,
   Role,
   CustomerPaymentResultDto,
   RecordCustomerPaymentRequestDto,
@@ -1868,7 +1869,8 @@ export class SalesService {
       const ok =
         item.fullUnitPrice === undefined
           ? tiyn(item.unitPrice) === tiyn(price)
-          : tiyn(item.fullUnitPrice) === tiyn(price) && tiyn(item.unitPrice) === tiyn(markdownPrice(price));
+          : tiyn(item.fullUnitPrice) === tiyn(price) &&
+            MARKDOWN_PERCENTS.some((percent) => tiyn(item.unitPrice) === tiyn(markdownPrice(price, percent)));
       if (!ok) {
         throw new BadRequestException(
           `Цена «${product.name}» не совпадает с ценой на этой точке (${price} ₸). Обновите страницу кассы и пробейте заново.`,

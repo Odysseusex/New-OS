@@ -1778,8 +1778,8 @@ point, which has the printer): active tracked finished goods, not «Произв
 plus anything else with stock or movement that day there. A blank line counts for nothing. The printed sheet carries a
 blank «Дата» instead of the day, so it can be printed the day before.
 
-**A cashier's price is the server's** (`SalesService.assertTillPrices`): a CASHIER line must be the point's price or its
-fixed markdown (`markdownPrice`, with `fullUnitPrice` = point price) — the only things the till sends; anything else is
+**A cashier's price is the server's** (`SalesService.assertTillPrices`): a CASHIER line must be the point's price or one of
+its fixed markdowns (`markdownPrice(price, percent)` for `MARKDOWN_PERCENTS` = 10 and 50 — the 10 % button added on the owner's request 08.12.2026, with `fullUnitPrice` = point price) — the only things the till sends; anything else is
 refused. **«Произвольная сумма» is REMOVED everywhere** (owner, 24.11.2026, «чтобы не мучился с галочками»): no till tile, no
 point checkbox, no `/products/open-price` endpoint, the row is left out of `GET /products`, and `SalesService.create` refuses an
 `isOpenPrice` product for EVERY role; the columns (`Product.isOpenPrice`, `Location.tillOpenPrice`) stay for history. Before

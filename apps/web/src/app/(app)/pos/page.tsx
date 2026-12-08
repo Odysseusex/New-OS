@@ -40,7 +40,7 @@ import {
   PAYMENT_METHOD_LABELS_RU,
   PaymentMethod,
   ProductType,
-  MARKDOWN_PERCENT,
+  MARKDOWN_PERCENTS,
   markdownPrice,
   applyDiscountPercent,
   categoryIdsWithDescendants,
@@ -103,11 +103,12 @@ interface CartLine {
   product: ProductDto;
   quantity: number;
   unitPrice: number;
-  // Stale goods sold at half price. Off by default and stays off unless the
-  // cashier says so: most of what crosses this counter is fresh, and the
+  // Stale goods sold marked down: the percent taken off (one of
+  // MARKDOWN_PERCENTS), null at full price. Off by default and stays off unless
+  // the cashier says so: most of what crosses this counter is fresh, and the
   // system cannot tell yesterday's bread from today's — only the person at
   // the shelf can.
-  markedDown: boolean;
+  markdown: number | null;
 }
 
 // Payment buttons at the till. Deliberately no "в долг" option: a walk-in
@@ -405,7 +406,7 @@ export default function PosPage() {
   // this is guarding against. A line already marked down by hand keeps that
   // discount instead: the two never stack, same rule the server enforces.
   function couponPercentFor(line: CartLine): number | null {
-    if (!couponRuleByCategory || line.markedDown || line.product.isOpenPrice || !line.product.categoryId) {
+    if (!couponRuleByCategory || line.markdown || line.product.isOpenPrice || !line.product.categoryId) {
       return null;
     }
     // A rule on a category also covers its subcategories; one on the
@@ -428,7 +429,7 @@ export default function PosPage() {
   // The price before the markdown or coupon on a line, null at full price —
   // the same marker the server puts on the line.
   function fullPriceOf(line: CartLine): number | null {
-    return line.markedDown ? line.product.effectivePrice : couponPercentFor(line) !== null ? line.unitPrice : null;
+    return line.markdown ? line.product.effectivePrice : couponPercentFor(line) !== null ? line.unitPrice : null;
   }
 
   const cartTotal = cart.reduce((sum, line) => sum + displayUnitPrice(line) * line.quantity, 0);
@@ -555,7 +556,7 @@ export default function PosPage() {
         // for the retail point is not the organization's default.
         return [
           ...current,
-          { key: product.id, product, quantity: step, unitPrice: product.effectivePrice, markedDown: false },
+          { key: product.id, product, quantity: step, unitPrice: product.effectivePrice, markdown: null },
         ];
       }
       return current.map((line) =>
@@ -596,7 +597,7 @@ export default function PosPage() {
         product: { ...product, name: `Торт на заказ: ${order.title}`, effectivePrice: order.price },
         quantity: 1,
         unitPrice: order.price,
-        markedDown: false,
+        markdown: null,
       };
       setCart([line]);
       setCustomOrder(order);
@@ -609,18 +610,18 @@ export default function PosPage() {
     }
   }
 
-  function toggleMarkdown(key: string) {
+  function toggleMarkdown(key: string, percent: number) {
     setCart((current) =>
       current.map((line) => {
         if (line.key !== key) return line;
-        const markedDown = !line.markedDown;
+        const markdown = line.markdown === percent ? null : percent;
         return {
           ...line,
-          markedDown,
+          markdown,
           // Recomputed from the product's price at this point rather than
           // discounted and scaled back, so switching the markdown off restores
           // the exact original price instead of a rounding artefact.
-          unitPrice: markedDown ? markdownPrice(line.product.effectivePrice) : line.product.effectivePrice,
+          unitPrice: markdown !== null ? markdownPrice(line.product.effectivePrice, markdown) : line.product.effectivePrice,
         };
       }),
     );
@@ -804,7 +805,7 @@ export default function PosPage() {
           productId: line.product.id,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
-          ...(line.markedDown ? { fullUnitPrice: line.product.effectivePrice } : {}),
+          ...(line.markdown ? { fullUnitPrice: line.product.effectivePrice } : {}),
         })),
       });
       // With fiscalisation off there is no receipt, and the short green
@@ -1285,17 +1286,17 @@ export default function PosPage() {
                       )}
                     </div>
                     <div className="text-right">
-                      {(line.markedDown || couponPercent !== null) && (
+                      {(line.markdown || couponPercent !== null) && (
                         // The old price crossed out, so the cashier can see at
                         // a glance that this line really is discounted.
                         <span className="mr-2 text-xs text-muted line-through">
-                          {formatMoney((line.markedDown ? line.product.effectivePrice : line.unitPrice) * line.quantity)}
+                          {formatMoney((line.markdown ? line.product.effectivePrice : line.unitPrice) * line.quantity)}
                         </span>
                       )}
                       <span
                         className={clsx(
                           "text-base font-bold",
-                          line.markedDown ? "text-amber-800" : couponPercent !== null ? "text-accent" : "text-foreground",
+                          line.markdown ? "text-amber-800" : couponPercent !== null ? "text-accent" : "text-foreground",
                         )}
                       >
                         {formatMoney(displayUnitPrice(line) * line.quantity)}
@@ -1311,20 +1312,25 @@ export default function PosPage() {
                       is nothing for the cashier to toggle: the coupon's
                       discount is automatic. */}
                   {!line.product.isOpenPrice && !line.product.isCustomOrder && couponPercent === null && (
-                    <button
-                      onClick={() => {
-                        toggleMarkdown(line.key);
-                        focusScan();
-                      }}
-                      className={clsx(
-                        "mt-2 rounded-lg border px-2.5 py-1 text-xs font-medium transition",
-                        line.markedDown
-                          ? "border-amber-300 bg-amber-50 text-amber-800"
-                          : "border-border text-muted hover:bg-surface-muted hover:text-foreground",
-                      )}
-                    >
-                      {line.markedDown ? `Уценка −${MARKDOWN_PERCENT}% ✓` : `Уценка −${MARKDOWN_PERCENT}%`}
-                    </button>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {MARKDOWN_PERCENTS.map((percent) => (
+                        <button
+                          key={percent}
+                          onClick={() => {
+                            toggleMarkdown(line.key, percent);
+                            focusScan();
+                          }}
+                          className={clsx(
+                            "rounded-lg border px-2.5 py-1 text-xs font-medium transition",
+                            line.markdown === percent
+                              ? "border-amber-300 bg-amber-50 text-amber-800"
+                              : "border-border text-muted hover:bg-surface-muted hover:text-foreground",
+                          )}
+                        >
+                          {line.markdown === percent ? `Уценка −${percent}% ✓` : `Уценка −${percent}%`}
+                        </button>
+                      ))}
+                    </div>
                   )}
                   {couponPercent !== null && (
                     <span className="mt-2 inline-block rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent">
