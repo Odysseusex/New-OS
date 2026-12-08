@@ -1371,7 +1371,10 @@ only) = active own finished goods (consignment only at its own point) with the p
 `priceListLocationId`, grouped by category; default point = the login's own shop. `components/price-list-panel.tsx`:
 tick groups (default: names matching напит/вод/сок/чай/кофе/лимонад), untick single products, remembered in
 localStorage `price_list_pick`; print = `lib/price-list-print.ts` (A4, the накладные's quiet look, Forum headings,
-dotted leaders, «за кг» for non-piece units, two columns past ~34 lines). Open it in a second browser
+dotted leaders, «за кг» for non-piece units, two columns past ~34 lines). The owner then said what he really wanted (same day): **ценники for the shop
+window**, cut with scissors — so the tab is «Ценники» and its main button prints `priceTagsHtml` (equal cards in a
+grid with dashed cut lines, 6 = 2×3 or 9 = 3×3 per A4, localStorage `price_tags_per_sheet`; a card = small «Ar-Amir»,
+the name, a big price, «за кг» when not a piece); the list print stays as «Списком». Open it in a second browser
 (or Chrome profile) beside the till so the two logins do not replace each other. Specs: `baker-notes.spec.ts`,
 `role-scope.spec.ts`.
 

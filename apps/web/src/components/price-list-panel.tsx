@@ -7,7 +7,7 @@ import type { PriceListDto } from "@bakery-os/shared";
 import { UNIT_LABELS_RU, Unit } from "@bakery-os/shared";
 import { api } from "@/lib/api";
 import { waybillMoney } from "@/lib/waybill";
-import { printPriceList } from "@/lib/price-list-print";
+import { printPriceList, printPriceTags, type TagsPerSheet } from "@/lib/price-list-print";
 
 // «Прайс-лист» on the door laptop (owner, 08.12.2026): tick the groups (drinks and water by default),
 // untick single products if needed, print. What is ticked is remembered on this computer.
@@ -32,6 +32,8 @@ function savePick(pick: Pick) {
   }
 }
 
+const sheetsWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? "лист" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "листа" : "листов");
+
 export function PriceListPanel() {
   const [locationId, setLocationId] = useState<string | undefined>(undefined);
   const [data, setData] = useState<PriceListDto | null>(null);
@@ -40,6 +42,22 @@ export function PriceListPanel() {
   const [off, setOff] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [ready, setReady] = useState(false);
+  // Ценники on a sheet: 6 big ones or 9 smaller ones (remembered on this computer).
+  const [perSheet, setPerSheet] = useState<TagsPerSheet>(() => {
+    try {
+      return localStorage.getItem("price_tags_per_sheet") === "9" ? 9 : 6;
+    } catch {
+      return 6;
+    }
+  });
+  const choosePerSheet = (n: TagsPerSheet) => {
+    setPerSheet(n);
+    try {
+      localStorage.setItem("price_tags_per_sheet", String(n));
+    } catch {
+      // Only a convenience.
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -106,15 +124,37 @@ export function PriceListPanel() {
             ))}
           </select>
         </label>
-        <button
-          type="button"
-          disabled={count === 0}
-          onClick={() => printPriceList(chosen, data.locationName)}
-          className="ml-auto flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-40"
-        >
-          <Printer className="h-4 w-4" strokeWidth={1.75} />
-          Печать прайс-листа{count > 0 ? ` (${count})` : ""}
-        </button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="flex rounded-xl bg-surface-muted p-1">
+            {([6, 9] as const).map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => choosePerSheet(n)}
+                className={perSheet === n ? "rounded-lg bg-surface px-3 py-1.5 text-sm font-semibold text-foreground shadow-sm" : "rounded-lg px-3 py-1.5 text-sm text-muted hover:text-foreground"}
+              >
+                {n} на листе
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled={count === 0}
+            onClick={() => printPriceTags(chosen.flatMap((g) => g.products), perSheet)}
+            className="flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-40"
+          >
+            <Printer className="h-4 w-4" strokeWidth={1.75} />
+            Печать ценников{count > 0 ? ` (${count} шт · ${Math.ceil(count / perSheet)} ${sheetsWord(Math.ceil(count / perSheet))})` : ""}
+          </button>
+          <button
+            type="button"
+            disabled={count === 0}
+            onClick={() => printPriceList(chosen, data.locationName)}
+            className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground hover:bg-surface-muted disabled:opacity-40"
+          >
+            Списком
+          </button>
+        </div>
       </div>
       <div className="divide-y divide-border rounded-2xl border border-border bg-surface">
         {data.groups.map((g) => {

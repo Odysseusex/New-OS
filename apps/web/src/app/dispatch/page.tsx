@@ -43,7 +43,7 @@ export default function DispatchPage() {
           {(
             [
               ["notes", "Накладные пекарей"],
-              ["prices", "Прайс-лист"],
+              ["prices", "Ценники"],
             ] as const
           ).map(([key, label]) => (
             <button
