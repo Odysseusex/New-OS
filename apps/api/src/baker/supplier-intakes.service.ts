@@ -6,6 +6,7 @@ import {
   ResolveSupplierIntakeRequestDto,
   Role,
   SUPPLIER_INTAKE_MAX_PHOTOS,
+  SUPPLIER_INTAKE_MINE_PAGE,
   partnerShortName,
   supplierIntakePaymentLabel,
   SUPPLIER_INTAKE_PHOTO_MAX_CHARS,
@@ -153,13 +154,19 @@ export class SupplierIntakesService {
     return rows.map((r) => this.toDto(r));
   }
 
-  // A baker's own latest intakes with their outcome («Проведён» / «Отклонён» and why).
-  async mine(user: AuthenticatedUser): Promise<SupplierIntakeDto[]> {
+  // A baker's own intakes of every date, newest first, with their outcome («Проведён» / «Отклонён» and why).
+  // Paged by number (owner, 07.12.2026: the bakers must be able to look back at any photo they sent).
+  async mine(user: AuthenticatedUser, before?: number): Promise<SupplierIntakeDto[]> {
     const rows = await this.prisma.supplierIntake.findMany({
-      where: { organizationId: user.organizationId, createdById: user.id, status: { not: PrismaStatus.UPLOADING }, sentAt: { gte: new Date(Date.now() - 7 * 86_400_000) } },
+      where: {
+        organizationId: user.organizationId,
+        createdById: user.id,
+        status: { not: PrismaStatus.UPLOADING },
+        ...(before !== undefined && Number.isFinite(before) ? { number: { lt: before } } : {}),
+      },
       include: INCLUDE,
       orderBy: { number: "desc" },
-      take: 30,
+      take: SUPPLIER_INTAKE_MINE_PAGE,
     });
     return rows.map((r) => this.toDto(r));
   }

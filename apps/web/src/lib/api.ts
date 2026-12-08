@@ -190,6 +190,7 @@ import type {
   DirectionPnlDto,
   OpenCrmOrderDto,
   TillCustomOrderDto,
+  TillCardShareDto,
   CashFlowDto,
   BusinessContextDto,
   BusinessContextLevel,
@@ -414,7 +415,7 @@ export const api = {
     claimPrintJob: (id: string) => request<{ claimed: boolean }>(`/baker/print-jobs/${id}/claim`, { method: "POST" }),
     // «Приход от поставщика»: photographs of a supplier's накладная.
     intakes: (params: { day?: string; pending?: string }) => request<SupplierIntakeDto[]>(withQuery("/baker/intakes", params)),
-    myIntakes: () => request<SupplierIntakeDto[]>("/baker/intakes/mine"),
+    myIntakes: (before?: number) => request<SupplierIntakeDto[]>(withQuery("/baker/intakes/mine", { before: before !== undefined ? String(before) : undefined })),
     createIntake: (dto: CreateSupplierIntakeRequestDto) => request<SupplierIntakeDto>("/baker/intakes", { method: "POST", body: JSON.stringify(dto) }),
     addIntakePhoto: (id: string, dataUrl: string) =>
       request<SupplierIntakeDto>(`/baker/intakes/${id}/photos`, { method: "POST", body: JSON.stringify({ dataUrl }) }),
@@ -735,6 +736,8 @@ export const api = {
       ),
     openOrders: () => request<OpenCrmOrderDto[]>("/sales/open-orders"),
     tillOrders: () => request<TillCustomOrderDto[]>("/sales/till-orders"),
+    tillCardShare: (locationId: string) =>
+      request<TillCardShareDto>(`/sales/till-card-share?locationId=${encodeURIComponent(locationId)}`),
     handOverOrder: (id: string) => request<{ handed: true }>(`/sales/till-orders/${id}/handed`, { method: "POST" }),
     cashiers: (locationId?: string) => request<{ id: string; name: string }[]>(withQuery("/sales/cashiers", { locationId })),
     summary: (locationId?: string) =>

@@ -146,8 +146,8 @@ export class BakerController {
   }
 
   @Get("intakes/mine")
-  myIntakes(@CurrentUser() user: AuthenticatedUser) {
-    return this.intakes.mine(user);
+  myIntakes(@CurrentUser() user: AuthenticatedUser, @Query("before") before?: string) {
+    return this.intakes.mine(user, before ? Number(before) : undefined);
   }
 
   @Post("intakes")

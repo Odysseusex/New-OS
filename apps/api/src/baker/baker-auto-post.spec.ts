@@ -1,4 +1,4 @@
-import { BakerNoteKind, BakerNoteStatus, LocationType, PaymentMethod, ProductType, Role, Unit, debtDateKey } from "@bakery-os/shared";
+import { BakerNoteKind, BakerNoteStatus, LocationType, PaymentMethod, ProductType, Role, Unit, bakerDayOutput, debtDateKey } from "@bakery-os/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { createIsolatedOrg, destroyOrg, IsolatedOrg } from "../../test/support/isolated-org";
 import { startLedger } from "../../test/support/ledger-fixture";
@@ -234,6 +234,29 @@ it("04.12: wholes and halves in one note — the wholes the halves are cut from 
   expect((await notes.findOne(baker2, note.id)).status).toBe(BakerNoteStatus.POSTED);
   expect([await stock(ids.cake, org.storeId), await stock(ids.half, org.storeId)]).toEqual([storeCakes + wholesHere + 1, storeHalves + 4]);
   expect([await stock(ids.cake, workshopId), await stock(ids.half, workshopId)]).toEqual([0, 0]);
+});
+
+it("06.12: a minus on the workshop's books is baked away too, so the transfer never fails", async () => {
+  // Note №21: plain croissants stood at −18 in the workshop (taken as fillings without a release); the
+  // release baked only the 14 of the note, the shelf stood at −4 and the transfer of 14 was refused.
+  await prisma.organization.update({ where: { id: org.organizationId }, data: { allowNegativeStock: true } });
+  const here = await stock(ids.bread, workshopId);
+  await services.sales.create(org.user, { locationId: workshopId, paymentMethod: PaymentMethod.CASH, items: [{ productId: ids.bread, quantity: here + 4, unitPrice: 300 }] } as never);
+  await prisma.organization.update({ where: { id: org.organizationId }, data: { allowNegativeStock: false } });
+  expect(await stock(ids.bread, workshopId)).toBe(-4);
+
+  const inStore = await stock(ids.bread, org.storeId);
+  const before = await baked(ids.bread);
+  const note = await toStore(baker, ids.bread, 3);
+  expect(await auto.runDue()).toBe(1);
+  expect((await notes.findOne(baker, note.id)).status).toBe(BakerNoteStatus.POSTED);
+  expect(await baked(ids.bread)).toBe(before + 7);
+  expect([await stock(ids.bread, workshopId), await stock(ids.bread, org.storeId)]).toEqual([0, inStore + 3]);
+
+  // A product nobody wants keeps its minus: nothing is baked for it.
+  expect(bakerDayOutput(0, 0, -4)).toEqual({ output: 0, surplus: 0 });
+  expect(bakerDayOutput(3, 2, -4)).toEqual({ output: 9, surplus: 0 });
+  expect(bakerDayOutput(3, 0, 5)).toEqual({ output: 0, surplus: 2 });
 });
 
 it("switched off, a posted note cannot be changed any more", async () => {

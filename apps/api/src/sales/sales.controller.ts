@@ -90,6 +90,12 @@ export class SalesController {
     return this.salesService.tillOrders(user);
   }
 
+  @Get("till-card-share")
+  @Roles(...SALE_CREATE_ROLES)
+  tillCardShare(@CurrentUser() user: AuthenticatedUser, @Query("locationId") locationId?: string) {
+    return this.salesService.tillCardShare(user, locationId || undefined);
+  }
+
   @Post("till-orders/:id/handed")
   @Roles(...SALE_CREATE_ROLES)
   handOverOrder(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {

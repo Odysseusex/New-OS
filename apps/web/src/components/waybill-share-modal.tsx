@@ -38,7 +38,7 @@ export function WaybillShareModal({
         for (const p of await make()) {
           const url = URL.createObjectURL(p.blob);
           urls.push(url);
-          made.push({ key: p.key, alt: p.alt, file: new File([p.blob], p.name, { type: "image/png" }), url });
+          made.push({ key: p.key, alt: p.alt, file: new File([p.blob], p.name, { type: p.blob.type || "image/png" }), url });
         }
       }
       for (const waybill of load ? await load() : []) {
