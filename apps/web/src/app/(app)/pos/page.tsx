@@ -1314,7 +1314,8 @@ export default function PosPage() {
                       is nothing for the cashier to toggle: the coupon's
                       discount is automatic. */}
                   {!line.product.isOpenPrice && !line.product.isCustomOrder && couponPercent === null && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs text-muted">Уценка:</span>
                       {MARKDOWN_PERCENTS.map((percent) => (
                         <button
                           key={percent}
@@ -1329,7 +1330,7 @@ export default function PosPage() {
                               : "border-border text-muted hover:bg-surface-muted hover:text-foreground",
                           )}
                         >
-                          {line.markdown === percent ? `Уценка −${percent}% ✓` : `Уценка −${percent}%`}
+                          {line.markdown === percent ? `−${percent}% ✓` : `−${percent}%`}
                         </button>
                       ))}
                     </div>

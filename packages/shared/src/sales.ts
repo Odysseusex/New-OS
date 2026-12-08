@@ -4,11 +4,11 @@ import { PaymentMethod } from "./finance";
 import { FiscalReceiptStatus } from "./fiscal";
 
 // The markdowns this business uses on the till: stale goods, after 18:00 and
-// again the next day, go for 50% off; a lighter 10% was added on the owner's
+// again the next day, go for 50% off; 10% and 30% were added on the owner's
 // request (08.12.2026). Constants rather than a setting screen — the server
 // accepts exactly these, so a cashier cannot type any other discount.
 export const MARKDOWN_PERCENT = 50;
-export const MARKDOWN_PERCENTS = [10, MARKDOWN_PERCENT] as const;
+export const MARKDOWN_PERCENTS = [10, 30, MARKDOWN_PERCENT] as const;
 
 // Whole tenge: the till's keypad has no decimal key, and asking a cashier
 // for 172.5 ₸ at a bread counter is not a real thing.

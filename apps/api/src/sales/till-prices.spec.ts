@@ -43,6 +43,7 @@ describe("till prices are the server's, not the cashier's", () => {
     expect((await sell(cashier, [{ productId: cakeId, quantity: 1, unitPrice: 1000 }])).totalAmount).toBe(1000);
     expect((await sell(cashier, [{ productId: cakeId, quantity: 1, unitPrice: markdownPrice(1000), fullUnitPrice: 1000 }])).totalAmount).toBe(markdownPrice(1000));
     expect((await sell(cashier, [{ productId: cakeId, quantity: 1, unitPrice: 900, fullUnitPrice: 1000 }])).totalAmount).toBe(900);
+    expect((await sell(cashier, [{ productId: cakeId, quantity: 1, unitPrice: 700, fullUnitPrice: 1000 }])).totalAmount).toBe(700);
     await expect(sell(cashier, [{ productId: cakeId, quantity: 1, unitPrice: 800, fullUnitPrice: 1000 }])).rejects.toThrow(/не совпадает/);
   });
 
@@ -78,7 +79,7 @@ describe("till prices are the server's, not the cashier's", () => {
     }
     // Nothing of the refused checks reached the shelf.
     const level = await prisma.stockLevel.findUniqueOrThrow({ where: { locationId_productId: { locationId: org.storeId, productId: cakeId } } });
-    expect(level.quantity.toNumber()).toBe(47);
+    expect(level.quantity.toNumber()).toBe(46);
   });
 
   it("an owner may still agree a price (wholesale on «Продажи»)", async () => {
