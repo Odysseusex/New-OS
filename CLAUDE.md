@@ -2290,7 +2290,9 @@ earning on consignment, markdown/coupon lines or the part paid by points — all
   It is an ordinary EARN lot (reason «Бонус за первую покупку», `ratePercent` null) with `LoyaltyPointsEntry.availableAt`
   = Almaty midnight `welcomeBonusDelayDays` (default 1) after the sale and `expiresAt` = `welcomeBonusDays` (default 10)
   days after that. Before `availableAt` it is held but not spendable (`PointsPosition.pending`/`pendingFrom`, shown as
-  `pointsPending` on the card and till). It needs some own goods at normal price in the basket (like the percent). A
+  `pointsPending` on the card and till). Any own goods in the basket bring it — marked-down ones too (owner, 08.12.2026:
+  customers whose first buy was half-price bread lost it for good); consignment-only baskets do not. Its return reversal is
+  in proportion to the OWN goods returned (not only the earning lines), so a marked-down first buy returned takes it back. A
   return of the first purchase reverses it proportionally — even while it is still waiting (EARN_REVERSAL and MERGE_OUT
   consume waiting lots); a merge carries it over still waiting.
 - **Welcome bonus by hand** (owner, 09.11.2026: customers registered at the till bought goods not yet in the system, so no
