@@ -1305,6 +1305,24 @@ the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings
   croissant in a filled one) — to that component's wanted quantity. `BakerDayOutputLineDto.forRecipes` shows it
   («+ N в другие изделия»). Spec in `baker-auto-post.spec.ts`.
 
+## «Выпуск без техкарты» — a note never stops for a missing техкарта (built 09.12.2026)
+
+Owner: notes stood unposted for days because a product had no техкарта, and the shop's shelf did not match the books.
+Now `RecipelessReleaseService` (`production/recipeless-release.service.ts`, migration `20261223120000_recipeless_releases`,
+additive; spec in `baker/baker-auto-post.spec.ts`): `releaseShortage` (auto-post, corrections, «Продажа соседу»,
+«Списание») and «Провести день» release such a product (own tracked FINISHED_GOOD only — anything else keeps the old
+refusal) as a PRODUCTION_OUTPUT movement with NO batch at the workshop, stamped at today's cost (usually none), and
+consume NO raw material; one `RecipelessRelease` row each (source = the note). Released FIRST, before the ordinary
+release (it may be what halves are cut from). «Провести день» shows it as a warning, not a blocker.
+- Production is internal to inventory (no event, no P&L, NO_GL_EFFECT in the ledger), so nothing is invented: sales of
+  such goods carry no cost stamp, and once a техкарта exists the P&L values them at today's cost (the usual fallback).
+- Производство → «Без техкарты (N)» (tab shown only while something is open; `?tab=recipeless`) lists open releases per
+  product × workshop; «Списать сырьё за прошлые выпуски» (`RECIPELESS_SETTLE_ROLES` = OWNER/ADMIN, the owner's yes) =
+  `POST /production/recipeless/settle` with the preview's `signature`: ONE set of PRODUCTION_CONSUMPTION movements
+  (no batch) dated NOW at today's cost for the recipe expanded over the whole quantity, rows marked `settledAt`
+  (locked FOR UPDATE — never twice); audited `production.recipelessRelease` / `production.recipelessSettle`. Until it
+  is pressed the raw materials stay on the workshop's books. Nothing earlier is ever rewritten.
+
 ## «Продажа соседу» + «Остатки на точках» (built 29.11.2026)
 
 - **«Продажа соседу»** (owner: the workshop in the yard sells to neighbours, some at the base price, some at the
@@ -1374,7 +1392,7 @@ localStorage `price_list_pick`; print = `lib/price-list-print.ts` (A4, the на�
 dotted leaders, «за кг» for non-piece units, two columns past ~34 lines). The owner then said what he really wanted (same day): **ценники for the shop
 window**, cut with scissors — so the tab is «Ценники» and its main button prints `priceTagsHtml` (equal cards in a
 grid with dashed cut lines, every card 3:2 on A4 PORTRAIT — 32 = 4×8 of 4.85 × 3.2 cm (default) or 18 = 3×6 of 6.4 × 4.3 cm (owner: 3:2, «книжным», 14 × 9.4 cm landscape cards were «в три раза» too big), localStorage `price_tags_per_sheet`; a card = small «Ar-Amir»,
-the name, a big price, «за кг» when not a piece); the list print stays as «Списком». Open it in a second browser
+the name, a big price, «за кг» when not a piece); the list print stays as «Списком». **«Бланки»** tab (owner, 09.12.2026): ready paper forms as static pages in `apps/web/public/print/` listed in `PRINT_FORMS` (`app/dispatch/page.tsx`), «Открыть» / «Печать»; first = `grease-trap.html` (регламент очистки жироуловителя + график двух посудниц на 30 дней + журнал на 30 пустых строк, 3 A4 sheets). A new form = a new HTML file + one line in the list. Open it in a second browser
 (or Chrome profile) beside the till so the two logins do not replace each other. Specs: `baker-notes.spec.ts`,
 `role-scope.spec.ts`.
 

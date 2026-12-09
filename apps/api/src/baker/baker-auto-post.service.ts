@@ -23,6 +23,7 @@ import { ProductionService } from "../production/production.service";
 import { MaterialRequisitionsService } from "../production/requisitions.service";
 import { SalesService } from "../sales/sales.service";
 import { SaleReturnsService } from "../sales/sale-returns.service";
+import { RecipelessReleaseService } from "../production/recipeless-release.service";
 import { CreateSaleDto } from "../sales/dto/create-sale.dto";
 import { TelegramBotService } from "../telegram/telegram-bot.service";
 import { BAKER_NOTE_INCLUDE, BakerNoteRow, BakerNotesService } from "./baker-notes.service";
@@ -58,7 +59,12 @@ export class BakerAutoPostService implements OnModuleInit {
     private sales: SalesService,
     private saleReturns: SaleReturnsService,
     @Optional() private telegram?: TelegramBotService,
-  ) {}
+    @Optional() recipeless?: RecipelessReleaseService,
+  ) {
+    this.recipeless = recipeless ?? new RecipelessReleaseService(prisma);
+  }
+
+  private recipeless: RecipelessReleaseService;
 
   onModuleInit(): void {
     // Specs call runDue() themselves.
@@ -119,7 +125,14 @@ export class BakerAutoPostService implements OnModuleInit {
 
   // ── Release of what the workshop is short of ──
   // max(0, wanted − on hand) per product: the same formula as «Провести день» with an empty fridge.
-  async releaseShortage(actor: AuthenticatedUser, sourceLocationId: string, lines: { productId: string; productName: string; quantity: number }[]): Promise<void> {
+  // A product with no active техкарта is released WITHOUT consuming raw materials (RecipelessReleaseService,
+  // owner 09.12.2026); its raw materials are consumed later in one press, once the техкарта exists.
+  async releaseShortage(
+    actor: AuthenticatedUser,
+    sourceLocationId: string,
+    lines: { productId: string; productName: string; quantity: number }[],
+    source = "накладная пекаря",
+  ): Promise<void> {
     if (lines.length === 0) return;
     const ids = lines.map((l) => l.productId);
     const levels = await this.prisma.stockLevel.findMany({ where: { locationId: sourceLocationId, productId: { in: ids } }, select: { productId: true, quantity: true } });
@@ -151,12 +164,12 @@ export class BakerAutoPostService implements OnModuleInit {
     });
     const withRecipe = new Set(recipes.map((r) => r.productId));
     const noRecipe = short.filter((l) => !withRecipe.has(l.productId));
-    if (noRecipe.length > 0) {
-      throw new BadRequestException(
-        `Нет действующей техкарты и нет на производстве: ${noRecipe.map((l) => l.productName).join(", ")}. Добавьте техкарту или оприходуйте товар через Склад → «Приёмка».`,
-      );
+    const baked = short.filter((l) => withRecipe.has(l.productId));
+    // First: a product without a техкарта may be what another one is cut from (a whole cake for halves).
+    if (noRecipe.length > 0) await this.recipeless.release(actor, sourceLocationId, noRecipe, source);
+    if (baked.length > 0) {
+      await this.production.release(actor, { locationId: sourceLocationId, lines: baked.map((l) => ({ productId: l.productId, quantity: l.quantity })) });
     }
-    await this.production.release(actor, { locationId: sourceLocationId, lines: short.map((l) => ({ productId: l.productId, quantity: l.quantity })) });
   }
 
   // ── Automatic posting ──
@@ -209,6 +222,7 @@ export class BakerAutoPostService implements OnModuleInit {
         actor,
         note.sourceLocationId,
         note.lines.map((l) => ({ productId: l.productId, productName: l.product.name, quantity: l.quantity.toNumber() })),
+        transferNote(note.number, note.day),
       );
       const result = await this.days.postNote(actor, note, true);
       if (!result.ok) {
@@ -321,7 +335,7 @@ export class BakerAutoPostService implements OnModuleInit {
           applied += 1;
         }
         if (plus.length > 0) {
-          await this.releaseShortage(actor, current.sourceLocationId, plus);
+          await this.releaseShortage(actor, current.sourceLocationId, plus, title);
           const doc = await this.requisitions.transfer(actor, {
             fromLocationId: current.sourceLocationId,
             toLocationId: current.locationId,
@@ -334,7 +348,7 @@ export class BakerAutoPostService implements OnModuleInit {
       } else {
         if (minus.length > 0) applied += await this.returnFromCustomer(actor, current, minus, title);
         if (plus.length > 0) {
-          await this.releaseShortage(actor, current.sourceLocationId, plus);
+          await this.releaseShortage(actor, current.sourceLocationId, plus, title);
           const sale = await this.sales.create(actor, {
             locationId: current.sourceLocationId,
             customerId: current.customerId!,

@@ -5,13 +5,19 @@ const TZ = "Asia/Almaty";
 const pointsFmt = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 const moneyFmt = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 const dayFmt = new Intl.DateTimeFormat("ru-RU", { timeZone: TZ, day: "numeric", month: "long" });
+const dayYearFmt = new Intl.DateTimeFormat("ru-RU", { timeZone: TZ, day: "numeric", month: "long", year: "numeric" });
+const yearFmt = new Intl.DateTimeFormat("en-US", { timeZone: TZ, year: "numeric" });
 const dayTimeFmt = new Intl.DateTimeFormat("ru-RU", { timeZone: TZ, day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const monthFmt = new Intl.DateTimeFormat("ru-RU", { timeZone: TZ, month: "long", year: "numeric" });
 const hourFmt = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hourCycle: "h23" });
 
 export const fmtPoints = (v: number) => pointsFmt.format(Math.abs(v) >= 100 ? Math.floor(v) : v);
 export const fmtMoney = (v: number) => `${moneyFmt.format(v)} ₸`;
-export const fmtDay = (iso: string) => dayFmt.format(new Date(iso));
+// The year is added when it is not this year («26 ноября 2027»), so a date never reads like one already past.
+export const fmtDay = (iso: string) => {
+  const d = new Date(iso);
+  return yearFmt.format(d) === yearFmt.format(new Date()) ? dayFmt.format(d) : dayYearFmt.format(d).replace(" г.", "");
+};
 export const fmtDayTime = (iso: string) => dayTimeFmt.format(new Date(iso)).replace(" в ", ", ");
 export const fmtMonth = (iso: string) => {
   const s = monthFmt.format(new Date(iso)).replace(" г.", "");

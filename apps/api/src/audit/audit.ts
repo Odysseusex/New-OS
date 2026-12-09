@@ -69,7 +69,7 @@ export const AUDIT_ACTION_GROUPS = {
   stockSettings: ["inventory.allowNegativeStock"],
   priceSettings: ["location.priceSource"],
   consignmentLocation: ["product.consignmentLocationAll"],
-  productionRelease: ["production.release"],
+  productionRelease: ["production.release", "production.recipelessRelease", "production.recipelessSettle"],
   cutSource: ["product.cutSource"],
   assistant: ["user.assistantKey"],
   standingOrders: ["standingOrder.update"],
