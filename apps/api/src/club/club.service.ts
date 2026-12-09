@@ -42,6 +42,9 @@ const MAX_MERGE_DEPTH = 5;
 const round2 = (v: number) => Math.round(v * 100) / 100;
 const sha256 = (v: string) => createHash("sha256").update(v).digest("hex");
 
+
+// How far ahead the app warns that bonuses will burn.
+const CLUB_EXPIRY_WARNING_DAYS = 30;
 @Injectable()
 export class ClubService {
   private org: { id: string; at: number } | null = null;
@@ -214,7 +217,10 @@ export class ClubService {
     items.sort((a, b) => b.at.localeCompare(a.at));
 
     const now = Date.now();
-    const soon = position?.liveLots.find((l) => !l.availableAt || l.availableAt.getTime() <= now) ?? null;
+    // Only a burn that is actually close is worth a warning (owner, 09.12.2026: «сгорят 26 ноября» a year ahead
+    // read like a date already past).
+    const next = position?.liveLots.find((l) => !l.availableAt || l.availableAt.getTime() <= now) ?? null;
+    const soon = next && next.expiresAt.getTime() - now <= CLUB_EXPIRY_WARNING_DAYS * 86_400_000 ? next : null;
     const visits = await this.prisma.sale.count({ where: { loyaltyMemberId: { in: ids } } });
     return {
       name: member.name,
