@@ -1305,6 +1305,24 @@ the switch + «Задержка, мин» (OWNER/ADMIN, `GET|PUT /baker/settings
   croissant in a filled one) — to that component's wanted quantity. `BakerDayOutputLineDto.forRecipes` shows it
   («+ N в другие изделия»). Spec in `baker-auto-post.spec.ts`.
 
+## «Выпуск без техкарты» — a note never stops for a missing техкарта (built 09.12.2026)
+
+Owner: notes stood unposted for days because a product had no техкарта, and the shop's shelf did not match the books.
+Now `RecipelessReleaseService` (`production/recipeless-release.service.ts`, migration `20261223120000_recipeless_releases`,
+additive; spec in `baker/baker-auto-post.spec.ts`): `releaseShortage` (auto-post, corrections, «Продажа соседу»,
+«Списание») and «Провести день» release such a product (own tracked FINISHED_GOOD only — anything else keeps the old
+refusal) as a PRODUCTION_OUTPUT movement with NO batch at the workshop, stamped at today's cost (usually none), and
+consume NO raw material; one `RecipelessRelease` row each (source = the note). Released FIRST, before the ordinary
+release (it may be what halves are cut from). «Провести день» shows it as a warning, not a blocker.
+- Production is internal to inventory (no event, no P&L, NO_GL_EFFECT in the ledger), so nothing is invented: sales of
+  such goods carry no cost stamp, and once a техкарта exists the P&L values them at today's cost (the usual fallback).
+- Производство → «Без техкарты (N)» (tab shown only while something is open; `?tab=recipeless`) lists open releases per
+  product × workshop; «Списать сырьё за прошлые выпуски» (`RECIPELESS_SETTLE_ROLES` = OWNER/ADMIN, the owner's yes) =
+  `POST /production/recipeless/settle` with the preview's `signature`: ONE set of PRODUCTION_CONSUMPTION movements
+  (no batch) dated NOW at today's cost for the recipe expanded over the whole quantity, rows marked `settledAt`
+  (locked FOR UPDATE — never twice); audited `production.recipelessRelease` / `production.recipelessSettle`. Until it
+  is pressed the raw materials stay on the workshop's books. Nothing earlier is ever rewritten.
+
 ## «Продажа соседу» + «Остатки на точках» (built 29.11.2026)
 
 - **«Продажа соседу»** (owner: the workshop in the yard sells to neighbours, some at the base price, some at the
@@ -1373,8 +1391,8 @@ tick groups (default: names matching напит/вод/сок/чай/кофе/л
 localStorage `price_list_pick`; print = `lib/price-list-print.ts` (A4, the накладные's quiet look, Forum headings,
 dotted leaders, «за кг» for non-piece units, two columns past ~34 lines). The owner then said what he really wanted (same day): **ценники for the shop
 window**, cut with scissors — so the tab is «Ценники» and its main button prints `priceTagsHtml` (equal cards in a
-grid with dashed cut lines, every card 3:2 on A4 landscape — 4 = 2×2 of 14 × 9.4 cm or 9 = 3×3 of 9.4 × 6.2 cm (owner asked for 3:2), localStorage `price_tags_per_sheet`; a card = small «Ar-Amir»,
-the name, a big price, «за кг» when not a piece); the list print stays as «Списком». Open it in a second browser
+grid with dashed cut lines, every card 3:2 on A4 PORTRAIT — 32 = 4×8 of 4.85 × 3.2 cm (default) or 18 = 3×6 of 6.4 × 4.3 cm (owner: 3:2, «книжным», 14 × 9.4 cm landscape cards were «в три раза» too big), localStorage `price_tags_per_sheet`; a card = small «Ar-Amir»,
+the name, a big price, «за кг» when not a piece); the list print stays as «Списком». **«Бланки»** tab (owner, 09.12.2026): ready paper forms as static pages in `apps/web/public/print/` listed in `PRINT_FORMS` (`app/dispatch/page.tsx`), «Открыть» / «Печать»; first = `grease-trap.html` (регламент очистки жироуловителя + график двух посудниц на 30 дней + журнал на 30 пустых строк, 3 A4 sheets). A new form = a new HTML file + one line in the list. Open it in a second browser
 (or Chrome profile) beside the till so the two logins do not replace each other. Specs: `baker-notes.spec.ts`,
 `role-scope.spec.ts`.
 
@@ -2508,6 +2526,25 @@ with the programme on (else the oldest non-sandbox org).
 - `/poster` (link on the programme card): ONE A4 design — warm paper, gold hairline frame, Tenor Sans, «Бонусная карта»,
   no slogan, no photo. The owner rejected photo posters, red fills, sage, Cormorant/Playfair titles and slogans.
   The app card's default colour is terracotta (sage stays a choice); do not default to sage anywhere.
+
+## «Новое приложение» — design demo `ar-amir.com/app/demo` (09.12.2026)
+
+A competitor (Samal Cakes, Уральск) shipped a customer app with a cake showcase, a raffle, a floating QR and a shops
+map; the owner wants ours «намного лучше». `apps/web/src/app/app/demo/` (styles scoped `.nx`, inside /app's fonts) is a
+tappable DEMO — no login, no API, every figure an example: a splash with the bakery logo, «Главная» (hero «Только что
+привезли» + rail «Сегодня привезли» with times, level strip, «Огонёк» tile → /app/igra, «Торт на заказ» sheet),
+«Витрина» (chips, photo cards with «сегодня 09:40»), product sheet («+N баллов» by level), «Карта» (brushed-metal level
+card Бронза / Серебро / Золото / Платина with a moving light and tilt; chips switch the level in the demo), floating
+«QR + баланс» pill → QR sheet, «Профиль». Owner's words: «сегодня привезли» first (NOT stock availability — the counts
+are not exact enough), no 2ГИС for now, the floating QR and the premium level card are a must. Product names/prices are
+real; the 12 photos in `public/site/app/demo/` are Higgsfield stand-ins (0.75 credit each, on cream `#f7e9da` = the
+tile colour) until he sends his own. Owner's remarks (09.12.2026), applied in the demo: NO times of delivery on products (a morning time read in the evening
+looks stale) — a product only carries «свежее сегодня»; the hero «Только что привезли · N минут назад» is meant for the
+first hour after a delivery only; the home shows CATEGORIES with their real counts («Торты · 36 видов», «Все 180+
+товаров»), never a short rail of a few products (people would think that is all there is); «Торт на заказ» is OUT for
+now (too much work for cashiers and confectioners). The splash is NOT the logo (owner, 09.12.2026: «выглядит дешево»): black only, no photos or video (owner: like Samal Cakes' cherry, but our own idea) — powdered sugar sifted from above, sweeping left to right, settles into «Ар Амир» (canvas `SugarName`: the name drawn off screen and sampled into grain targets), a warm glint crosses it, «Дәстүрлі наубайхана» in gold, fade (~4 s, a tap skips). Rejected before it: a drawn wheat ear («дешево»), photos with embers («убери фотки»). NOTHING of it is in the real app yet. The real «Сегодня привезли» would read the
+bakers' posted notes per point (a public read needs its own endpoint). A raffle like the competitor's needs a lawyer's
+word first. Kazakh language: asked for by the look of the competitor, not built (the toggle in the demo is a stub).
 
 ## «Заказ торта» on the till (built 02.12.2026)
 

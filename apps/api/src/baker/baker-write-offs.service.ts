@@ -80,7 +80,7 @@ export class BakerWriteOffsService {
     const baked = items.filter((i) => byId.get(i.productId)!.type === ProductType.FINISHED_GOOD);
     if (baked.length > 0) {
       const actor = await this.auto.actor(user.organizationId);
-      await this.auto.releaseShortage(actor, source.id, baked);
+      await this.auto.releaseShortage(actor, source.id, baked, "списание с телефона пекаря");
     }
     await this.inventory.applyBatch(user, "write-off", {
       locationId: source.id,

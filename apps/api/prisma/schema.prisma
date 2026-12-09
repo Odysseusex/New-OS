@@ -1193,6 +1193,7 @@ model StockMovement {
 
   @@index([organizationId, locationId])
   @@map("stock_movements")
+  recipelessRelease    RecipelessRelease? @relation("RecipelessReleaseOutput")
 }
 
 model Sale {
@@ -4264,4 +4265,28 @@ model GameCardProduct {
 
   @@id([cardId, productId])
   @@map("game_card_products")
+}
+
+// «Выпуск без техкарты» (owner, 09.12.2026): a baker's note carried a product that has no active техкарта.
+// The note is posted anyway — the product is released onto the workshop (a PRODUCTION_OUTPUT movement with
+// no batch) and NO raw material is consumed. One row per such release; once a техкарта exists, «Списать
+// сырьё за прошлые выпуски» consumes the raw materials for every open row in ONE document dated now
+// (settledAt). Nothing earlier is rewritten.
+model RecipelessRelease {
+  id                    String        @id @default(cuid())
+  organizationId        String
+  productId             String
+  locationId            String
+  quantity              Decimal       @db.Decimal(12, 3)
+  movementId            String        @unique
+  movement              StockMovement @relation("RecipelessReleaseOutput", fields: [movementId], references: [id], onDelete: Cascade)
+  source                String
+  createdAt             DateTime      @default(now())
+  settledAt             DateTime?
+  settledById           String?
+  settledByName         String?
+  settlementMovementIds String[]
+
+  @@index([organizationId, settledAt])
+  @@map("recipeless_releases")
 }

@@ -342,6 +342,10 @@ export const QUALITY_VIEW_ROLES: Role[] = [
 // otherwise create/edit/archive the same entity type.
 export const HARD_DELETE_ROLES: Role[] = [Role.OWNER, Role.ADMIN];
 
+// «Списать сырьё за прошлые выпуски» for products released without a техкарта (owner, 09.12.2026: only
+// after his yes) — the owner and the admin, never the assistant.
+export const RECIPELESS_SETTLE_ROLES: Role[] = [Role.OWNER, Role.ADMIN];
+
 // Closing a month (ТЗ §9.1: «Финансист … закрытие периода»). Reopening stays the owner's alone.
 export const PERIOD_CLOSE_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.ACCOUNTANT];
 

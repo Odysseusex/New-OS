@@ -281,6 +281,10 @@ import type {
   ProductionDeviationReportDto,
   MaterialRequisitionDto,
   ProductionBatchDocumentDto,
+  RecipelessReleaseGroupDto,
+  RecipelessSettlePreviewDto,
+  RecipelessSettleRequestDto,
+  RecipelessSettleResultDto,
   ProductionReleasePreviewDto,
   ProductionReleaseRequestDto,
   ProductionReleaseResultDto,
@@ -924,6 +928,14 @@ export const api = {
       request<ProductionOutputReportDto>(withQuery("/production/batches/output", params)),
     unitCostTrend: (params: { productId: string; months?: number; locationId?: string }) =>
       request<ProductionUnitCostTrendDto>(withQuery("/production/batches/unit-cost-trend", { ...params, months: params.months ? String(params.months) : undefined })),
+  },
+
+  recipeless: {
+    list: () => request<RecipelessReleaseGroupDto[]>("/production/recipeless"),
+    preview: (productId: string, locationId: string) =>
+      request<RecipelessSettlePreviewDto>(withQuery("/production/recipeless/preview", { productId, locationId })),
+    settle: (dto: RecipelessSettleRequestDto) =>
+      request<RecipelessSettleResultDto>("/production/recipeless/settle", { method: "POST", body: JSON.stringify(dto) }),
   },
 
   requisitions: {
