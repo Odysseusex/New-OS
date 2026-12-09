@@ -727,7 +727,7 @@ body:has(.nx) {
   position: absolute;
   inset: -40%;
   z-index: 1;
-  background: linear-gradient(105deg, transparent 44%, rgba(255, 255, 255, 0.3) 50%, transparent 56%);
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.5) 50%, transparent 58%);
   transform: translateX(var(--sx, -60%));
   animation: nx-sheen 5.5s ease-in-out infinite;
   mix-blend-mode: soft-light;
@@ -815,41 +815,32 @@ body:has(.nx) {
   text-transform: uppercase;
   opacity: 0.75;
 }
-.nx-lc {
-  /* a dense, opaque metal: the light is a soft glow from the top-left corner, never a pale band across the middle */
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 0 -26px 36px -22px rgba(0, 0, 0, 0.42), 0 2px 4px rgba(42, 28, 19, 0.14), 0 26px 44px -22px rgba(42, 28, 19, 0.65);
-}
 .nx-lc--bronze {
-  background: radial-gradient(120% 130% at 8% 0%, rgba(255, 196, 150, 0.42) 0, transparent 46%),
-    linear-gradient(140deg, #8a4d29 0%, #a9602f 38%, #94522a 62%, #5c2f16 100%);
-  color: #fff1e0;
+  background: linear-gradient(135deg, #6e4228 0%, #b9794c 34%, #d9a074 50%, #a8683e 68%, #5f3620 100%);
+  color: #fff3e4;
 }
 .nx-lc--silver {
-  background: radial-gradient(120% 130% at 8% 0%, rgba(255, 255, 255, 0.55) 0, transparent 46%),
-    linear-gradient(140deg, #8d949c 0%, #a9b0b8 38%, #8b929a 62%, #565d65 100%);
-  color: #15181c;
+  background: linear-gradient(135deg, #8b9198 0%, #d2d6da 32%, #f4f5f6 50%, #c3c8cd 68%, #7f858c 100%);
+  color: #2b2f34;
 }
 .nx-lc--silver .nx-lc__lvl {
-  background: rgba(21, 24, 28, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(21, 24, 28, 0.22);
+  background: rgba(43, 47, 52, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(43, 47, 52, 0.16);
 }
 .nx-lc--gold {
-  background: radial-gradient(120% 130% at 8% 0%, rgba(255, 236, 160, 0.6) 0, transparent 46%),
-    linear-gradient(140deg, #b98416 0%, #d09b25 38%, #b27c12 62%, #6f4703 100%);
-  color: #2a1b02;
+  background: linear-gradient(135deg, #9a6c12 0%, #dcb24a 32%, #f8e39b 50%, #d3a53a 68%, #8a5f0d 100%);
+  color: #3d2a05;
 }
 .nx-lc--gold .nx-lc__lvl {
-  background: rgba(42, 27, 2, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(42, 27, 2, 0.24);
+  background: rgba(61, 42, 5, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(61, 42, 5, 0.18);
 }
 .nx-lc--platinum {
-  background: radial-gradient(120% 130% at 8% 0%, rgba(226, 196, 143, 0.2) 0, transparent 46%),
-    linear-gradient(140deg, #24221f 0%, #2d2a27 38%, #1a1816 62%, #060505 100%);
+  background: linear-gradient(135deg, #0e0d0c 0%, #2c2a28 34%, #46423e 50%, #23211f 68%, #080707 100%);
   color: #efe6d8;
 }
 .nx-lc--platinum::after {
-  background: linear-gradient(105deg, transparent 42%, rgba(226, 196, 143, 0.45) 50%, transparent 58%);
+  background: linear-gradient(105deg, transparent 40%, rgba(226, 196, 143, 0.6) 50%, transparent 60%);
 }
 .nx-lc--platinum .nx-lc__lvl {
   color: #e2c48f;
