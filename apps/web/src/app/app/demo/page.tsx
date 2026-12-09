@@ -102,16 +102,8 @@ export default function DemoPage() {
     <div className="nx-app" ref={top}>
       {splash && (
         <div className="nx-splash" aria-hidden="true" onClick={() => setSplash(false)} onAnimationEnd={(e) => e.target === e.currentTarget && setSplash(false)}>
-          <div className="nx-splash__ph" style={{ backgroundImage: "url(/site/oven.jpg)" }} />
-          <div className="nx-splash__ph" style={{ backgroundImage: "url(/site/croissant-cream.jpg)" }} />
-          <div className="nx-splash__ph" style={{ backgroundImage: "url(/site/hero-loaves.jpg)" }} />
-          <div className="nx-splash__veil" />
-          <Embers />
-          <div className="nx-splash__in">
-            <div className="nx-splash__word">Ар Амир</div>
-            <i />
-            <small>Дәстүрлі наубайхана</small>
-          </div>
+          <SugarName />
+          <small className="nx-splash__tag">Дәстүрлі наубайхана</small>
         </div>
       )}
 
@@ -435,46 +427,128 @@ function Row({ icon, title, sub, end, plus }: { icon: React.ReactNode; title: st
   );
 }
 
-// Warm specks of light drifting up over the splash photographs, like flour in the oven's glow.
-function Embers() {
+// The splash: powdered sugar sifted onto black. Thousands of grains fall from above, a sieve sweeping left to
+// right, and settle exactly where the letters of the name are; a warm glint runs across them once they rest.
+function SugarName() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
     const ctx = c?.getContext("2d");
     if (!c || !ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = (c.width = window.innerWidth * dpr);
-    const h = (c.height = window.innerHeight * dpr);
-    const dots = Array.from({ length: 70 }, () => ({
-      x: Math.random() * w,
-      y: h * (0.35 + Math.random() * 0.75),
-      r: (0.6 + Math.random() * 2.2) * dpr,
-      v: (0.25 + Math.random() * 0.9) * dpr,
-      s: Math.random() * Math.PI * 2,
-    }));
     let raf = 0;
-    const t0 = performance.now();
-    const draw = (now: number) => {
-      const t = (now - t0) / 1000;
-      ctx.clearRect(0, 0, w, h);
-      for (const d of dots) {
-        d.y -= d.v;
-        d.x += Math.sin(t * 1.3 + d.s) * 0.35 * dpr;
-        const a = Math.min(1, t / 0.8) * (0.35 + 0.65 * Math.abs(Math.sin(t * 2 + d.s)));
-        const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r * 3);
-        g.addColorStop(0, `rgba(255, 214, 150, ${a})`);
-        g.addColorStop(1, "rgba(255, 180, 90, 0)");
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.r * 3, 0, Math.PI * 2);
-        ctx.fill();
+    let stopped = false;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    c.width = W * dpr;
+    c.height = H * dpr;
+    ctx.scale(dpr, dpr);
+    const family = getComputedStyle(c).getPropertyValue("--nx-serif").trim() || "Georgia, serif";
+
+    const start = async () => {
+      const size = Math.min(W * 0.2, 92);
+      const font = `600 ${size}px ${family}`;
+      try {
+        await document.fonts.load(font, "Ар Амир");
+      } catch {
+        /* the fallback face is fine */
       }
-      raf = requestAnimationFrame(draw);
+      if (stopped) return;
+      // Where the grains must land: the name drawn once off screen and sampled.
+      const off = document.createElement("canvas");
+      off.width = W;
+      off.height = H;
+      const o = off.getContext("2d")!;
+      o.font = font;
+      o.textAlign = "center";
+      o.textBaseline = "middle";
+      const cy = H * 0.46;
+      o.fillText("Ар Амир", W / 2, cy);
+      const img = o.getImageData(0, 0, W, H).data;
+      const step = W < 500 ? 1.6 : 2;
+      type G = { x: number; y: number; tx: number; ty: number; vy: number; t0: number; r: number; a: number; done: boolean };
+      const grains: G[] = [];
+      let minX = W;
+      let maxX = 0;
+      for (let y = 0; y < H; y += step)
+        for (let x = 0; x < W; x += step) {
+          if (img[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] > 140) {
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            grains.push({ x, y: 0, tx: x, ty: y, vy: 0, t0: 0, r: 0, a: 0, done: false });
+          }
+        }
+      const span = Math.max(1, maxX - minX);
+      for (const g of grains) {
+        // The sieve sweeps from the left: a grain starts falling when the sweep reaches its column.
+        g.t0 = ((g.tx - minX) / span) * 0.85 + Math.random() * 0.35;
+        g.y = -10 - Math.random() * H * 0.35;
+        g.x = g.tx + (Math.random() - 0.5) * 6;
+        g.r = 0.55 + Math.random() * 0.6;
+        g.a = 0.75 + Math.random() * 0.25;
+      }
+      // Loose grains that miss the letters and drift down past them, a little sugar in the air.
+      const loose = Array.from({ length: 140 }, () => ({
+        x: minX + Math.random() * span,
+        y: -Math.random() * H * 0.5,
+        v: 1.2 + Math.random() * 2.2,
+        t0: Math.random() * 1.2,
+        r: 0.4 + Math.random() * 0.7,
+      }));
+      const t00 = performance.now();
+      let last = t00;
+      const glintAt = 2.05;
+      const frame = (now: number) => {
+        const t = (now - t00) / 1000;
+        const dt = Math.min(0.033, (now - last) / 1000) * 60;
+        last = now;
+        ctx.clearRect(0, 0, W, H);
+        // the glint: a soft warm band that crosses the settled name once
+        const gx = minX - 80 + ((t - glintAt) / 0.9) * (span + 160);
+        for (const g of grains) {
+          if (t < g.t0) continue;
+          if (!g.done) {
+            g.vy += 0.55 * dt;
+            g.y += g.vy * dt;
+            g.x += (g.tx - g.x) * 0.08 * dt;
+            if (g.y >= g.ty) {
+              g.y = g.ty;
+              if (g.vy > 2.5) g.vy = -g.vy * 0.18;
+              else {
+                g.done = true;
+                g.x = g.tx;
+              }
+            }
+          }
+          let col = `rgba(255, 248, 236, ${g.a})`;
+          if (g.done && t > glintAt && t < glintAt + 1.1) {
+            const d = Math.abs(g.x - gx);
+            if (d < 46) {
+              const k = 1 - d / 46;
+              col = `rgba(255, ${Math.round(248 - 46 * k)}, ${Math.round(236 - 120 * k)}, 1)`;
+            }
+          }
+          ctx.fillStyle = col;
+          ctx.fillRect(g.x - g.r, g.y - g.r, g.r * 2, g.r * 2);
+        }
+        for (const l of loose) {
+          if (t < l.t0) continue;
+          l.y += l.v * dt;
+          if (l.y > H) continue;
+          ctx.fillStyle = `rgba(255, 248, 236, ${Math.max(0, 0.5 - l.y / H)})`;
+          ctx.fillRect(l.x, l.y, l.r * 2, l.r * 2);
+        }
+        if (!stopped) raf = requestAnimationFrame(frame);
+      };
+      raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    start();
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+    };
   }, []);
-  return <canvas className="nx-splash__embers" ref={ref} />;
+  return <canvas className="nx-splash__sugar" ref={ref} />;
 }
 
 // The level card: brushed metal, a slow passing light, and a slight tilt under the finger.
