@@ -102,28 +102,13 @@ export default function DemoPage() {
     <div className="nx-app" ref={top}>
       {splash && (
         <div className="nx-splash" aria-hidden="true" onClick={() => setSplash(false)} onAnimationEnd={(e) => e.target === e.currentTarget && setSplash(false)}>
+          <div className="nx-splash__ph" style={{ backgroundImage: "url(/site/oven.jpg)" }} />
+          <div className="nx-splash__ph" style={{ backgroundImage: "url(/site/croissant-cream.jpg)" }} />
+          <div className="nx-splash__ph" style={{ backgroundImage: "url(/site/hero-loaves.jpg)" }} />
+          <div className="nx-splash__veil" />
+          <Embers />
           <div className="nx-splash__in">
-            <svg className="nx-splash__ear" viewBox="0 0 80 140" fill="none">
-              <path className="nx-splash__stem" d="M40 136V30" />
-            <path style={{ animationDelay: "0.45s" }} d="M40 96c-11-2-16-10-15-18 8 1 14 7 15 18z" />
-            <path style={{ animationDelay: "0.50s" }} d="M40 96c11-2 16-10 15-18-8 1-14 7-15 18z" />
-            <path style={{ animationDelay: "0.56s" }} d="M40 81c-11-2-16-10-15-18 8 1 14 7 15 18z" />
-            <path style={{ animationDelay: "0.61s" }} d="M40 81c11-2 16-10 15-18-8 1-14 7-15 18z" />
-            <path style={{ animationDelay: "0.67s" }} d="M40 66c-11-2-16-10-15-18 8 1 14 7 15 18z" />
-            <path style={{ animationDelay: "0.72s" }} d="M40 66c11-2 16-10 15-18-8 1-14 7-15 18z" />
-            <path style={{ animationDelay: "0.78s" }} d="M40 51c-11-2-16-10-15-18 8 1 14 7 15 18z" />
-            <path style={{ animationDelay: "0.83s" }} d="M40 51c11-2 16-10 15-18-8 1-14 7-15 18z" />
-            <path style={{ animationDelay: "0.89s" }} d="M40 36c-11-2-16-10-15-18 8 1 14 7 15 18z" />
-            <path style={{ animationDelay: "0.94s" }} d="M40 36c11-2 16-10 15-18-8 1-14 7-15 18z" />
-              <path style={{ animationDelay: "1.05s" }} d="M40 30c-5-9-5-18 0-26 5 8 5 17 0 26z" />
-            </svg>
-            <div className="nx-splash__word">
-              {"Ар Амир".split("").map((ch, i) => (
-                <span key={i} style={{ animationDelay: `${0.9 + i * 0.07}s` }}>
-                  {ch === " " ? "\u00a0" : ch}
-                </span>
-              ))}
-            </div>
+            <div className="nx-splash__word">Ар Амир</div>
             <i />
             <small>Дәстүрлі наубайхана</small>
           </div>
@@ -448,6 +433,48 @@ function Row({ icon, title, sub, end, plus }: { icon: React.ReactNode; title: st
       {end && <span className={`nx-row__end${plus ? " is-plus" : ""}`}>{end}</span>}
     </div>
   );
+}
+
+// Warm specks of light drifting up over the splash photographs, like flour in the oven's glow.
+function Embers() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    const ctx = c?.getContext("2d");
+    if (!c || !ctx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = (c.width = window.innerWidth * dpr);
+    const h = (c.height = window.innerHeight * dpr);
+    const dots = Array.from({ length: 70 }, () => ({
+      x: Math.random() * w,
+      y: h * (0.35 + Math.random() * 0.75),
+      r: (0.6 + Math.random() * 2.2) * dpr,
+      v: (0.25 + Math.random() * 0.9) * dpr,
+      s: Math.random() * Math.PI * 2,
+    }));
+    let raf = 0;
+    const t0 = performance.now();
+    const draw = (now: number) => {
+      const t = (now - t0) / 1000;
+      ctx.clearRect(0, 0, w, h);
+      for (const d of dots) {
+        d.y -= d.v;
+        d.x += Math.sin(t * 1.3 + d.s) * 0.35 * dpr;
+        const a = Math.min(1, t / 0.8) * (0.35 + 0.65 * Math.abs(Math.sin(t * 2 + d.s)));
+        const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r * 3);
+        g.addColorStop(0, `rgba(255, 214, 150, ${a})`);
+        g.addColorStop(1, "rgba(255, 180, 90, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas className="nx-splash__embers" ref={ref} />;
 }
 
 // The level card: brushed metal, a slow passing light, and a slight tilt under the finger.
