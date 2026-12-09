@@ -145,7 +145,6 @@ export default function ClubApp() {
             profile={profile}
             onRenamed={(name) => setProfile({ ...profile, name })}
             onBirthday={(birthday) => setProfile({ ...profile, birthday })}
-            onOpenChat={() => setTab("chat")}
             onLogout={async () => {
               // Signed out = no more notices on this phone.
               await disablePush().catch(() => undefined);
@@ -529,7 +528,7 @@ function HistoryRow({ item }: { item: ClubHistoryItemDto }) {
 const MONTHS_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 
 // The customer's own birthday: entered once; after that only the bakery corrects it (through the chat).
-function BirthdayPanel({ birthday, onSaved, onOpenChat }: { birthday: ClubBirthdayDto | null; onSaved: (b: ClubBirthdayDto) => void; onOpenChat: () => void }) {
+function BirthdayPanel({ birthday, onSaved }: { birthday: ClubBirthdayDto | null; onSaved: (b: ClubBirthdayDto) => void }) {
   const [day, setDay] = useState("");
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
@@ -538,17 +537,14 @@ function BirthdayPanel({ birthday, onSaved, onOpenChat }: { birthday: ClubBirthd
   const [error, setError] = useState<string | null>(null);
   if (birthday) {
     return (
-      <section className="aa-panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <div className="aa-row" style={{ padding: 0 }}>
+      <section className="aa-panel" style={{ paddingTop: 4, paddingBottom: 4 }}>
+        <div className="aa-row">
           <span className="k">День рождения</span>
           <span className="v">
             {birthday.day} {MONTHS_GEN[birthday.month - 1]}
             {birthday.year ? ` ${birthday.year}` : ""}
           </span>
         </div>
-        <button type="button" className="aa-link" style={{ alignSelf: "flex-start", fontSize: 13, padding: 0 }} onClick={onOpenChat}>
-          Ошиблись? Напишите нам в чат
-        </button>
       </section>
     );
   }
@@ -587,7 +583,7 @@ function BirthdayPanel({ birthday, onSaved, onOpenChat }: { birthday: ClubBirthd
       {confirming ? (
         <>
           <p style={{ margin: 0, fontSize: 13.5, color: "var(--aa-ink2)" }}>
-            {day} {MONTHS_GEN[Number(month) - 1]}{year ? ` ${year}` : ""} — всё верно? Изменить дату потом можно будет только через чат.
+            {day} {MONTHS_GEN[Number(month) - 1]}{year ? ` ${year}` : ""} — всё верно?
           </p>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" className="aa-btn ghost" style={{ flex: 1 }} onClick={() => setConfirming(false)} disabled={saving}>
@@ -611,13 +607,11 @@ function ProfileTab({
   profile,
   onRenamed,
   onBirthday,
-  onOpenChat,
   onLogout,
 }: {
   profile: ClubProfileDto;
   onRenamed: (name: string | null) => void;
   onBirthday: (b: ClubBirthdayDto) => void;
-  onOpenChat: () => void;
   onLogout: () => Promise<void>;
 }) {
   const [name, setName] = useState(profile.name ?? "");
@@ -664,7 +658,7 @@ function ProfileTab({
           {saved && !changed ? "Сохранено" : saving ? "Сохраняем…" : "Сохранить"}
         </button>
       </section>
-      <BirthdayPanel birthday={profile.birthday} onSaved={onBirthday} onOpenChat={onOpenChat} />
+      <BirthdayPanel birthday={profile.birthday} onSaved={onBirthday} />
       <PushPanel />
       <section className="aa-panel" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <span style={{ fontSize: 13, fontWeight: 600, color: "var(--aa-ink2)" }}>Цвет карты</span>
