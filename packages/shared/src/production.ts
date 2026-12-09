@@ -470,3 +470,63 @@ export interface ProductionReleaseResultDto {
   batchIds: string[];
   totalCost: number;
 }
+
+// ── «Выпуск без техкарты» (owner, 09.12.2026) ──
+// A baker's note with a product that has no active техкарта is posted anyway: the product is released
+// onto the workshop WITHOUT consuming raw materials. Once its техкарта exists, «Списать сырьё за прошлые
+// выпуски» consumes them for every open release in one document dated now — history is not rewritten.
+export interface RecipelessReleaseGroupDto {
+  productId: string;
+  productName: string;
+  unit: Unit;
+  locationId: string;
+  locationName: string;
+  quantity: number;
+  releases: number;
+  firstAt: string;
+  lastAt: string;
+  hasRecipe: boolean;
+}
+
+export interface RecipelessReleaseItemDto {
+  id: string;
+  createdAt: string;
+  quantity: number;
+  source: string;
+}
+
+export interface RecipelessMaterialDto {
+  productId: string;
+  name: string;
+  unit: Unit;
+  quantity: number;
+  onHand: number;
+  unitCost: number | null;
+  value: number | null;
+}
+
+export interface RecipelessSettlePreviewDto {
+  group: RecipelessReleaseGroupDto;
+  items: RecipelessReleaseItemDto[];
+  materials: RecipelessMaterialDto[];
+  // Null when some material has no known cost.
+  total: number | null;
+  // Parts of the техкарта that cannot be laid out (a filling with no техкарта of its own).
+  missing: string[];
+  allowNegativeStock: boolean;
+  // Materials the workshop's books hold less of than needed.
+  shortage: string[];
+  signature: string;
+}
+
+export interface RecipelessSettleRequestDto {
+  productId: string;
+  locationId: string;
+  signature: string;
+}
+
+export interface RecipelessSettleResultDto {
+  settled: number;
+  materials: number;
+  total: number | null;
+}

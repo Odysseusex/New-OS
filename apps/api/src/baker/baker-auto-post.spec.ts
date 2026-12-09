@@ -14,6 +14,7 @@ import { RecipesService } from "../recipes/recipes.service";
 import { BakerNotesService } from "./baker-notes.service";
 import { BakerDayService } from "./baker-day.service";
 import { BakerAutoPostService } from "./baker-auto-post.service";
+import { RecipelessReleaseService } from "../production/recipeless-release.service";
 
 // «Проводить накладные пекарей сразу». The day of 26.11.2026: halves of a cake delivered in the morning
 // were not on the shop's books at noon (the notes were posted at night), so a sale of a half «cut» a
@@ -28,6 +29,7 @@ const notes = new BakerNotesService(prisma);
 const requisitions = new MaterialRequisitionsService(prisma, services.costing);
 const days = new BakerDayService(prisma, notes, services.production, requisitions, services.sales);
 const auto = new BakerAutoPostService(prisma, notes, days, services.production, requisitions, services.sales, services.returns);
+const recipeless = new RecipelessReleaseService(prisma, services.costing);
 
 let org: IsolatedOrg;
 let workshopId: string;
@@ -141,18 +143,54 @@ it("26.11: the note posts itself, so the sale of a half takes a delivered half a
 });
 
 it("a note that cannot be posted stays «Отправлена» with the reason and does not hold the others", async () => {
-  const bad = await toStore(baker, ids.orphan, 3);
+  // 5 000 loaves need 2 500 kg of flour; the workshop holds far less and may not go below zero.
+  const bad = await toStore(baker, ids.bread, 5000);
   const good = await toStore(baker, ids.bread, 30);
   expect(await auto.runDue()).toBe(1);
   const failed = await notes.findOne(baker, bad.id);
   expect(failed.status).toBe(BakerNoteStatus.SENT);
   expect(failed.autoPostFailed).toBe(true);
-  expect(failed.postError).toMatch(/Нет действующей техкарты.*Пирожное без техкарты/);
+  expect(failed.postError).toMatch(/Мука/);
   expect((await notes.findOne(baker, good.id)).status).toBe(BakerNoteStatus.POSTED);
   expect([await stock(ids.bread, org.storeId), await stock(ids.bread, workshopId)]).toEqual([30, 0]);
   // No second automatic attempt; a change by the baker arms it again.
   expect(await auto.runDue()).toBe(0);
   await notes.cancel(baker, bad.id);
+});
+
+it("09.12: a product with no техкарта is released without raw materials; they are consumed later in one press", async () => {
+  const flourBefore = await stock(ids.flour, workshopId);
+  const note = await toStore(baker, ids.orphan, 3);
+  expect(await auto.runDue()).toBe(1);
+  expect((await notes.findOne(baker, note.id)).status).toBe(BakerNoteStatus.POSTED);
+  expect([await stock(ids.orphan, org.storeId), await stock(ids.orphan, workshopId), await stock(ids.flour, workshopId)]).toEqual([3, 0, flourBefore]);
+  const output = await prisma.stockMovement.findFirstOrThrow({ where: { organizationId: org.organizationId, productId: ids.orphan, type: "PRODUCTION_OUTPUT" } });
+  expect([output.batchId, output.locationId, output.reason]).toEqual([null, workshopId, expect.stringMatching(/Выпуск без техкарты.*Накладная пекаря № \d+/)]);
+
+  let list = await recipeless.list(org.user);
+  expect(list.map((g) => [g.productName, g.locationId, g.quantity, g.releases, g.hasRecipe])).toEqual([["Пирожное без техкарты", workshopId, 3, 1, false]]);
+  // Without a техкарта there is nothing to consume yet.
+  let preview = await recipeless.preview(org.user, ids.orphan, workshopId);
+  expect(preview.materials).toEqual([]);
+  await expect(recipeless.settle(org.user, ids.orphan, workshopId, preview.signature)).rejects.toThrow(/нет действующей техкарты/);
+
+  await recipes.create(org.user, { productId: ids.orphan, yieldQuantity: 1, items: [{ ingredientProductId: ids.flour, quantity: 0.3 }] } as never);
+  list = await recipeless.list(org.user);
+  expect(list[0].hasRecipe).toBe(true);
+  preview = await recipeless.preview(org.user, ids.orphan, workshopId);
+  expect(preview.materials.map((m) => [m.name, m.quantity, m.unitCost, m.value])).toEqual([["Мука", 0.9, 400, 360]]);
+  expect(preview.total).toBe(360);
+  await expect(recipeless.settle(org.user, ids.orphan, workshopId, "stale")).rejects.toThrow(/откройте расчёт заново/);
+  const result = await recipeless.settle(org.user, ids.orphan, workshopId, preview.signature);
+  expect(result).toEqual({ settled: 1, materials: 1, total: 360 });
+  expect(await stock(ids.flour, workshopId)).toBeCloseTo(flourBefore - 0.9, 3);
+  const consumed = await prisma.stockMovement.findFirstOrThrow({ where: { organizationId: org.organizationId, productId: ids.flour, type: "PRODUCTION_CONSUMPTION", batchId: null } });
+  expect([consumed.quantity.toNumber(), consumed.unitCost?.toNumber()]).toEqual([0.9, 400]);
+  // Settled once: the list is empty and a second press is refused.
+  expect(await recipeless.list(org.user)).toEqual([]);
+  await expect(recipeless.settle(org.user, ids.orphan, workshopId, preview.signature)).rejects.toThrow(/уже списано/);
+  // Only the owner and the admin may press it (the route's roles); the store's three pieces stay where they are.
+  expect(await stock(ids.orphan, org.storeId)).toBe(3);
 });
 
 it("a posted note to a point is corrected by a transfer for the difference", async () => {

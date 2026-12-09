@@ -10,6 +10,8 @@ const byParent = (table: string, column: string, parent: string) =>
 export const CLEAN_START_DELETES: string[] = [
   byParent("stock_void_lines", "voidId", "stock_voids"),
   byOrg("stock_voids"),
+  // Releases without a техкарта point at their output movements.
+  byOrg("recipeless_releases"),
   byOrg("stock_movements"),
   byParent("stocktake_lines", "stocktakeId", "stocktakes"),
   byOrg("stocktakes"),
@@ -90,7 +92,7 @@ export const CLEAN_START_REMOVED_TABLES = [
   "depreciation_entries", "fixed_assets", "expenses", "production_batches", "material_requisitions", "daily_reconciliations", "shelf_counts",
   "till_shifts", "delivery_routes", "shifts", "time_entries", "journal_lines", "journal_entries", "accounting_events",
   "cost_corrections", "period_snapshots", "financial_periods", "notification_dismissals", "baker_note_prints", "baker_notes", "baker_trips", "supplier_intakes",
-  "print_jobs",
+  "print_jobs", "recipeless_releases",
 ];
 
 // … and those that stay: reference data, settings, people and the record of who did what.

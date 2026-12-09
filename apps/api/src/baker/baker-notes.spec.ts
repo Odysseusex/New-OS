@@ -200,11 +200,11 @@ it("the preview: output = shipped + fridge − what the books held, with the flo
   expect(await prisma.productionBatch.count({ where: { organizationId: org.organizationId } })).toBe(0);
 });
 
-it("a product with no техкарта or not enough flour stops the day before anything is written", async () => {
+it("a product with no техкарта is only a warning; not enough flour stops the day before anything is written", async () => {
   const extra = await notes.create(baker, { kind: BakerNoteKind.DELIVERY, customerId, lines: [{ productId: cakeId, quantity: 1 }] });
   let preview = await days.preview(org.user, today, workshopId);
-  expect(preview.blockers.join(" ")).toMatch(/Нет действующей техкарты: Торт без техкарты/);
-  await expect(days.post(org.user, { day: today, sourceLocationId: workshopId, signature: preview.signature })).rejects.toThrow(/техкарты/);
+  expect(preview.blockers).toEqual([]);
+  expect(preview.warnings.join(" ")).toMatch(/Без техкарты: Торт без техкарты\. Выпуск проведётся без списания сырья/);
   await notes.update(baker, extra.id, { kind: BakerNoteKind.DELIVERY, lines: [{ productId: breadId, quantity: 500 }] });
   preview = await days.preview(org.user, today, workshopId);
   expect(preview.blockers.join(" ")).toMatch(/Не хватает сырья на производстве: Мука/);
