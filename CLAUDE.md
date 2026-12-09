@@ -2520,7 +2520,11 @@ card Бронза / Серебро / Золото / Платина with a moving
 «QR + баланс» pill → QR sheet, «Профиль». Owner's words: «сегодня привезли» first (NOT stock availability — the counts
 are not exact enough), no 2ГИС for now, the floating QR and the premium level card are a must. Product names/prices are
 real; the 12 photos in `public/site/app/demo/` are Higgsfield stand-ins (0.75 credit each, on cream `#f7e9da` = the
-tile colour) until he sends his own. NOTHING of it is in the real app yet. The real «Сегодня привезли» would read the
+tile colour) until he sends his own. Owner's remarks (09.12.2026), applied in the demo: NO times of delivery on products (a morning time read in the evening
+looks stale) — a product only carries «свежее сегодня»; the hero «Только что привезли · N минут назад» is meant for the
+first hour after a delivery only; the home shows CATEGORIES with their real counts («Торты · 36 видов», «Все 180+
+товаров»), never a short rail of a few products (people would think that is all there is); «Торт на заказ» is OUT for
+now (too much work for cashiers and confectioners). NOTHING of it is in the real app yet. The real «Сегодня привезли» would read the
 bakers' posted notes per point (a public read needs its own endpoint). A raffle like the competitor's needs a lawyer's
 word first. Kazakh language: asked for by the look of the competitor, not built (the toggle in the demo is a stub).
 

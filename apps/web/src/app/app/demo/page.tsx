@@ -45,6 +45,14 @@ const CATS: { key: Cat | "all"; label: string }[] = [
   { key: "cake", label: "Торты" },
 ];
 
+// Counts are the shop's real ones (09.12.2026).
+const HOME_CATS: { label: string; count: string; img: string; cat: Cat | "all" }[] = [
+  { label: "Хлеб", count: "13 видов", img: "country", cat: "bread" },
+  { label: "Выпечка", count: "29 видов", img: "croissant", cat: "pastry" },
+  { label: "Торты", count: "36 видов", img: "honey", cat: "cake" },
+  { label: "Десерты", count: "14 видов", img: "cheesecake", cat: "all" },
+];
+
 const LEVELS = [
   { key: "bronze", name: "Бронза", percent: 2, from: 0, medal: "linear-gradient(135deg,#8a5632,#d9a074 55%,#7a4a2a)", ink: "#fff3e4" },
   { key: "silver", name: "Серебро", percent: 3, from: 30000, medal: "linear-gradient(135deg,#9399a0,#f4f5f6 55%,#878d94)", ink: "#2b2f34" },
@@ -63,7 +71,6 @@ export default function DemoPage() {
   const [cat, setCat] = useState<Cat | "all">("all");
   const [open, setOpen] = useState<Product | null>(null);
   const [qr, setQr] = useState(false);
-  const [order, setOrder] = useState(false);
   const [level, setLevel] = useState(1);
   const [lang, setLang] = useState<"kk" | "ru">("ru");
   const [toast, setToast] = useState("");
@@ -80,16 +87,15 @@ export default function DemoPage() {
     window.scrollTo({ top: 0 });
   };
   useEffect(() => {
-    const sheet = open || qr || order;
+    const sheet = open || qr;
     document.body.style.overflow = sheet ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
     };
-  }, [open, qr, order]);
+  }, [open, qr]);
 
-  const today = useMemo(() => PRODUCTS.filter((p) => p.at), []);
   const list = useMemo(() => PRODUCTS.filter((p) => cat === "all" || p.cat === cat), [cat]);
-  const latest = today[0];
+  const latest = PRODUCTS[0];
 
   return (
     <div className="nx-app" ref={top}>
@@ -133,26 +139,21 @@ export default function DemoPage() {
 
           <section className="nx-sec">
             <div className="nx-sec__head">
-              <h2 className="nx-h2">Сегодня привезли</h2>
-              <button type="button" className="nx-link" onClick={() => go("menu")}>
-                Вся витрина
+              <h2 className="nx-h2">Витрина</h2>
+              <button type="button" className="nx-link" onClick={() => (setCat("all"), go("menu"))}>
+                Все 180+ товаров
               </button>
             </div>
-            <div className="nx-rail">
-              {today.slice(1).map((p) => (
-                <button type="button" className="nx-arr" key={p.id} onClick={() => setOpen(p)}>
-                  <div className="nx-arr__ph">
-                    <img src={IMG(p.id)} alt="" loading="lazy" />
-                    <span className="nx-time">
-                      <i />
-                      {p.at}
-                    </span>
-                  </div>
-                  <b>{p.name}</b>
-                  <span>{money(p.price)}</span>
+            <div className="nx-cats">
+              {HOME_CATS.map((c) => (
+                <button type="button" className="nx-cat" key={c.label} onClick={() => (setCat(c.cat), go("menu"))}>
+                  <img src={IMG(c.img)} alt="" loading="lazy" />
+                  <b>{c.label}</b>
+                  <small>{c.count}</small>
                 </button>
               ))}
             </div>
+            <p className="nx-more">А ещё пироги, кофе и напитки</p>
           </section>
 
           <section className="nx-sec">
@@ -172,18 +173,11 @@ export default function DemoPage() {
           </section>
 
           <section className="nx-sec">
-            <div className="nx-duo">
-              <a className="nx-tile nx-tile--game" href="/app/igra">
-                <Flame />
-                <b>Огонёк: 3 недели</b>
-                <small>+1 % баллов, пока горит</small>
-              </a>
-              <button type="button" className="nx-tile nx-tile--order" onClick={() => setOrder(true)}>
-                <img src={IMG("napoleon")} alt="" />
-                <b>Торт на заказ</b>
-                <small>Ваш вкус, надпись, дата</small>
-              </button>
-            </div>
+            <a className="nx-tile nx-tile--game" href="/app/igra">
+              <Flame />
+              <b>Огонёк: 3 недели подряд</b>
+              <small>+1 % баллов к каждой покупке, пока горит</small>
+            </a>
           </section>
 
           <section className="nx-sec">
@@ -198,7 +192,7 @@ export default function DemoPage() {
             </div>
           </section>
 
-          <p className="nx-note">Демо. Время привоза, баланс и история — примеры. Фотографии временные: заменим вашими.</p>
+          <p className="nx-note">Демо. Баланс и история — примеры. Фотографии временные: заменим вашими.</p>
         </div>
       )}
 
@@ -226,7 +220,7 @@ export default function DemoPage() {
                   {p.at && (
                     <span className="nx-time">
                       <i />
-                      сегодня {p.at}
+                      свежее сегодня
                     </span>
                   )}
                 </div>
@@ -369,10 +363,10 @@ export default function DemoPage() {
               {open.at ? (
                 <div className="nx-fresh">
                   <i className="nx-live" />
-                  Сегодня привезли в {open.at} · Тәуелсіздік, 11
+                  Свежее — привезли сегодня
                 </div>
               ) : (
-                <div className="nx-fresh nx-fresh--no">Сегодня ещё не привозили — сообщим, когда будет</div>
+                <div className="nx-fresh nx-fresh--no">Сегодня ещё не привозили</div>
               )}
               <button type="button" className="nx-btn" onClick={() => (setOpen(null), setQr(true))}>
                 <QrCode size={19} /> Показать карту на кассе
@@ -410,43 +404,6 @@ export default function DemoPage() {
                 <Row icon={<Percent size={17} />} title={`Начислим ${lv.percent} %`} sub="с этой покупки" />
                 <Row icon={<Wallet size={17} />} title="Баллами — до 30 % чека" sub={`у вас ${new Intl.NumberFormat("ru-RU").format(BALANCE)}`} />
               </div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {order && (
-        <>
-          <div className="nx-veil" onClick={() => setOrder(false)} />
-          <div className="nx-sheet" role="dialog" aria-label="Торт на заказ">
-            <button type="button" className="nx-x" onClick={() => setOrder(false)} aria-label="Закрыть">
-              <X size={18} />
-            </button>
-            <div className="nx-qr">
-              <span className="nx-eyebrow">Кондитерский цех</span>
-              <h2 className="nx-h" style={{ marginTop: 8 }}>
-                Торт на заказ
-              </h2>
-              <div className="nx-form">
-                <label>
-                  Какой торт
-                  <input placeholder="Например: шоколадный, 2 кг" />
-                </label>
-                <label>
-                  Надпись
-                  <input placeholder="С днём рождения, Айша!" />
-                </label>
-                <label>
-                  Когда забрать
-                  <input placeholder="14 декабря, к 15:00" />
-                </label>
-              </div>
-              <button type="button" className="nx-btn" onClick={() => (setOrder(false), say("Демо: заявка не отправляется"))}>
-                Отправить заявку
-              </button>
-              <p className="nx-note" style={{ margin: "14px 0 0" }}>
-                Кондитер ответит в чате и назовёт цену.
-              </p>
             </div>
           </div>
         </>
