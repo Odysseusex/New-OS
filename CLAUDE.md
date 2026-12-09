@@ -2509,6 +2509,21 @@ with the programme on (else the oldest non-sandbox org).
   no slogan, no photo. The owner rejected photo posters, red fills, sage, Cormorant/Playfair titles and slogans.
   The app card's default colour is terracotta (sage stays a choice); do not default to sage anywhere.
 
+## «Новое приложение» — design demo `ar-amir.com/app/demo` (09.12.2026)
+
+A competitor (Samal Cakes, Уральск) shipped a customer app with a cake showcase, a raffle, a floating QR and a shops
+map; the owner wants ours «намного лучше». `apps/web/src/app/app/demo/` (styles scoped `.nx`, inside /app's fonts) is a
+tappable DEMO — no login, no API, every figure an example: a splash with the bakery logo, «Главная» (hero «Только что
+привезли» + rail «Сегодня привезли» with times, level strip, «Огонёк» tile → /app/igra, «Торт на заказ» sheet),
+«Витрина» (chips, photo cards with «сегодня 09:40»), product sheet («+N баллов» by level), «Карта» (brushed-metal level
+card Бронза / Серебро / Золото / Платина with a moving light and tilt; chips switch the level in the demo), floating
+«QR + баланс» pill → QR sheet, «Профиль». Owner's words: «сегодня привезли» first (NOT stock availability — the counts
+are not exact enough), no 2ГИС for now, the floating QR and the premium level card are a must. Product names/prices are
+real; the 12 photos in `public/site/app/demo/` are Higgsfield stand-ins (0.75 credit each, on cream `#f7e9da` = the
+tile colour) until he sends his own. NOTHING of it is in the real app yet. The real «Сегодня привезли» would read the
+bakers' posted notes per point (a public read needs its own endpoint). A raffle like the competitor's needs a lawyer's
+word first. Kazakh language: asked for by the look of the competitor, not built (the toggle in the demo is a stub).
+
 ## «Заказ торта» on the till (built 02.12.2026)
 
 Custom cakes (the customer's photo, an inscription) cannot be catalogue products. The till's «Заказ торта»
