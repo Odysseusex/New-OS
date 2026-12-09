@@ -64,57 +64,114 @@ body:has(.nx) {
   padding: calc(env(safe-area-inset-top) + 14px) 0 calc(env(safe-area-inset-bottom) + 108px);
 }
 
-/* ── splash ─────────────────────────────────────────────────────────── */
+/* ── splash: a gold ear of wheat drawn on warm dark, the name written in, then the curtain lifts ── */
 .nx-splash {
   position: fixed;
   inset: 0;
   z-index: 60;
   display: grid;
   place-items: center;
-  background: var(--nx-bg);
-  animation: nx-splash-out 0.55s ease 1.35s forwards;
+  background: radial-gradient(90% 60% at 50% 42%, #3a2216 0, #23140c 60%, #180d07 100%);
+  color: #e7c991;
+  animation: nx-splash-out 0.7s cubic-bezier(0.7, 0, 0.2, 1) 2.15s forwards;
 }
 .nx-splash__in {
   display: grid;
   justify-items: center;
-  gap: 18px;
+  animation: nx-splash-in-out 0.7s cubic-bezier(0.7, 0, 0.2, 1) 2.15s forwards;
 }
-.nx-splash img {
-  width: 132px;
-  height: 132px;
-  border-radius: 50%;
-  animation: nx-splash-logo 0.9s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+.nx-splash__ear {
+  width: 58px;
+  height: 102px;
+  margin-bottom: 22px;
+  overflow: visible;
+}
+.nx-splash__ear path {
+  stroke: #d8b06a;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: rgba(216, 176, 106, 0);
+  opacity: 0;
+  animation: nx-grain 0.6s ease both;
+}
+.nx-splash__ear .nx-splash__stem {
+  opacity: 1;
+  stroke-dasharray: 110;
+  stroke-dashoffset: 110;
+  animation: nx-stem 0.7s cubic-bezier(0.4, 0, 0.2, 1) 0.15s forwards;
+}
+.nx-splash__word {
+  display: flex;
+  font-family: var(--nx-serif);
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #f3e3c4;
+}
+.nx-splash__word span {
+  display: inline-block;
+  animation: nx-letter 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .nx-splash i {
   display: block;
-  width: 120px;
+  width: 96px;
   height: 1px;
-  background: var(--nx-gold);
-  transform-origin: center;
-  animation: nx-splash-line 0.7s ease 0.35s both;
+  margin: 16px 0 12px;
+  background: linear-gradient(90deg, transparent, #c9a061, transparent);
+  animation: nx-splash-line 0.8s ease 1.4s both;
 }
-.nx-splash span {
-  font-size: 11px;
-  letter-spacing: 0.32em;
+.nx-splash small {
+  font-size: 10px;
+  letter-spacing: 0.34em;
   text-transform: uppercase;
-  color: var(--nx-muted);
-  animation: nx-fade 0.6s ease 0.6s both;
+  color: rgba(231, 201, 145, 0.7);
+  animation: nx-fade 0.7s ease 1.55s both;
 }
-@keyframes nx-splash-logo {
+@keyframes nx-stem {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes nx-grain {
   from {
     opacity: 0;
-    transform: scale(0.86);
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    fill: rgba(216, 176, 106, 0.22);
+  }
+}
+@keyframes nx-letter {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(8px);
   }
 }
 @keyframes nx-splash-line {
   from {
     transform: scaleX(0);
+    opacity: 0;
   }
 }
 @keyframes nx-splash-out {
   to {
+    transform: translateY(-100%);
+    border-radius: 0 0 50% 50% / 0 0 5% 5%;
+  }
+}
+@keyframes nx-splash-in-out {
+  to {
     opacity: 0;
-    visibility: hidden;
+    transform: translateY(-40px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-splash {
+    animation-delay: 0.6s;
   }
 }
 @keyframes nx-fade {

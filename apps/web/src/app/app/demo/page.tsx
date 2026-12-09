@@ -67,6 +67,7 @@ const CARD_DIGITS = "7071234567 482913";
 type Tab = "home" | "menu" | "card" | "me";
 
 export default function DemoPage() {
+  const [splash, setSplash] = useState(true);
   const [tab, setTab] = useState<Tab>("home");
   const [cat, setCat] = useState<Cat | "all">("all");
   const [open, setOpen] = useState<Product | null>(null);
@@ -99,13 +100,35 @@ export default function DemoPage() {
 
   return (
     <div className="nx-app" ref={top}>
-      <div className="nx-splash" aria-hidden="true">
-        <div className="nx-splash__in">
-          <img src="/site/logo.png" alt="" />
-          <i />
-          <span>Дәстүрлі наубайхана</span>
+      {splash && (
+        <div className="nx-splash" aria-hidden="true" onClick={() => setSplash(false)} onAnimationEnd={(e) => e.target === e.currentTarget && setSplash(false)}>
+          <div className="nx-splash__in">
+            <svg className="nx-splash__ear" viewBox="0 0 80 140" fill="none">
+              <path className="nx-splash__stem" d="M40 136V30" />
+            <path style={{ animationDelay: "0.45s" }} d="M40 96c-11-2-16-10-15-18 8 1 14 7 15 18z" />
+            <path style={{ animationDelay: "0.50s" }} d="M40 96c11-2 16-10 15-18-8 1-14 7-15 18z" />
+            <path style={{ animationDelay: "0.56s" }} d="M40 81c-11-2-16-10-15-18 8 1 14 7 15 18z" />
+            <path style={{ animationDelay: "0.61s" }} d="M40 81c11-2 16-10 15-18-8 1-14 7-15 18z" />
+            <path style={{ animationDelay: "0.67s" }} d="M40 66c-11-2-16-10-15-18 8 1 14 7 15 18z" />
+            <path style={{ animationDelay: "0.72s" }} d="M40 66c11-2 16-10 15-18-8 1-14 7-15 18z" />
+            <path style={{ animationDelay: "0.78s" }} d="M40 51c-11-2-16-10-15-18 8 1 14 7 15 18z" />
+            <path style={{ animationDelay: "0.83s" }} d="M40 51c11-2 16-10 15-18-8 1-14 7-15 18z" />
+            <path style={{ animationDelay: "0.89s" }} d="M40 36c-11-2-16-10-15-18 8 1 14 7 15 18z" />
+            <path style={{ animationDelay: "0.94s" }} d="M40 36c11-2 16-10 15-18-8 1-14 7-15 18z" />
+              <path style={{ animationDelay: "1.05s" }} d="M40 30c-5-9-5-18 0-26 5 8 5 17 0 26z" />
+            </svg>
+            <div className="nx-splash__word">
+              {"Ар Амир".split("").map((ch, i) => (
+                <span key={i} style={{ animationDelay: `${0.9 + i * 0.07}s` }}>
+                  {ch === " " ? "\u00a0" : ch}
+                </span>
+              ))}
+            </div>
+            <i />
+            <small>Дәстүрлі наубайхана</small>
+          </div>
         </div>
-      </div>
+      )}
 
       {tab === "home" && (
         <div className="nx-screen" key="home">
