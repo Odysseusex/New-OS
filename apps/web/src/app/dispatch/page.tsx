@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { LogOut, Printer } from "lucide-react";
 import { BAKER_PRINT_ROLES } from "@bakery-os/shared";
 import { useAuth } from "@/lib/auth-context";
 import { homeFor } from "@/lib/nav";
@@ -16,7 +16,7 @@ import { PriceListPanel } from "@/components/price-list-panel";
 export default function DispatchPage() {
   const { user, isLoading, logout } = useAuth();
   const router = useRouter();
-  const [tab, setTab] = useState<"notes" | "prices">("notes");
+  const [tab, setTab] = useState<"notes" | "prices" | "forms">("notes");
 
   useEffect(() => {
     if (!isLoading && !user) router.replace("/login?next=/dispatch");
@@ -44,6 +44,7 @@ export default function DispatchPage() {
             [
               ["notes", "Накладные пекарей"],
               ["prices", "Ценники"],
+              ["forms", "Бланки"],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -64,7 +65,48 @@ export default function DispatchPage() {
           </button>
         </div>
       </div>
-      {tab === "notes" ? <BakerDayTab printOnly /> : <PriceListPanel />}
+      {tab === "notes" ? <BakerDayTab printOnly /> : tab === "prices" ? <PriceListPanel /> : <PrintForms />}
+    </div>
+  );
+}
+
+// Ready-made paper forms kept as static pages in public/print (owner, 09.12.2026: the grease-trap rules and the
+// month's cleaning log for the confectionery workshop, printed from this screen on the monoblock).
+const PRINT_FORMS = [
+  {
+    href: "/print/grease-trap.html",
+    title: "Регламент очистки жироуловителя",
+    pages: "3 листа: регламент, график на 30 дней, журнал на 30 дней",
+  },
+];
+
+function printForm(href: string) {
+  const win = window.open(href, "_blank");
+  if (!win) {
+    window.alert("Браузер заблокировал окно печати — разрешите всплывающие окна для этого сайта");
+    return;
+  }
+  win.addEventListener("load", () => setTimeout(() => win.print(), 300));
+}
+
+function PrintForms() {
+  return (
+    <div className="space-y-3">
+      {PRINT_FORMS.map((f) => (
+        <div key={f.href} className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface p-4 shadow-card">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-foreground">{f.title}</p>
+            <p className="text-sm text-muted">{f.pages}</p>
+          </div>
+          <a href={f.href} target="_blank" rel="noreferrer" className="rounded-xl border border-border px-4 py-2 text-sm text-foreground hover:bg-surface-muted">
+            Открыть
+          </a>
+          <button type="button" onClick={() => printForm(f.href)} className="flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
+            <Printer className="h-4 w-4" strokeWidth={1.75} />
+            Печать
+          </button>
+        </div>
+      ))}
     </div>
   );
 }
