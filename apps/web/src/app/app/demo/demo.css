@@ -64,51 +64,37 @@ body:has(.nx) {
   padding: calc(env(safe-area-inset-top) + 14px) 0 calc(env(safe-area-inset-bottom) + 108px);
 }
 
-/* ── splash ─────────────────────────────────────────────────────────── */
+/* ── splash: powdered sugar sifted onto black settles into the name (canvas `SugarName`), then the screen fades ── */
 .nx-splash {
   position: fixed;
   inset: 0;
   z-index: 60;
-  display: grid;
-  place-items: center;
-  background: var(--nx-bg);
-  animation: nx-splash-out 0.55s ease 1.35s forwards;
+  background: radial-gradient(80% 50% at 50% 46%, #17110c 0, #0a0705 70%, #050403 100%);
+  animation: nx-splash-out 0.6s ease 3.7s forwards;
 }
-.nx-splash__in {
-  display: grid;
-  justify-items: center;
-  gap: 18px;
+.nx-splash__sugar {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
-.nx-splash img {
-  width: 132px;
-  height: 132px;
-  border-radius: 50%;
-  animation: nx-splash-logo 0.9s cubic-bezier(0.2, 0.9, 0.2, 1) both;
-}
-.nx-splash i {
-  display: block;
-  width: 120px;
-  height: 1px;
-  background: var(--nx-gold);
-  transform-origin: center;
-  animation: nx-splash-line 0.7s ease 0.35s both;
-}
-.nx-splash span {
-  font-size: 11px;
-  letter-spacing: 0.32em;
+.nx-splash__tag {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(46% + 50px);
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.42em;
   text-transform: uppercase;
-  color: var(--nx-muted);
-  animation: nx-fade 0.6s ease 0.6s both;
+  color: #c9a467;
+  animation: nx-tag 0.9s ease 2.5s both;
 }
-@keyframes nx-splash-logo {
+@keyframes nx-tag {
   from {
     opacity: 0;
-    transform: scale(0.86);
-  }
-}
-@keyframes nx-splash-line {
-  from {
-    transform: scaleX(0);
+    letter-spacing: 0.7em;
   }
 }
 @keyframes nx-splash-out {
