@@ -102,8 +102,7 @@ export default function DemoPage() {
     <div className="nx-app" ref={top}>
       {splash && (
         <div className="nx-splash" aria-hidden="true" onClick={() => setSplash(false)} onAnimationEnd={(e) => e.target === e.currentTarget && setSplash(false)}>
-          <SugarName />
-          <small className="nx-splash__tag">Дәстүрлі наубайхана</small>
+          <ScoreName />
         </div>
       )}
 
@@ -427,122 +426,130 @@ function Row({ icon, title, sub, end, plus }: { icon: React.ReactNode; title: st
   );
 }
 
-// The splash: powdered sugar sifted onto black. Thousands of grains fall from above, a sieve sweeping left to
-// right, and settle exactly where the letters of the name are; a warm glint runs across them once they rest.
-function SugarName() {
+// The splash: a baker's score on black. A gold cut slashes across like a blade on dough, glows open like a crust
+// in the oven, then settles into a thin line under the name. Drawn on a canvas as a function of time.
+function ScoreName() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
-    const ctx = c?.getContext("2d");
-    if (!c || !ctx) return;
-    let raf = 0;
-    let stopped = false;
+    const x = c?.getContext("2d");
+    if (!c || !x) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = window.innerWidth;
     const H = window.innerHeight;
     c.width = W * dpr;
     c.height = H * dpr;
-    ctx.scale(dpr, dpr);
+    x.scale(dpr, dpr);
     const family = getComputedStyle(c).getPropertyValue("--nx-serif").trim() || "Georgia, serif";
-
-    const start = async () => {
-      const size = Math.min(W * 0.2, 92);
-      const font = `600 ${size}px ${family}`;
-      try {
-        await document.fonts.load(font, "Ар Амир");
-      } catch {
-        /* the fallback face is fine */
-      }
-      if (stopped) return;
-      // Where the grains must land: the name drawn once off screen and sampled.
-      const off = document.createElement("canvas");
-      off.width = W;
-      off.height = H;
-      const o = off.getContext("2d")!;
-      o.font = font;
-      o.textAlign = "center";
-      o.textBaseline = "middle";
-      const cy = H * 0.46;
-      o.fillText("Ар Амир", W / 2, cy);
-      const img = o.getImageData(0, 0, W, H).data;
-      const step = W < 500 ? 1.6 : 2;
-      type G = { x: number; y: number; tx: number; ty: number; vy: number; t0: number; r: number; a: number; done: boolean };
-      const grains: G[] = [];
-      let minX = W;
-      let maxX = 0;
-      for (let y = 0; y < H; y += step)
-        for (let x = 0; x < W; x += step) {
-          if (img[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] > 140) {
-            minX = Math.min(minX, x);
-            maxX = Math.max(maxX, x);
-            grains.push({ x, y: 0, tx: x, ty: y, vy: 0, t0: 0, r: 0, a: 0, done: false });
-          }
-        }
-      const span = Math.max(1, maxX - minX);
-      for (const g of grains) {
-        // The sieve sweeps from the left: a grain starts falling when the sweep reaches its column.
-        g.t0 = ((g.tx - minX) / span) * 0.85 + Math.random() * 0.35;
-        g.y = -10 - Math.random() * H * 0.35;
-        g.x = g.tx + (Math.random() - 0.5) * 6;
-        g.r = 0.55 + Math.random() * 0.6;
-        g.a = 0.75 + Math.random() * 0.25;
-      }
-      // Loose grains that miss the letters and drift down past them, a little sugar in the air.
-      const loose = Array.from({ length: 140 }, () => ({
-        x: minX + Math.random() * span,
-        y: -Math.random() * H * 0.5,
-        v: 1.2 + Math.random() * 2.2,
-        t0: Math.random() * 1.2,
-        r: 0.4 + Math.random() * 0.7,
-      }));
-      const t00 = performance.now();
-      let last = t00;
-      const glintAt = 2.05;
-      const frame = (now: number) => {
-        const t = (now - t00) / 1000;
-        const dt = Math.min(0.033, (now - last) / 1000) * 60;
-        last = now;
-        ctx.clearRect(0, 0, W, H);
-        // the glint: a soft warm band that crosses the settled name once
-        const gx = minX - 80 + ((t - glintAt) / 0.9) * (span + 160);
-        for (const g of grains) {
-          if (t < g.t0) continue;
-          if (!g.done) {
-            g.vy += 0.55 * dt;
-            g.y += g.vy * dt;
-            g.x += (g.tx - g.x) * 0.08 * dt;
-            if (g.y >= g.ty) {
-              g.y = g.ty;
-              if (g.vy > 2.5) g.vy = -g.vy * 0.18;
-              else {
-                g.done = true;
-                g.x = g.tx;
-              }
-            }
-          }
-          let col = `rgba(255, 248, 236, ${g.a})`;
-          if (g.done && t > glintAt && t < glintAt + 1.1) {
-            const d = Math.abs(g.x - gx);
-            if (d < 46) {
-              const k = 1 - d / 46;
-              col = `rgba(255, ${Math.round(248 - 46 * k)}, ${Math.round(236 - 120 * k)}, 1)`;
-            }
-          }
-          ctx.fillStyle = col;
-          ctx.fillRect(g.x - g.r, g.y - g.r, g.r * 2, g.r * 2);
-        }
-        for (const l of loose) {
-          if (t < l.t0) continue;
-          l.y += l.v * dt;
-          if (l.y > H) continue;
-          ctx.fillStyle = `rgba(255, 248, 236, ${Math.max(0, 0.5 - l.y / H)})`;
-          ctx.fillRect(l.x, l.y, l.r * 2, l.r * 2);
-        }
-        if (!stopped) raf = requestAnimationFrame(frame);
-      };
-      raf = requestAnimationFrame(frame);
+    const sans = getComputedStyle(c).getPropertyValue("--nx-sans").trim() || "system-ui, sans-serif";
+    const size = Math.min(60, W * 0.155);
+    const FONT = `600 ${size}px ${family}`;
+    const TAG_FONT = `600 10.5px ${sans}`;
+    const CY = H * 0.47;
+    const cl = (v: number) => Math.max(0, Math.min(1, v));
+    const eo = (q: number) => 1 - Math.pow(1 - q, 3);
+    const eio = (q: number) => (q < 0.5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2);
+    const curve = (q: number, k: number): [number, number] => {
+      const x0 = W * 0.18;
+      const x1 = W * 0.82;
+      const y0 = CY + 30;
+      const ym = CY - 10;
+      return [x0 + (x1 - x0) * q, (1 - k) * (y0 + (ym - y0) * 4 * q * (1 - q)) + k * (CY + 6)];
     };
-    start();
+    const frame = (t: number) => {
+      x.fillStyle = "#0a0806";
+      x.fillRect(0, 0, W, H);
+      const vg = x.createRadialGradient(W / 2, CY, 0, W / 2, CY, W * 0.9);
+      vg.addColorStop(0, "rgba(40,26,16,.55)");
+      vg.addColorStop(1, "rgba(0,0,0,0)");
+      x.fillStyle = vg;
+      x.fillRect(0, 0, W, H);
+      const draw = eio(cl(t / 0.42));
+      const open = Math.sin(Math.PI * cl((t - 0.35) / 0.8));
+      const settle = eio(cl((t - 0.95) / 0.6));
+      if (t > 0.3) {
+        const gl = open * (1 - settle);
+        const g = x.createRadialGradient(W / 2, CY + 12, 0, W / 2, CY + 12, W * 0.6);
+        g.addColorStop(0, `rgba(255,170,70,${0.35 * gl})`);
+        g.addColorStop(1, "rgba(255,140,40,0)");
+        x.fillStyle = g;
+        x.fillRect(0, 0, W, H);
+      }
+      // the cut: a lens between two curves, thickest in the middle
+      const shrink = 1 - 0.45 * settle;
+      const top: [number, number][] = [];
+      const bot: [number, number][] = [];
+      for (let i = 0; i <= 80; i++) {
+        const q = i / 80;
+        if (q > draw) break;
+        const [px, py] = curve(0.5 + (q - 0.5) * shrink, settle);
+        const th = (1.2 + 9 * open * (1 - settle)) * Math.sin(Math.PI * q);
+        top.push([px, py - th]);
+        bot.push([px, py + th]);
+      }
+      if (top.length > 1) {
+        x.save();
+        x.shadowColor = "rgba(255,180,80,.9)";
+        x.shadowBlur = 14 + 30 * open * (1 - settle);
+        const g = x.createLinearGradient(0, CY - 30, 0, CY + 40);
+        g.addColorStop(0, "#fff1c9");
+        g.addColorStop(0.5, "#f0b551");
+        g.addColorStop(1, "#b86b18");
+        x.fillStyle = g;
+        x.beginPath();
+        x.moveTo(top[0][0], top[0][1]);
+        for (const p of top) x.lineTo(p[0], p[1]);
+        for (let i = bot.length - 1; i >= 0; i--) x.lineTo(bot[i][0], bot[i][1]);
+        x.closePath();
+        x.fill();
+        x.restore();
+      }
+      // the name rises out of a blur, a warm glint crosses it once
+      const q = cl((t - 1.05) / 0.9);
+      if (q > 0) {
+        x.save();
+        x.font = FONT;
+        x.textAlign = "center";
+        x.globalAlpha = eo(q);
+        x.filter = `blur(${(1 - eo(q)) * 8}px)`;
+        const sh = cl((t - 1.75) / 1.1);
+        if (sh > 0 && sh < 1) {
+          const gx = -200 + (W + 400) * eio(sh);
+          const g = x.createLinearGradient(gx - 90, 0, gx + 90, 0);
+          g.addColorStop(0, "#f3e3c4");
+          g.addColorStop(0.5, "#ffe3a1");
+          g.addColorStop(1, "#f3e3c4");
+          x.fillStyle = g;
+        } else x.fillStyle = "#f3e3c4";
+        x.fillText("Ар Амир", W / 2, CY - 16 + 14 * (1 - eo(q)));
+        x.restore();
+      }
+      const tq = cl((t - 1.6) / 0.8);
+      if (tq > 0) {
+        x.save();
+        x.font = TAG_FONT;
+        x.textAlign = "center";
+        (x as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${4.4 + 3 * (1 - eo(tq))}px`;
+        x.globalAlpha = eo(tq);
+        x.fillStyle = "#c9a467";
+        x.fillText("ДӘСТҮРЛІ НАУБАЙХАНА", W / 2, CY + 34);
+        x.restore();
+      }
+    };
+    let raf = 0;
+    let stopped = false;
+    document.fonts
+      .load(FONT, "Ар Амир")
+      .catch(() => undefined)
+      .then(() => {
+        if (stopped) return;
+        const t0 = performance.now();
+        const loop = (now: number) => {
+          frame((now - t0) / 1000);
+          if (!stopped && now - t0 < 4000) raf = requestAnimationFrame(loop);
+        };
+        raf = requestAnimationFrame(loop);
+      });
     return () => {
       stopped = true;
       cancelAnimationFrame(raf);
