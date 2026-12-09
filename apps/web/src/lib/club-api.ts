@@ -1,4 +1,5 @@
 import type {
+  ClubBirthdayDto,
   ClubChatDto,
   ClubChatMessageDto,
   ClubInfoDto,
@@ -88,6 +89,8 @@ export const clubApi = {
     request<ClubLoginStatusDto>(`/club/login/${encodeURIComponent(id)}/status`, { method: "POST", body: JSON.stringify({ secret }) }),
   me: () => request<ClubProfileDto>("/club/me", {}, true),
   rename: (name: string) => request<{ name: string | null }>("/club/me", { method: "PATCH", body: JSON.stringify({ name }) }, true),
+  setBirthday: (dto: { day: number; month: number; year: number | null }) =>
+    request<ClubBirthdayDto>("/club/me/birthday", { method: "POST", body: JSON.stringify(dto) }, true),
   logout: () => request<{ loggedOut: true }>("/club/logout", { method: "POST" }, true),
   chat: () => request<ClubChatDto>("/club/chat", {}, true),
   chatSend: (text: string) => request<ClubChatMessageDto>("/club/chat", { method: "POST", body: JSON.stringify({ text }) }, true),

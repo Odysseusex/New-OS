@@ -5,7 +5,7 @@ import { BadRequestException } from "@nestjs/common";
 import { ClubPushService } from "../loyalty/club-push.service";
 import { ClubChatService } from "../loyalty/club-chat.service";
 import { GameService } from "../game/game.service";
-import { ClubChatSendDto, ClubLoginStatusRequestDto, ClubPushSubscribeDto, ClubPushUnsubscribeDto, StartClubLoginDto, UpdateClubProfileDto } from "./club.dto";
+import { ClubBirthdayRequestDto, ClubChatSendDto, ClubLoginStatusRequestDto, ClubPushSubscribeDto, ClubPushUnsubscribeDto, StartClubLoginDto, UpdateClubProfileDto } from "./club.dto";
 
 // Chrome/Android (FCM), Safari/iOS (Apple), Firefox (Mozilla), Edge (Windows).
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.apple\.com$/, /^updates\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/];
@@ -55,6 +55,14 @@ export class ClubController {
   @UseGuards(ClubAuthGuard)
   rename(@CurrentClubSession() session: ClubSession, @Body() dto: UpdateClubProfileDto) {
     return this.club.rename(session, dto.name);
+  }
+
+  // The customer's own birthday: once; a correction goes through the chat to the bakery.
+  @Post("me/birthday")
+  @HttpCode(200)
+  @UseGuards(ClubAuthGuard)
+  setBirthday(@CurrentClubSession() session: ClubSession, @Body() dto: ClubBirthdayRequestDto) {
+    return this.club.setBirthday(session, dto);
   }
 
   // «Игра»: the weekly streak and the opened cards, worked out from the customer's own checks.

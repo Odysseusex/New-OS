@@ -149,9 +149,20 @@ export interface ClubProfileDto {
   redeem: { percent: number; birthdayUntil: string | null };
   // Messages from the bakery not opened yet (the dot on «Чат»).
   chatUnread: number;
+  // The customer's own birthday on the card («Сам клиент»); entered once in the app, then fixed only by the bakery.
+  birthday: ClubBirthdayDto | null;
   programme: ClubProgrammeDto;
   history: ClubHistoryItemDto[];
 }
+
+export interface ClubBirthdayDto {
+  day: number;
+  month: number;
+  year: number | null;
+}
+
+// The relation the till and the CRM use for the card holder's own birthday.
+export const SELF_BIRTHDAY_RELATION = "Сам клиент";
 
 export interface UpdateClubProfileRequestDto {
   name: string;

@@ -1,7 +1,11 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "crypto";
-import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import {
   CLUB_LOGIN_TTL_MINUTES,
+  ClubBirthdayDto,
+  isValidBirthDate,
+  LOYALTY_MAX_FAMILY_MEMBERS,
+  SELF_BIRTHDAY_RELATION,
   ClubHistoryItemDto,
   ClubInfoDto,
   ClubLoginStatusDto,
@@ -15,6 +19,7 @@ import {
   StartClubLoginRequestDto,
 } from "@bakery-os/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { recordAudit } from "../audit/audit";
 import { memberTier } from "../loyalty/loyalty-tier";
 import { memberRedeemLimit } from "../loyalty/birthday-redeem";
 import { LoyaltyPointsService } from "../loyalty/loyalty-points.service";
@@ -235,6 +240,7 @@ export class ClubService {
       tier: await memberTier(this.prisma, memberId, settings),
       redeem: await memberRedeemLimit(this.prisma, memberId, settings),
       chatUnread: await this.prisma.clubChatMessage.count({ where: { memberId, direction: "OUT", readAt: null } }),
+      birthday: await this.ownBirthday(memberId),
       programme: this.programme(settings),
       history: items.slice(0, HISTORY_LIMIT),
     };
@@ -244,6 +250,51 @@ export class ClubService {
     const name = (rawName ?? "").trim().slice(0, 60) || null;
     await this.prisma.loyaltyMember.update({ where: { id: session.memberId }, data: { name } });
     return { name };
+  }
+
+  // ── the customer's own birthday ────────────────────────────────────────────
+  // Entered ONCE in the app (owner, 09.12.2026: a customer must not move it around for gifts). A typo is fixed by the
+  // bakery in the CRM after a message in the chat. The gift still waits 30 days after the date is set (birthdays.ts).
+
+  private async ownBirthdayRow(memberId: string) {
+    return this.prisma.loyaltyFamilyMember.findFirst({
+      where: { memberId, archivedAt: null, relation: { equals: SELF_BIRTHDAY_RELATION, mode: "insensitive" } },
+      orderBy: { createdAt: "asc" },
+    });
+  }
+
+  private async ownBirthday(memberId: string): Promise<ClubBirthdayDto | null> {
+    const row = await this.ownBirthdayRow(memberId);
+    return row ? { day: row.birthDay, month: row.birthMonth, year: row.birthYear } : null;
+  }
+
+  async setBirthday(session: ClubSession, dto: { day: number; month: number; year?: number | null }): Promise<ClubBirthdayDto> {
+    const year = dto.year ?? null;
+    if (!isValidBirthDate(dto.month, dto.day, year)) throw new BadRequestException("Такой даты нет — проверьте день и месяц");
+    if (year !== null && year > new Date().getFullYear()) throw new BadRequestException("Проверьте год рождения");
+    const { organizationId, memberId } = session;
+    return this.prisma.$transaction(async (tx) => {
+      // One at a time per card: the member row is the lock.
+      await tx.$queryRaw`SELECT id FROM loyalty_members WHERE id = ${memberId} FOR UPDATE`;
+      const existing = await tx.loyaltyFamilyMember.findFirst({
+        where: { memberId, archivedAt: null, relation: { equals: SELF_BIRTHDAY_RELATION, mode: "insensitive" } },
+      });
+      if (existing) throw new ConflictException("День рождения уже указан. Если ошиблись — напишите нам в чат, исправим.");
+      const count = await tx.loyaltyFamilyMember.count({ where: { memberId, archivedAt: null } });
+      if (count >= LOYALTY_MAX_FAMILY_MEMBERS) throw new BadRequestException("На карте уже много дней рождения — напишите нам в чат");
+      const member = await tx.loyaltyMember.findUniqueOrThrow({ where: { id: memberId }, select: { name: true } });
+      const data = { name: member.name?.trim() || "Клиент", relation: SELF_BIRTHDAY_RELATION, birthDay: dto.day, birthMonth: dto.month, birthYear: year };
+      const row = await tx.loyaltyFamilyMember.create({ data: { organizationId, memberId, ...data } });
+      await recordAudit(tx, {
+        organizationId,
+        actorId: null,
+        action: "loyaltyFamily.add",
+        entityType: "LoyaltyMember",
+        entityId: memberId,
+        after: { familyMemberId: row.id, ...data, source: "CUSTOMER_APP" },
+      });
+      return { day: row.birthDay, month: row.birthMonth, year: row.birthYear };
+    });
   }
 
   // ── helpers ───────────────────────────────────────────────────────────────

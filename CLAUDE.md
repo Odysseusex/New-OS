@@ -2516,6 +2516,12 @@ with the programme on (else the oldest non-sandbox org).
   `PreparedSaleLoyalty.redeemPercent` (the sale's check), `LoyaltyMemberDto.redeemPercent` / `birthdayRedeemUntil`
   (lookup / card: the till's cap and its green «День рождения: баллами до N% чека»), `ClubProfileDto.redeem` (the app).
   A new reader of the limit must use it, never `maxRedeemPercent` directly. Spec in `loyalty-birthday.spec.ts`.
+- **The customer's own birthday in the app** (owner, 09.12.2026): «Профиль» → «День рождения» (`BirthdayPanel` in
+  `app/app/page.tsx`, `POST /club/me/birthday`, `ClubService.setBirthday`) — entered ONCE as a «Сам клиент» row
+  (`SELF_BIRTHDAY_RELATION`; confirm «всё верно?» first); a second try is refused («…напишите нам в чат»), the bakery
+  corrects it in CRM → «Изменить». Family birthdays stay the cashier's. The 30-day rule still guards the gift. Owner's
+  word the same day: NO larger points limit on birthdays (the gift of 5 000 is the whole birthday treat) — he sets
+  «Оплата баллами в дни рождения» to 0 on the programme card himself (Помощник cannot write /loyalty).
 - **«Начислить бонусы» in CRM** (client page, OWNER/ADMIN): any amount, «Начислить / Списать», a reason — the existing
   `POST /loyalty/members/:id/points/adjust` (ordinary lifetime, audited). The customer is not notified by it.
 - Still not built: (3) a 2D USB scanner at the till (code done; hardware not bought).

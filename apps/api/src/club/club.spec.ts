@@ -207,4 +207,17 @@ describe("customer app sign-in and card (database)", () => {
     expect((await club.loginStatus(started.requestId, started.secret)).status).toBe("CONFIRMED");
     await prisma.loyaltyTelegramLink.deleteMany({ where: { chatId: "tg-chat-club" } });
   });
+  it("the customer enters their own birthday once; a second try is refused", async () => {
+    const session = await signIn("+77015550111");
+    expect((await club.profile(session)).birthday).toBeNull();
+    await expect(club.setBirthday(session, { day: 31, month: 2 })).rejects.toThrow("Такой даты нет");
+    const saved = await club.setBirthday(session, { day: 14, month: 3, year: 1990 });
+    expect(saved).toEqual({ day: 14, month: 3, year: 1990 });
+    expect((await club.profile(session)).birthday).toEqual({ day: 14, month: 3, year: 1990 });
+    await expect(club.setBirthday(session, { day: 15, month: 3 })).rejects.toThrow("уже указан");
+    const rows = await prisma.loyaltyFamilyMember.findMany({ where: { memberId: session.memberId, archivedAt: null } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ relation: "Сам клиент", birthDay: 14, birthMonth: 3 });
+  });
+
 });
