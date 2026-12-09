@@ -88,7 +88,7 @@ export class NeighborSalesService {
 
     // What the workshop does not hold is baked first — the same rule as for a baker's note.
     const actor = await this.auto.actor(user.organizationId);
-    await this.auto.releaseShortage(actor, source.id, items);
+    await this.auto.releaseShortage(actor, source.id, items, "продажа соседу");
     const sale = await this.sales.create(user, {
       locationId: source.id,
       paymentMethod: dto.payment === "CASH" ? PaymentMethod.CASH : PaymentMethod.TRANSFER,

@@ -24,6 +24,7 @@ import { ProductionReleaseModal } from "@/components/production-release-modal";
 import { DistributionTab } from "@/components/distribution-tab";
 import { BakerDayTab } from "@/components/baker-day-tab";
 import { SupplierIntakesTab } from "@/components/supplier-intakes-tab";
+import { RecipelessTab } from "@/components/recipeless-tab";
 import { ProductionDeviationsTab } from "@/components/production-deviations-tab";
 import { ProductionOutputTab } from "@/components/production-output-tab";
 import { RequisitionsTab } from "@/components/requisitions-tab";
@@ -33,7 +34,7 @@ import { ExportRecipesPdfModal } from "@/components/export-recipes-pdf-modal";
 import { RecipeScaleModal } from "@/components/recipe-scale-modal";
 import { ArchivedBadge, ArchivedToggle, RowActions } from "@/components/row-actions";
 
-type Tab = "batches" | "baker" | "intakes" | "distribution" | "recipes" | "requisitions" | "output" | "deviations";
+type Tab = "batches" | "baker" | "intakes" | "recipeless" | "distribution" | "recipes" | "requisitions" | "output" | "deviations";
 
 export default function ProductionPage() {
   const { user } = useAuth();
@@ -48,8 +49,17 @@ export default function ProductionPage() {
   // A notification about a baker's note opens its tab directly (/production?tab=baker).
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search).get("tab");
-    if (asked === "baker" || asked === "intakes") setTab(asked);
+    if (asked === "baker" || asked === "intakes" || asked === "recipeless") setTab(asked);
   }, []);
+  // Releases without a техкарта waiting for their raw materials: the tab shows how many.
+  const [recipelessCount, setRecipelessCount] = useState(0);
+  useEffect(() => {
+    if (!canSeeBakerNotes) return;
+    api.recipeless
+      .list()
+      .then((list) => setRecipelessCount(list.length))
+      .catch(() => setRecipelessCount(0));
+  }, [canSeeBakerNotes]);
   const [locations, setLocations] = useState<LocationDto[]>([]);
   const [products, setProducts] = useState<ProductDto[]>([]);
   const [recipes, setRecipes] = useState<RecipeDto[]>([]);
@@ -186,6 +196,11 @@ export default function ProductionPage() {
               <TabButton active={tab === "intakes"} onClick={() => setTab("intakes")}>
                 Приходы
               </TabButton>
+              {(recipelessCount > 0 || tab === "recipeless") && (
+                <TabButton active={tab === "recipeless"} onClick={() => setTab("recipeless")}>
+                  Без техкарты{recipelessCount > 0 ? ` (${recipelessCount})` : ""}
+                </TabButton>
+              )}
             </>
           )}
           <TabButton active={tab === "distribution"} onClick={() => setTab("distribution")}>
@@ -280,6 +295,7 @@ export default function ProductionPage() {
 
       {tab === "baker" && canSeeBakerNotes && <BakerDayTab />}
       {tab === "intakes" && canSeeBakerNotes && <SupplierIntakesTab />}
+      {tab === "recipeless" && canSeeBakerNotes && <RecipelessTab onCount={setRecipelessCount} />}
       {tab === "distribution" && <DistributionTab locations={locations} />}
       {tab === "requisitions" && <RequisitionsTab locations={locations} products={products} />}
       {tab === "output" && <ProductionOutputTab locations={locations} isOrgWide={isOrgWide} />}

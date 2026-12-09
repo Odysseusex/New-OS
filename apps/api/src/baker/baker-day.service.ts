@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { BadRequestException, ConflictException, HttpException, Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, ConflictException, HttpException, Injectable, Logger, Optional } from "@nestjs/common";
 import { BakerNoteKind as PrismaKind, BakerNoteStatus as PrismaStatus, MaterialRequisitionKind, MaterialRequisitionStatus } from "@prisma/client";
 import {
   BakerDayOutputLineDto,
@@ -21,6 +21,7 @@ import { round3 } from "../common/money";
 import { startOfZonedDate } from "../common/day-ranges";
 import { ProductionService } from "../production/production.service";
 import { MaterialRequisitionsService } from "../production/requisitions.service";
+import { RecipelessReleaseService } from "../production/recipeless-release.service";
 import { SalesService } from "../sales/sales.service";
 import { CreateSaleDto } from "../sales/dto/create-sale.dto";
 import { BAKER_NOTE_INCLUDE, BakerNoteRow, BakerNotesService } from "./baker-notes.service";
@@ -78,7 +79,12 @@ export class BakerDayService {
     private production: ProductionService,
     private requisitions: MaterialRequisitionsService,
     private sales: SalesService,
-  ) {}
+    @Optional() recipeless?: RecipelessReleaseService,
+  ) {
+    this.recipeless = recipeless ?? new RecipelessReleaseService(prisma);
+  }
+
+  private recipeless: RecipelessReleaseService;
 
   async preview(user: AuthenticatedUser, dayKey: string, sourceLocationId?: string): Promise<BakerDayPreviewDto> {
     const plan = await this.plan(user, dayKey, sourceLocationId);
@@ -107,7 +113,13 @@ export class BakerDayService {
       }
       if (plan.blockers.length > 0) throw new BadRequestException(plan.blockers[0]);
 
-      const lines = plan.output.filter((l) => l.output > 0).map((l) => ({ productId: l.productId, quantity: l.output }));
+      const lines = plan.output.filter((l) => l.output > 0 && l.hasRecipe).map((l) => ({ productId: l.productId, quantity: l.output }));
+      // Without a техкарта: released without consuming raw materials (see RecipelessReleaseService) — first,
+      // since it may be what another product is cut from.
+      const recipeless = plan.output.filter((l) => l.output > 0 && !l.hasRecipe).map((l) => ({ productId: l.productId, quantity: l.output }));
+      if (recipeless.length > 0) {
+        await this.recipeless.release(user, plan.source.id, recipeless, `«Провести день» ${plan.dayKey.split("-").reverse().join(".")}`);
+      }
       let released: BakerDayPostResultDto["released"] = null;
       if (lines.length > 0) {
         const result = await this.production.release(user, { locationId: plan.source.id, lines });
@@ -329,8 +341,8 @@ export class BakerDayService {
     const qty = (n: number, unit: Unit) => `${n.toLocaleString("ru-RU")} ${UNIT_LABELS_RU[unit]}`;
     const noRecipe = output.filter((l) => l.output > 0 && !l.hasRecipe);
     if (noRecipe.length > 0) {
-      blockers.push(
-        `Нет действующей техкарты: ${noRecipe.map((l) => l.productName).join(", ")}. Выпуск по ним не посчитать — добавьте техкарту или оприходуйте товар через Склад → «Приёмка».`,
+      warnings.push(
+        `Без техкарты: ${noRecipe.map((l) => l.productName).join(", ")}. Выпуск проведётся без списания сырья; сырьё спишется позже — Производство → «Без техкарты».`,
       );
     }
     if (!fridge && notes.length > 0) warnings.push("«Холодильник на завтра» не заполнен — остаток на производстве считается нулевым.");
@@ -346,7 +358,7 @@ export class BakerDayService {
 
     const releaseLines = output.filter((l) => l.output > 0 && l.hasRecipe).map((l) => ({ productId: l.productId, quantity: l.output }));
     let release: ProductionReleasePreviewDto | null = null;
-    if (releaseLines.length > 0 && noRecipe.length === 0) {
+    if (releaseLines.length > 0) {
       try {
         release = await this.production.previewRelease(user, { locationId: source.id, lines: releaseLines });
         const short = release.materials.filter((m) => m.shortage > 0);
