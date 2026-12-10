@@ -110,3 +110,33 @@ it("«Пересчёты» shows what each point sent — counted quantities onl
   expect(JSON.stringify(report)).not.toMatch(/closing|opening|price|unitCost/);
   await expect(counts.report({ ...org.user, role: Role.CASHIER }, today)).rejects.toThrow("Недостаточно прав");
 });
+
+it("«Пересчитывать раз в неделю»: such a product is asked for only on the weekly day, or once something was typed", async () => {
+  await counts.reopen(org.user, org.storeId, today);
+  const sausage = await prisma.product.create({
+    data: { organizationId: org.organizationId, name: "Колбаса", sku: "SC-KG", type: ProductType.FINISHED_GOOD, price: 7800, unit: Unit.KG, countWeekly: true },
+  });
+  const todayWeekday = new Date(`${today}T00:00:00Z`).getUTCDay() || 7;
+  const otherDay = (todayWeekday % 7) + 1;
+  await expect(counts.updateSettings({ ...org.user, role: Role.OWNER }, { weeklyCountWeekday: 9 })).rejects.toThrow("день недели");
+  expect((await counts.updateSettings({ ...org.user, role: Role.OWNER }, { weeklyCountWeekday: otherDay })).weeklyProducts.map((p) => p.name)).toEqual(["Колбаса"]);
+
+  let sheet = await counts.get(counter);
+  expect(sheet.weeklyDay).toBe(false);
+  expect(sheet.products.map((p) => p.productId)).not.toContain(sausage.id);
+  expect(await counts.zeroUncounted(counter, { deviceId: "phone-a", productIds: [sausage.id] })).toEqual({ zeroed: 0, skipped: 1 });
+
+  await counts.updateSettings({ ...org.user, role: Role.OWNER }, { weeklyCountWeekday: todayWeekday });
+  sheet = await counts.get(counter);
+  expect(sheet.weeklyDay).toBe(true);
+  expect(sheet.products.find((p) => p.productId === sausage.id)?.weekly).toBe(true);
+  await expect(counts.send(counter)).rejects.toThrow("Не посчитано товаров: 1 (Колбаса)");
+
+  // Typed on its day, then the day setting moves: the figure is never dropped from the list.
+  await entry("phone-a", sausage.id, "ADD", 2.35);
+  await counts.updateSettings({ ...org.user, role: Role.OWNER }, { weeklyCountWeekday: otherDay });
+  expect((await counts.get(counter)).products.map((p) => p.productId)).toContain(sausage.id);
+  await counts.send(counter);
+  const day = await reconciliation.get(org.user, org.storeId, today);
+  expect(day.lines.find((l) => l.productId === sausage.id)?.countedQuantity).toBe(2.35);
+});

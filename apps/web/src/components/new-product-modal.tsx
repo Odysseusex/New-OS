@@ -52,6 +52,7 @@ export function NewProductModal({
   const [trackInventory, setTrackInventory] = useState(product?.trackInventory ?? true);
   const isSemiFinished = type === ProductType.SEMI_FINISHED;
   const [isPosQuickItem, setIsPosQuickItem] = useState(product?.isPosQuickItem ?? false);
+  const [countWeekly, setCountWeekly] = useState(product?.countWeekly ?? false);
   // Photo for the till tile: a new picture to upload (data URL), or «remove».
   const [newPhoto, setNewPhoto] = useState<string | null>(null);
   const [photoRemoved, setPhotoRemoved] = useState(false);
@@ -141,6 +142,7 @@ export function NewProductModal({
         price: type === ProductType.SEMI_FINISHED ? Number(price) || 0 : Number(price),
         trackInventory,
         isPosQuickItem,
+        countWeekly: trackInventory ? countWeekly : false,
         minQuantity: Number(minQuantity),
         // Null, not undefined, so switching a product back to our own goods
         // actually clears the link rather than leaving the old one in place.
@@ -549,6 +551,20 @@ export function NewProductModal({
               </p>
             </span>
           </label>
+          {trackInventory && (
+            <label className="mt-3 flex items-start gap-2.5 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={countWeekly}
+                onChange={(e) => setCountWeekly(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-border text-accent focus:ring-accent/20"
+              />
+              <span>
+                <span className="font-medium">Пересчитывать раз в неделю</span>
+                <p className="mt-0.5 text-xs text-muted">«Пересчёт» на телефоне кассы просит его только в день, выбранный в Склад → «Пересчёты»</p>
+              </span>
+            </label>
+          )}
         </div>
 
         {trackInventory && (

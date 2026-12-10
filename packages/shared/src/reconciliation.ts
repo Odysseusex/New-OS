@@ -249,6 +249,8 @@ export interface ShelfCountProductDto {
   sku: string | null;
   unit: Unit;
   categoryName: string | null;
+  // Marked «Пересчитывать раз в неделю» (listed only on the weekly day, or once something was typed for it).
+  weekly: boolean;
 }
 
 export interface ShelfCountEntryDto {
@@ -271,6 +273,35 @@ export interface ShelfCountDto {
   applied: boolean;
   products: ShelfCountProductDto[];
   entries: ShelfCountEntryDto[];
+  // Today is the weekly day: products marked «Пересчитывать раз в неделю» are on the list too.
+  weeklyDay: boolean;
+}
+
+// «Пересчитывать раз в неделю» (owner, 10.12.2026: weighing every stick of sausage each evening took too long).
+// 1 = Monday … 7 = Sunday, Almaty days.
+export const WEEKDAY_NAMES_RU: Record<number, string> = {
+  1: "понедельник",
+  2: "вторник",
+  3: "среда",
+  4: "четверг",
+  5: "пятница",
+  6: "суббота",
+  7: "воскресенье",
+};
+
+export interface ShelfCountSettingsDto {
+  weeklyCountWeekday: number;
+  weeklyProducts: { id: string; name: string }[];
+}
+
+export interface UpdateShelfCountSettingsRequestDto {
+  weeklyCountWeekday: number;
+}
+
+// ISO weekday (1 = Monday … 7 = Sunday) of a YYYY-MM-DD date.
+export function isoWeekdayOf(date: string): number {
+  const d = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return d === 0 ? 7 : d;
 }
 
 export interface AddShelfCountEntryRequestDto {

@@ -7,6 +7,10 @@ import {
   ShelfCountDto,
   SHELF_COUNT_REPORT_ROLES,
   ShelfCountEntryKind,
+  ShelfCountSettingsDto,
+  UpdateShelfCountSettingsRequestDto,
+  WEEKDAY_NAMES_RU,
+  isoWeekdayOf,
   ShelfCountReportDto,
   Unit,
   ShelfCountStatus,
@@ -49,12 +53,32 @@ export class ShelfCountService {
     });
   }
 
+  // «Пересчитывать раз в неделю»: such a product is on the phones' list only on the organization's weekly
+  // day — or on any day once a phone typed something for it (that figure is never dropped).
+  private async listing<L extends { productId: string }>(organizationId: string, date: string, lines: L[], touched: Set<string>) {
+    const [org, weekly] = await Promise.all([
+      this.prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { weeklyCountWeekday: true } }),
+      this.prisma.product.findMany({
+        where: { organizationId, countWeekly: true, id: { in: lines.map((l) => l.productId) } },
+        select: { id: true },
+      }),
+    ]);
+    const weeklyIds = new Set(weekly.map((p) => p.id));
+    const weeklyDay = isoWeekdayOf(date) === org.weeklyCountWeekday;
+    return {
+      weeklyDay,
+      weeklyIds,
+      lines: lines.filter((l) => weeklyDay || !weeklyIds.has(l.productId) || touched.has(l.productId)),
+    };
+  }
+
   async get(user: AuthenticatedUser): Promise<ShelfCountDto> {
     const { locationId, date } = this.scope(user);
     // The same list «Сверка дня» shows and prints — with every figure of the books left out.
     const day = await this.reconciliation.get(user, locationId, date);
     const sheet = await this.sheet(this.prisma, user.organizationId, locationId, date);
     const entries = await this.prisma.shelfCountEntry.findMany({ where: { countId: sheet.id }, orderBy: { createdAt: "asc" } });
+    const listed = await this.listing(user.organizationId, date, day.lines, new Set(entries.map((e) => e.productId)));
     return {
       locationId,
       locationName: day.locationName,
@@ -62,7 +86,15 @@ export class ShelfCountService {
       status: sheet.status as ShelfCountStatus,
       sentAt: sheet.sentAt?.toISOString() ?? null,
       applied: day.appliedAt !== null,
-      products: day.lines.map((l) => ({ productId: l.productId, name: l.productName, sku: l.sku, unit: l.unit, categoryName: l.categoryName })),
+      weeklyDay: listed.weeklyDay,
+      products: listed.lines.map((l) => ({
+        productId: l.productId,
+        name: l.productName,
+        sku: l.sku,
+        unit: l.unit,
+        categoryName: l.categoryName,
+        weekly: listed.weeklyIds.has(l.productId),
+      })),
       entries: entries.map((e) => ({
         clientId: e.clientId,
         productId: e.productId,
@@ -111,7 +143,6 @@ export class ShelfCountService {
     if (asked.length > 2000) throw new BadRequestException("Слишком много товаров");
     const day = await this.reconciliation.get(user, locationId, date);
     if (day.appliedAt) throw new BadRequestException("Остатки за этот день уже проведены — пересчёт закрыт");
-    const listed = new Set(day.lines.map((l) => l.productId));
     return this.prisma.$transaction(async (tx) => {
       const sheet = await this.sheet(tx, user.organizationId, locationId, date);
       await tx.$queryRaw`SELECT id FROM shelf_counts WHERE id = ${sheet.id} FOR UPDATE`;
@@ -120,6 +151,7 @@ export class ShelfCountService {
       const touched = new Set(
         (await tx.shelfCountEntry.findMany({ where: { countId: sheet.id }, select: { productId: true }, distinct: ["productId"] })).map((e) => e.productId),
       );
+      const listed = new Set((await this.listing(user.organizationId, date, day.lines, touched)).lines.map((l) => l.productId));
       const ids = asked.filter((id) => listed.has(id) && !touched.has(id));
       if (ids.length > 0) {
         const stamp = Date.now().toString(36);
@@ -149,7 +181,7 @@ export class ShelfCountService {
     const day = await this.reconciliation.get(user, locationId, date);
     if (day.appliedAt) throw new BadRequestException("Остатки за этот день уже проведены — пересчёт закрыт");
     // Owner, 28.11.2026: nothing may stay uncounted — a product not on the shelf is sent as «Нет на полке» (0).
-    const missing = day.lines.filter((l) => !totals.has(l.productId));
+    const missing = (await this.listing(user.organizationId, date, day.lines, new Set(totals.keys()))).lines.filter((l) => !totals.has(l.productId));
     if (missing.length > 0) {
       const names = missing.slice(0, 5).map((l) => l.productName).join(", ");
       throw new BadRequestException(
@@ -185,6 +217,38 @@ export class ShelfCountService {
 
   // ── «Пересчёты»: what every point's phones sent that day (bakers' screen, Склад → «Пересчёты») ──
   // Blind like the phones: only the counted quantities, never a figure of the books.
+  async settings(user: AuthenticatedUser): Promise<ShelfCountSettingsDto> {
+    if (!SHELF_COUNT_REPORT_ROLES.includes(user.role)) throw new ForbiddenException("Недостаточно прав");
+    const [org, products] = await Promise.all([
+      this.prisma.organization.findUniqueOrThrow({ where: { id: user.organizationId }, select: { weeklyCountWeekday: true } }),
+      this.prisma.product.findMany({
+        where: { organizationId: user.organizationId, countWeekly: true, isActive: true },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      }),
+    ]);
+    return { weeklyCountWeekday: org.weeklyCountWeekday, weeklyProducts: products };
+  }
+
+  async updateSettings(user: AuthenticatedUser, dto: UpdateShelfCountSettingsRequestDto): Promise<ShelfCountSettingsDto> {
+    const weekday = dto.weeklyCountWeekday;
+    if (!Number.isInteger(weekday) || !WEEKDAY_NAMES_RU[weekday]) throw new BadRequestException("Выберите день недели");
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.organization.findUniqueOrThrow({ where: { id: user.organizationId }, select: { weeklyCountWeekday: true } });
+      await tx.organization.update({ where: { id: user.organizationId }, data: { weeklyCountWeekday: weekday } });
+      await recordAudit(tx, {
+        organizationId: user.organizationId,
+        actorId: user.id,
+        action: "shelfCount.weeklyDay",
+        entityType: "Organization",
+        entityId: user.organizationId,
+        before: { weeklyCountWeekday: before.weeklyCountWeekday },
+        after: { weeklyCountWeekday: weekday },
+      });
+    });
+    return this.settings(user);
+  }
+
   async report(user: AuthenticatedUser, date?: string): Promise<ShelfCountReportDto> {
     if (!SHELF_COUNT_REPORT_ROLES.includes(user.role)) throw new ForbiddenException("Недостаточно прав");
     const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : businessDateOf(new Date());

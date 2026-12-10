@@ -22,6 +22,7 @@ const DEVICE_KEY = "count_device_id";
 const PENDING_KEY = "count_pending";
 const POLL_MS = 6000;
 const UNCOUNTED = "__uncounted";
+const WEEKLY = "__weekly";
 const NO_CATEGORY = "Без категории";
 // Another phone that typed within this many minutes is probably still counting.
 const OTHER_PHONE_QUIET_MIN = 5;
@@ -192,7 +193,7 @@ export function CountApp({ onLogout }: { onLogout: () => void }) {
   const shown = sheet.products.filter(
     (p) =>
       bakerSearchMatches(query, p.name, p.sku) &&
-      (filter === null || (filter === UNCOUNTED ? !rows.has(p.productId) : groupOf(p) === filter)),
+      (filter === null || (filter === UNCOUNTED ? !rows.has(p.productId) : filter === WEEKLY ? p.weekly : groupOf(p) === filter)),
   );
 
   const record = (product: ShelfCountProductDto, kind: "ADD" | "SET", quantity: number) => {
@@ -336,6 +337,7 @@ export function CountApp({ onLogout }: { onLogout: () => void }) {
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" style={{ flexWrap: "nowrap" }}>
           {chip(null, "Все")}
           {chip(UNCOUNTED, `Не посчитано: ${sheet.products.length - counted}`)}
+          {sheet.products.some((p) => p.weekly) && chip(WEEKLY, `Раз в неделю: ${sheet.products.filter((p) => p.weekly).length}`)}
           {groups.map((g) => chip(g, g))}
         </div>
       </header>

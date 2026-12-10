@@ -1,5 +1,5 @@
 import type { BakerLowStockDto, BakerWriteOffProductDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
-import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ZeroUncountedRequestDto, ZeroUncountedResultDto, ShelfCountDto, ShelfCountStatusDto, StaffPushSubscribeRequestDto
+import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ZeroUncountedRequestDto, ZeroUncountedResultDto, ShelfCountDto, ShelfCountStatusDto, ShelfCountSettingsDto, UpdateShelfCountSettingsRequestDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
 import type { CreateDirectionRequestDto, DirectionDto, UpdateDirectionRequestDto } from "@bakery-os/shared";
@@ -673,6 +673,9 @@ export const api = {
       request<ZeroUncountedResultDto>("/count/zero-uncounted", { method: "POST", body: JSON.stringify(dto) }),
     send: () => request<ShelfCountDto>("/count/send", { method: "POST" }),
     report: (date?: string) => request<ShelfCountReportDto>(withQuery("/count/report", { date })),
+    settings: () => request<ShelfCountSettingsDto>("/count/settings"),
+    updateSettings: (dto: UpdateShelfCountSettingsRequestDto) =>
+      request<ShelfCountSettingsDto>("/count/settings", { method: "PUT", body: JSON.stringify(dto) }),
   },
   reconciliation: {
     phoneCount: (locationId: string, date: string) => request<ShelfCountStatusDto>(withQuery("/reconciliation/phone-count", { locationId, date })),

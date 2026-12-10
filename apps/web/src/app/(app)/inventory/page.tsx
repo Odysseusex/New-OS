@@ -38,6 +38,7 @@ import { StockVoidModal } from "@/components/stock-void-modal";
 import { MovementProductFilter, StockMovementsTab } from "@/components/stock-movements-tab";
 import { StockTurnoverTab } from "@/components/stock-turnover-tab";
 import { ShelfCountReport } from "@/components/shelf-count-report";
+import { WeeklyCountCard } from "@/components/weekly-count-card";
 import { SHELF_COUNT_REPORT_ROLES } from "@bakery-os/shared";
 
 type Tab = "stock" | "movements" | "turnover" | "catalog" | "categories" | "prices" | "stocktake" | "counts";
@@ -598,6 +599,7 @@ export default function InventoryPage() {
 
       {tab === "counts" && (
         <div className="max-w-3xl">
+          <WeeklyCountCard />
           <ShelfCountReport />
         </div>
       )}

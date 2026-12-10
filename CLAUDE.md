@@ -1886,6 +1886,14 @@ search (every word, ё = е), category chips, «Не посчитано: N», a 
   of names, a section continued on the next page repeats its heading «(продолжение)». Shared with Склад → «Пересчёты».
 - Own home-screen icon (owner, 02.12.2026: boxes + checklist + «+ −» on orange): `public/count/icon-192|512.png`,
   `icon-maskable-512.png` and `apple-touch-icon.png` (corners filled, iOS rounds them itself), set in `app/count/layout.tsx`.
+- **«Пересчитывать раз в неделю»** (owner, 10.12.2026: weighing every stick of Керемет's sausages each evening took the
+  cashiers too long; camera scanning of the weight labels was weighed and put off — iPhone, fridge far from the till):
+  `Product.countWeekly` (checkbox in the product form, tracked products) + `Organization.weeklyCountWeekday` (1 = Mon …
+  7 = Sun, default 7; Склад → «Пересчёты» `WeeklyCountCard`, `GET|PUT /count/settings`, OWNER/ADMIN, audited
+  `shelfCount.weeklyDay`; migration `20261224120000_count_weekly`, additive). On other days the phones' list, the
+  «nothing uncounted» check and «Остальные — нет на полке» leave such products out (`ShelfCountService.listing`) — unless
+  a phone already typed something for one that day. On the weekly day the phone shows a chip «Раз в неделю: N».
+  «Сверка дня» itself is unchanged (a blank line counts for nothing).
 - `reconciliation/shelf-count.service.ts` + controller, shared types in `reconciliation.ts`, spec
   `reconciliation/shelf-count.spec.ts`. Removed by clean start. Not built: names of who counted (a PIN on top, like the
   bakers), counting a day other than today (a count after midnight belongs to the new day).
