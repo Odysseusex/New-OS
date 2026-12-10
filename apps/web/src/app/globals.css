@@ -22,6 +22,29 @@
   --muted: #57534e;
 }
 
+/* Other palettes, chosen per device (lib/ui-palette.ts): only the colour tokens change. */
+html[data-palette="graphite"] {
+  --background: #f6f6f7;
+  --surface-muted: #efeff1;
+  --border: #d4d4d8;
+  --accent: #27272a;
+  --muted: #52525b;
+}
+html[data-palette="navy"] {
+  --background: #f4f6f9;
+  --surface-muted: #eceff4;
+  --border: #d1d8e2;
+  --accent: #1e3a5f;
+  --muted: #4b5563;
+}
+html[data-palette="green"] {
+  --background: #f4f6f4;
+  --surface-muted: #ebf0ec;
+  --border: #d0dad3;
+  --accent: #2f5d50;
+  --muted: #4b5550;
+}
+
 body {
   color: var(--foreground);
   background: var(--background);

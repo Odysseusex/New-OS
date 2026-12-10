@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { UI_SCALE_BOOT_SCRIPT } from "@/lib/ui-scale";
+import { UI_PALETTE_BOOT_SCRIPT } from "@/lib/ui-palette";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -46,7 +47,7 @@ export default function RootLayout({
     // The scale script may set a font size on <html> before React hydrates.
     <html lang="ru" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: UI_SCALE_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: UI_SCALE_BOOT_SCRIPT + UI_PALETTE_BOOT_SCRIPT }} />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <AuthProvider>{children}</AuthProvider>

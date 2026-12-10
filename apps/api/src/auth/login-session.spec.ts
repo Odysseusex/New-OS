@@ -38,6 +38,19 @@ const who = async (token: string) => {
 };
 
 describe("sign-in sessions", () => {
+  it("a till's login is renewed while it is in use; other roles are not", async () => {
+    const cashier = await prisma.user.create({
+      data: { organizationId: org.organizationId, fullName: "Кассир", email: `till-${Math.random()}@iso.test`, passwordHash: await bcrypt.hash("till-password", 4), role: Role.CASHIER, locationId: org.storeId },
+    });
+    const actor = (await auth.validateUserById(cashier.id))!;
+    const { accessToken } = await auth.refresh(actor);
+    expect((await who(accessToken))?.id).toBe(cashier.id);
+    const manager = (await auth.validateUserById(userId))!;
+    await expect(auth.refresh(manager)).rejects.toThrow(/только для кассы/);
+    await prisma.user.update({ where: { id: cashier.id }, data: { isActive: false } });
+    await expect(auth.refresh(actor)).rejects.toThrow();
+  });
+
   it("a password change ends the sessions opened under the old password", async () => {
     const { accessToken } = await auth.login(email, "first-password", "1.1.1.1");
     expect((await who(accessToken))?.id).toBe(userId);

@@ -26,6 +26,13 @@ export class AuthController {
     return this.authService.pinLogin(user, dto.pin);
   }
 
+  // The till keeps its login alive while it is in use (owner, 10.12.2026: «Unauthorized» after 8 hours).
+  @UseGuards(JwtAuthGuard)
+  @Post("refresh")
+  refresh(@CurrentUser() user: AuthenticatedUser) {
+    return this.authService.refresh(user);
+  }
+
   // A baker's phone: a device key for the signed-in baker, then PIN sign-in with that key.
   @UseGuards(JwtAuthGuard)
   @Post("baker-device")

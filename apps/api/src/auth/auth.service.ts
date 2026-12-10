@@ -3,7 +3,7 @@ import { ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/c
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
 import { PrismaService } from "../prisma/prisma.service";
-import { BAKER_PHONE_ROLES, LoginResponseDto, CurrentUserDto, Role, SALE_CREATE_ROLES, TillApprovalAction, TillApprovalDto } from "@bakery-os/shared";
+import { BAKER_PHONE_ROLES, LoginResponseDto, CurrentUserDto, Role, SALE_CREATE_ROLES, TILL_ROLES, TillApprovalAction, TillApprovalDto } from "@bakery-os/shared";
 import { findUserByPin, signTillApproval } from "./till-pin";
 import { recordAudit } from "../audit/audit";
 import { AuthenticatedUser, JwtPayload } from "./auth.types";
@@ -42,6 +42,15 @@ export class AuthService {
       accessToken,
       user: this.toCurrentUserDto(user),
     };
+  }
+
+  // A fresh 8-hour login for a till that is still signed in (only the till's own staff: a monoblock
+  // stays open the whole working day, and its login ran out mid-shift). An expired login is not renewed —
+  // the guard refuses it before this is reached — so a till left overnight signs in again in the morning.
+  async refresh(actor: AuthenticatedUser): Promise<{ accessToken: string }> {
+    if (!TILL_ROLES.includes(actor.role as Role)) throw new ForbiddenException("Продление входа — только для кассы");
+    const user = await this.prisma.user.findFirstOrThrow({ where: { id: actor.id, isActive: true } });
+    return { accessToken: await this.signLogin(user) };
   }
 
   // «Сменить кассира» on a till already signed in: the PIN of another employee of the

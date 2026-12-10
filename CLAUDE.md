@@ -226,6 +226,16 @@ customer) with a member attached, a bar with the goal tick, «N из M · цел
 a user tied to a point sees that point; counts only, no money), goal = shared `TILL_CARD_SHARE_GOAL_PERCENT` (a
 constant, not a setting yet). Re-read after every sale and every 2 min while the screen is visible.
 
+**«Unauthorized» on the till — fixed 10.12.2026.** A login lives 8 hours and the monoblocks stay open all day, so
+after 8 hours every press answered «Unauthorized» and cashiers reloaded and lost the check. Now: `POST /auth/refresh`
+(TILL_ROLES only; an expired login is never renewed) + `lib/till-session.ts` `keepTillSessionAlive` on /pos (every
+15 min while visible, a login older than 30 min is swapped, the shared till login kept aside too); the check is kept in
+localStorage `pos_cart` (product, quantity, markdown; prices re-read from the point's list; 12 h) and put back after a
+reload; a bare 401 reads «Время входа истекло…» in Russian. The check column is 400 px (was 340; cashiers' wish).
+**Colour palettes per device** (owner, 10.12.2026, «попробовать»): `lib/ui-palette.ts` + `components/ui-palette-control.tsx`
+(a palette button beside «− 100% +» on the till) — Терракота (default) / Графит / Тёмно-синий / Зелёный, set as
+`data-palette` on <html> before first paint (localStorage `ui-palette`); globals.css redefines only the colour tokens.
+
 **«Обновить»** (`lib/refresh.ts` `reloadPage`): an icon in the topbar on every screen plus a labelled button on the till;
 a full page reload (fresh data and, after a deploy, the new app version). The till registers `setReloadGuard` while the
 check has lines, so it asks «В чеке есть товары. Обновить экран и очистить чек?» first.

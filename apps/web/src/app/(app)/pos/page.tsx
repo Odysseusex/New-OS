@@ -47,6 +47,7 @@ import {
   resolveCategoryRule,
   SALE_CREATE_ROLES,
   LOYALTY_TILL_ROLES,
+  TILL_ROLES,
   distributePointsDiscount,
   loyaltyRedeemCap,
   UNIT_LABELS_RU,
@@ -65,6 +66,7 @@ import {
 import { CheckDiscountModal, PinLoginModal, SeniorPinModal, type AppliedDiscount } from "@/components/till-approval";
 import { Modal } from "@/components/modal";
 import { UiScaleControl } from "@/components/ui-scale-control";
+import { UiPaletteControl } from "@/components/ui-palette-control";
 import { reloadPage, setReloadGuard } from "@/lib/refresh";
 import { TextKeypadModal } from "@/components/text-keypad";
 import { TillShiftControl } from "@/components/till-shift-control";
@@ -85,6 +87,7 @@ import { TerminalConnectionForm } from "@/components/kaspi-terminal-card";
 import { isConfigured as isTerminalConfigured, type KaspiTransaction } from "@/lib/kaspi-terminal";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { keepTillSessionAlive } from "@/lib/till-session";
 import { LoyaltyLookupPanel } from "@/components/loyalty-lookup-panel";
 import { PosLoyaltyBlock } from "@/components/pos-loyalty";
 import { PosOrderBlock } from "@/components/pos-order";
@@ -110,6 +113,43 @@ interface CartLine {
   // system cannot tell yesterday's bread from today's — only the person at
   // the shelf can.
   markdown: number | null;
+}
+
+// The check survives a page reload (owner, 10.12.2026: an expired login made cashiers refresh and lose the
+// whole check). Only product, quantity and markdown are kept; prices are taken again from the point's list.
+const CART_STORAGE_KEY = "pos_cart";
+const CART_KEEP_HOURS = 12;
+interface SavedCart {
+  locationId: string;
+  savedAt: number;
+  lines: { productId: string; quantity: number; markdown: number | null }[];
+}
+function saveCart(locationId: string, cart: CartLine[]) {
+  try {
+    const lines = cart
+      .filter((line) => !line.product.isCustomOrder)
+      .map((line) => ({ productId: line.product.id, quantity: line.quantity, markdown: line.markdown }));
+    if (lines.length === 0) localStorage.removeItem(CART_STORAGE_KEY);
+    else localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({ locationId, savedAt: Date.now(), lines } satisfies SavedCart));
+  } catch {
+    // Storage blocked: the check simply is not kept across a reload.
+  }
+}
+function restoreCart(locationId: string, products: ProductDto[]): CartLine[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? "null") as SavedCart | null;
+    if (!saved || saved.locationId !== locationId || Date.now() - saved.savedAt > CART_KEEP_HOURS * 3_600_000) return [];
+    const byId = new Map(products.map((p) => [p.id, p]));
+    return saved.lines.flatMap((line) => {
+      const product = byId.get(line.productId);
+      if (!product || !(line.quantity > 0)) return [];
+      const markdown = line.markdown && (MARKDOWN_PERCENTS as readonly number[]).includes(line.markdown) ? line.markdown : null;
+      const unitPrice = markdown !== null ? markdownPrice(product.effectivePrice, markdown) : product.effectivePrice;
+      return [{ key: product.id, product, quantity: line.quantity, unitPrice, markdown }];
+    });
+  } catch {
+    return [];
+  }
 }
 
 // Payment buttons at the till. Deliberately no "в долг" option: a walk-in
@@ -142,6 +182,9 @@ const PAYMENT_BUTTONS: { mode: PayMode; label: string; icon: typeof Banknote }[]
 
 export default function PosPage() {
   const { user } = useAuth();
+  // A till's login is renewed while the screen is in use, so it never runs out mid-shift.
+  const isTillStaff = !!user && TILL_ROLES.includes(user.role);
+  useEffect(() => (isTillStaff ? keepTillSessionAlive() : undefined), [isTillStaff]);
   const canSell = user ? SALE_CREATE_ROLES.includes(user.role) : false;
   const isOrgWide = user ? ORG_WIDE_ROLES.includes(user.role) : false;
 
@@ -184,6 +227,14 @@ export default function PosPage() {
       document.removeEventListener("scroll", measure, true);
     };
   }, []);
+  // The check is kept in this browser until it is paid or cleared, so a reload loses nothing.
+  // Nothing is saved before the saved check of this point has been read back (the empty check of the first
+  // render would wipe it).
+  const cartRestoredFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!locationId || cartRestoredFor.current !== locationId) return;
+    saveCart(locationId, cart);
+  }, [cart, locationId]);
   useEffect(() => {
     const el = document.getElementById("pos-check");
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -289,9 +340,15 @@ export default function PosPage() {
     // than sitting in the grid as a meaningless 0 ₸ tile.
     api.products
       .list(false, locationId)
-      .then((all) =>
-        setProducts(all.filter((p) => p.isActive && p.type === ProductType.FINISHED_GOOD && !p.isOpenPrice)),
-      )
+      .then((all) => {
+        const sellable = all.filter((p) => p.isActive && p.type === ProductType.FINISHED_GOOD && !p.isOpenPrice);
+        setProducts(sellable);
+        // A reload (an expired login, «Обновить») no longer empties the check: what was in it at this point is put
+        // back at today's prices.
+        const restored = restoreCart(locationId, sellable);
+        cartRestoredFor.current = locationId;
+        if (restored.length > 0) setCart((current) => (current.length === 0 ? restored : current));
+      })
       .catch(() => setError("Не удалось загрузить товары"));
     // A part-built order belongs to the point it was priced at. Carrying it
     // across would keep the old prices while the grid shows new ones.
@@ -987,6 +1044,7 @@ export default function PosPage() {
           Обновить
         </button>
         <UiScaleControl />
+        <UiPaletteControl />
         {/* Escape hatch for exactly what the owner hit: Windows decided a
             different physical monitor is now "главный", or a cable got
             swapped. Forgetting the remembered screen makes the next open show
@@ -1119,7 +1177,7 @@ export default function PosPage() {
           <span>{formatMoney(total)}</span>
         </button>
       )}
-      <div className="grid gap-5 pb-20 lg:grid-cols-[1fr_340px] lg:pb-0">
+      <div className="grid gap-5 pb-20 lg:grid-cols-[1fr_400px] lg:pb-0">
         <div>
           <div className="mb-3 flex flex-wrap items-center gap-1 rounded-xl bg-surface-muted p-1">
             <CategoryChip active={categoryId === ""} onClick={() => setCategoryId("")}>
