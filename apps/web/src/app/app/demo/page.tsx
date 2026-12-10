@@ -53,6 +53,76 @@ const HOME_CATS: { label: string; count: string; img: string; cat: Cat | "all" }
   { label: "Десерты", count: "14 видов", img: "cheesecake", cat: "all" },
 ];
 
+// The home screen's showcase: only the most beautiful products, picked by the owner (in the real app — a mark
+// «на главный экран» on the product). Cakes first: the shop is a confectionery as much as a bakery.
+const SHOWCASE: { id: string; tag: string }[] = [
+  { id: "honey", tag: "Кондитерская" },
+  { id: "cinnabon", tag: "Кондитерская" },
+  { id: "napoleon", tag: "Кондитерская" },
+  { id: "croissant", tag: "Пекарня" },
+  { id: "cheesecake", tag: "Кондитерская" },
+  { id: "patyr", tag: "Пекарня" },
+];
+
+const STORIES: { label: string; img: string; cat: Cat | "all" }[] = [
+  { label: "Хиты", img: "cinnabon", cat: "all" },
+  { label: "Торты", img: "honey", cat: "cake" },
+  { label: "К чаю", img: "croissant", cat: "pastry" },
+  { label: "Десерты", img: "cheesecake", cat: "cake" },
+  { label: "Хлеб", img: "country", cat: "bread" },
+];
+
+function Showcase({ onOpen }: { onOpen: (p: Product) => void }) {
+  const items = SHOWCASE.map((s) => ({ ...s, p: PRODUCTS.find((p) => p.id === s.id)! }));
+  const box = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const held = useRef(false);
+  const step = () => {
+    const el = box.current;
+    const first = el?.firstElementChild as HTMLElement | null;
+    return el && first ? first.offsetWidth + 12 : 1;
+  };
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const el = box.current;
+      if (!el || held.current) return;
+      const next = (Math.round(el.scrollLeft / step()) + 1) % items.length;
+      el.scrollTo({ left: next * step(), behavior: "smooth" });
+    }, 4200);
+    return () => window.clearInterval(id);
+  }, [items.length]);
+  return (
+    <div>
+      <div
+        className="nx-show"
+        ref={box}
+        onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / step()))}
+        onPointerDown={() => (held.current = true)}
+        onPointerUp={() => window.setTimeout(() => (held.current = false), 6000)}
+      >
+        {items.map(({ p, tag }) => (
+          <button type="button" className="nx-hero nx-hero--slide" key={p.id} onClick={() => onOpen(p)}>
+            <img className="nx-hero__img" src={IMG(p.id)} alt="" />
+            <span className="nx-hero__tag">{tag}</span>
+            <div className="nx-hero__body">
+              <div className="nx-hero__row">
+                <h1 className="nx-h">{p.name}</h1>
+                <span className="nx-price">{money(p.price)}</span>
+              </div>
+              {p.extra && <small style={{ marginTop: 4, marginBottom: 0 }}>{p.extra}</small>}
+            </div>
+          </button>
+        ))}
+      </div>
+      <div className="nx-dots">
+        {items.map((s, i) => (
+          <i key={s.id} className={i === at ? "is-on" : ""} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const LEVELS = [
   { key: "bronze", name: "Бронза", percent: 2, from: 0, medal: "linear-gradient(135deg,#8a5632,#d9a074 55%,#7a4a2a)", ink: "#fff3e4" },
   { key: "silver", name: "Серебро", percent: 3, from: 30000, medal: "linear-gradient(135deg,#9399a0,#f4f5f6 55%,#878d94)", ink: "#2b2f34" },
@@ -96,7 +166,12 @@ export default function DemoPage() {
   }, [open, qr]);
 
   const list = useMemo(() => PRODUCTS.filter((p) => cat === "all" || p.cat === cat), [cat]);
-  const latest = PRODUCTS[0];
+  // Three ways to open the home screen, compared side by side: ?hero=a|b|c (a = default).
+  const [hero, setHero] = useState<"a" | "b" | "c">("a");
+  useEffect(() => {
+    const h = new URLSearchParams(window.location.search).get("hero");
+    if (h === "b" || h === "c") setHero(h);
+  }, []);
 
   return (
     <div className="nx-app" ref={top}>
@@ -110,10 +185,10 @@ export default function DemoPage() {
         <div className="nx-screen" key="home">
           <header className="nx-top">
             <div className="nx-brand">
-              <img src="/site/logo-256.png" alt="" />
+              <img src="/site/app/demo/logo-red.webp" alt="Ar Amir" />
               <div>
-                <b>Ар Амир</b>
-                <small>Доброе утро, Амир</small>
+                <b>Доброе утро, Амир</b>
+                <small>Кондитерская и пекарня</small>
               </div>
             </div>
             <button type="button" className="nx-icon-btn" aria-label="Уведомления" onClick={() => say("Здесь будут уведомления")}>
@@ -121,20 +196,47 @@ export default function DemoPage() {
             </button>
           </header>
 
-          <button type="button" className="nx-hero" onClick={() => setOpen(latest)}>
-            <img className="nx-hero__img" src={IMG(latest.id)} alt="" />
-            <span className="nx-hero__tag">
-              <i className="nx-live" />
-              Только что привезли
-            </span>
-            <div className="nx-hero__body">
-              <small>12 минут назад · Тәуелсіздік, 11</small>
-              <div className="nx-hero__row">
-                <h1 className="nx-h">{latest.name}</h1>
-                <span className="nx-price">{money(latest.price)}</span>
-              </div>
+          {hero === "a" && <Showcase onOpen={setOpen} />}
+          {hero === "b" && (
+            <div className="nx-duo">
+              <button type="button" className="nx-duo__tile" onClick={() => (setCat("cake"), go("menu"))}>
+                <img src={IMG("honey")} alt="" />
+                <span>
+                  <b>Кондитерская</b>
+                  <small>Торты и десерты · 50</small>
+                </span>
+              </button>
+              <button type="button" className="nx-duo__tile" onClick={() => (setCat("bread"), go("menu"))}>
+                <img src={IMG("patyr")} alt="" />
+                <span>
+                  <b>Пекарня</b>
+                  <small>Хлеб и выпечка · 42</small>
+                </span>
+              </button>
             </div>
-          </button>
+          )}
+          {hero === "c" && (
+            <>
+              <div className="nx-stories">
+                {STORIES.map((s) => (
+                  <button type="button" key={s.label} className="nx-story" onClick={() => (setCat(s.cat), go("menu"))}>
+                    <span>
+                      <img src={IMG(s.img)} alt="" />
+                    </span>
+                    <small>{s.label}</small>
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="nx-week" onClick={() => setOpen(PRODUCTS.find((p) => p.id === "napoleon") ?? null)}>
+                <img src={IMG("napoleon")} alt="" />
+                <span className="nx-week__body">
+                  <span className="nx-eyebrow">Торт недели</span>
+                  <b className="nx-h2">Воздушный наполеон</b>
+                  <span className="nx-price">{money(6500)}</span>
+                </span>
+              </button>
+            </>
+          )}
 
           <section className="nx-sec">
             <div className="nx-sec__head">
