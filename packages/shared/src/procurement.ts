@@ -22,6 +22,8 @@ export interface SupplierDto {
   // БИН/ИИН and the deferral the supplier gives us (null = due on delivery).
   bin: string | null;
   paymentTermDays: number | null;
+  // Days from an order to delivery (null = not stated).
+  deliveryDays: number | null;
   isActive: boolean;
 }
 
@@ -32,6 +34,7 @@ export interface CreateSupplierRequestDto {
   notes?: string;
   bin?: string | null;
   paymentTermDays?: number | null;
+  deliveryDays?: number | null;
 }
 
 export interface UpdateSupplierRequestDto {
@@ -41,6 +44,7 @@ export interface UpdateSupplierRequestDto {
   notes?: string;
   bin?: string | null;
   paymentTermDays?: number | null;
+  deliveryDays?: number | null;
 }
 
 export interface PurchaseOrderItemDto {

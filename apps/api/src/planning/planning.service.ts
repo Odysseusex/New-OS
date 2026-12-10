@@ -149,40 +149,101 @@ export class PlanningService {
       throw new BadRequestException("Неверные параметры расчёта");
     }
     const since = new Date(Date.now() - lookbackDays * DAY);
-    const [levels, sold, ordered, products] = await Promise.all([
+    const at = params.locationId ? { locationId: params.locationId } : {};
+    const [levels, sold, consumed, overuse, savings, ordered, products, lastPurchases] = await Promise.all([
       this.prisma.stockLevel.groupBy({
         by: ["productId"],
-        where: { organizationId, ...(params.locationId ? { locationId: params.locationId } : {}), product: { trackInventory: true } },
+        where: { organizationId, ...at, product: { trackInventory: true } },
         _sum: { quantity: true },
       }),
       this.prisma.saleItem.groupBy({
         by: ["productId"],
-        where: { ...OWN_ITEMS, sale: { organizationId, soldAt: { gte: since }, ...(params.locationId ? { locationId: params.locationId } : {}) } },
+        where: { ...OWN_ITEMS, sale: { organizationId, soldAt: { gte: since }, ...at } },
+        _sum: { quantity: true },
+      }),
+      // Raw materials are not sold: their demand is what production takes (norm + overuse − savings).
+      this.prisma.stockMovement.groupBy({
+        by: ["productId"],
+        where: { organizationId, ...at, type: "PRODUCTION_CONSUMPTION", createdAt: { gte: since } },
+        _sum: { quantity: true },
+      }),
+      this.prisma.stockMovement.groupBy({
+        by: ["productId"],
+        where: { organizationId, ...at, type: "WRITE_OFF", writeOffReason: "PRODUCTION_OVERUSE", createdAt: { gte: since } },
+        _sum: { quantity: true },
+      }),
+      this.prisma.stockMovement.groupBy({
+        by: ["productId"],
+        where: { organizationId, ...at, type: "ADJUSTMENT", batchId: { not: null }, createdAt: { gte: since } },
         _sum: { quantity: true },
       }),
       this.prisma.purchaseOrderItem.groupBy({
         by: ["productId"],
-        where: { purchaseOrder: { organizationId, status: "PLACED", ...(params.locationId ? { locationId: params.locationId } : {}) } },
+        where: { purchaseOrder: { organizationId, status: "PLACED", ...at } },
         _sum: { quantity: true },
       }),
-      // Somebody else's goods «под реализацию» are not ours to reorder.
-      this.prisma.product.findMany({ where: { organizationId, trackInventory: true, isActive: true, consignmentSupplierId: null }, select: { id: true, name: true, unit: true, minQuantity: true } }),
+      // Somebody else's goods «под реализацию» are not ours to reorder; our own baked goods (a finished good
+      // with an active техкарта) and semi-finished products are made, not ordered.
+      this.prisma.product.findMany({
+        where: {
+          organizationId,
+          trackInventory: true,
+          isActive: true,
+          consignmentSupplierId: null,
+          OR: [
+            { type: { in: ["RAW_MATERIAL", "PACKAGING"] } },
+            { type: "FINISHED_GOOD", NOT: { recipe: { is: { isActive: true } } } },
+          ],
+        },
+        select: { id: true, name: true, unit: true, type: true, price: true, minQuantity: true },
+      }),
+      // The supplier of each product's latest purchase (orders of any status, newest first).
+      this.prisma.purchaseOrderItem.findMany({
+        where: { purchaseOrder: { organizationId, status: { not: "CANCELLED" } } },
+        orderBy: { purchaseOrder: { orderedAt: "desc" } },
+        distinct: ["productId"],
+        select: { productId: true, purchaseOrder: { select: { supplier: { select: { id: true, name: true, deliveryDays: true } } } } },
+      }),
     ]);
-    const onHand = new Map(levels.map((l) => [l.productId, l._sum.quantity?.toNumber() ?? 0]));
-    const soldQty = new Map(sold.map((s) => [s.productId, s._sum.quantity?.toNumber() ?? 0]));
-    const onOrder = new Map(ordered.map((o) => [o.productId, o._sum.quantity?.toNumber() ?? 0]));
+    const sum = (rows: { productId: string; _sum: { quantity: Prisma.Decimal | null } }[]) =>
+      new Map(rows.map((r) => [r.productId, r._sum.quantity?.toNumber() ?? 0]));
+    const onHand = sum(levels);
+    const soldQty = sum(sold);
+    const consumedQty = sum(consumed);
+    const overuseQty = sum(overuse);
+    const savedQty = sum(savings);
+    const onOrder = sum(ordered);
+    const supplierOf = new Map(lastPurchases.map((p) => [p.productId, p.purchaseOrder.supplier]));
 
     const rows: ReplenishmentRowDto[] = products.map((p) => {
-      const avg = (soldQty.get(p.id) ?? 0) / lookbackDays;
+      const dailySales = (soldQty.get(p.id) ?? 0) / lookbackDays;
+      const used = (consumedQty.get(p.id) ?? 0) + (overuseQty.get(p.id) ?? 0) - (savedQty.get(p.id) ?? 0);
+      const dailyProduction = Math.max(0, used) / lookbackDays;
+      const avg = dailySales + dailyProduction;
+      const supplier = supplierOf.get(p.id) ?? null;
+      const leadTimeFromSupplier = supplier?.deliveryDays !== null && supplier?.deliveryDays !== undefined;
+      const leadTimeDays = leadTimeFromSupplier ? (supplier!.deliveryDays as number) : assumptions.leadTimeDays;
+      const books = onHand.get(p.id) ?? 0;
+      // A minus in the books is a shelf that is empty, not stock owed back: «max − on hand» must not grow by it.
+      const shelf = Math.max(0, books);
       const plan = planReplenishment(
-        { onHand: onHand.get(p.id) ?? 0, onOrder: onOrder.get(p.id) ?? 0, averageDailyDemand: avg, currentMinQuantity: p.minQuantity.toNumber() },
-        assumptions,
+        { onHand: shelf, onOrder: onOrder.get(p.id) ?? 0, averageDailyDemand: avg, currentMinQuantity: p.minQuantity.toNumber() },
+        { ...assumptions, leadTimeDays },
       );
       return {
         productId: p.id,
         productName: p.name,
         unit: p.unit as Unit,
-        onHand: onHand.get(p.id) ?? 0,
+        productType: p.type,
+        supplierId: supplier?.id ?? null,
+        supplierName: supplier?.name ?? null,
+        leadTimeDays,
+        leadTimeFromSupplier,
+        dailySales: Math.round(dailySales * 1000) / 1000,
+        dailyProduction: Math.round(dailyProduction * 1000) / 1000,
+        negativeStock: books < 0,
+        unitCost: p.price.toNumber(),
+        onHand: books,
         onOrder: onOrder.get(p.id) ?? 0,
         averageDailyDemand: Math.round(avg * 1000) / 1000,
         currentMinQuantity: p.minQuantity.toNumber(),

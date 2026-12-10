@@ -1934,6 +1934,8 @@ model Supplier {
   // after it was received (null = due the same day).
   bin             String?
   paymentTermDays Int?
+  // How many days after an order the goods arrive (Планирование → «Пополнение»; null = the screen's default).
+  deliveryDays    Int?
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

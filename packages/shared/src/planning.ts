@@ -52,6 +52,20 @@ export interface ReplenishmentRowDto {
   productId: string;
   productName: string;
   unit: Unit;
+  productType: string;
+  // The supplier of the latest purchase of this product (null = never bought through «Закупки»).
+  supplierId: string | null;
+  supplierName: string | null;
+  // Days from an order to delivery used for this row: the supplier's own, else the screen's.
+  leadTimeDays: number;
+  leadTimeFromSupplier: boolean;
+  // Average daily use split by where it went: sold at the tills / consumed by production.
+  dailySales: number;
+  dailyProduction: number;
+  // The books hold less than zero: the shortfall is counted as an empty shelf.
+  negativeStock: boolean;
+  // Price for a draft order: the product's latest purchase price.
+  unitCost: number;
   onHand: number;
   onOrder: number;
   averageDailyDemand: number;

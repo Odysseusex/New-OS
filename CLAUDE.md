@@ -2212,6 +2212,22 @@ Decided by the owner on 03.11.2026, so not to be re-asked:
   leaves the correction in place; the next close supersedes it. Finished goods are valued at their batches' average
   (see «Raw materials…» above), so the CONTROL «Запасы» check no longer drifts when raw prices move.
 
+## «Пополнение запасов» for a bakery (built 10.12.2026)
+
+The financiers sent a supermarket method (ABC, average sales a day, safety stock, delivery days per supplier, Max =
+daily × (delivery + safety), order = Max − stock, grouped by supplier). Planning → «Пополнение запасов» was rebuilt to
+that for a BAKERY (`PlanningService.replenishment`, shared `planReplenishment`): rows = what is BOUGHT — raw materials,
+packaging and finished goods with no active техкарта (baked goods are made, not ordered). Demand a day = sold at tills
+(own goods) + production consumption (+ overuse − savings) over the lookback; `dailySales` / `dailyProduction` shown
+split. Supplier = the latest non-cancelled purchase order's; `Supplier.deliveryDays` (migration
+`20261225120000_supplier_delivery_days`, «Срок поставки, дн.» in the supplier form, null = the screen's default) is the
+row's lead time. A minus in the books is counted as an empty shelf (`negativeStock`, an amber line + «минус в учёте»).
+Rows are grouped by supplier; «Только к заказу» (to order or below the minimum); «Создать заказ поставщику»
+(PURCHASE_ORDER_MANAGE_ROLES) opens `NewPurchaseOrderModal initial` = «Заказать на будущее», that supplier, the lines
+(pieces rounded up whole, weight to 0.1) at the latest price, delivered to the first warehouse else workshop. Writes
+nothing by itself. Live data (Помощник, 10.12.2026): all orders were entered after the fact, 11 releases had no
+техкарта, 52 products in the minus — the figures are only as good as that data.
+
 ## Оборотно-сальдовая ведомость по товарам + остатки на дату (built)
 
 Склад → «ОСВ» (`StockTurnoverTab`, `GET /inventory/turnover?from&to&locationId`, open like the stock; a user tied to a
