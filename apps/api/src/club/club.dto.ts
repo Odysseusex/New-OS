@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString, MaxLength } from "class-validator";
+import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
 
 export class StartClubLoginDto {
   @IsString()
@@ -27,6 +27,24 @@ export class UpdateClubProfileDto {
   @IsString()
   @MaxLength(60)
   name!: string;
+}
+
+export class ClubBirthdayRequestDto {
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  day!: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  month!: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1900)
+  @Max(2100)
+  year?: number | null;
 }
 
 export class ClubPushSubscribeDto {

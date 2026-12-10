@@ -2516,6 +2516,12 @@ with the programme on (else the oldest non-sandbox org).
   `PreparedSaleLoyalty.redeemPercent` (the sale's check), `LoyaltyMemberDto.redeemPercent` / `birthdayRedeemUntil`
   (lookup / card: the till's cap and its green «День рождения: баллами до N% чека»), `ClubProfileDto.redeem` (the app).
   A new reader of the limit must use it, never `maxRedeemPercent` directly. Spec in `loyalty-birthday.spec.ts`.
+- **The customer's own birthday in the app** (owner, 09.12.2026): «Профиль» → «День рождения» (`BirthdayPanel` in
+  `app/app/page.tsx`, `POST /club/me/birthday`, `ClubService.setBirthday`) — entered ONCE as a «Сам клиент» row
+  (`SELF_BIRTHDAY_RELATION`; confirm «… — всё верно?» first, NO explaining lines on the screen — owner, 09.12.2026); a second try is refused by the server, the bakery
+  corrects it in CRM → «Изменить». Family birthdays stay the cashier's. The 30-day rule still guards the gift. Owner's
+  word the same day: NO larger points limit on birthdays (the gift of 5 000 is the whole birthday treat) — he sets
+  «Оплата баллами в дни рождения» to 0 on the programme card himself (Помощник cannot write /loyalty).
 - **«Начислить бонусы» in CRM** (client page, OWNER/ADMIN): any amount, «Начислить / Списать», a reason — the existing
   `POST /loyalty/members/:id/points/adjust` (ordinary lifetime, audited). The customer is not notified by it.
 - Still not built: (3) a 2D USB scanner at the till (code done; hardware not bought).
@@ -2542,7 +2548,7 @@ tile colour) until he sends his own. Owner's remarks (09.12.2026), applied in th
 looks stale) — a product only carries «свежее сегодня»; the hero «Только что привезли · N минут назад» is meant for the
 first hour after a delivery only; the home shows CATEGORIES with their real counts («Торты · 36 видов», «Все 180+
 товаров»), never a short rail of a few products (people would think that is all there is); «Торт на заказ» is OUT for
-now (too much work for cashiers and confectioners). The splash is NOT the logo (owner, 09.12.2026: «выглядит дешево»): black only, no photos or video (owner: like Samal Cakes' cherry, but our own idea) — powdered sugar sifted from above, sweeping left to right, settles into «Ар Амир» (canvas `SugarName`: the name drawn off screen and sampled into grain targets), a warm glint crosses it, «Дәстүрлі наубайхана» in gold, fade (~4 s, a tap skips). Rejected before it: a drawn wheat ear («дешево»), photos with embers («убери фотки»). NOTHING of it is in the real app yet. The real «Сегодня привезли» would read the
+now (too much work for cashiers and confectioners). The splash is NOT the logo (owner, 09.12.2026: «выглядит дешево»): black only, no photos or video (owner: like Samal Cakes' cherry, but our own idea) — the owner PICKED «надрез» out of three (honey drop / score / falling letters): a baker's gold score slashes across, glows open like a crust in the oven, settles into the line under «Ар Амир», which rises out of a blur with one warm glint, «Дәстүрлі наубайхана» in gold, fade at ~2.9 s, a tap skips (canvas `ScoreName`, a pure function of time). Rejected before it: a drawn wheat ear («дешево»), photos with embers («убери фотки»), powdered sugar settling into the name (too long for every opening). Lesson: show him 2–3 variants side by side, not one at a time. NOTHING of it is in the real app yet. The real «Сегодня привезли» would read the
 bakers' posted notes per point (a public read needs its own endpoint). A raffle like the competitor's needs a lawyer's
 word first. Kazakh language: asked for by the look of the competitor, not built (the toggle in the demo is a stub).
 

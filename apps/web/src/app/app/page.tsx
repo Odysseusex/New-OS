@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, CreditCard, MessageCircle, Gift, Hourglass, LogOut, Receipt, RotateCcw, Share, Sparkles, User, Wheat, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { CARD_CODE_STEP_SECONDS, LOYALTY_TIER_LABELS_RU, type ClubHistoryItemDto, type ClubInfoDto, type ClubProfileDto, type LoyaltyTierDto } from "@bakery-os/shared";
+import { CARD_CODE_STEP_SECONDS, LOYALTY_TIER_LABELS_RU, type ClubBirthdayDto, type ClubHistoryItemDto, type ClubInfoDto, type ClubProfileDto, type LoyaltyTierDto } from "@bakery-os/shared";
 import { ClubApiError, clubApi, clubToken, pendingLogin } from "@/lib/club-api";
 import { Login } from "./_components/login";
 import { ChatTab } from "./_components/chat";
@@ -144,6 +144,7 @@ export default function ClubApp() {
           <ProfileTab
             profile={profile}
             onRenamed={(name) => setProfile({ ...profile, name })}
+            onBirthday={(birthday) => setProfile({ ...profile, birthday })}
             onLogout={async () => {
               // Signed out = no more notices on this phone.
               await disablePush().catch(() => undefined);
@@ -524,7 +525,95 @@ function HistoryRow({ item }: { item: ClubHistoryItemDto }) {
 
 // ── Профиль ──────────────────────────────────────────────────────────────
 
-function ProfileTab({ profile, onRenamed, onLogout }: { profile: ClubProfileDto; onRenamed: (name: string | null) => void; onLogout: () => Promise<void> }) {
+const MONTHS_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+
+// The customer's own birthday: entered once; after that only the bakery corrects it (through the chat).
+function BirthdayPanel({ birthday, onSaved }: { birthday: ClubBirthdayDto | null; onSaved: (b: ClubBirthdayDto) => void }) {
+  const [day, setDay] = useState("");
+  const [month, setMonth] = useState("");
+  const [year, setYear] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (birthday) {
+    return (
+      <section className="aa-panel" style={{ paddingTop: 4, paddingBottom: 4 }}>
+        <div className="aa-row">
+          <span className="k">День рождения</span>
+          <span className="v">
+            {birthday.day} {MONTHS_GEN[birthday.month - 1]}
+            {birthday.year ? ` ${birthday.year}` : ""}
+          </span>
+        </div>
+      </section>
+    );
+  }
+  const ready = day !== "" && month !== "";
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      onSaved(await clubApi.setBirthday({ day: Number(day), month: Number(month), year: year ? Number(year) : null }));
+    } catch (err) {
+      setError(err instanceof ClubApiError ? err.message : "Не получилось сохранить");
+      setConfirming(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const thisYear = new Date().getFullYear();
+  return (
+    <section className="aa-panel" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <span style={{ fontSize: 13, fontWeight: 600, color: "var(--aa-ink2)" }}>День рождения</span>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1.6fr 1.2fr", gap: 8 }}>
+        <select className="aa-input" value={day} onChange={(e) => { setDay(e.target.value); setConfirming(false); }} aria-label="День">
+          <option value="">День</option>
+          {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+        </select>
+        <select className="aa-input" value={month} onChange={(e) => { setMonth(e.target.value); setConfirming(false); }} aria-label="Месяц">
+          <option value="">Месяц</option>
+          {MONTHS_GEN.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+        </select>
+        <select className="aa-input" value={year} onChange={(e) => { setYear(e.target.value); setConfirming(false); }} aria-label="Год">
+          <option value="">Год</option>
+          {Array.from({ length: 100 }, (_, i) => thisYear - i).map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
+      </div>
+      {error && <div className="aa-error">{error}</div>}
+      {confirming ? (
+        <>
+          <p style={{ margin: 0, fontSize: 13.5, color: "var(--aa-ink2)" }}>
+            {day} {MONTHS_GEN[Number(month) - 1]}{year ? ` ${year}` : ""} — всё верно?
+          </p>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" className="aa-btn ghost" style={{ flex: 1 }} onClick={() => setConfirming(false)} disabled={saving}>
+              Исправить
+            </button>
+            <button type="button" className="aa-btn primary" style={{ flex: 1 }} onClick={save} disabled={saving}>
+              {saving ? "Сохраняем…" : "Да, верно"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <button type="button" className="aa-btn primary" disabled={!ready} onClick={() => setConfirming(true)}>
+          Сохранить
+        </button>
+      )}
+    </section>
+  );
+}
+
+function ProfileTab({
+  profile,
+  onRenamed,
+  onBirthday,
+  onLogout,
+}: {
+  profile: ClubProfileDto;
+  onRenamed: (name: string | null) => void;
+  onBirthday: (b: ClubBirthdayDto) => void;
+  onLogout: () => Promise<void>;
+}) {
   const [name, setName] = useState(profile.name ?? "");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -569,6 +658,7 @@ function ProfileTab({ profile, onRenamed, onLogout }: { profile: ClubProfileDto;
           {saved && !changed ? "Сохранено" : saving ? "Сохраняем…" : "Сохранить"}
         </button>
       </section>
+      <BirthdayPanel birthday={profile.birthday} onSaved={onBirthday} />
       <PushPanel />
       <section className="aa-panel" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <span style={{ fontSize: 13, fontWeight: 600, color: "var(--aa-ink2)" }}>Цвет карты</span>
