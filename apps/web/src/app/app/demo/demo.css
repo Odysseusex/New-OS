@@ -127,14 +127,15 @@ body:has(.nx) {
   gap: 10px;
 }
 .nx-brand img {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px -4px rgba(200, 10, 20, 0.45);
 }
 .nx-brand b {
   display: block;
   font-family: var(--nx-serif);
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.01em;
@@ -283,6 +284,159 @@ body:has(.nx) {
 .nx-hero__row .nx-price {
   font-size: 17px;
   white-space: nowrap;
+}
+
+
+/* ── home: the showcase carousel (variant A) ────────────────────────── */
+.nx-show {
+  display: flex;
+  gap: 12px;
+  padding: 0 18px 4px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 18px;
+  scrollbar-width: none;
+}
+.nx-show::-webkit-scrollbar {
+  display: none;
+}
+.nx-hero--slide {
+  flex: 0 0 100%;
+  width: auto;
+  margin: 0;
+  scroll-snap-align: start;
+}
+.nx-hero--slide .nx-hero__tag {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.nx-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.nx-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--nx-line);
+  transition: width 0.3s, background 0.3s;
+}
+.nx-dots i.is-on {
+  width: 20px;
+  background: var(--nx-ink);
+}
+
+/* ── home: two halves (variant B) ───────────────────────────────────── */
+.nx-duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 0 18px;
+}
+.nx-duo__tile {
+  position: relative;
+  display: block !important;
+  aspect-ratio: 0.72;
+  border-radius: 26px;
+  overflow: hidden;
+  background: var(--nx-photo) !important;
+  box-shadow: var(--nx-shadow);
+  text-align: left;
+}
+.nx-duo__tile img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.12);
+}
+.nx-duo__tile span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 40px 14px 14px;
+  background: linear-gradient(180deg, rgba(35, 22, 12, 0), rgba(35, 22, 12, 0.72));
+  color: #fff;
+}
+.nx-duo__tile b {
+  display: block;
+  font-family: var(--nx-serif);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.05;
+}
+.nx-duo__tile small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+/* ── home: stories + cake of the week (variant C) ───────────────────── */
+.nx-stories {
+  display: flex;
+  gap: 14px;
+  padding: 2px 18px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nx-stories::-webkit-scrollbar {
+  display: none;
+}
+.nx-story {
+  display: grid !important;
+  justify-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.nx-story > span {
+  display: block;
+  width: 70px;
+  height: 70px;
+  padding: 3px;
+  border-radius: 50%;
+  background: conic-gradient(from 200deg, #e0262e, #f6c21a, #e0262e);
+}
+.nx-story img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--nx-bg);
+  background: var(--nx-photo);
+}
+.nx-story small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--nx-ink2);
+}
+.nx-week {
+  display: flex !important;
+  align-items: stretch;
+  width: calc(100% - 36px);
+  margin: 18px 18px 0;
+  border-radius: 26px;
+  overflow: hidden;
+  background: var(--nx-photo) !important;
+  box-shadow: var(--nx-shadow);
+  text-align: left;
+}
+.nx-week img {
+  width: 48%;
+  aspect-ratio: 0.9;
+  object-fit: cover;
+}
+.nx-week__body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
 }
 
 /* ── home: today's rail ─────────────────────────────────────────────── */
