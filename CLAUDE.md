@@ -1372,8 +1372,9 @@ release (it may be what halves are cut from). «Провести день» show
 - **`/baker` home layout** (owner's yes, 01.12.2026, after «оцени интерфейс»): the seven full-width rows became a 2-column
   grid of compact tiles (`Tile` in `baker-app.tsx`: small icon beside a title, no subtitle — only the fridge shows
   «Позиций: N») + one full-width «Низкие остатки» bar with a count badge, so the day's notes are on the first screen.
-- The bakers' «Приход от поставщика» no longer offers «В долг» (owner, 30.11.2026: a debt to a participant is that
-  participant's personal account, e.g. Гауһар); the enum value stays for old intakes.
+- The bakers' «Приход от поставщика» offers Kaspi, the participants' personal accounts and «В долг» = a debt to the
+  SUPPLIER (owner, 12.12.2026; it was removed 30.11.2026 and is back). The «Freedom (личный)» account is hidden from
+  the bakers (`BAKER_HIDDEN_PERSONAL` in `baker-notes.service.ts`) — it stays in Финансы.
 - **«Остатки на точках» / Склад → «Пересчёты»**: `GET /count/report?date=` (`SHELF_COUNT_REPORT_ROLES` =
   RECONCILIATION_ROLES + ASSISTANT + PRODUCTION_MANAGER + PRODUCTION_STAFF): every STORE point's phone count of a day —
   sent ones with their counted quantities only (blind, like the phones); shown in-stock first (by category), then one «Нет на полке · N» block (owner, 30.11.2026; `inStockFirst`, also the picture), «ещё считают» / «ещё не присылали» otherwise.

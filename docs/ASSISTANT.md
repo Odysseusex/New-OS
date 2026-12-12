@@ -95,6 +95,9 @@ A closed month refuses writes dated in it: tell the owner, do not try another da
   `POST /baker/intakes/:id/resolve {status:"POSTED", purchaseOrderId?, document?}` (name the order and/or say what was
   entered) or `{status:"REJECTED", reason}` when a photo cannot be read — the baker sees the reason. Marking moves
   nothing by itself; never mark «POSTED» before the goods are really in.
+  `payment: "CREDIT"` («В долг», owner 12.12.2026) = the goods are NOT paid: receive the purchase order WITHOUT `payNow`
+  and record no payment, so it stays as a debt to that same supplier (Финансы → Кредиторская задолженность).
+  `KASPI` = paid from Kaspi Gold (`payNow` with that account).
 - **Paid with a participant's own money** («Амир (личные)», «Гауһар (личные)» — accounts of type `PERSONAL` in
   `GET /finance/accounts`; an intake says so with `payment: "PERSONAL"` + `paymentAccountId`): record the payment
   exactly as any other, with that account's id as `accountId` — `receive {payNow:{accountId}}`, `…/payments`, or

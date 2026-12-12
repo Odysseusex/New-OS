@@ -55,6 +55,8 @@ const money = (n: number) => `${Math.round(n).toLocaleString("ru-RU")} ₸`;
 
 // «Накладные пекарей»: the notes themselves. A note is a draft — nothing here touches stock or money;
 // BakerDayService turns a day's notes into documents.
+const BAKER_HIDDEN_PERSONAL = /freedom/i;
+
 @Injectable()
 export class BakerNotesService {
   private readonly logger = new Logger(BakerNotesService.name);
@@ -170,7 +172,11 @@ export class BakerNotesService {
           select: { id: true, name: true },
           orderBy: { name: "asc" },
         })
-      ).map((a) => ({ id: a.id, name: partnerShortName(a.name) })),
+      )
+        // Owner, 12.12.2026: the bakers choose only Kaspi, Гауһар or «В долг»; the «Freedom» personal account stays
+        // in Финансы but is not a button on their phones.
+        .filter((a) => !BAKER_HIDDEN_PERSONAL.test(a.name))
+        .map((a) => ({ id: a.id, name: partnerShortName(a.name) })),
     };
   }
 
