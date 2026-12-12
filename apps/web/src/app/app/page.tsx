@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, CreditCard, MessageCircle, Gift, Hourglass, LogOut, Receipt, RotateCcw, Share, Sparkles, User, Wheat, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { CARD_CODE_STEP_SECONDS, LOYALTY_TIER_LABELS_RU, type ClubBirthdayDto, type ClubHistoryItemDto, type ClubInfoDto, type ClubProfileDto, type LoyaltyTierDto } from "@bakery-os/shared";
-import { ClubApiError, clubApi, clubToken, pendingLogin } from "@/lib/club-api";
+import { ClubApiError, clubApi, clubToken, pendingLogin, storageBlocked, storageGet, storageSet } from "@/lib/club-api";
 import { Login } from "./_components/login";
 import { ChatTab } from "./_components/chat";
 import { InstallGate, installEnv, type InstallEnv } from "./_components/install";
@@ -27,6 +27,7 @@ export default function ClubApp() {
   const [tab, setTab] = useState<Tab>("card");
   // A phone's browser before sign-in: «add to the home screen» comes first.
   const [gate, setGate] = useState<InstallEnv | null>(null);
+  const [blocked, setBlocked] = useState(false);
 
   const load = useCallback(async () => {
     if (!clubToken.get()) {
@@ -58,6 +59,7 @@ export default function ClubApp() {
 
   useEffect(() => {
     clubApi.info().then(setInfo).catch(() => setInfo(null));
+    setBlocked(storageBlocked());
     // Not for someone already half-way through a sign-in started in this browser.
     if (!pendingLogin.get()) setGate(installEnv());
     void load();
@@ -96,10 +98,23 @@ export default function ClubApp() {
       </div>
     );
   }
-  if (phase === "login" && gate) return <InstallGate env={gate} onDone={() => setGate(null)} />;
+  const blockedNote = blocked ? (
+    <div className="aa-frame no-tabs" style={{ minHeight: 0, paddingBottom: 0 }}>
+      <div className="aa-error">Браузер не даёт сайту сохранять данные — вход не запомнится. Разрешите файлы cookie в настройках браузера.</div>
+    </div>
+  ) : null;
+  if (phase === "login" && gate) {
+    return (
+      <>
+        {blockedNote}
+        <InstallGate env={gate} onDone={() => setGate(null)} />
+      </>
+    );
+  }
   if (phase === "login") {
     return (
       <>
+        {blockedNote}
         {error && (
           <div className="aa-frame no-tabs" style={{ minHeight: 0, paddingBottom: 0 }}>
             <div className="aa-error">{error}</div>
@@ -310,7 +325,7 @@ function PushPanel({ prompt = false }: { prompt?: boolean }) {
   useEffect(() => {
     void pushState().then(setState);
     try {
-      setHidden(localStorage.getItem(PUSH_PROMPT_KEY) === "1");
+      setHidden(storageGet(PUSH_PROMPT_KEY) === "1");
     } catch {
       setHidden(false);
     }
@@ -345,7 +360,7 @@ function PushPanel({ prompt = false }: { prompt?: boolean }) {
             style={{ border: 0, background: "none", padding: 2, color: "var(--aa-muted)" }}
             onClick={() => {
               try {
-                localStorage.setItem(PUSH_PROMPT_KEY, "1");
+                storageSet(PUSH_PROMPT_KEY, "1");
               } catch {
                 // the offer just comes back next time
               }
@@ -430,7 +445,7 @@ function InstallHint() {
     try {
       const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia("(display-mode: standalone)").matches;
-      setShow(ios && !standalone && localStorage.getItem(HINT_KEY) !== "1");
+      setShow(ios && !standalone && storageGet(HINT_KEY) !== "1");
     } catch {
       setShow(false);
     }
@@ -448,7 +463,7 @@ function InstallHint() {
         style={{ border: 0, background: "none", padding: 2, color: "var(--aa-muted)" }}
         onClick={() => {
           try {
-            localStorage.setItem(HINT_KEY, "1");
+            storageSet(HINT_KEY, "1");
           } catch {
             // the hint just comes back next time
           }

@@ -2522,6 +2522,13 @@ with the programme on (else the oldest non-sandbox org).
   corrects it in CRM → «Изменить». Family birthdays stay the cashier's. The 30-day rule still guards the gift. Owner's
   word the same day: NO larger points limit on birthdays (the gift of 5 000 is the whole birthday treat) — he sets
   «Оплата баллами в дни рождения» to 0 on the programme card himself (Помощник cannot write /loyalty).
+- **A browser that refuses the site its storage** (12.12.2026: a customer's Android Chrome showed «Application error: a
+  client-side exception» on /app): with cookies / site data blocked, READING `localStorage` throws. The root
+  `AuthProvider` read it unguarded on every page, so /app and the public site went down. Now it is guarded, every read /
+  write of the customer app goes through `storageGet` / `storageSet` (`lib/club-api.ts`; values fall back to memory, so a
+  sign-in lasts while the page is open), the sign-in screens say «Браузер не даёт сайту сохранять данные…», and
+  `app/app/error.tsx` shows «Не получилось открыть приложение» + «Обновить» instead of Next's English error. Never touch
+  `localStorage` bare in code that runs on the public pages.
 - **«Начислить бонусы» in CRM** (client page, OWNER/ADMIN): any amount, «Начислить / Списать», a reason — the existing
   `POST /loyalty/members/:id/points/adjust` (ordinary lifetime, audited). The customer is not notified by it.
 - Still not built: (3) a 2D USB scanner at the till (code done; hardware not bought).
