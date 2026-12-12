@@ -1638,8 +1638,10 @@ export default function PosPage() {
           const q = text.trim().toLowerCase();
           const found = q ? products.filter((p) => matchesSearch(p, q)) : [];
           return (
-            <div className="mb-3 grid h-[8.75rem] grid-cols-2 content-start gap-2 overflow-y-auto sm:grid-cols-4">
-              {q && found.length === 0 && <p className="col-span-full py-3 text-sm text-muted">Ничего не найдено</p>}
+            // Whole names, large: most matches share their first words («Десерт в форме (…)»),
+            // so a clipped name cannot be told from its neighbour (owner's photo, 12.12.2026).
+            <div className="mb-3 grid h-[clamp(9.5rem,calc(90vh-33.5rem),19rem)] grid-cols-1 content-start auto-rows-max gap-2 overflow-y-auto overscroll-contain pr-1 sm:grid-cols-2 lg:grid-cols-3">
+              {q && found.length === 0 && <p className="col-span-full py-3 text-base text-muted">Ничего не найдено</p>}
               {found.slice(0, 40).map((p) => (
                 <button
                   key={p.id}
@@ -1650,10 +1652,10 @@ export default function PosPage() {
                     setQuery("");
                     focusScan();
                   }}
-                  className="flex min-h-[4.25rem] flex-col justify-between rounded-xl border border-border bg-surface p-2 text-left transition hover:bg-surface-muted active:scale-[0.98]"
+                  className="flex min-h-[4.5rem] items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2 text-left transition hover:bg-surface-muted active:scale-[0.98]"
                 >
-                  <span className="line-clamp-2 text-sm font-semibold text-foreground">{p.name}</span>
-                  <span className="text-sm font-bold text-accent">{formatMoney(p.effectivePrice)}</span>
+                  <span className="min-w-0 flex-1 break-words text-base font-semibold leading-snug text-foreground">{p.name}</span>
+                  <span className="shrink-0 whitespace-nowrap text-base font-bold text-accent">{formatMoney(p.effectivePrice)}</span>
                 </button>
               ))}
             </div>

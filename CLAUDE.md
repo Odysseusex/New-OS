@@ -242,7 +242,9 @@ check has lines, so it asks «В чеке есть товары. Обновит�
 
 **Product search on the till**: a tap on the scan/search field opens `TextKeypadModal` («Поиск товара», `lowercase`,
 `live` = up to 40 matching tiles above the keys; a tap adds the product and closes; «Готово» leaves the words as the grid
-filter). Matching (`matchesSearch` in the POS page, also used by the grid): every typed word must occur in name / SKU /
+filter). The matches are rows with the WHOLE name (no clamp — most share their first words, «Десерт в форме (…)») and
+the price beside it, three in a row; with `live` the keys are `h-12` so the list gets the height (owner's photo, 12.12.2026).
+Matching (`matchesSearch` in the POS page, also used by the grid): every typed word must occur in name / SKU /
 barcode, any order, «ё» = «е» («сло» → every «…слойка»). A scanner / physical keyboard still types straight in.
 
 **Buyer's screen (`/customer`, the till's «Экран покупателя») restyled 11.11.2026** on the owner's request («слишком
