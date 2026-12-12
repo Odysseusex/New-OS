@@ -1,8 +1,7 @@
 import { LoyaltyConsentSource as S, LoyaltyPointsEntryType as T } from "@bakery-os/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { createIsolatedOrg, destroyOrg, IsolatedOrg } from "../../test/support/isolated-org";
-import { birthdayWindowEnd, currentBirthday, giftEligible, localMidnight, nextBirthday } from "./birthdays";
-import { memberRedeemLimit } from "./birthday-redeem";
+import { currentBirthday, giftEligible, localMidnight, nextBirthday } from "./birthdays";
 import { LoyaltyBirthdayService } from "./loyalty-birthday.service";
 import { LoyaltyPointsService } from "./loyalty-points.service";
 import { LoyaltyService } from "./loyalty.service";
@@ -27,20 +26,6 @@ describe("birthday dates (pure)", () => {
     expect(currentBirthday(at(2027, 1, 2), 12, 30)?.year).toBe(2026);
   });
 
-  it("the birthday days: a week before to a week after, not for a date set too late", () => {
-    const old = new Date(localMidnight(2025, 1, 1));
-    const row = { birthMonth: 5, birthDay: 10, dateSetAt: old };
-    expect(birthdayWindowEnd(at(2026, 5, 2), row)).toBeNull();
-    expect(birthdayWindowEnd(at(2026, 5, 3), row)).toEqual(new Date(localMidnight(2026, 5, 18).getTime() - 1));
-    expect(birthdayWindowEnd(at(2026, 5, 17), row)).not.toBeNull();
-    expect(birthdayWindowEnd(at(2026, 5, 18), row)).toBeNull();
-    // across New Year, both ways
-    expect(birthdayWindowEnd(at(2026, 12, 28), { birthMonth: 1, birthDay: 2, dateSetAt: old })).not.toBeNull();
-    expect(birthdayWindowEnd(at(2027, 1, 3), { birthMonth: 12, birthDay: 30, dateSetAt: old })).not.toBeNull();
-    // A date put on the card today counts at once for the limit (not for the gift).
-    expect(birthdayWindowEnd(at(2026, 5, 10), { ...row, dateSetAt: new Date(localMidnight(2026, 5, 10)) })).not.toBeNull();
-  });
-
   it("the 30-day rule", () => {
     const bday = localMidnight(2026, 6, 1);
     expect(giftEligible(new Date(bday.getTime() - 31 * DAY), bday)).toBe(true);
@@ -53,7 +38,7 @@ describe("LoyaltyBirthdayService (database)", () => {
   const points = new LoyaltyPointsService(prisma);
   const loyalty = new LoyaltyService(prisma, points);
   const sent: { memberId: string; name: string; points: number; lastDay: Date; key: string }[] = [];
-  const sentExtra: { early?: boolean; redeemPercent?: number | null }[] = [];
+  const sentExtra: { early?: boolean }[] = [];
   const bot = {
     notifyBirthday: async (memberId: string, name: string, points: number, lastDay: Date, key: string, extra = {}) => (
       sent.push({ memberId, name, points, lastDay, key }), sentExtra.push(extra), true
@@ -145,27 +130,15 @@ describe("LoyaltyBirthdayService (database)", () => {
     await birthdays.remove(org.user, row.id);
   });
 
-  it("around a birthday points pay a larger share of the check; the sale takes the same limit", async () => {
+  it("a birthday on the card never raises the share of the check (owner, 12.12.2026: the gift is the whole treat)", async () => {
     const who = (await loyalty.register(org.user, { phone: "+77092000009", name: "Именинник", personalDataConsent: true, source: S.AT_TILL })).id;
-    await points.updateSettings(org.user, { enabled: true, maxRedeemPercent: 30, birthdayRedeemPercent: 50 });
-    const settings = await points.getSettings(org.organizationId);
-    expect(await memberRedeemLimit(prisma, who, settings)).toEqual({ percent: 30, birthdayUntil: null });
-
+    await points.updateSettings(org.user, { enabled: true, maxRedeemPercent: 30 });
     const now = new Date();
-    const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Almaty" }).format(new Date(now.getTime() + 3 * DAY)).split("-").map(Number);
-    void y;
-    const row = await birthdays.add(org.user, who, { name: "Именинник", relation: "Сам клиент", birthDay: d, birthMonth: m });
-    // Put on the card today: the limit opens at once.
-    void row;
-    const limit = await memberRedeemLimit(prisma, who, settings);
-    expect(limit.percent).toBe(50);
-    expect(limit.birthdayUntil).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect((await points.prepareSale(org.organizationId, who)).redeemPercent).toBe(50);
-    expect((await loyalty.lookup(org.organizationId, "+77092000009")).member).toMatchObject({ redeemPercent: 50, birthdayRedeemUntil: limit.birthdayUntil });
-
-    // Switched off (0) — the ordinary limit again.
-    await points.updateSettings(org.user, { birthdayRedeemPercent: 0 });
+    const [, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Almaty" }).format(new Date(now.getTime() + 3 * DAY)).split("-").map(Number);
+    await birthdays.add(org.user, who, { name: "Именинник", relation: "Сам клиент", birthDay: d, birthMonth: m });
     expect((await points.prepareSale(org.organizationId, who)).redeemPercent).toBe(30);
+    const member = (await loyalty.lookup(org.organizationId, "+77092000009")).member as unknown as Record<string, unknown>;
+    expect(member.birthdayRedeemUntil).toBeUndefined();
   });
 
   it("birthdays move to the primary card on merge", async () => {

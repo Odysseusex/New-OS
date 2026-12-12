@@ -2539,24 +2539,18 @@ with the programme on (else the oldest non-sandbox org).
 - **No Telegram on the phone** (15.11.2026, three customers stuck: Safari «адрес недействителен» on t.me): while
   Telegram is the only sign-in channel, the confirm screen shows «Нет Telegram на телефоне?» with an App Store / Google
   Play link (`NoTelegram` in `app/_components/login.tsx`). The real fix is WhatsApp sign-in (Meta webhook).
-- **Birthday days: points pay more of the check** (owner, 16.11.2026; migration `20261203120000_birthday_redeem_percent`,
-  additive, set 50 on running programmes): `LoyaltySettings.birthdayRedeemPercent` (0 = off; «Оплата баллами в дни
-  рождения…» on the programme card). From 7 days before to 7 days after ANY birthday on the card (holder or family;
-  `LOYALTY_BIRTHDAY_REDEEM_*`) the limit is that percent instead of `maxRedeemPercent`. The 30-day rule does NOT apply
-  to the limit (owner, 16.11.2026: a birthday customer whose date was typed in that day got only 30 %) — it only spends
-  points the customer already has; the GIFT keeps the rule. The gift now comes a WEEK EARLY (`currentBirthday` = from
-  7 days before to 7 after) and lives `birthdayBonusDays` from that first day, at least to the end of the birthday days;
-  the message says «с наступающим…» before the day and names the larger limit (app/Telegram; the WhatsApp template is
-  Meta's fixed text). ONE rule: `loyalty/birthday-redeem.ts` `memberRedeemLimit` →
-  `PreparedSaleLoyalty.redeemPercent` (the sale's check), `LoyaltyMemberDto.redeemPercent` / `birthdayRedeemUntil`
-  (lookup / card: the till's cap and its green «День рождения: баллами до N% чека»), `ClubProfileDto.redeem` (the app).
-  A new reader of the limit must use it, never `maxRedeemPercent` directly. Spec in `loyalty-birthday.spec.ts`.
+- **Birthday days with a larger points limit — REMOVED (owner, 12.12.2026)**: from 16.11.2026 to 12.12.2026 points paid up
+  to `birthdayRedeemPercent` (50 %) of a check around a birthday. Removed whole: the limit is ALWAYS `maxRedeemPercent`
+  (sale, till, app, CRM), no «День рождения: баллами до N%» on the till, no «в дни рождения» in the app, no sentence in
+  the birthday message or `/poster/rules`, no field on the programme card; `birthday-redeem.ts` is gone. The DB column
+  `LoyaltySettings.birthdayRedeemPercent` stays (no destructive migration) and nothing reads it. A birthday brings only
+  the gift (`birthdayBonusPoints`, 5 000), still a week early. Don't bring the larger limit back without a fresh request.
 - **The customer's own birthday in the app** (owner, 09.12.2026): «Профиль» → «День рождения» (`BirthdayPanel` in
   `app/app/page.tsx`, `POST /club/me/birthday`, `ClubService.setBirthday`) — entered ONCE as a «Сам клиент» row
   (`SELF_BIRTHDAY_RELATION`; confirm «… — всё верно?» first, NO explaining lines on the screen — owner, 09.12.2026); a second try is refused by the server, the bakery
   corrects it in CRM → «Изменить». Family birthdays stay the cashier's. The 30-day rule still guards the gift. Owner's
-  word the same day: NO larger points limit on birthdays (the gift of 5 000 is the whole birthday treat) — he sets
-  «Оплата баллами в дни рождения» to 0 on the programme card himself (Помощник cannot write /loyalty).
+  word the same day: NO larger points limit on birthdays (the gift of 5 000 is the whole birthday treat) — removed in
+  code on 12.12.2026, see above.
 - **A browser that refuses the site its storage** (12.12.2026: a customer's Android Chrome showed «Application error: a
   client-side exception» on /app): with cookies / site data blocked, READING `localStorage` throws. The root
   `AuthProvider` read it unguarded on every page, so /app and the public site went down. Now it is guarded, every read /

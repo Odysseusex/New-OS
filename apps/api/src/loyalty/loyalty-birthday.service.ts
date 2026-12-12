@@ -155,10 +155,8 @@ export class LoyaltyBirthdayService implements OnApplicationBootstrap {
           continue; // granted a moment ago by another run
         }
         granted += 1;
-        const redeem = s.birthdayRedeemPercent.toNumber();
         await this.customerBot?.notifyBirthday(row.memberId, row.name, points, new Date(expiresAt.getTime() - 1), `birthday:${row.id}:${due.year}`, {
           early: now.getTime() < due.at.getTime(),
-          redeemPercent: redeem > s.maxRedeemPercent.toNumber() ? redeem : null,
         });
       }
     }

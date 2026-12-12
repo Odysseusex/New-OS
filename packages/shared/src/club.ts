@@ -67,8 +67,6 @@ export interface ClubProgrammeDto {
   welcomeBonusDelayDays: number;
   birthdayBonusPoints: number;
   birthdayBonusDays: number;
-  // Around a birthday points pay up to this share of a check (0 = the ordinary limit).
-  birthdayRedeemPercent: number;
   // Levels, when switched on: spend over `windowDays` → percent.
   tiers: {
     windowDays: number;
@@ -144,9 +142,8 @@ export interface ClubProfileDto {
   visits: number;
   // The member's level; null when levels are off.
   tier: LoyaltyTierDto | null;
-  // What this member may pay with points right now; `until` (YYYY-MM-DD) is set
-  // while a birthday on the card raises it.
-  redeem: { percent: number; birthdayUntil: string | null };
+  // The share of a check this member may pay with points.
+  redeem: { percent: number };
   // Messages from the bakery not opened yet (the dot on «Чат»).
   chatUnread: number;
   // The customer's own birthday on the card («Сам клиент»); entered once in the app, then fixed only by the bakery.

@@ -485,29 +485,27 @@ export class CustomerBotService implements OnModuleInit {
   }
 
   // A birthday gift was just granted.
-  // `early`: given before the day itself; `redeemPercent`: the larger share of a
-  // check points pay in the birthday days (null = no such rule).
+  // `early`: given before the day itself.
   async notifyBirthday(
     memberId: string,
     name: string,
     points: number,
     lastDay: Date,
     key: string,
-    extra: { early?: boolean; redeemPercent?: number | null } = {},
+    extra: { early?: boolean } = {},
   ): Promise<boolean> {
     const greeting = extra.early ? `${name}, с наступающим днём рождения! 🎂` : `С днём рождения, ${name}! 🎂`;
-    const limit = extra.redeemPercent ? ` В эти дни бонусами можно оплатить до ${pointsFmt.format(extra.redeemPercent)}% чека.` : "";
     try {
       const told = await this.inApp(memberId, key, async () => ({
         title: greeting,
-        body: `Дарим ${pointsFmt.format(points)} бонусов — потратьте их до ${dateFmt.format(lastDay)}.${limit}`,
+        body: `Дарим ${pointsFmt.format(points)} бонусов — потратьте их до ${dateFmt.format(lastDay)}.`,
       }));
       if (told) return true;
       if (await this.useWhatsApp(memberId, "whatsappBirthdayNotices", "birthday")) {
         return await this.viaWhatsApp(memberId, "birthday", () => [name, pointsFmt.format(points), dateFmt.format(lastDay)], key, null);
       }
       if (!(await this.viaTelegram(memberId))) return false;
-      const text = `${escapeHtml(greeting)}\nДарим ${pointsFmt.format(points)} баллов — потратьте их до ${dateFmt.format(lastDay)}.${limit}`;
+      const text = `${escapeHtml(greeting)}\nДарим ${pointsFmt.format(points)} баллов — потратьте их до ${dateFmt.format(lastDay)}.`;
       return await this.sendToMember(memberId, text, key, null);
     } catch (err) {
       this.logger.error(`Birthday message for ${memberId} failed`, err instanceof Error ? err.stack : String(err));

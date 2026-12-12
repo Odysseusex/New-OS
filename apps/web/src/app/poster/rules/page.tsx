@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import {
   LOYALTY_BIRTHDAY_NOTICE_DAYS,
-  LOYALTY_BIRTHDAY_REDEEM_AFTER_DAYS,
   LOYALTY_BIRTHDAY_REDEEM_BEFORE_DAYS,
   LOYALTY_MAX_FAMILY_MEMBERS,
   type ClubInfoDto,
@@ -90,9 +89,7 @@ export default function RulesPage() {
             {p.birthdayBonusPoints > 0 && (
               <Rule title="День рождения">
                 <b>{num.format(p.birthdayBonusPoints)} бонусов</b> в подарок — за {days(LOYALTY_BIRTHDAY_REDEEM_BEFORE_DAYS)} до дня
-                рождения, действуют {days(p.birthdayBonusDays)}.
-                {p.birthdayRedeemPercent > 0 &&
-                  ` За ${days(LOYALTY_BIRTHDAY_REDEEM_BEFORE_DAYS)} до и ${days(LOYALTY_BIRTHDAY_REDEEM_AFTER_DAYS)} после — оплата бонусами до ${num.format(p.birthdayRedeemPercent)}% чека.`}{" "}
+                рождения, действуют {days(p.birthdayBonusDays)}.{" "}
                 На одну карту — до {LOYALTY_MAX_FAMILY_MEMBERS} дней рождения: ваш и близких. Подарок приходит, если
                 дата указана не позже чем за {days(LOYALTY_BIRTHDAY_NOTICE_DAYS)}.
               </Rule>
