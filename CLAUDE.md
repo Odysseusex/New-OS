@@ -226,6 +226,16 @@ customer) with a member attached, a bar with the goal tick, «N из M · цел
 a user tied to a point sees that point; counts only, no money), goal = shared `TILL_CARD_SHARE_GOAL_PERCENT` (a
 constant, not a setting yet). Re-read after every sale and every 2 min while the screen is visible.
 
+**«Unauthorized» on the till — fixed 10.12.2026.** A login lives 8 hours and the monoblocks stay open all day, so
+after 8 hours every press answered «Unauthorized» and cashiers reloaded and lost the check. Now: `POST /auth/refresh`
+(TILL_ROLES only; an expired login is never renewed) + `lib/till-session.ts` `keepTillSessionAlive` on /pos (every
+15 min while visible, a login older than 30 min is swapped, the shared till login kept aside too); the check is kept in
+localStorage `pos_cart` (product, quantity, markdown; prices re-read from the point's list; 12 h) and put back after a
+reload; a bare 401 reads «Время входа истекло…» in Russian. The check column is 400 px (was 340; cashiers' wish).
+**Colour palettes per device** (owner, 10.12.2026, «попробовать»): `lib/ui-palette.ts` + `components/ui-palette-control.tsx`
+(a palette button beside «− 100% +» on the till) — Терракота (default) / Графит / Тёмно-синий / Зелёный, set as
+`data-palette` on <html> before first paint (localStorage `ui-palette`); globals.css redefines only the colour tokens.
+
 **«Обновить»** (`lib/refresh.ts` `reloadPage`): an icon in the topbar on every screen plus a labelled button on the till;
 a full page reload (fresh data and, after a deploy, the new app version). The till registers `setReloadGuard` while the
 check has lines, so it asks «В чеке есть товары. Обновить экран и очистить чек?» first.
@@ -1362,8 +1372,9 @@ release (it may be what halves are cut from). «Провести день» show
 - **`/baker` home layout** (owner's yes, 01.12.2026, after «оцени интерфейс»): the seven full-width rows became a 2-column
   grid of compact tiles (`Tile` in `baker-app.tsx`: small icon beside a title, no subtitle — only the fridge shows
   «Позиций: N») + one full-width «Низкие остатки» bar with a count badge, so the day's notes are on the first screen.
-- The bakers' «Приход от поставщика» no longer offers «В долг» (owner, 30.11.2026: a debt to a participant is that
-  participant's personal account, e.g. Гауһар); the enum value stays for old intakes.
+- The bakers' «Приход от поставщика» offers Kaspi, the participants' personal accounts and «В долг» = a debt to the
+  SUPPLIER (owner, 12.12.2026; it was removed 30.11.2026 and is back). The «Freedom (личный)» account is hidden from
+  the bakers (`BAKER_HIDDEN_PERSONAL` in `baker-notes.service.ts`) — it stays in Финансы.
 - **«Остатки на точках» / Склад → «Пересчёты»**: `GET /count/report?date=` (`SHELF_COUNT_REPORT_ROLES` =
   RECONCILIATION_ROLES + ASSISTANT + PRODUCTION_MANAGER + PRODUCTION_STAFF): every STORE point's phone count of a day —
   sent ones with their counted quantities only (blind, like the phones); shown in-stock first (by category), then one «Нет на полке · N» block (owner, 30.11.2026; `inStockFirst`, also the picture), «ещё считают» / «ещё не присылали» otherwise.
@@ -1876,6 +1887,14 @@ search (every word, ё = е), category chips, «Не посчитано: N», a 
   of names, a section continued on the next page repeats its heading «(продолжение)». Shared with Склад → «Пересчёты».
 - Own home-screen icon (owner, 02.12.2026: boxes + checklist + «+ −» on orange): `public/count/icon-192|512.png`,
   `icon-maskable-512.png` and `apple-touch-icon.png` (corners filled, iOS rounds them itself), set in `app/count/layout.tsx`.
+- **«Пересчитывать раз в неделю»** (owner, 10.12.2026: weighing every stick of Керемет's sausages each evening took the
+  cashiers too long; camera scanning of the weight labels was weighed and put off — iPhone, fridge far from the till):
+  `Product.countWeekly` (checkbox in the product form, tracked products) + `Organization.weeklyCountWeekday` (1 = Mon …
+  7 = Sun, default 7; Склад → «Пересчёты» `WeeklyCountCard`, `GET|PUT /count/settings`, OWNER/ADMIN, audited
+  `shelfCount.weeklyDay`; migration `20261224120000_count_weekly`, additive). On other days the phones' list, the
+  «nothing uncounted» check and «Остальные — нет на полке» leave such products out (`ShelfCountService.listing`) — unless
+  a phone already typed something for one that day. On the weekly day the phone shows a chip «Раз в неделю: N».
+  «Сверка дня» itself is unchanged (a blank line counts for nothing).
 - `reconciliation/shelf-count.service.ts` + controller, shared types in `reconciliation.ts`, spec
   `reconciliation/shelf-count.spec.ts`. Removed by clean start. Not built: names of who counted (a PIN on top, like the
   bakers), counting a day other than today (a count after midnight belongs to the new day).
@@ -2193,6 +2212,22 @@ Decided by the owner on 03.11.2026, so not to be re-asked:
   drill-down shows it as source `COST_CORRECTION`. Audited `costCorrection.record`. A failed close after the record
   leaves the correction in place; the next close supersedes it. Finished goods are valued at their batches' average
   (see «Raw materials…» above), so the CONTROL «Запасы» check no longer drifts when raw prices move.
+
+## «Пополнение запасов» for a bakery (built 10.12.2026)
+
+The financiers sent a supermarket method (ABC, average sales a day, safety stock, delivery days per supplier, Max =
+daily × (delivery + safety), order = Max − stock, grouped by supplier). Planning → «Пополнение запасов» was rebuilt to
+that for a BAKERY (`PlanningService.replenishment`, shared `planReplenishment`): rows = what is BOUGHT — raw materials,
+packaging and finished goods with no active техкарта (baked goods are made, not ordered). Demand a day = sold at tills
+(own goods) + production consumption (+ overuse − savings) over the lookback; `dailySales` / `dailyProduction` shown
+split. Supplier = the latest non-cancelled purchase order's; `Supplier.deliveryDays` (migration
+`20261225120000_supplier_delivery_days`, «Срок поставки, дн.» in the supplier form, null = the screen's default) is the
+row's lead time. A minus in the books is counted as an empty shelf (`negativeStock`, an amber line + «минус в учёте»).
+Rows are grouped by supplier; «Только к заказу» (to order or below the minimum); «Создать заказ поставщику»
+(PURCHASE_ORDER_MANAGE_ROLES) opens `NewPurchaseOrderModal initial` = «Заказать на будущее», that supplier, the lines
+(pieces rounded up whole, weight to 0.1) at the latest price, delivered to the first warehouse else workshop. Writes
+nothing by itself. Live data (Помощник, 10.12.2026): all orders were entered after the fact, 11 releases had no
+техкарта, 52 products in the minus — the figures are only as good as that data.
 
 ## Оборотно-сальдовая ведомость по товарам + остатки на дату (built)
 

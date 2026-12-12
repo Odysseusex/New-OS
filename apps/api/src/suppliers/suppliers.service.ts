@@ -98,6 +98,7 @@ export class SuppliersService {
     notes: string | null;
     bin: string | null;
     paymentTermDays: number | null;
+    deliveryDays: number | null;
     isActive: boolean;
   }): SupplierDto {
     return {
@@ -108,6 +109,7 @@ export class SuppliersService {
       notes: supplier.notes,
       bin: supplier.bin,
       paymentTermDays: supplier.paymentTermDays,
+      deliveryDays: supplier.deliveryDays,
       isActive: supplier.isActive,
     };
   }

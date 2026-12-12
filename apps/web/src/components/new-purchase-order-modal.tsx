@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
+import { LocationType } from "@bakery-os/shared";
 import type { CashAccountDto, LocationDto, ProductDto, SupplierDto } from "@bakery-os/shared";
 import clsx from "clsx";
 import { api, ApiError } from "@/lib/api";
@@ -29,6 +30,16 @@ function priceFromSum(sum: string | undefined, quantity: string): Partial<Row> {
   return { unitCost: String(Math.round((Number(sum) / q) * 100) / 100) };
 }
 
+// Raw materials are delivered to a warehouse, else to a workshop — not to the first shop in the list.
+function defaultLocationOf(locations: LocationDto[], wanted?: string): string {
+  if (wanted && locations.some((l) => l.id === wanted)) return wanted;
+  return (
+    locations.find((l) => l.type === LocationType.WAREHOUSE)?.id ??
+    locations.find((l) => l.type === LocationType.BAKERY_PRODUCTION)?.id ??
+    locations[0].id
+  );
+}
+
 const emptyRow = (): Row => ({ key: nextKey++, productId: "", quantity: "", unitCost: "" });
 
 export function NewPurchaseOrderModal({
@@ -37,9 +48,12 @@ export function NewPurchaseOrderModal({
   products,
   fixedLocationId,
   canPayNow = false,
+  initial,
   onClose,
   onCreated,
 }: {
+  // Prefilled from Планирование → «Пополнение»: a future order to one supplier with its lines.
+  initial?: { supplierId: string; locationId?: string; lines: { productId: string; quantity: number; unitCost: number }[] };
   // The purchasing cutover is on and this user may pay suppliers («Оплачено сразу»).
   canPayNow?: boolean;
   suppliers: SupplierDto[];
@@ -49,16 +63,19 @@ export function NewPurchaseOrderModal({
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
-  const [locationId, setLocationId] = useState(fixedLocationId ?? locations[0]?.id ?? "");
-  const [rows, setRows] = useState<Row[]>([emptyRow()]);
+  const [supplierId, setSupplierId] = useState(initial?.supplierId ?? suppliers[0]?.id ?? "");
+  const [locationId, setLocationId] = useState(fixedLocationId ?? (initial && locations.length > 0 ? defaultLocationOf(locations, initial.locationId) : locations[0]?.id) ?? "");
+  const [rows, setRows] = useState<Row[]>(() => [
+    ...(initial?.lines ?? []).map((l) => ({ key: nextKey++, productId: l.productId, quantity: String(l.quantity), unitCost: String(l.unitCost) })),
+    emptyRow(),
+  ]);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [docNumber, setDocNumber] = useState("");
   const [note, setNote] = useState("");
   // «Товар привезли»: the usual case — the order is created and received in one step (the same two
   // documents as ever: an order and its receipt). «Заказать»: only the order, received later.
-  const [arrived, setArrived] = useState(true);
+  const [arrived, setArrived] = useState(!initial);
   // An order already created by a first try whose receipt failed: a retry only receives it.
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [payNow, setPayNow] = useState(false);
@@ -84,7 +101,7 @@ export function NewPurchaseOrderModal({
 
   useEffect(() => {
     if (!locationId && locations.length > 0) {
-      setLocationId(fixedLocationId ?? locations[0].id);
+      setLocationId(fixedLocationId ?? (initial ? defaultLocationOf(locations, initial.locationId) : locations[0].id));
     }
   }, [locations, locationId, fixedLocationId]);
 

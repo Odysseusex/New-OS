@@ -195,6 +195,43 @@ describe("replenishment over real stock", () => {
   });
 });
 
+describe("replenishment for a bakery", () => {
+  it("counts raw materials by what production takes, uses the supplier's delivery days, treats a minus as an empty shelf and leaves baked goods out", async () => {
+    const o = org.organizationId;
+    const raw = (name: string, sku: string) =>
+      prisma.product.create({ data: { organizationId: o, name, sku, unit: "KG", type: "RAW_MATERIAL", price: 300 } });
+    const flour = await raw("Мука", "PL-R1");
+    const sugar = await raw("Сахар", "PL-R2");
+    await prisma.stockLevel.create({ data: { organizationId: o, locationId: org.warehouseId, productId: flour.id, quantity: 50 } });
+    await prisma.stockLevel.create({ data: { organizationId: o, locationId: org.warehouseId, productId: sugar.id, quantity: -10 } });
+    // 280 kg of flour taken by production in the window, plus 28 kg over the norm, minus 28 kg saved.
+    const move = (productId: string, type: "PRODUCTION_CONSUMPTION" | "WRITE_OFF", quantity: number, writeOffReason?: "PRODUCTION_OVERUSE") =>
+      prisma.stockMovement.create({ data: { organizationId: o, locationId: org.warehouseId, productId, type, quantity, writeOffReason, createdById: org.user.id } });
+    await move(flour.id, "PRODUCTION_CONSUMPTION", 280);
+    await move(flour.id, "WRITE_OFF", 28, "PRODUCTION_OVERUSE");
+    await move(sugar.id, "PRODUCTION_CONSUMPTION", 28);
+    const mill = await prisma.supplier.create({ data: { organizationId: o, name: "Мелькомбинат", deliveryDays: 5 } });
+    await services.procurement.create(org.user, { supplierId: mill.id, locationId: org.warehouseId, items: [{ productId: flour.id, quantity: 1, unitCost: 300 }] } as never);
+    // «Пончик» is baked by its own техкарта: not something to order.
+    await prisma.recipe.create({ data: { organizationId: o, productId: p3, yieldQuantity: 10 } });
+
+    const report = await planning.replenishment(o, { lookbackDays: 28, leadTimeDays: 2, safetyDays: 1, reviewDays: 7 });
+    const row = (name: string) => report.rows.find((r) => r.productName === name);
+    const f = row("Мука")!;
+    expect(f.dailyProduction).toBeCloseTo(11, 3); // (280 + 28) / 28
+    expect(f.dailySales).toBe(0);
+    expect(f).toMatchObject({ supplierName: "Мелькомбинат", leadTimeDays: 5, leadTimeFromSupplier: true, status: "REORDER" });
+    // max = 11 × (5 + 1 + 7) = 143; on hand 50 + on order 1 → 92
+    expect(f.suggestedMax).toBeCloseTo(143, 3);
+    expect(f.suggestedOrder).toBeCloseTo(92, 3);
+    const s = row("Сахар")!;
+    expect(s).toMatchObject({ negativeStock: true, onHand: -10, supplierId: null, leadTimeDays: 2, leadTimeFromSupplier: false });
+    expect(s.suggestedOrder).toBeCloseTo(1 * (2 + 1 + 7), 3); // the minus does not inflate the order
+    expect(row("Пончик")).toBeUndefined();
+    expect(row("Хлеб")).toBeDefined(); // a finished good with no техкарта is bought, so it stays
+  });
+});
+
 describe("plan vs fact", () => {
   it("compares a planned month with the P&L's own figures; a cost above plan is unfavourable, revenue above plan is not", async () => {
     const now = monthOf(new Date());

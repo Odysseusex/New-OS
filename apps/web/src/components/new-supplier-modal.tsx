@@ -20,6 +20,7 @@ export function NewSupplierModal({
   const [email, setEmail] = useState(supplier?.email ?? "");
   const [notes, setNotes] = useState(supplier?.notes ?? "");
   const [terms, setTerms] = useState(termsValueOf(supplier));
+  const [deliveryDays, setDeliveryDays] = useState(supplier?.deliveryDays != null ? String(supplier.deliveryDays) : "");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -28,7 +29,10 @@ export function NewSupplierModal({
     setError(null);
     setIsSubmitting(true);
     try {
+      const days = deliveryDays.trim();
+      if (days !== "" && !/^\d{1,3}$/.test(days)) throw new Error("Срок поставки — целое число дней");
       const dto = {
+        ...(days !== "" ? { deliveryDays: Number(days) } : supplier ? { deliveryDays: null } : {}),
         name,
         phone: phone || undefined,
         email: email || undefined,
@@ -84,6 +88,19 @@ export function NewSupplierModal({
         </div>
 
         <CounterpartyTermsFields value={terms} onChange={setTerms} />
+
+        <div className="mb-4">
+          <label className="mb-1.5 block text-sm font-medium text-foreground">
+            Срок поставки, дн. <span className="text-muted">(необязательно)</span>
+          </label>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={deliveryDays}
+            onChange={(e) => setDeliveryDays(e.target.value)}
+            className="w-32 rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+          />
+        </div>
 
         <div className="mb-5">
           <label className="mb-1.5 block text-sm font-medium text-foreground">

@@ -20,8 +20,10 @@ import { AuthedImage } from "@/components/authed-image";
 
 // Owner, 26.11.2026: the business pays suppliers from Kaspi only (Kaspi Gold) — no BCC, no till cash.
 // Older intakes keep whatever they were sent with (the enum values stay).
-// «В долг» is not offered (owner, 30.11.2026): a debt to a participant is their personal account.
-const PAYMENTS = [SupplierIntakePayment.KASPI];
+// «В долг» = a debt to the SUPPLIER (owner, 12.12.2026: back after being removed on 30.11.2026); a debt to a
+// participant is still their personal account. Order on screen: Kaspi, the participants, «В долг».
+const PAYMENTS_BEFORE = [SupplierIntakePayment.KASPI];
+const PAYMENTS_AFTER = [SupplierIntakePayment.CREDIT];
 const timeLabel = (iso: string) =>
   new Date(iso).toLocaleString("ru-RU", { timeZone: "Asia/Almaty", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -178,6 +180,21 @@ export function IntakeForm({
 
         <h2 className="mb-2 text-base font-semibold text-muted">Как оплатили</h2>
         <div className="mb-5 grid grid-cols-2 gap-2">
+          {PAYMENTS_BEFORE.map((p) => (
+            <button
+              key={p}
+              type="button"
+              disabled={locked}
+              onClick={() => {
+                setPayment(p);
+                setPersonalId(null);
+                setError(null);
+              }}
+              className={choice(payment === p)}
+            >
+              {SUPPLIER_INTAKE_PAYMENT_LABELS_RU[p]}
+            </button>
+          ))}
           {catalog.personalAccounts.map((a) => (
             <button
               key={a.id}
@@ -193,7 +210,7 @@ export function IntakeForm({
               {a.name}
             </button>
           ))}
-          {PAYMENTS.map((p) => (
+          {PAYMENTS_AFTER.map((p) => (
             <button
               key={p}
               type="button"

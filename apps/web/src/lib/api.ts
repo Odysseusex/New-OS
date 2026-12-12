@@ -1,5 +1,5 @@
 import type { BakerLowStockDto, BakerWriteOffProductDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
-import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ZeroUncountedRequestDto, ZeroUncountedResultDto, ShelfCountDto, ShelfCountStatusDto, StaffPushSubscribeRequestDto
+import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ZeroUncountedRequestDto, ZeroUncountedResultDto, ShelfCountDto, ShelfCountStatusDto, ShelfCountSettingsDto, UpdateShelfCountSettingsRequestDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
 import type { CreateDirectionRequestDto, DirectionDto, UpdateDirectionRequestDto } from "@bakery-os/shared";
@@ -342,7 +342,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    const error = new ApiError(body.message ?? `Ошибка запроса: ${res.status}`);
+    // The server's bare «Unauthorized» means the login has run out — say so in Russian.
+    const message =
+      res.status === 401 && (!body.message || body.message === "Unauthorized")
+        ? "Время входа истекло. Нажмите «Обновить» и войдите снова — товары в чеке сохранятся."
+        : body.message;
+    const error = new ApiError(message ?? `Ошибка запроса: ${res.status}`);
     error.status = res.status;
     throw error;
   }
@@ -431,6 +436,9 @@ export const api = {
   },
   tillPin: {
     login: (pin: string) => request<LoginResponseDto>("/auth/pin-login", { method: "POST", body: JSON.stringify({ pin }) }),
+    // A fresh login for the till; `token` renews a login kept aside (the point's shared till login).
+    refresh: (token?: string) =>
+      request<{ accessToken: string }>("/auth/refresh", { method: "POST", ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}) }),
     approve: (dto: TillApprovalRequestDto) => request<TillApprovalDto>("/auth/till-approval", { method: "POST", body: JSON.stringify(dto) }),
   },
   crm: {
@@ -665,6 +673,9 @@ export const api = {
       request<ZeroUncountedResultDto>("/count/zero-uncounted", { method: "POST", body: JSON.stringify(dto) }),
     send: () => request<ShelfCountDto>("/count/send", { method: "POST" }),
     report: (date?: string) => request<ShelfCountReportDto>(withQuery("/count/report", { date })),
+    settings: () => request<ShelfCountSettingsDto>("/count/settings"),
+    updateSettings: (dto: UpdateShelfCountSettingsRequestDto) =>
+      request<ShelfCountSettingsDto>("/count/settings", { method: "PUT", body: JSON.stringify(dto) }),
   },
   reconciliation: {
     phoneCount: (locationId: string, date: string) => request<ShelfCountStatusDto>(withQuery("/reconciliation/phone-count", { locationId, date })),

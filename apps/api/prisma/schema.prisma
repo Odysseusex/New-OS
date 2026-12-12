@@ -355,6 +355,9 @@ model Organization {
   // Production and the till may take stock below zero (no stock count yet); the first stocktake then
   // books the opening position (Stocktake.opening). Switched by OWNER/ADMIN, off by default.
   allowNegativeStock Boolean @default(false)
+  // The day of the week (1 = Monday … 7 = Sunday, Almaty) the phones' «Пересчёт» also asks for products marked
+  // Product.countWeekly.
+  weeklyCountWeekday Int @default(7)
   // «Проводить накладные пекарей сразу»: set = on since that moment (notes created earlier wait for
   // «Провести день» as before); a delivery note posts itself this many minutes after its last change.
   bakerAutoPostSince        DateTime?
@@ -745,6 +748,9 @@ model Product {
   // order's, never the card's; created on demand by ProductsService.customOrderProduct(), untracked (the cake is
   // made to order, nothing waits on a shelf). Never listed in the catalogue or on the till's grid.
   isCustomOrder  Boolean     @default(false)
+  // «Пересчитывать раз в неделю» (owner, 10.12.2026: weighing every stick of Керемет's sausages each evening took
+  // the cashiers too long): the phones' «Пересчёт» asks for it only on Organization.weeklyCountWeekday.
+  countWeekly    Boolean     @default(false)
   // The organization's chosen low-stock threshold for this product, copied
   // onto each StockLevel row (see stockLevel.minQuantity) the first time
   // that product is stocked at a given location, and re-propagated to all
@@ -1928,6 +1934,8 @@ model Supplier {
   // after it was received (null = due the same day).
   bin             String?
   paymentTermDays Int?
+  // How many days after an order the goods arrive (Планирование → «Пополнение»; null = the screen's default).
+  deliveryDays    Int?
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

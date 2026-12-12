@@ -49,6 +49,10 @@ export class UpdateProductDto {
   isPosQuickItem?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  countWeekly?: boolean;
+
+  @IsOptional()
   @IsNumber()
   @Min(0)
   minQuantity?: number;

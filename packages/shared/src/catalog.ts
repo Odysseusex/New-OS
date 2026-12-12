@@ -196,6 +196,8 @@ export interface ProductDto {
   // the category grid — for small incidentals (e.g. Пакет) a cashier needs
   // without hunting through categories/search.
   isPosQuickItem: boolean;
+  // «Пересчитывать раз в неделю»: the phones' «Пересчёт» asks for it only on the organization's weekly day.
+  countWeekly: boolean;
   // Goods taken «под реализацию» — somebody else's stock on our shelf. Both
   // fields are set together: the supplier we owe, and how much per unit sold.
   // Null on our own goods.
@@ -285,6 +287,7 @@ export interface CreateProductRequestDto {
   price: number;
   trackInventory?: boolean;
   isPosQuickItem?: boolean;
+  countWeekly?: boolean;
   minQuantity?: number;
   consignmentSupplierId?: string | null;
   consignmentPrice?: number | null;
@@ -302,6 +305,7 @@ export interface UpdateProductRequestDto {
   price?: number;
   trackInventory?: boolean;
   isPosQuickItem?: boolean;
+  countWeekly?: boolean;
   minQuantity?: number;
   // Null clears the consignment link — the product becomes our own goods
   // again. Already-recorded debt is unaffected: it lives on the sale lines.

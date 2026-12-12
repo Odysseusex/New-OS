@@ -5,6 +5,10 @@ import clsx from "clsx";
 import {
   NOT_CONFIGURED_ITEM_LABELS_RU,
   NotConfiguredItem,
+  ORG_WIDE_ROLES,
+  PURCHASE_ORDER_MANAGE_ROLES,
+  UNIT_LABELS_RU,
+  Unit,
   PLAN_METRIC_LABELS_RU,
   PLANNING_MANAGE_ROLES,
   PLANNING_VIEW_ROLES,
@@ -13,6 +17,10 @@ import {
 import type {
   AbcXyzReportDto,
   ForecastDto,
+  LocationDto,
+  ProductDto,
+  ReplenishmentRowDto,
+  SupplierDto,
   ModelDriversDto,
   PlanFactDto,
   ReplenishmentReportDto,
@@ -22,6 +30,7 @@ import type {
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { formatMoney, formatQuantity } from "@/lib/format";
+import { NewPurchaseOrderModal } from "@/components/new-purchase-order-modal";
 
 type Tab = "abc" | "replenishment" | "planfact" | "model";
 
@@ -184,20 +193,70 @@ const STATUS_LABEL: Record<string, string> = {
   NO_DEMAND: "Нет спроса",
 };
 
+// Pieces are ordered whole; weight and volume to 0.1.
+function orderQuantity(r: ReplenishmentRowDto): number {
+  return r.unit === Unit.PCS ? Math.ceil(r.suggestedOrder) : Math.ceil(r.suggestedOrder * 10) / 10;
+}
+
+type ReplenishmentGroup = { key: string; supplierId: string | null; name: string; rows: ReplenishmentRowDto[]; orderTotal: number };
+
 function ReplenishmentView() {
+  const { user } = useAuth();
   const [lead, setLead] = useState("2");
   const [safety, setSafety] = useState("1");
   const [review, setReview] = useState("7");
   const [stated, setStated] = useState(false);
+  const [onlyToOrder, setOnlyToOrder] = useState(true);
+  const [ordering, setOrdering] = useState<ReplenishmentGroup | null>(null);
+  const [created, setCreated] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   const { data, error } = useLoad<ReplenishmentReportDto>(
     () =>
       api.planning.replenishment(stated ? { leadTimeDays: num(lead), safetyDays: num(safety), reviewDays: num(review) } : {}),
-    [stated, lead, safety, review],
+    [stated, lead, safety, review, reload],
   );
+
+  const canOrder = user ? PURCHASE_ORDER_MANAGE_ROLES.includes(user.role) : false;
+  const isOrgWide = user ? ORG_WIDE_ROLES.includes(user.role) : false;
+  const [suppliers, setSuppliers] = useState<SupplierDto[]>([]);
+  const [locations, setLocations] = useState<LocationDto[]>([]);
+  const [products, setProducts] = useState<ProductDto[]>([]);
+  useEffect(() => {
+    if (!canOrder) return;
+    api.suppliers.list().then(setSuppliers).catch(() => {});
+    api.locations.list().then(setLocations).catch(() => {});
+    api.products.list().then(setProducts).catch(() => {});
+  }, [canOrder]);
+
+  const groups = useMemo(() => {
+    if (!data) return [];
+    const map = new Map<string, ReplenishmentGroup>();
+    for (const r of data.rows) {
+      if (onlyToOrder && r.suggestedOrder <= 0 && r.status !== "BELOW_MIN") continue;
+      const key = r.supplierId ?? "";
+      let g = map.get(key);
+      if (!g) {
+        g = { key, supplierId: r.supplierId, name: r.supplierName ?? "Поставщик не указан", rows: [], orderTotal: 0 };
+        map.set(key, g);
+      }
+      g.rows.push(r);
+      if (r.suggestedOrder > 0) g.orderTotal += orderQuantity(r) * r.unitCost;
+    }
+    // Suppliers with something to order first, the unknown supplier last.
+    return Array.from(map.values()).sort(
+      (a, b) =>
+        Number(!a.supplierId) - Number(!b.supplierId) ||
+        Number(b.orderTotal > 0) - Number(a.orderTotal > 0) ||
+        a.name.localeCompare(b.name, "ru"),
+    );
+  }, [data, onlyToOrder]);
+
+  const negative = data ? data.rows.filter((r) => r.negativeStock) : [];
+
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <Labeled label="Срок поставки, дн.">
+        <Labeled label="Срок поставки по умолчанию, дн.">
           <input className={clsx(field, "w-28")} inputMode="decimal" value={lead} onChange={(e) => { setLead(e.target.value); setStated(true); }} />
         </Labeled>
         <Labeled label="Страховой запас, дн.">
@@ -206,8 +265,13 @@ function ReplenishmentView() {
         <Labeled label="Цикл заказа, дн.">
           <input className={clsx(field, "w-28")} inputMode="decimal" value={review} onChange={(e) => { setReview(e.target.value); setStated(true); }} />
         </Labeled>
+        <label className="flex items-center gap-2 pb-2 text-sm text-foreground">
+          <input type="checkbox" checked={onlyToOrder} onChange={(e) => setOnlyToOrder(e.target.checked)} />
+          Только к заказу
+        </label>
       </div>
       {error && <p className="text-sm text-red-700">{error}</p>}
+      {created && <p className="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800">{created}</p>}
       {!data && !error && <p className="text-sm text-muted">Загрузка…</p>}
       {data && (
         <>
@@ -216,43 +280,106 @@ function ReplenishmentView() {
               Параметры не заданы — расчёт показан на условных значениях
             </p>
           )}
-          <Card>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                  <Th>Товар</Th>
-                  <Th right>Остаток</Th>
-                  <Th right>В заказах</Th>
-                  <Th right>Спрос/день</Th>
-                  <Th right>Хватит, дн.</Th>
-                  <Th right>Мин.</Th>
-                  <Th right>Точка заказа</Th>
-                  <Th right>Макс.</Th>
-                  <Th right>Заказать</Th>
-                  <Th>Статус</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {data.rows.map((r) => (
-                  <tr key={r.productId}>
-                    <td className="px-5 py-2.5 font-medium text-foreground">{r.productName}</td>
-                    <td className="px-5 py-2.5 text-right">{formatQuantity(r.onHand)}</td>
-                    <td className="px-5 py-2.5 text-right text-muted">{formatQuantity(r.onOrder)}</td>
-                    <td className="px-5 py-2.5 text-right text-muted">{formatQuantity(r.averageDailyDemand)}</td>
-                    <td className="px-5 py-2.5 text-right text-muted">{r.daysOfCover === null ? "—" : formatQuantity(r.daysOfCover)}</td>
-                    <td className="px-5 py-2.5 text-right text-muted">{formatQuantity(r.suggestedMin)}</td>
-                    <td className="px-5 py-2.5 text-right text-muted">{formatQuantity(r.reorderPoint)}</td>
-                    <td className="px-5 py-2.5 text-right text-muted">{formatQuantity(r.suggestedMax)}</td>
-                    <td className="px-5 py-2.5 text-right font-medium">{r.suggestedOrder > 0 ? formatQuantity(r.suggestedOrder) : "—"}</td>
-                    <td className="px-5 py-2.5">
-                      <span className={clsx("rounded-full px-2.5 py-0.5 text-xs font-medium", STATUS_STYLE[r.status])}>{STATUS_LABEL[r.status]}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
+          {negative.length > 0 && (
+            <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              Минус в учёте: {negative.length} — остаток взят как ноль ({negative.slice(0, 6).map((r) => r.productName).join(", ")}
+              {negative.length > 6 ? " …" : ""})
+            </p>
+          )}
+          {groups.length === 0 && <p className="text-sm text-muted">Заказывать сейчас нечего</p>}
+          {groups.map((g) => {
+            const toOrder = g.rows.filter((r) => r.suggestedOrder > 0);
+            const days = Array.from(new Set(g.rows.map((r) => r.leadTimeDays)));
+            const fromSupplier = g.rows.some((r) => r.leadTimeFromSupplier);
+            return (
+              <div key={g.key} className="mb-5 rounded-2xl border border-border bg-surface shadow-card">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
+                  <div>
+                    <p className="font-semibold text-foreground">{g.name}</p>
+                    <p className="text-xs text-muted">
+                      Поставка: {days.join(", ")} дн.{fromSupplier ? "" : " (по умолчанию)"}
+                      {g.orderTotal > 0 && <> · к заказу ≈ {formatMoney(g.orderTotal)}</>}
+                    </p>
+                  </div>
+                  {canOrder && g.supplierId && toOrder.length > 0 && (
+                    <button
+                      onClick={() => { setCreated(null); setOrdering(g); }}
+                      className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:opacity-90"
+                    >
+                      Создать заказ поставщику
+                    </button>
+                  )}
+                </div>
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
+                      <Th>Товар</Th>
+                      <Th right>Остаток</Th>
+                      <Th right>В заказах</Th>
+                      <Th right>Расход/день</Th>
+                      <Th right>Хватит, дн.</Th>
+                      <Th right>Точка заказа</Th>
+                      <Th right>Макс.</Th>
+                      <Th right>Заказать</Th>
+                      <Th>Статус</Th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {g.rows.map((r) => (
+                      <tr key={r.productId}>
+                        <td className="px-5 py-2.5 font-medium text-foreground">{r.productName}</td>
+                        <td className="px-5 py-2.5 text-right">
+                          <span className={r.negativeStock ? "text-red-700" : undefined}>{formatQuantity(r.onHand)}</span>
+                          {r.negativeStock && (
+                            <span className="ml-2 whitespace-nowrap rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">минус в учёте</span>
+                          )}
+                        </td>
+                        <td className="px-5 py-2.5 text-right text-muted">{formatQuantity(r.onOrder)}</td>
+                        <td className="px-5 py-2.5 text-right text-muted">
+                          {formatQuantity(r.averageDailyDemand)}
+                          {r.dailySales > 0 && r.dailyProduction > 0 && (
+                            <span className="block text-xs">
+                              производство {formatQuantity(r.dailyProduction)} · продажи {formatQuantity(r.dailySales)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-5 py-2.5 text-right text-muted">{r.daysOfCover === null ? "—" : formatQuantity(r.daysOfCover)}</td>
+                        <td className="px-5 py-2.5 text-right text-muted">{formatQuantity(r.reorderPoint)}</td>
+                        <td className="px-5 py-2.5 text-right text-muted">{formatQuantity(r.suggestedMax)}</td>
+                        <td className="px-5 py-2.5 text-right font-medium">
+                          {r.suggestedOrder > 0 ? `${formatQuantity(orderQuantity(r))} ${UNIT_LABELS_RU[r.unit]}` : "—"}
+                        </td>
+                        <td className="px-5 py-2.5">
+                          <span className={clsx("rounded-full px-2.5 py-0.5 text-xs font-medium", STATUS_STYLE[r.status])}>{STATUS_LABEL[r.status]}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })}
         </>
+      )}
+      {ordering && ordering.supplierId && (
+        <NewPurchaseOrderModal
+          suppliers={suppliers.filter((s) => s.isActive || s.id === ordering.supplierId)}
+          locations={locations}
+          products={products}
+          fixedLocationId={isOrgWide ? null : (user?.locationId ?? null)}
+          initial={{
+            supplierId: ordering.supplierId,
+            lines: ordering.rows
+              .filter((r) => r.suggestedOrder > 0)
+              .map((r) => ({ productId: r.productId, quantity: orderQuantity(r), unitCost: r.unitCost })),
+          }}
+          onClose={() => setOrdering(null)}
+          onCreated={() => {
+            setCreated(`Заказ поставщику «${ordering.name}» создан — он в «Закупках»`);
+            setOrdering(null);
+            setReload((n) => n + 1);
+          }}
+        />
       )}
     </>
   );

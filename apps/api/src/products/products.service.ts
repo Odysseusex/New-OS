@@ -22,6 +22,7 @@ const PRODUCT_AUDIT_FIELDS = [
   "price",
   "trackInventory",
   "isPosQuickItem",
+  "countWeekly",
   "minQuantity",
   "consignmentSupplierId",
   "consignmentPrice",
@@ -458,6 +459,7 @@ export class ProductsService {
           ...(dto.price !== undefined ? { price: dto.price } : {}),
           ...(dto.trackInventory !== undefined && !(finalType === ProductType.SEMI_FINISHED && product.type !== ProductType.SEMI_FINISHED) ? { trackInventory: dto.trackInventory } : {}),
           ...(dto.isPosQuickItem !== undefined ? { isPosQuickItem: dto.isPosQuickItem } : {}),
+          ...(dto.countWeekly !== undefined ? { countWeekly: dto.countWeekly } : {}),
           ...(dto.minQuantity !== undefined ? { minQuantity: dto.minQuantity } : {}),
           ...(dto.consignmentSupplierId !== undefined
             ? { consignmentSupplierId: dto.consignmentSupplierId }
@@ -776,6 +778,7 @@ export class ProductsService {
     isOpenPrice: boolean;
     isCustomOrder?: boolean;
     isPosQuickItem: boolean;
+    countWeekly?: boolean;
     consignmentSupplierId: string | null;
     consignmentSupplier: { name: string } | null;
     consignmentPrice: { toNumber: () => number } | null;
@@ -802,6 +805,7 @@ export class ProductsService {
       isOpenPrice: product.isOpenPrice,
       isCustomOrder: product.isCustomOrder === true,
       isPosQuickItem: product.isPosQuickItem,
+      countWeekly: product.countWeekly === true,
       photoVersion: product.photo ? product.photo.updatedAt.getTime() : null,
       consignmentSupplierId: product.consignmentSupplierId,
       consignmentSupplierName: product.consignmentSupplier?.name ?? null,

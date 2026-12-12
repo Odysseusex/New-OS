@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from "@nestjs/common";
-import { ArrayMaxSize, IsArray, IsIn, IsNumber, IsString, Matches, MaxLength, Min } from "class-validator";
+import { Body, Controller, Get, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNumber, IsString, Matches, Max, MaxLength, Min } from "class-validator";
 import { RECONCILIATION_ROLES, Role, SHELF_COUNT_REPORT_ROLES } from "@bakery-os/shared";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
@@ -39,6 +39,13 @@ class ZeroUncountedInput {
   productIds!: string[];
 }
 
+class ShelfCountSettingsInput {
+  @IsInt()
+  @Min(1)
+  @Max(7)
+  weeklyCountWeekday!: number;
+}
+
 class ShelfCountDayInput {
   @IsString()
   locationId!: string;
@@ -59,6 +66,19 @@ export class ShelfCountController {
   @Roles(...SHELF_COUNT_REPORT_ROLES)
   report(@CurrentUser() user: AuthenticatedUser, @Query("date") date?: string) {
     return this.service.report(user, date);
+  }
+
+  // «Пересчитывать раз в неделю»: which day, and which products are marked (Склад → «Пересчёты»).
+  @Get("count/settings")
+  @Roles(...SHELF_COUNT_REPORT_ROLES)
+  settings(@CurrentUser() user: AuthenticatedUser) {
+    return this.service.settings(user);
+  }
+
+  @Put("count/settings")
+  @Roles(Role.OWNER, Role.ADMIN)
+  updateSettings(@CurrentUser() user: AuthenticatedUser, @Body() dto: ShelfCountSettingsInput) {
+    return this.service.updateSettings(user, dto);
   }
 
   @Get("count")
