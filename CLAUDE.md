@@ -33,10 +33,9 @@ originally connected to the old account. Current state:
   database round trips, each of which crossed the Atlantic. Copied with `scripts/move-database.sh` (pg_dump /
   pg_restore into an EMPTY target in one transaction, row counts compared; it was run by a one-off GitHub
   workflow with two repository secrets, since removed — see commit d392910). The old Neon project `BakeryOS`
-  is a stale copy kept for a couple of weeks; never point anything at it. Both Render and Neon are on FREE
-  plans: Render sleeps after 15 idle minutes (the first sale of the morning is slow), Neon gives 100 compute
-  hours per project per month and STOPS the database beyond it (about 90 are used in a month) — the owner
-  knows and means to buy Neon «Launch» in December; remind him if «slow» or «does not work» comes up again.
+  was DELETED by the owner on 13.12.2026. Neon is on the paid «Launch» plan since 13.12.2026 (bought by the owner;
+  the 100 compute-hour stop no longer applies; advised to cap autoscaling at 1 CU). Render is still FREE: it sleeps
+  after 15 idle minutes (the first sale of the morning is slow).
 - Two env vars are the most common source of "it's live but doesn't work":
   - Render's `WEB_ORIGIN` must exactly equal the frontend's production
     domain (CORS) — a mismatch surfaces as a generic "Не удалось войти"
