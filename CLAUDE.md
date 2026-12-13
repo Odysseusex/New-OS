@@ -33,10 +33,9 @@ originally connected to the old account. Current state:
   database round trips, each of which crossed the Atlantic. Copied with `scripts/move-database.sh` (pg_dump /
   pg_restore into an EMPTY target in one transaction, row counts compared; it was run by a one-off GitHub
   workflow with two repository secrets, since removed — see commit d392910). The old Neon project `BakeryOS`
-  is a stale copy kept for a couple of weeks; never point anything at it. Both Render and Neon are on FREE
-  plans: Render sleeps after 15 idle minutes (the first sale of the morning is slow), Neon gives 100 compute
-  hours per project per month and STOPS the database beyond it (about 90 are used in a month) — the owner
-  knows and means to buy Neon «Launch» in December; remind him if «slow» or «does not work» comes up again.
+  was DELETED by the owner on 13.12.2026. Neon is on the paid «Launch» plan since 13.12.2026 (bought by the owner;
+  the 100 compute-hour stop no longer applies; advised to cap autoscaling at 1 CU). Render is still FREE: it sleeps
+  after 15 idle minutes (the first sale of the morning is slow).
 - Two env vars are the most common source of "it's live but doesn't work":
   - Render's `WEB_ORIGIN` must exactly equal the frontend's production
     domain (CORS) — a mismatch surfaces as a generic "Не удалось войти"
@@ -242,7 +241,9 @@ check has lines, so it asks «В чеке есть товары. Обновит�
 
 **Product search on the till**: a tap on the scan/search field opens `TextKeypadModal` («Поиск товара», `lowercase`,
 `live` = up to 40 matching tiles above the keys; a tap adds the product and closes; «Готово» leaves the words as the grid
-filter). Matching (`matchesSearch` in the POS page, also used by the grid): every typed word must occur in name / SKU /
+filter). The matches are rows with the WHOLE name (no clamp — most share their first words, «Десерт в форме (…)») and
+the price beside it, three in a row; with `live` the keys are `h-12` so the list gets the height (owner's photo, 12.12.2026).
+Matching (`matchesSearch` in the POS page, also used by the grid): every typed word must occur in name / SKU /
 barcode, any order, «ё» = «е» («сло» → every «…слойка»). A scanner / physical keyboard still types straight in.
 
 **Buyer's screen (`/customer`, the till's «Экран покупателя») restyled 11.11.2026** on the owner's request («слишком
