@@ -660,48 +660,56 @@ function Flame() {
   );
 }
 
-/* The game, right under the showcase: one calm card — the flame, the weeks, the collection. */
-const PLAY_CARDS = ["medovik", "patyr", "samsa", "napoleon"];
+/* The game, right under the showcase: a warm window into another world — embers rise, the cards float. */
+const PLAY_CARDS = ["medovik", "patyr", "samsa"];
+const EMBERS = [
+  [12, 0, 5.2], [24, 1.8, 6.1], [38, 3.1, 4.8], [52, 0.9, 5.6], [63, 2.4, 6.4],
+  [72, 4.0, 5.0], [81, 1.3, 5.8], [90, 3.4, 4.6], [46, 4.6, 6.0], [30, 5.2, 5.4],
+];
 function PlayCard() {
-  const [light, setLight] = useState(false);
+  const [oven, setOven] = useState(false);
   useEffect(() => {
-    setLight(new URLSearchParams(window.location.search).get("game") === "light");
+    setOven(new URLSearchParams(window.location.search).get("game") === "oven");
   }, []);
   return (
     <section className="nx-sec nx-sec--play">
-      <a className={`nx-play${light ? " nx-play--light" : ""}`} href="/app/igra">
-        <span className="nx-play__glow" aria-hidden="true" />
-        <span className="nx-play__head">
-          <span className="nx-play__eyebrow">Игра</span>
-          <span className="nx-play__pill">+1 % к баллам</span>
-        </span>
-        <span className="nx-play__main">
-          <Flame />
-          <span>
-            <b>Огонёк горит</b>
-            <small>3 недели подряд</small>
-          </span>
-        </span>
-        <span className="nx-play__weeks" aria-hidden="true">
-          {[0, 1, 2].map((i) => (
-            <i key={i} className="is-lit">
-              <Flame />
-            </i>
+      <a className={`nx-play${oven ? " nx-play--oven" : ""}`} href="/app/igra">
+        <span className="nx-play__world" aria-hidden="true">
+          <span className="nx-play__rays" />
+          <span className="nx-play__glow" />
+          {EMBERS.map(([x, d, t], i) => (
+            <i key={i} className="nx-ember" style={{ left: `${x}%`, animationDelay: `${d}s`, animationDuration: `${t}s` }} />
           ))}
-          <i className="is-next">+2%</i>
-        </span>
-        <span className="nx-play__foot">
-          <span className="nx-play__cards" aria-hidden="true">
-            {PLAY_CARDS.map((c) => (
-              <img key={c} src={`/site/app/igra/${c}.webp`} alt="" loading="lazy" />
+          <span className="nx-play__cards">
+            {PLAY_CARDS.map((c, i) => (
+              <span key={c} className={`nx-play__card nx-play__card--${i}`}>
+                <img src={`/site/app/igra/${c}.webp`} alt="" loading="lazy" />
+              </span>
             ))}
+            <span className="nx-play__flame">
+              <Flame />
+            </span>
           </span>
-          <span className="nx-play__coll">
-            Коллекция
-            <small>6 из 17</small>
+        </span>
+        <span className="nx-play__text">
+          <span className="nx-play__eyebrow">
+            <Sparkles size={13} strokeWidth={2} /> Игра
           </span>
-          <span className="nx-play__go">
-            Играть <ChevronRight size={16} strokeWidth={2.2} />
+          <b>
+            Огонёк: <br className="nx-play__br" />
+            3&nbsp;недели подряд
+          </b>
+          <small>+1 % баллов к каждой покупке, пока горит</small>
+          <span className="nx-play__row">
+            <span className="nx-play__weeks" aria-hidden="true">
+              <i className="is-lit" />
+              <i className="is-lit" />
+              <i className="is-lit" />
+              <i className="is-next" />
+            </span>
+            <span className="nx-play__go">
+              Играть <ChevronRight size={16} strokeWidth={2.4} />
+            </span>
           </span>
         </span>
       </a>
