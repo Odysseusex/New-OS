@@ -184,6 +184,8 @@ export default function DemoPage() {
 
           <Showcase onOpen={setOpen} />
 
+          <PlayCard />
+
           <section className="nx-sec">
             <div className="nx-sec__head">
               <h2 className="nx-h2">Витрина</h2>
@@ -217,14 +219,6 @@ export default function DemoPage() {
               </span>
               <ChevronRight size={18} color="var(--nx-muted)" />
             </button>
-          </section>
-
-          <section className="nx-sec">
-            <a className="nx-tile nx-tile--game" href="/app/igra">
-              <Flame />
-              <b>Огонёк: 3 недели подряд</b>
-              <small>+1 % баллов к каждой покупке, пока горит</small>
-            </a>
           </section>
 
           <section className="nx-sec">
@@ -663,5 +657,54 @@ function Flame() {
       <path d="M32 4c4 10 16 15 16 31a16 16 0 0 1-32 0c0-7 4-11 7-15 1 5 3 7 5 8 0-9 1-17 4-24z" fill="#fff3d6" />
       <path d="M32 26c3 6 8 8 8 15a8 8 0 0 1-16 0c0-4 2-6 4-8 0 3 1 4 2 5 0-5 0-8 2-12z" fill="#ffb347" />
     </svg>
+  );
+}
+
+/* The game, right under the showcase: one calm card — the flame, the weeks, the collection. */
+const PLAY_CARDS = ["medovik", "patyr", "samsa", "napoleon"];
+function PlayCard() {
+  const [light, setLight] = useState(false);
+  useEffect(() => {
+    setLight(new URLSearchParams(window.location.search).get("game") === "light");
+  }, []);
+  return (
+    <section className="nx-sec nx-sec--play">
+      <a className={`nx-play${light ? " nx-play--light" : ""}`} href="/app/igra">
+        <span className="nx-play__glow" aria-hidden="true" />
+        <span className="nx-play__head">
+          <span className="nx-play__eyebrow">Игра</span>
+          <span className="nx-play__pill">+1 % к баллам</span>
+        </span>
+        <span className="nx-play__main">
+          <Flame />
+          <span>
+            <b>Огонёк горит</b>
+            <small>3 недели подряд</small>
+          </span>
+        </span>
+        <span className="nx-play__weeks" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <i key={i} className="is-lit">
+              <Flame />
+            </i>
+          ))}
+          <i className="is-next">+2%</i>
+        </span>
+        <span className="nx-play__foot">
+          <span className="nx-play__cards" aria-hidden="true">
+            {PLAY_CARDS.map((c) => (
+              <img key={c} src={`/site/app/igra/${c}.webp`} alt="" loading="lazy" />
+            ))}
+          </span>
+          <span className="nx-play__coll">
+            Коллекция
+            <small>6 из 17</small>
+          </span>
+          <span className="nx-play__go">
+            Играть <ChevronRight size={16} strokeWidth={2.2} />
+          </span>
+        </span>
+      </a>
+    </section>
   );
 }

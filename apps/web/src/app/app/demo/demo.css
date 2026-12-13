@@ -306,7 +306,7 @@ body:has(.nx) {
   scroll-snap-align: center;
 }
 .nx-hero--slide .nx-hero__img {
-  aspect-ratio: 1 / 0.8;
+  aspect-ratio: 1 / 0.72;
   object-fit: contain;
   padding: 52px 22px 0;
   transform: none;
@@ -1228,3 +1228,179 @@ body:has(.nx) {
   margin: 0 18px;
   min-height: 132px;
 }
+
+/* ── Game card under the showcase ── */
+.nx-play {
+  position: relative;
+  display: flex !important;
+  flex-direction: column;
+  gap: 11px;
+  margin: 0 18px;
+  padding: 14px 16px 13px;
+  border-radius: 24px;
+  overflow: hidden;
+  text-decoration: none;
+  color: #f6e9d6 !important;
+  background: linear-gradient(155deg, #3b2418 0%, #24160e 62%, #1c110b 100%) !important;
+  box-shadow: inset 0 0 0 1px rgba(214, 170, 104, 0.32), 0 18px 36px -20px rgba(42, 20, 8, 0.6);
+}
+.nx-play__glow {
+  position: absolute;
+  top: -60px;
+  left: -40px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 160, 70, 0.32) 0, rgba(255, 160, 70, 0) 66%);
+  pointer-events: none;
+  animation: nx-glow 3.2s ease-in-out infinite alternate;
+}
+@keyframes nx-glow {
+  from { opacity: 0.65; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1.04); }
+}
+.nx-play__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.nx-play__eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #d6aa68;
+}
+.nx-play__pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #e9c88f;
+  box-shadow: inset 0 0 0 1px rgba(214, 170, 104, 0.45);
+}
+.nx-play__main {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nx-play__main .nx-flame {
+  position: static;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  filter: drop-shadow(0 0 14px rgba(255, 150, 60, 0.55));
+}
+.nx-play__main b {
+  display: block;
+  font-family: var(--nx-serif);
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1;
+}
+.nx-play__main small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: rgba(246, 233, 214, 0.66);
+}
+.nx-play__weeks {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.nx-play__weeks i {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  border-radius: 10px;
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.nx-play__weeks .is-lit {
+  background: rgba(255, 170, 80, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 170, 80, 0.28);
+}
+.nx-play__weeks .is-lit .nx-flame {
+  position: static;
+  width: 22px;
+  height: 22px;
+  filter: none;
+  animation-duration: 2.2s;
+}
+.nx-play__weeks .is-next {
+  color: #d6aa68;
+  border: 1px dashed rgba(214, 170, 104, 0.55);
+}
+.nx-play__foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 11px;
+  border-top: 1px solid rgba(214, 170, 104, 0.18);
+}
+.nx-play__cards {
+  display: flex;
+  flex: none;
+}
+.nx-play__cards img {
+  width: 30px;
+  height: 30px;
+  margin-left: -9px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #f7e9da;
+  box-shadow: 0 0 0 2px #24160e;
+}
+.nx-play__cards img:first-child {
+  margin-left: 0;
+}
+.nx-play__coll {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.nx-play__coll small {
+  display: block;
+  font-weight: 500;
+  color: rgba(246, 233, 214, 0.6);
+}
+.nx-play__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 9px 12px 9px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #24160e;
+  background: linear-gradient(180deg, #f3d9a4, #d9ae66);
+  box-shadow: 0 6px 16px -6px rgba(217, 174, 102, 0.7);
+}
+
+/* Light version (?game=light) */
+.nx-play--light {
+  color: var(--nx-ink) !important;
+  background: linear-gradient(160deg, #fff6ea 0%, #f6e4cf 100%) !important;
+  box-shadow: inset 0 0 0 1px rgba(185, 138, 76, 0.4), var(--nx-shadow);
+}
+.nx-play--light .nx-play__glow {
+  background: radial-gradient(circle, rgba(255, 150, 60, 0.22) 0, rgba(255, 150, 60, 0) 66%);
+}
+.nx-play--light .nx-play__eyebrow { color: var(--nx-accent); }
+.nx-play--light .nx-play__pill { color: var(--nx-accent); box-shadow: inset 0 0 0 1px rgba(180, 83, 47, 0.4); }
+.nx-play--light .nx-play__main small,
+.nx-play--light .nx-play__coll small { color: var(--nx-muted); }
+.nx-play--light .nx-play__weeks .is-lit { background: rgba(240, 118, 47, 0.1); box-shadow: inset 0 0 0 1px rgba(240, 118, 47, 0.25); }
+.nx-play--light .nx-play__weeks .is-next { color: var(--nx-accent); border-color: rgba(180, 83, 47, 0.45); }
+.nx-play--light .nx-play__foot { border-top-color: rgba(185, 138, 76, 0.25); }
+.nx-play--light .nx-play__cards img { box-shadow: 0 0 0 2px #f8ead8; background: #fff; }
+.nx-play--light .nx-play__go { color: #fff8ee; background: linear-gradient(180deg, #c8643a, #a8492a); box-shadow: 0 6px 16px -6px rgba(168, 73, 42, 0.6); }
+.nx-sec--play { margin-top: 20px; }
