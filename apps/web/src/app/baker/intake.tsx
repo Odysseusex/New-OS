@@ -122,8 +122,8 @@ export function IntakeForm({
 
   return (
     <main className="mx-auto flex min-h-screen min-h-[100dvh] w-full max-w-xl flex-col">
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background px-3 py-3">
-        <button type="button" onClick={onBack} aria-label="Назад" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground">
+      <header className="bk-topbar">
+        <button type="button" onClick={onBack} aria-label="Назад" className="bk-round">
           <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
         </button>
         <div className="min-w-0">
@@ -242,10 +242,10 @@ export function IntakeForm({
         {error && <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-base text-red-700">{error}</p>}
       </div>
 
-      <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+      <footer className="bk-footer fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5">
         <div className="mx-auto flex w-full max-w-xl items-center gap-3">
           <p className="min-w-0 flex-1 text-base text-muted">Фото: {shots.length}</p>
-          <button type="button" onClick={send} disabled={!!busy} className="h-16 shrink-0 rounded-2xl bg-accent px-8 text-xl font-semibold text-accent-foreground disabled:opacity-40">
+          <button type="button" onClick={send} disabled={!!busy} className="bk-hero h-16 shrink-0 rounded-2xl px-8 text-xl font-semibold">
             {busy ?? "Отправить"}
           </button>
         </div>
@@ -260,7 +260,7 @@ export function MyIntakes({ intakes, onOpen, onAll }: { intakes: SupplierIntakeD
   if (intakes.length === 0) return null;
   return (
     <section className="mt-6">
-      <h2 className="mb-2 text-lg font-semibold text-foreground">Мои приходы</h2>
+      <h2 className="mb-3 text-lg font-semibold tracking-tight text-foreground">Мои приходы</h2>
       <ul className="space-y-2">
         {intakes.slice(0, HOME_INTAKES).map((i) => (
           <li key={i.id}>
@@ -271,7 +271,7 @@ export function MyIntakes({ intakes, onOpen, onAll }: { intakes: SupplierIntakeD
       <button
         type="button"
         onClick={onAll}
-        className="mt-2 flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-surface text-lg font-medium text-foreground active:bg-surface-muted"
+        className="bk-card mt-2 flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-semibold text-accent"
       >
         Все мои приходы
         <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
@@ -287,20 +287,27 @@ function IntakeRow({ intake: i, onOpen }: { intake: SupplierIntakeDto; onOpen: (
     <button
       type="button"
       onClick={() => onOpen(i)}
-      className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
+      className="bk-card flex w-full items-center gap-3 rounded-[1.25rem] px-3.5 py-3.5 text-left"
     >
+      <span className="bk-tint flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-full leading-none">
+        <span className="text-[0.6rem] font-medium opacity-70">№</span>
+        <span className="text-base font-semibold">{i.number}</span>
+      </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-lg font-semibold leading-snug text-foreground">
-          № {i.number} · {i.locationName}
+        <span className="block truncate text-[1.0625rem] font-semibold leading-snug text-foreground">{i.supplierName || i.locationName}</span>
+        <span className="mt-0.5 block text-sm text-muted">
+          {timeLabel(i.createdAt)} · фото {i.photos.length} · {i.paymentLabel}
+          {i.total !== null && (
+            <>
+              {" · "}
+              <span className="font-semibold text-foreground">{formatMoney(i.total)}</span>
+            </>
+          )}
         </span>
-        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-muted">
-          <span>
-            {timeLabel(i.createdAt)} · фото {i.photos.length} · {i.paymentLabel}
-            {i.total !== null ? ` · ${formatMoney(i.total)}` : ""}
-          </span>
+        <span className="mt-1 flex min-w-0 items-center gap-x-2 text-sm">
           <IntakeStatus status={i.status} />
+          {i.supplierName && <span className="truncate text-muted">· {i.locationName}</span>}
         </span>
-        {i.supplierName && <span className="mt-1 block truncate text-base text-muted">{i.supplierName}</span>}
         {i.status === SupplierIntakeStatus.REJECTED && i.rejectReason && <span className="mt-2 block text-base text-red-700">Причина: {i.rejectReason}</span>}
       </span>
       <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
@@ -356,8 +363,8 @@ export function AllIntakes({ onOpen, onBack, onExpired }: { onOpen: (intake: Sup
 
   return (
     <main className="mx-auto flex min-h-screen min-h-[100dvh] w-full max-w-xl flex-col">
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background px-3 py-3">
-        <button type="button" onClick={onBack} aria-label="Назад" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground">
+      <header className="bk-topbar">
+        <button type="button" onClick={onBack} aria-label="Назад" className="bk-round">
           <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
         </button>
         <h1 className="truncate text-xl font-semibold text-foreground">Все мои приходы</h1>
@@ -397,10 +404,11 @@ function IntakeStatus({ status }: { status: SupplierIntakeStatus }) {
   return (
     <span
       className={clsx(
-        "rounded-full px-3 py-1 text-sm font-medium",
-        status === SupplierIntakeStatus.POSTED ? "bg-green-50 text-green-700" : status === SupplierIntakeStatus.REJECTED ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700",
+        "inline-flex shrink-0 items-center gap-1.5 font-medium",
+        status === SupplierIntakeStatus.POSTED ? "text-green-700" : status === SupplierIntakeStatus.REJECTED ? "text-red-700" : "text-amber-700",
       )}
     >
+      <span className={clsx("bk-dot", status === SupplierIntakeStatus.POSTED ? "bg-green-500" : status === SupplierIntakeStatus.REJECTED ? "bg-red-500" : "bg-amber-500")} />
       {SUPPLIER_INTAKE_STATUS_LABELS_RU[status]}
     </span>
   );
@@ -419,8 +427,8 @@ export function IntakeView({ intake, onBack }: { intake: SupplierIntakeDto; onBa
   );
   return (
     <main className="mx-auto flex min-h-screen min-h-[100dvh] w-full max-w-xl flex-col">
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background px-3 py-3">
-        <button type="button" onClick={onBack} aria-label="Назад" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground">
+      <header className="bk-topbar">
+        <button type="button" onClick={onBack} aria-label="Назад" className="bk-round">
           <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
         </button>
         <div className="min-w-0">

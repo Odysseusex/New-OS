@@ -1,0 +1,119 @@
+/* The bakers' phone screen (/baker): a calmer, softer look over the ERP's own colour tokens (owner, 13.12.2026,
+   «красивее, приятнее, элегантнее»). Only appearance lives here — no layout of the screens depends on it, so a
+   phone whose browser lacks something below still shows the old, plain look. Everything is scoped under `.bk`. */
+
+.bk {
+  --bk-line: #e7e0d6;
+  --bk-tint: #f6ebe5;
+  --bk-tint-strong: #efd9ce;
+  --bk-shadow: 0 1px 2px rgba(28, 25, 23, 0.04), 0 6px 16px -6px rgba(28, 25, 23, 0.08);
+  --bk-shadow-up: 0 -6px 20px -8px rgba(28, 25, 23, 0.14);
+  background: var(--background);
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  .bk {
+    --bk-line: color-mix(in srgb, var(--border) 60%, var(--surface));
+    --bk-tint: color-mix(in srgb, var(--accent) 9%, var(--surface));
+    --bk-tint-strong: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  }
+}
+
+/* A press is felt: the button gives a little under the finger (transform only — cheap on any phone). */
+.bk button {
+  transition: transform 0.12s ease, background-color 0.12s ease, opacity 0.12s ease;
+}
+.bk button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Hairlines instead of frames; cards float a little. */
+.bk .border-border {
+  border-color: var(--bk-line);
+}
+.bk-card {
+  background: var(--surface);
+  border: 1px solid var(--bk-line);
+  box-shadow: var(--bk-shadow);
+}
+.bk .bg-surface.rounded-2xl.border {
+  box-shadow: var(--bk-shadow);
+}
+.bk-tint {
+  background: var(--bk-tint);
+  color: var(--accent);
+}
+
+/* The one strong button of a screen. */
+.bk-hero {
+  color: var(--accent-foreground);
+  background: var(--accent);
+  box-shadow: 0 10px 22px -10px rgba(120, 50, 25, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  .bk-hero {
+    background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 82%, #fff) 0%, var(--accent) 48%, color-mix(in srgb, var(--accent) 86%, #000) 100%);
+    box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+}
+.bk-hero:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+/* Screen title bar of every inner screen. */
+.bk-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  background: var(--background);
+  border-bottom: 1px solid var(--bk-line);
+}
+.bk-round {
+  display: flex;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--foreground);
+  border: 1px solid var(--bk-line);
+  box-shadow: var(--bk-shadow);
+}
+
+/* The total and the send button, at the bottom of a note. */
+.bk-footer {
+  background: var(--surface);
+  border-top-left-radius: 1.5rem;
+  border-top-right-radius: 1.5rem;
+  box-shadow: var(--bk-shadow-up);
+}
+
+/* The quantity of a line: a soft well, outlined only while typed in. */
+.bk-qty {
+  background: var(--surface-muted);
+  border: 1.5px solid transparent;
+}
+.bk-qty:focus {
+  background: var(--surface);
+  border-color: var(--accent);
+}
+.bk-qty:disabled {
+  background: var(--surface-muted);
+  opacity: 0.85;
+}
+
+.bk-dot {
+  display: inline-block;
+  height: 0.5rem;
+  width: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+}
