@@ -64,228 +64,53 @@ const SHOWCASE: { id: string; tag: string }[] = [
   { id: "patyr", tag: "Пекарня" },
 ];
 
-type HomeKind = "dark" | "card" | "time";
-type Moment = "morning" | "day" | "evening";
-
-// Categories as the catalogue has them (real counts, 09.12.2026).
-const MENU_LINES: { label: string; count: number; cat: Cat | "all" }[] = [
-  { label: "Торты", count: 36, cat: "cake" },
-  { label: "Выпечка", count: 29, cat: "pastry" },
-  { label: "Десерты", count: 14, cat: "all" },
-  { label: "Хлеб", count: 13, cat: "bread" },
-];
-
-// What the customer usually takes (in the real app — from their own checks).
-const USUAL = ["patyr", "croissant", "honey"];
-
-// The time of day decides what the home screen offers first: bread in the morning, tea in the afternoon, cake at night.
-const MOMENTS: Record<Moment, { eyebrow: string; title: string; ids: string[] }> = {
-  morning: { eyebrow: "Утро", title: "Хлеб ещё тёплый", ids: ["patyr", "country", "croissant"] },
-  day: { eyebrow: "День", title: "Время чая", ids: ["cinnabon", "vatrushka", "poppy"] },
-  evening: { eyebrow: "Вечер", title: "Время торта", ids: ["honey", "napoleon", "cheesecake"] },
-};
-const momentNow = (): Moment => {
-  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Almaty" }).format(new Date()));
-  return h >= 5 && h < 11 ? "morning" : h >= 11 && h < 17 ? "day" : "evening";
-};
-const byId = (id: string) => PRODUCTS.find((p) => p.id === id)!;
-
-// «Чёрная витрина»: the splash's black and gold carried on — one product at a time on a lit plate.
-function DarkHome({ onOpen, onCat, onCard, level }: { onOpen: (p: Product) => void; onCat: (c: Cat | "all") => void; onCard: () => void; level: number }) {
-  const items = SHOWCASE.map((s) => ({ ...s, p: byId(s.id) }));
+function Showcase({ onOpen }: { onOpen: (p: Product) => void }) {
+  const items = SHOWCASE.map((s) => ({ ...s, p: PRODUCTS.find((p) => p.id === s.id)! }));
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const held = useRef(false);
-  const lv = LEVELS[level];
-  const step = () => box.current?.clientWidth || 1;
+  const step = () => {
+    const el = box.current;
+    const first = el?.firstElementChild as HTMLElement | null;
+    return el && first ? first.offsetWidth + 36 : 1;
+  };
   useEffect(() => {
     const id = window.setInterval(() => {
       const el = box.current;
       if (!el || held.current) return;
       const next = (Math.round(el.scrollLeft / step()) + 1) % items.length;
       el.scrollTo({ left: next * step(), behavior: "smooth" });
-    }, 5000);
+    }, 4200);
     return () => window.clearInterval(id);
   }, [items.length]);
   return (
-    <div className="nx-dk">
-      <div className="nx-dk__head">
-        <b>Ар Амир</b>
-        <i />
-        <small>Кондитерская · Пекарня</small>
-      </div>
+    <div>
       <div
-        className="nx-dk__stage"
+        className="nx-show"
         ref={box}
         onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / step()))}
         onPointerDown={() => (held.current = true)}
         onPointerUp={() => window.setTimeout(() => (held.current = false), 6000)}
       >
         {items.map(({ p, tag }) => (
-          <button type="button" className="nx-dk__slide" key={p.id} onClick={() => onOpen(p)}>
-            <span className="nx-dk__plate">
-              <img src={IMG(p.id)} alt="" />
-            </span>
-            <small>{tag}</small>
-            <b>{p.name}</b>
-            <span className="nx-dk__price">{money(p.price)}</span>
+          <button type="button" className="nx-hero nx-hero--slide" key={p.id} onClick={() => onOpen(p)}>
+            <img className="nx-hero__img" src={IMG(p.id)} alt="" />
+            <span className="nx-hero__tag">{tag}</span>
+            <div className="nx-hero__body">
+              <div className="nx-hero__row">
+                <h1 className="nx-h">{p.name}</h1>
+                <span className="nx-price">{money(p.price)}</span>
+              </div>
+              {p.extra && <small style={{ marginTop: 4, marginBottom: 0 }}>{p.extra}</small>}
+            </div>
           </button>
         ))}
       </div>
-      <div className="nx-dots nx-dots--gold">
+      <div className="nx-dots">
         {items.map((s, i) => (
           <i key={s.id} className={i === at ? "is-on" : ""} />
         ))}
       </div>
-      <div className="nx-dk__menu">
-        {MENU_LINES.map((m) => (
-          <button type="button" key={m.label} onClick={() => onCat(m.cat)}>
-            <b>{m.label}</b>
-            <span>{m.count}</span>
-            <ChevronRight size={16} />
-          </button>
-        ))}
-      </div>
-      <button type="button" className="nx-dk__card" onClick={onCard}>
-        <span className="nx-medal" style={{ background: lv.medal, color: lv.ink }}>
-          {lv.percent}%
-        </span>
-        <span>
-          <b>{lv.name}</b>
-          <small>{new Intl.NumberFormat("ru-RU").format(BALANCE)} баллов</small>
-        </span>
-        <ChevronRight size={18} />
-      </button>
-    </div>
-  );
-}
-
-// «Моя карта»: the customer first — their card and balance, what they usually take, then the shop.
-function CardHome({ onOpen, onCat, onQr, level }: { onOpen: (p: Product) => void; onCat: (c: Cat | "all") => void; onQr: () => void; level: number }) {
-  const lv = LEVELS[level];
-  const next = LEVELS[level + 1] ?? null;
-  const progress = next ? Math.min(100, Math.round(((SPEND - lv.from) / (next.from - lv.from)) * 100)) : 100;
-  return (
-    <div className="nx-me">
-      <div className="nx-me__hello">
-        <small>{new Intl.DateTimeFormat("ru-RU", { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</small>
-        <h1 className="nx-h">Добрый день, Амир</h1>
-      </div>
-      <div className="nx-me__wallet">
-        <LevelCard level={level} onTap={onQr} />
-        <div className="nx-me__bal">
-          <span>
-            <b>{new Intl.NumberFormat("ru-RU").format(BALANCE)}</b>
-            <small>баллов</small>
-          </span>
-          <button type="button" className="nx-me__qr" onClick={onQr}>
-            <QrCode size={18} /> QR-код
-          </button>
-        </div>
-        {next && (
-          <div className="nx-me__next">
-            <span className="nx-bar">
-              <i style={{ width: `${progress}%` }} />
-            </span>
-            <small>
-              {next.name} — ещё {money(Math.max(0, next.from - SPEND))}
-            </small>
-          </div>
-        )}
-      </div>
-      <section className="nx-sec">
-        <div className="nx-sec__head">
-          <h2 className="nx-h2">Вы часто берёте</h2>
-        </div>
-        <div className="nx-me__usual">
-          {USUAL.map((id) => {
-            const p = byId(id);
-            return (
-              <button type="button" key={id} onClick={() => onOpen(p)}>
-                <img src={IMG(id)} alt="" />
-                <b>{p.name}</b>
-                <span className="nx-price">{money(p.price)}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-      <section className="nx-sec">
-        <div className="nx-sec__head">
-          <h2 className="nx-h2">Витрина</h2>
-          <button type="button" className="nx-link" onClick={() => onCat("all")}>
-            Все 180+
-          </button>
-        </div>
-        <div className="nx-me__cats">
-          {HOME_CATS.map((c) => (
-            <button type="button" key={c.label} onClick={() => onCat(c.cat)}>
-              <img src={IMG(c.img)} alt="" />
-              <b>{c.label}</b>
-              <small>{c.count.replace(" видов", "")}</small>
-            </button>
-          ))}
-        </div>
-      </section>
-    </div>
-  );
-}
-
-// «Время дня»: the screen changes with the hour; the three moments can be tried by the chips.
-function TimeHome({ onOpen, onCat, initial }: { onOpen: (p: Product) => void; onCat: (c: Cat | "all") => void; initial: Moment }) {
-  const [m, setM] = useState<Moment>(initial);
-  const mo = MOMENTS[m];
-  const [first, ...rest] = mo.ids.map(byId);
-  return (
-    <div className={`nx-tm nx-tm--${m}`}>
-      <div className="nx-tm__sky">
-        <div className="nx-tm__seg">
-          {(["morning", "day", "evening"] as const).map((k) => (
-            <button type="button" key={k} className={k === m ? "is-on" : ""} onClick={() => setM(k)}>
-              {MOMENTS[k].eyebrow}
-            </button>
-          ))}
-        </div>
-        <span className="nx-tm__eyebrow">{mo.eyebrow} в Ар Амир</span>
-        <h1 className="nx-tm__title">{mo.title}</h1>
-        <button type="button" className="nx-tm__lead" onClick={() => onOpen(first)}>
-          <span className="nx-tm__plate">
-            <img src={IMG(first.id)} alt="" />
-          </span>
-          <span className="nx-tm__lead-txt">
-            <b>{first.name}</b>
-            <span className="nx-price">{money(first.price)}</span>
-          </span>
-        </button>
-        <div className="nx-tm__pair">
-          {rest.map((p) => (
-            <button type="button" key={p.id} onClick={() => onOpen(p)}>
-              <img src={IMG(p.id)} alt="" />
-              <span>
-                <b>{p.name}</b>
-                <span className="nx-price">{money(p.price)}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <section className="nx-sec">
-        <div className="nx-sec__head">
-          <h2 className="nx-h2">Вся витрина</h2>
-          <button type="button" className="nx-link" onClick={() => onCat("all")}>
-            180+ товаров
-          </button>
-        </div>
-        <div className="nx-me__cats">
-          {HOME_CATS.map((c) => (
-            <button type="button" key={c.label} onClick={() => onCat(c.cat)}>
-              <img src={IMG(c.img)} alt="" />
-              <b>{c.label}</b>
-              <small>{c.count.replace(" видов", "")}</small>
-            </button>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
@@ -333,20 +158,9 @@ export default function DemoPage() {
   }, [open, qr]);
 
   const list = useMemo(() => PRODUCTS.filter((p) => cat === "all" || p.cat === cat), [cat]);
-  // Three home screens to compare: ?home=dark|card|time (dark by default); ?t=morning|day|evening for «Время дня».
-  const [home, setHome] = useState<HomeKind>("dark");
-  const [moment, setMoment] = useState<Moment>("day");
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const h = q.get("home");
-    if (h === "card" || h === "time") setHome(h);
-    const t = q.get("t");
-    setMoment(t === "morning" || t === "day" || t === "evening" ? t : momentNow());
-  }, []);
-  const toMenu = (c: Cat | "all") => (setCat(c), go("menu"));
 
   return (
-    <div className={`nx-app${tab === "home" && home === "dark" ? " nx-app--dark" : ""}`} ref={top}>
+    <div className="nx-app" ref={top}>
       {splash && (
         <div className="nx-splash" aria-hidden="true" onClick={() => setSplash(false)} onAnimationEnd={(e) => e.target === e.currentTarget && setSplash(false)}>
           <ScoreName />
@@ -355,20 +169,55 @@ export default function DemoPage() {
 
       {tab === "home" && (
         <div className="nx-screen" key="home">
-          {home !== "dark" && (
-            <header className="nx-top">
-              <div className="nx-brand">
-                <img src="/site/app/demo/logo-red.webp" alt="Ar Amir" />
+          <header className="nx-top">
+            <div className="nx-brand">
+              <img src="/site/app/demo/logo-red.webp" alt="Ar Amir" />
+              <div>
+                <b>Доброе утро, Амир</b>
+                <small>Кондитерская и пекарня</small>
               </div>
-              <button type="button" className="nx-icon-btn" aria-label="Уведомления" onClick={() => say("Здесь будут уведомления")}>
-                <Bell size={19} strokeWidth={1.8} />
-              </button>
-            </header>
-          )}
+            </div>
+            <button type="button" className="nx-icon-btn" aria-label="Уведомления" onClick={() => say("Здесь будут уведомления")}>
+              <Bell size={19} strokeWidth={1.8} />
+            </button>
+          </header>
 
-          {home === "dark" && <DarkHome onOpen={setOpen} onCat={toMenu} onCard={() => go("card")} level={level} />}
-          {home === "card" && <CardHome onOpen={setOpen} onCat={toMenu} onQr={() => setQr(true)} level={level} />}
-          {home === "time" && <TimeHome key={moment} onOpen={setOpen} onCat={toMenu} initial={moment} />}
+          <Showcase onOpen={setOpen} />
+
+          <section className="nx-sec">
+            <div className="nx-sec__head">
+              <h2 className="nx-h2">Витрина</h2>
+              <button type="button" className="nx-link" onClick={() => (setCat("all"), go("menu"))}>
+                Все 180+ товаров
+              </button>
+            </div>
+            <div className="nx-cats">
+              {HOME_CATS.map((c) => (
+                <button type="button" className="nx-cat" key={c.label} onClick={() => (setCat(c.cat), go("menu"))}>
+                  <img src={IMG(c.img)} alt="" loading="lazy" />
+                  <b>{c.label}</b>
+                  <small>{c.count}</small>
+                </button>
+              ))}
+            </div>
+            <p className="nx-more">А ещё пироги, кофе и напитки</p>
+          </section>
+
+          <section className="nx-sec">
+            <button type="button" className="nx-strip" onClick={() => go("card")}>
+              <span className="nx-medal" style={{ background: lv.medal, color: lv.ink }}>
+                {lv.percent}%
+              </span>
+              <span className="nx-strip__mid">
+                <b>{lv.name}</b>
+                <small>{next ? `До уровня «${next.name}» — ${money(Math.max(0, next.from - SPEND))}` : "Высший уровень"}</small>
+                <span className="nx-bar">
+                  <i style={{ width: `${next ? Math.min(100, Math.round(((SPEND - lv.from) / (next.from - lv.from)) * 100)) : 100}%` }} />
+                </span>
+              </span>
+              <ChevronRight size={18} color="var(--nx-muted)" />
+            </button>
+          </section>
 
           <section className="nx-sec">
             <a className="nx-tile nx-tile--game" href="/app/igra">
@@ -512,7 +361,7 @@ export default function DemoPage() {
         </div>
       )}
 
-      {tab !== "card" && !(tab === "home" && home === "card") && (
+      {tab !== "card" && (
       <button type="button" className="nx-fab" onClick={() => setQr(true)} aria-label="Показать QR-код карты">
         <span className="nx-fab__qr">
           <QrCode size={21} strokeWidth={1.9} />
