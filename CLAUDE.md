@@ -2559,6 +2559,12 @@ with the programme on (else the oldest non-sandbox org).
   sign-in lasts while the page is open), the sign-in screens say «Браузер не даёт сайту сохранять данные…», and
   `app/app/error.tsx` shows «Не получилось открыть приложение» + «Обновить» instead of Next's English error. Never touch
   `localStorage` bare in code that runs on the public pages.
+- **The app never sits on its logo for ever** (13.12.2026: the owner and customers saw only the pulsing logo on
+  the installed app; the server and the page answered fine from here, the cause on the phones was not seen): every
+  `clubApi` request gives up after 20 s (`REQUEST_TIMEOUT_MS`, «Нет связи…» + «Повторить»), and the `/app` layout has a
+  plain inline watchdog — 12 s after opening, still on `.aa-splash` and the page script not started
+  (`window.__aaBooted`) → one reload to `/app?r=…` (at most once a minute, sessionStorage). Note: ar-amir.com
+  answers 308 → www.ar-amir.com (a Vercel domain setting, not our code); tokens live per origin.
 - **«Начислить бонусы» in CRM** (client page, OWNER/ADMIN): any amount, «Начислить / Списать», a reason — the existing
   `POST /loyalty/members/:id/points/adjust` (ordinary lifetime, audited). The customer is not notified by it.
 - Still not built: (3) a 2D USB scanner at the till (code done; hardware not bought).

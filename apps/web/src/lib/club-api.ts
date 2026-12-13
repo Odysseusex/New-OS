@@ -15,6 +15,7 @@ import type {
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
 const TOKEN_KEY = "aa.club.token";
 const PENDING_KEY = "aa.club.pending";
+const REQUEST_TIMEOUT_MS = 20_000;
 
 export class ClubApiError extends Error {
   constructor(
@@ -87,13 +88,24 @@ async function request<T>(path: string, init: RequestInit = {}, withToken = fals
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = withToken ? clubToken.get() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
+  // A request that never answers must not keep the app on its splash for ever (13.12.2026:
+  // phones sat on the pulsing logo): after REQUEST_TIMEOUT_MS it is given up as «no connection».
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = setTimeout(() => controller?.abort(), REQUEST_TIMEOUT_MS);
   let res: Response;
+  let text: string;
   try {
-    res = await fetch(`${API_URL}${path}`, { ...init, headers: { ...headers, ...(init.headers as Record<string, string> | undefined) } });
+    res = await fetch(`${API_URL}${path}`, {
+      ...init,
+      signal: controller?.signal,
+      headers: { ...headers, ...(init.headers as Record<string, string> | undefined) },
+    });
+    text = await res.text();
   } catch {
     throw new ClubApiError("Нет связи. Проверьте интернет и попробуйте ещё раз.", 0);
+  } finally {
+    clearTimeout(timer);
   }
-  const text = await res.text();
   const body = text ? (JSON.parse(text) as unknown) : null;
   if (!res.ok) {
     const message = (body as { message?: string | string[] } | null)?.message;

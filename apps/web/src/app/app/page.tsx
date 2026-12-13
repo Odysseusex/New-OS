@@ -58,6 +58,8 @@ export default function ClubApp() {
   }, []);
 
   useEffect(() => {
+    // The page's script runs: the layout's watchdog leaves it alone.
+    (window as unknown as { __aaBooted?: boolean }).__aaBooted = true;
     clubApi.info().then(setInfo).catch(() => setInfo(null));
     setBlocked(storageBlocked());
     // Not for someone already half-way through a sign-in started in this browser.
