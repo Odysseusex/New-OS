@@ -25,22 +25,42 @@ export class ClubApiError extends Error {
   }
 }
 
-function read(key: string): string | null {
+// Some phones' browsers refuse a site its storage (cookies blocked in the settings): reading
+// localStorage then THROWS, and an unguarded read took the whole app down («Application error»,
+// 12.12.2026). Every read and write of the customer app goes through these two; without storage the
+// values live in memory, so sign-in still works until the page is closed.
+const memory = new Map<string, string>();
+
+export function storageGet(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
-    return null;
+    return memory.get(key) ?? null;
   }
 }
 
-function write(key: string, value: string | null): void {
+export function storageSet(key: string, value: string | null): void {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
   } catch {
-    // Nothing to do: the session simply lasts as long as the page.
+    if (value === null) memory.delete(key);
+    else memory.set(key, value);
   }
 }
+
+// The browser keeps nothing for this site: a sign-in lasts only while the page is open.
+export function storageBlocked(): boolean {
+  try {
+    localStorage.getItem("aa.club.probe");
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+const read = storageGet;
+const write = storageSet;
 
 export const clubToken = {
   get: () => read(TOKEN_KEY),

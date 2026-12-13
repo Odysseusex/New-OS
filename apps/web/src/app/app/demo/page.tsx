@@ -64,14 +64,6 @@ const SHOWCASE: { id: string; tag: string }[] = [
   { id: "patyr", tag: "Пекарня" },
 ];
 
-const STORIES: { label: string; img: string; cat: Cat | "all" }[] = [
-  { label: "Хиты", img: "cinnabon", cat: "all" },
-  { label: "Торты", img: "honey", cat: "cake" },
-  { label: "К чаю", img: "croissant", cat: "pastry" },
-  { label: "Десерты", img: "cheesecake", cat: "cake" },
-  { label: "Хлеб", img: "country", cat: "bread" },
-];
-
 function Showcase({ onOpen }: { onOpen: (p: Product) => void }) {
   const items = SHOWCASE.map((s) => ({ ...s, p: PRODUCTS.find((p) => p.id === s.id)! }));
   const box = useRef<HTMLDivElement>(null);
@@ -166,12 +158,6 @@ export default function DemoPage() {
   }, [open, qr]);
 
   const list = useMemo(() => PRODUCTS.filter((p) => cat === "all" || p.cat === cat), [cat]);
-  // Three ways to open the home screen, compared side by side: ?hero=a|b|c (a = default).
-  const [hero, setHero] = useState<"a" | "b" | "c">("a");
-  useEffect(() => {
-    const h = new URLSearchParams(window.location.search).get("hero");
-    if (h === "b" || h === "c") setHero(h);
-  }, []);
 
   return (
     <div className="nx-app" ref={top}>
@@ -196,47 +182,7 @@ export default function DemoPage() {
             </button>
           </header>
 
-          {hero === "a" && <Showcase onOpen={setOpen} />}
-          {hero === "b" && (
-            <div className="nx-duo">
-              <button type="button" className="nx-duo__tile" onClick={() => (setCat("cake"), go("menu"))}>
-                <img src={IMG("honey")} alt="" />
-                <span>
-                  <b>Кондитерская</b>
-                  <small>Торты и десерты · 50</small>
-                </span>
-              </button>
-              <button type="button" className="nx-duo__tile" onClick={() => (setCat("bread"), go("menu"))}>
-                <img src={IMG("patyr")} alt="" />
-                <span>
-                  <b>Пекарня</b>
-                  <small>Хлеб и выпечка · 42</small>
-                </span>
-              </button>
-            </div>
-          )}
-          {hero === "c" && (
-            <>
-              <div className="nx-stories">
-                {STORIES.map((s) => (
-                  <button type="button" key={s.label} className="nx-story" onClick={() => (setCat(s.cat), go("menu"))}>
-                    <span>
-                      <img src={IMG(s.img)} alt="" />
-                    </span>
-                    <small>{s.label}</small>
-                  </button>
-                ))}
-              </div>
-              <button type="button" className="nx-week" onClick={() => setOpen(PRODUCTS.find((p) => p.id === "napoleon") ?? null)}>
-                <img src={IMG("napoleon")} alt="" />
-                <span className="nx-week__body">
-                  <span className="nx-eyebrow">Торт недели</span>
-                  <b className="nx-h2">Воздушный наполеон</b>
-                  <span className="nx-price">{money(6500)}</span>
-                </span>
-              </button>
-            </>
-          )}
+          <Showcase onOpen={setOpen} />
 
           <section className="nx-sec">
             <div className="nx-sec__head">

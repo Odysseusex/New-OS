@@ -55,22 +55,6 @@ export function nextBirthday(now: Date, month: number, day: number): { year: num
 export const giftEligible = (dateSetAt: Date, birthdayAt: Date) =>
   dateSetAt.getTime() <= birthdayAt.getTime() - LOYALTY_BIRTHDAY_NOTICE_DAYS * DAY;
 
-// The birthday days around `now` (a week before to a week after): the last day
-// of that window, or null when `now` is outside it. Unlike the gift, a date put
-// on the card today counts at once (owner, 16.11.2026: a customer with a birthday
-// that day got 30 %) — the larger limit only spends points the customer already has.
-export function birthdayWindowEnd(now: Date, row: { birthMonth: number; birthDay: number; dateSetAt?: Date }): Date | null {
-  const { y } = todayParts(now);
-  for (const year of [y - 1, y, y + 1]) {
-    const b = birthdayInYear(year, row.birthMonth, row.birthDay);
-    const at = localMidnight(year, b.month, b.day);
-    const from = at.getTime() - LOYALTY_BIRTHDAY_REDEEM_BEFORE_DAYS * DAY;
-    const end = at.getTime() + (LOYALTY_BIRTHDAY_REDEEM_AFTER_DAYS + 1) * DAY;
-    if (now.getTime() >= from && now.getTime() < end) return new Date(end - 1);
-  }
-  return null;
-}
-
 export const almatyDayKey = (at: Date) => dayKey.format(at);
 
 export function toFamilyDto(

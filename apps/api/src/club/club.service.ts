@@ -21,7 +21,6 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { recordAudit } from "../audit/audit";
 import { memberTier } from "../loyalty/loyalty-tier";
-import { memberRedeemLimit } from "../loyalty/birthday-redeem";
 import { LoyaltyPointsService } from "../loyalty/loyalty-points.service";
 import { WhatsAppService } from "../loyalty/whatsapp.service";
 import { CustomerBotService } from "../loyalty/customer-bot.service";
@@ -238,7 +237,7 @@ export class ClubService {
       serverTime: new Date().toISOString(),
       visits,
       tier: await memberTier(this.prisma, memberId, settings),
-      redeem: await memberRedeemLimit(this.prisma, memberId, settings),
+      redeem: { percent: settings.maxRedeemPercent },
       chatUnread: await this.prisma.clubChatMessage.count({ where: { memberId, direction: "OUT", readAt: null } }),
       birthday: await this.ownBirthday(memberId),
       programme: this.programme(settings),
@@ -310,7 +309,6 @@ export class ClubService {
       welcomeBonusDelayDays: s.welcomeBonusDelayDays,
       birthdayBonusPoints: s.birthdayBonusPoints,
       birthdayBonusDays: s.birthdayBonusDays,
-      birthdayRedeemPercent: s.birthdayRedeemPercent,
       tiers: s.tiersEnabled
         ? {
             windowDays: s.tierWindowDays,

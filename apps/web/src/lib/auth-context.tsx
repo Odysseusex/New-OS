@@ -21,7 +21,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    const token = localStorage.getItem("bakery_token");
+    // This provider wraps EVERY page, the customer app and the public site too. A browser that refuses
+    // the site its storage throws on the read, and that took ar-amir.com/app down for a customer
+    // (12.12.2026): such a browser simply has no saved staff login.
+    let token: string | null = null;
+    try {
+      token = localStorage.getItem("bakery_token");
+    } catch {
+      token = null;
+    }
     if (!token) {
       setIsLoading(false);
       return;
@@ -30,7 +38,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .me()
       .then(setUser)
       .catch(() => {
-        localStorage.removeItem("bakery_token");
+        try {
+          localStorage.removeItem("bakery_token");
+        } catch {
+          // nothing stored
+        }
       })
       .finally(() => setIsLoading(false));
   }, []);

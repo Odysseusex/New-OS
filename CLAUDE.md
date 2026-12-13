@@ -241,7 +241,9 @@ check has lines, so it asks «В чеке есть товары. Обновит�
 
 **Product search on the till**: a tap on the scan/search field opens `TextKeypadModal` («Поиск товара», `lowercase`,
 `live` = up to 40 matching tiles above the keys; a tap adds the product and closes; «Готово» leaves the words as the grid
-filter). Matching (`matchesSearch` in the POS page, also used by the grid): every typed word must occur in name / SKU /
+filter). The matches are rows with the WHOLE name (no clamp — most share their first words, «Десерт в форме (…)») and
+the price beside it, three in a row; with `live` the keys are `h-12` so the list gets the height (owner's photo, 12.12.2026).
+Matching (`matchesSearch` in the POS page, also used by the grid): every typed word must occur in name / SKU /
 barcode, any order, «ё» = «е» («сло» → every «…слойка»). A scanner / physical keyboard still types straight in.
 
 **Buyer's screen (`/customer`, the till's «Экран покупателя») restyled 11.11.2026** on the owner's request («слишком
@@ -1371,8 +1373,9 @@ release (it may be what halves are cut from). «Провести день» show
 - **`/baker` home layout** (owner's yes, 01.12.2026, after «оцени интерфейс»): the seven full-width rows became a 2-column
   grid of compact tiles (`Tile` in `baker-app.tsx`: small icon beside a title, no subtitle — only the fridge shows
   «Позиций: N») + one full-width «Низкие остатки» bar with a count badge, so the day's notes are on the first screen.
-- The bakers' «Приход от поставщика» no longer offers «В долг» (owner, 30.11.2026: a debt to a participant is that
-  participant's personal account, e.g. Гауһар); the enum value stays for old intakes.
+- The bakers' «Приход от поставщика» offers Kaspi, the participants' personal accounts and «В долг» = a debt to the
+  SUPPLIER (owner, 12.12.2026; it was removed 30.11.2026 and is back). The «Freedom (личный)» account is hidden from
+  the bakers (`BAKER_HIDDEN_PERSONAL` in `baker-notes.service.ts`) — it stays in Финансы.
 - **«Остатки на точках» / Склад → «Пересчёты»**: `GET /count/report?date=` (`SHELF_COUNT_REPORT_ROLES` =
   RECONCILIATION_ROLES + ASSISTANT + PRODUCTION_MANAGER + PRODUCTION_STAFF): every STORE point's phone count of a day —
   sent ones with their counted quantities only (blind, like the phones); shown in-stock first (by category), then one «Нет на полке · N» block (owner, 30.11.2026; `inStockFirst`, also the picture), «ещё считают» / «ещё не присылали» otherwise.
@@ -2537,24 +2540,25 @@ with the programme on (else the oldest non-sandbox org).
 - **No Telegram on the phone** (15.11.2026, three customers stuck: Safari «адрес недействителен» on t.me): while
   Telegram is the only sign-in channel, the confirm screen shows «Нет Telegram на телефоне?» with an App Store / Google
   Play link (`NoTelegram` in `app/_components/login.tsx`). The real fix is WhatsApp sign-in (Meta webhook).
-- **Birthday days: points pay more of the check** (owner, 16.11.2026; migration `20261203120000_birthday_redeem_percent`,
-  additive, set 50 on running programmes): `LoyaltySettings.birthdayRedeemPercent` (0 = off; «Оплата баллами в дни
-  рождения…» on the programme card). From 7 days before to 7 days after ANY birthday on the card (holder or family;
-  `LOYALTY_BIRTHDAY_REDEEM_*`) the limit is that percent instead of `maxRedeemPercent`. The 30-day rule does NOT apply
-  to the limit (owner, 16.11.2026: a birthday customer whose date was typed in that day got only 30 %) — it only spends
-  points the customer already has; the GIFT keeps the rule. The gift now comes a WEEK EARLY (`currentBirthday` = from
-  7 days before to 7 after) and lives `birthdayBonusDays` from that first day, at least to the end of the birthday days;
-  the message says «с наступающим…» before the day and names the larger limit (app/Telegram; the WhatsApp template is
-  Meta's fixed text). ONE rule: `loyalty/birthday-redeem.ts` `memberRedeemLimit` →
-  `PreparedSaleLoyalty.redeemPercent` (the sale's check), `LoyaltyMemberDto.redeemPercent` / `birthdayRedeemUntil`
-  (lookup / card: the till's cap and its green «День рождения: баллами до N% чека»), `ClubProfileDto.redeem` (the app).
-  A new reader of the limit must use it, never `maxRedeemPercent` directly. Spec in `loyalty-birthday.spec.ts`.
+- **Birthday days with a larger points limit — REMOVED (owner, 12.12.2026)**: from 16.11.2026 to 12.12.2026 points paid up
+  to `birthdayRedeemPercent` (50 %) of a check around a birthday. Removed whole: the limit is ALWAYS `maxRedeemPercent`
+  (sale, till, app, CRM), no «День рождения: баллами до N%» on the till, no «в дни рождения» in the app, no sentence in
+  the birthday message or `/poster/rules`, no field on the programme card; `birthday-redeem.ts` is gone. The DB column
+  `LoyaltySettings.birthdayRedeemPercent` stays (no destructive migration) and nothing reads it. A birthday brings only
+  the gift (`birthdayBonusPoints`, 5 000), still a week early. Don't bring the larger limit back without a fresh request.
 - **The customer's own birthday in the app** (owner, 09.12.2026): «Профиль» → «День рождения» (`BirthdayPanel` in
   `app/app/page.tsx`, `POST /club/me/birthday`, `ClubService.setBirthday`) — entered ONCE as a «Сам клиент» row
   (`SELF_BIRTHDAY_RELATION`; confirm «… — всё верно?» first, NO explaining lines on the screen — owner, 09.12.2026); a second try is refused by the server, the bakery
   corrects it in CRM → «Изменить». Family birthdays stay the cashier's. The 30-day rule still guards the gift. Owner's
-  word the same day: NO larger points limit on birthdays (the gift of 5 000 is the whole birthday treat) — he sets
-  «Оплата баллами в дни рождения» to 0 on the programme card himself (Помощник cannot write /loyalty).
+  word the same day: NO larger points limit on birthdays (the gift of 5 000 is the whole birthday treat) — removed in
+  code on 12.12.2026, see above.
+- **A browser that refuses the site its storage** (12.12.2026: a customer's Android Chrome showed «Application error: a
+  client-side exception» on /app): with cookies / site data blocked, READING `localStorage` throws. The root
+  `AuthProvider` read it unguarded on every page, so /app and the public site went down. Now it is guarded, every read /
+  write of the customer app goes through `storageGet` / `storageSet` (`lib/club-api.ts`; values fall back to memory, so a
+  sign-in lasts while the page is open), the sign-in screens say «Браузер не даёт сайту сохранять данные…», and
+  `app/app/error.tsx` shows «Не получилось открыть приложение» + «Обновить» instead of Next's English error. Never touch
+  `localStorage` bare in code that runs on the public pages.
 - **«Начислить бонусы» in CRM** (client page, OWNER/ADMIN): any amount, «Начислить / Списать», a reason — the existing
   `POST /loyalty/members/:id/points/adjust` (ordinary lifetime, audited). The customer is not notified by it.
 - Still not built: (3) a 2D USB scanner at the till (code done; hardware not bought).
@@ -2581,7 +2585,7 @@ tile colour) until he sends his own. Owner's remarks (09.12.2026), applied in th
 looks stale) — a product only carries «свежее сегодня»; the hero «Только что привезли · N минут назад» is meant for the
 first hour after a delivery only; the home shows CATEGORIES with their real counts («Торты · 36 видов», «Все 180+
 товаров»), never a short rail of a few products (people would think that is all there is); «Торт на заказ» is OUT for
-now (too much work for cashiers and confectioners). The splash is NOT the logo (owner, 09.12.2026: «выглядит дешево»): black only, no photos or video (owner: like Samal Cakes' cherry, but our own idea) — the owner PICKED «надрез» out of three (honey drop / score / falling letters): a baker's gold score slashes across, glows open like a crust in the oven, settles into the line under «Ар Амир», which rises out of a blur with one warm glint, «Дәстүрлі наубайхана» in gold, fade at ~2.9 s, a tap skips (canvas `ScoreName`, a pure function of time). Rejected before it: a drawn wheat ear («дешево»), photos with embers («убери фотки»), powdered sugar settling into the name (too long for every opening). Lesson: show him 2–3 variants side by side, not one at a time. Home screen (owner, 10.12.2026: a random «Только что привезли» product such as самса made the app look like a plain bakery, not a confectionery + bakery): the hero is now one of three variants to compare, `?hero=a|b|c` — A a slowly sliding showcase of hand-picked beautiful products (`SHOWCASE`; in the real app a mark «на главный экран»), B two halves «Кондитерская» / «Пекарня», C round «stories» + «Торт недели»; his pick is awaited. The header logo is his new red «ar amir» with a cart (`public/site/app/demo/logo-red.webp`) — demo only; the real app icon and the website still carry the old one. NOTHING of it is in the real app yet. The real «Сегодня привезли» would read the
+now (too much work for cashiers and confectioners). The splash is NOT the logo (owner, 09.12.2026: «выглядит дешево»): black only, no photos or video (owner: like Samal Cakes' cherry, but our own idea) — the owner PICKED «надрез» out of three (honey drop / score / falling letters): a baker's gold score slashes across, glows open like a crust in the oven, settles into the line under «Ар Амир», which rises out of a blur with one warm glint, «Дәстүрлі наубайхана» in gold, fade at ~2.9 s, a tap skips (canvas `ScoreName`, a pure function of time). Rejected before it: a drawn wheat ear («дешево»), photos with embers («убери фотки»), powdered sugar settling into the name (too long for every opening). Lesson: show him 2–3 variants side by side, not one at a time. Home screen (owner, 10.12.2026: a random «Только что привезли» product such as самса made the app look like a plain bakery, not a confectionery + bakery): the hero is a slowly sliding showcase of hand-picked beautiful products (`SHOWCASE`, cakes first; in the real app a mark «на главный экран») — he PICKED it (variant «А») over two halves «Кондитерская» / «Пекарня» and round «stories» + «Торт недели». His word (10.12.2026): change it in the DEMO only, do not roll it out to the real app. The header logo is his new red «ar amir» with a cart (`public/site/app/demo/logo-red.webp`) — demo only; the real app icon and the website still carry the old one. NOTHING of it is in the real app yet. The real «Сегодня привезли» would read the
 bakers' posted notes per point (a public read needs its own endpoint). A raffle like the competitor's needs a lawyer's
 word first. Kazakh language: asked for by the look of the competitor, not built (the toggle in the demo is a stub).
 
