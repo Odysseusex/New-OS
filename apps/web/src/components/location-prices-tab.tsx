@@ -113,6 +113,33 @@ export function LocationPricesTab({
     }
   }
 
+  // The base price is the product's own price (Номенклатура), the same for every point — edited here too so a
+  // product's two prices are set side by side. Allowed while the point follows another one.
+  async function saveBase(productId: string, raw: string) {
+    const row = rows.find((r) => r.productId === productId);
+    if (!row) return;
+    const trimmed = raw.trim();
+    const next = Number(trimmed.replace(/\s/g, "").replace(",", "."));
+    if (trimmed === "" || !Number.isFinite(next) || next < 0) {
+      setError(`Неверная базовая цена для «${row.productName}»`);
+      load();
+      return;
+    }
+    if (next === row.basePrice) return;
+
+    setSavingId(productId);
+    setError(null);
+    try {
+      await api.products.update(productId, { price: next });
+      setRows((current) => current.map((r) => (r.productId === productId ? { ...r, basePrice: next } : r)));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Не удалось сохранить базовую цену");
+      load();
+    } finally {
+      setSavingId(null);
+    }
+  }
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -183,8 +210,10 @@ export function LocationPricesTab({
                   key={row.productId}
                   row={row}
                   canManage={editable}
+                  canEditBase={canManage}
                   saving={savingId === row.productId}
                   onSave={(raw) => save(row.productId, raw)}
+                  onSaveBase={(raw) => saveBase(row.productId, raw)}
                 />
               ))}
               {visible.length === 0 && (
@@ -200,25 +229,41 @@ export function LocationPricesTab({
       )}
 
       <p className="mt-3 text-xs text-muted">
-        Пустое поле — на точке действует базовая цена. Изменение цены не затрагивает уже проведённые
-        продажи.
+        Пустое поле «Цена на точке» — на точке действует базовая цена. Базовая цена одна для всех точек и
+        оптовых клиентов без своей цены. Изменение цены не затрагивает уже проведённые продажи.
       </p>
     </div>
   );
 }
 
+const priceInput = (saving: boolean) =>
+  clsx(
+    "w-32 rounded-lg border px-2 py-1.5 text-right text-sm outline-none transition",
+    "border-border bg-surface text-foreground focus:border-accent focus:ring-2 focus:ring-accent/20",
+    saving && "opacity-50",
+  );
+
 function PriceRow({
   row,
   canManage,
+  canEditBase,
   saving,
   onSave,
+  onSaveBase,
 }: {
   row: LocationPriceRowDto;
   canManage: boolean;
+  canEditBase: boolean;
   saving: boolean;
   onSave: (raw: string) => void;
+  onSaveBase: (raw: string) => void;
 }) {
   const [value, setValue] = useState(row.locationPrice === null ? "" : String(row.locationPrice));
+  const [base, setBase] = useState(String(row.basePrice));
+
+  useEffect(() => {
+    setBase(String(row.basePrice));
+  }, [row.basePrice]);
 
   // The row is the source of truth once a save lands (or a reload undoes one),
   // but typing must not be clobbered mid-edit — hence keying off the stored
@@ -234,7 +279,25 @@ function PriceRow({
         <span className="ml-2 text-xs text-muted">{row.sku}</span>
       </td>
       <td className="px-4 py-2.5 text-muted">{row.categoryName ?? "—"}</td>
-      <td className="px-4 py-2.5 text-right text-muted">{formatMoney(row.basePrice)}</td>
+      <td className="px-4 py-2.5 text-right">
+        {canEditBase ? (
+          <input
+            type="text"
+            inputMode="numeric"
+            value={base}
+            disabled={saving}
+            onChange={(e) => setBase(e.target.value)}
+            onBlur={() => onSaveBase(base)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            }}
+            aria-label={`Базовая цена — ${row.productName}`}
+            className={priceInput(saving)}
+          />
+        ) : (
+          <span className="text-muted">{formatMoney(row.basePrice)}</span>
+        )}
+      </td>
       <td className="px-4 py-2.5 text-right">
         {canManage ? (
           <input
@@ -248,11 +311,8 @@ function PriceRow({
               if (e.key === "Enter") (e.target as HTMLInputElement).blur();
             }}
             placeholder={String(row.basePrice)}
-            className={clsx(
-              "w-32 rounded-lg border px-2 py-1.5 text-right text-sm outline-none transition",
-              "border-border bg-surface text-foreground focus:border-accent focus:ring-2 focus:ring-accent/20",
-              saving && "opacity-50",
-            )}
+            aria-label={`Цена на точке — ${row.productName}`}
+            className={priceInput(saving)}
           />
         ) : row.locationPrice === null ? (
           <span className="text-muted">{formatMoney(row.basePrice)}</span>

@@ -1697,6 +1697,10 @@ Spec `inventory/negative-stock.spec.ts`.
   catalogue `effectivePrice` (the till), `assertTillPrices`, coupon pricing, the dashboard shelf at sale price. The
   follower's own prices stay stored and come back on unlinking; editing them while linked is refused; no chains (a
   source cannot follow, a point followed by others cannot follow). A new reader of point prices must use the helper.
+- **The base price is edited on the same screen** (owner, 15.12.2026): «Базовая цена» on Склад → «Цены по точкам» is an
+  input too (PRODUCT_MANAGE_ROLES, saved on blur/Enter through the ordinary `PATCH /products/:id {price}` — the same
+  `Product.price` as Номенклатура, so every point without its own price and every wholesale customer without an agreed
+  price follow it). Editable even while the point follows another point's list.
 - Склад → Приёмка / Списание / Корректировка at a STORE point hide raw materials from the product picker unless that
   point already has some on its books (UI only — the server still accepts them, e.g. the Telegram bot).
 
