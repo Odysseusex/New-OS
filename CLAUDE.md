@@ -1372,12 +1372,6 @@ release (it may be what halves are cut from). «Провести день» show
 - **`/baker` home layout** (owner's yes, 01.12.2026, after «оцени интерфейс»): the seven full-width rows became a 2-column
   grid of compact tiles (`Tile` in `baker-app.tsx`: small icon beside a title, no subtitle — only the fridge shows
   «Позиций: N») + one full-width «Низкие остатки» bar with a count badge, so the day's notes are on the first screen.
-- **Look of `/baker`** (owner, 13.12.2026: «красивее, приятнее, элегантнее», no confusion, no lag): `app/baker/baker.css`
-  scoped under `.bk` (set in the baker layout) — softer hairlines, cards with a light shadow (`bk-card`), accent tint
-  circles (`bk-tint`), the strong button `bk-hero` (a gentle gradient), `bk-topbar` / `bk-round` / `bk-footer` /
-  `bk-qty`, a press = `scale(.97)` (transform only, cheap on any phone). Same buttons in the same places, nothing else
-  changed; the day in words («Сегодня, 13 декабря», the date field lies invisibly over it); a note row = № in a circle,
-  point, time · positions · sum, status as a coloured dot; intakes titled by supplier. Colours are still the tokens.
 - The bakers' «Приход от поставщика» offers Kaspi, the participants' personal accounts and «В долг» = a debt to the
   SUPPLIER (owner, 12.12.2026; it was removed 30.11.2026 and is back). The «Freedom (личный)» account is hidden from
   the bakers (`BAKER_HIDDEN_PERSONAL` in `baker-notes.service.ts`) — it stays in Финансы.

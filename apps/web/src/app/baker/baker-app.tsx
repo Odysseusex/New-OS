@@ -38,16 +38,6 @@ const shiftDay = (key: string, by: number) => {
   d.setUTCDate(d.getUTCDate() + by);
   return d.toISOString().slice(0, 10);
 };
-const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
-const WEEKDAYS = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
-// «Сегодня, 13 декабря» / «Вчера, 12 декабря» / «пт, 11 декабря» (the year only when it is not this one).
-const dayWords = (key: string, today: string) => {
-  const [y, m, d] = key.split("-").map(Number);
-  const date = `${d} ${MONTHS[m - 1]}${key.slice(0, 4) === today.slice(0, 4) ? "" : ` ${y}`}`;
-  if (key === today) return `Сегодня, ${date}`;
-  if (key === shiftDay(today, -1)) return `Вчера, ${date}`;
-  return `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${date}`;
-};
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" });
 
 export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () => void }) {
@@ -200,29 +190,26 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   const fridge = day.fridge;
   return (
     <main className="mx-auto w-full max-w-xl px-4 pb-10 pt-4">
-      <header className="mb-5 flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/baker/icon-192.png" alt="" className="h-12 w-12 shrink-0 rounded-2xl shadow-card" />
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold leading-tight tracking-tight text-foreground">Накладные</h1>
-            <p className="truncate text-sm text-muted">
-              {user.fullName} · {catalog.sourceLocationName}
-            </p>
-          </div>
+      <header className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold text-foreground">Накладные</h1>
+          <p className="truncate text-base text-muted">
+            {catalog.sourceLocationName} · {dayLabel(day.day)}
+          </p>
+          <p className="truncate text-base text-muted">{user.fullName}</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <button type="button" onClick={load} aria-label="Обновить" className="bk-round">
+          <button type="button" onClick={load} aria-label="Обновить" className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-surface text-foreground">
             <RefreshCw className={clsx("h-5 w-5", loading && "animate-spin")} strokeWidth={1.75} />
           </button>
-          <button type="button" onClick={onLock} aria-label="Выйти" className="bk-round">
+          <button type="button" onClick={onLock} aria-label="Выйти" className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-surface text-foreground">
             <LogOut className="h-5 w-5" strokeWidth={1.75} />
           </button>
         </div>
       </header>
 
       {catalog.sources.length > 1 && (
-        <select value={catalog.sourceLocationId} onChange={(e) => setSourceId(e.target.value)} className="bk-card mb-4 h-12 w-full rounded-2xl px-4 text-base text-foreground">
+        <select value={catalog.sourceLocationId} onChange={(e) => setSourceId(e.target.value)} className="mb-4 h-12 w-full rounded-2xl border border-border bg-surface px-4 text-base text-foreground">
           {catalog.sources.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
@@ -232,7 +219,7 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
       )}
 
       {notice && (
-        <div className="mb-4 flex items-center gap-3 rounded-2xl border border-green-200 bg-green-50 px-4 py-3.5 text-base font-medium text-green-800">
+        <div className="mb-4 flex items-center gap-3 rounded-2xl bg-green-50 px-4 py-4 text-base font-medium text-green-800">
           <CheckCircle2 className="h-6 w-6 shrink-0" strokeWidth={1.75} />
           <span className="min-w-0 flex-1">{notice}</span>
           {justSaved && (
@@ -245,10 +232,8 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
       )}
       {error && <div className="mb-4 rounded-2xl bg-red-50 px-4 py-4 text-base text-red-700">{error}</div>}
 
-      <button type="button" onClick={() => setView({ name: "recipient" })} className="bk-hero mb-3 flex h-20 w-full items-center justify-center gap-3 rounded-3xl text-xl font-semibold">
-        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20">
-          <Plus className="h-6 w-6" strokeWidth={2.25} />
-        </span>
+      <button type="button" onClick={() => setView({ name: "recipient" })} className="mb-3 flex h-20 w-full items-center justify-center gap-3 rounded-2xl bg-accent text-xl font-semibold text-accent-foreground shadow-card active:opacity-90">
+        <Plus className="h-7 w-7" strokeWidth={2} />
         Новая накладная
       </button>
       <div className="mb-6 grid grid-cols-2 gap-3">
@@ -269,11 +254,11 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
             type="button"
             onClick={() => setView({ name: "low" })}
             className={clsx(
-              "col-span-2 flex min-h-[3.75rem] items-center gap-3 rounded-2xl border px-4 py-3 text-left",
-              low.items.length > 0 ? "border-amber-200 bg-amber-50" : "bk-card",
+              "col-span-2 flex min-h-[3.75rem] items-center gap-3 rounded-2xl border px-4 py-3 text-left shadow-card active:opacity-80",
+              low.items.length > 0 ? "border-amber-300 bg-amber-50" : "border-border bg-surface",
             )}
           >
-            <span className={clsx("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", low.items.length > 0 ? "bg-amber-100 text-amber-700" : "bk-tint")}>
+            <span className={clsx("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", low.items.length > 0 ? "bg-amber-100 text-amber-700" : "bg-surface-muted text-accent")}>
               <TriangleAlert className="h-5 w-5" strokeWidth={1.75} />
             </span>
             <span className="min-w-0 flex-1 text-base font-semibold text-foreground">Низкие остатки</span>
@@ -287,85 +272,80 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
         )}
       </div>
 
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold tracking-tight text-foreground">{catalog.seesAll ? "Накладные" : "Мои накладные"}</h2>
-        {listDay && (
-          <button type="button" onClick={() => setListDay(null)} className="text-base font-medium text-accent">
-            К сегодня
-          </button>
-        )}
-      </div>
-      <div className="bk-card mb-3 flex h-14 items-center rounded-2xl p-1">
+      <h2 className="mb-2 text-lg font-semibold text-foreground">
+        {catalog.seesAll ? "Накладные" : "Мои накладные"} {listDay ? `за ${dayLabel(listDay)}` : "за сегодня"}
+      </h2>
+      <div className="mb-3 flex items-center gap-2">
         <button
           type="button"
           onClick={() => setListDay(shiftDay(listDay ?? day.day, -1))}
           aria-label="Предыдущий день"
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-foreground active:bg-surface-muted"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground active:bg-surface-muted"
         >
           <ChevronLeft className="h-6 w-6" strokeWidth={1.75} />
         </button>
-        {/* The day in words; a tap opens the phone's own calendar (the date field lies invisibly over the words). */}
-        <label className="relative flex h-full min-w-0 flex-1 items-center justify-center">
-          <span className="truncate text-lg font-semibold text-foreground">{dayWords(listDay ?? day.day, day.day)}</span>
-          <input
-            type="date"
-            value={listDay ?? day.day}
-            max={day.day}
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v) setListDay(v >= day.day ? null : v);
-            }}
-            aria-label="День"
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          />
-        </label>
+        <input
+          type="date"
+          value={listDay ?? day.day}
+          max={day.day}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v) setListDay(v >= day.day ? null : v);
+          }}
+          aria-label="День"
+          className="h-12 min-w-0 flex-1 rounded-2xl border border-border bg-surface px-3 text-center text-lg text-foreground"
+        />
         <button
           type="button"
           disabled={!listDay}
           onClick={() => listDay && setListDay(shiftDay(listDay, 1) >= day.day ? null : shiftDay(listDay, 1))}
           aria-label="Следующий день"
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-foreground active:bg-surface-muted disabled:opacity-25"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground active:bg-surface-muted disabled:opacity-30"
         >
           <ChevronRight className="h-6 w-6" strokeWidth={1.75} />
         </button>
       </div>
+      {listDay && (
+        <button type="button" onClick={() => setListDay(null)} className="mb-3 h-12 w-full rounded-2xl border border-border bg-surface text-base font-medium text-accent active:bg-surface-muted">
+          Вернуться к сегодня
+        </button>
+      )}
       {listDay && !pastDay ? (
         <p className="py-6 text-center text-base text-muted">Загрузка…</p>
       ) : (listDay ? pastDay!.notes : day.notes).length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-base text-muted">{listDay ? "В этот день накладных нет" : "Сегодня накладных ещё нет"}</p>
+        <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-base text-muted">{listDay ? "В этот день накладных нет" : "Сегодня накладных ещё нет"}</p>
       ) : (
         <ul className="space-y-2">
           {(listDay ? pastDay!.notes : day.notes).map((n) => (
-            <li key={n.id} className="bk-card flex items-center overflow-hidden rounded-[1.25rem]">
+            <li key={n.id} className="flex items-stretch gap-2">
               <button
                 type="button"
                 // An earlier day's note is opened to look at only: nothing of a past day is changed from the phone.
                 onClick={() => setView({ name: "edit", kind: n.kind, recipient: n.recipient, note: listDay ? { ...n, editable: false, correctable: false } : n })}
-                className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-3.5 pr-2 text-left"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
               >
-                <span className="bk-tint flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-full leading-none">
-                  <span className="text-[0.6rem] font-medium opacity-70">№</span>
-                  <span className="text-base font-semibold">{n.number}</span>
-                </span>
                 <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 block text-[1.0625rem] font-semibold leading-snug text-foreground">{n.recipient?.name}</span>
-                  <span className="mt-0.5 block text-sm text-muted">
-                    {timeLabel(n.createdAt)} · {n.lines.length} поз. · <span className="font-semibold text-foreground">{formatMoney(n.total)}</span>
+                  <span className="block text-lg font-semibold leading-snug text-foreground">
+                    № {n.number} → {n.recipient?.name}
                   </span>
-                  <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                  <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-muted">
+                    <span>
+                      {timeLabel(n.createdAt)} · позиций {n.lines.length} · {formatMoney(n.total)}
+                    </span>
                     <StatusChip status={n.status} />
-                    {n.autoPostFailed && <span className="shrink-0 rounded-full bg-red-50 px-2.5 py-0.5 text-sm font-medium text-red-700">Не провелась</span>}
+                    {n.autoPostFailed && <span className="shrink-0 rounded-full bg-red-50 px-3 py-1 text-sm font-medium text-red-700">Не провелась</span>}
                   </span>
-                  {catalog.seesAll && <span className="mt-0.5 block truncate text-sm text-muted">{n.createdByName}</span>}
+                  {catalog.seesAll && <span className="block truncate text-sm text-muted">{n.createdByName}</span>}
                 </span>
+                <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
               </button>
               <button
                 type="button"
                 onClick={() => setSharing(n)}
                 aria-label={`Поделиться накладной № ${n.number}`}
-                className="bk-tint mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                className="flex w-14 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-accent active:bg-surface-muted"
               >
-                <Send className="h-5 w-5" strokeWidth={1.75} />
+                <Send className="h-6 w-6" strokeWidth={1.75} />
               </button>
             </li>
           ))}
@@ -380,8 +360,7 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
 function StatusChip({ status }: { status: BakerNoteStatus }) {
   const posted = status === BakerNoteStatus.POSTED;
   return (
-    <span className={clsx("inline-flex shrink-0 items-center gap-1.5 font-medium", posted ? "text-green-700" : "text-amber-700")}>
-      <span className={clsx("bk-dot", posted ? "bg-green-500" : "bg-amber-500")} />
+    <span className={clsx("shrink-0 rounded-full px-3 py-1 text-sm font-medium", posted ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700")}>
       {BAKER_NOTE_STATUS_LABELS_RU[status]}
     </span>
   );
@@ -390,8 +369,8 @@ function StatusChip({ status }: { status: BakerNoteStatus }) {
 // One action on the home screen: two in a row, so the day's notes stay on the first screen.
 function Tile({ icon: Icon, title, note, done = false, onClick }: { icon: typeof Store; title: string; note?: string; done?: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="bk-card flex min-h-[4.75rem] items-center gap-3 rounded-[1.25rem] px-3 py-3 text-left">
-      <span className={clsx("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", done ? "bg-green-50 text-green-700" : "bk-tint")}>
+    <button type="button" onClick={onClick} className="flex min-h-[5rem] items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 text-left shadow-card active:bg-surface-muted">
+      <span className={clsx("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", done ? "bg-green-50 text-green-700" : "bg-surface-muted text-accent")}>
         <Icon className="h-5 w-5" strokeWidth={1.75} />
       </span>
       <span className="min-w-0 flex-1">
@@ -404,8 +383,8 @@ function Tile({ icon: Icon, title, note, done = false, onClick }: { icon: typeof
 
 function TopBar({ title, subtitle, onBack }: { title: string; subtitle?: string; onBack: () => void }) {
   return (
-    <header className="bk-topbar">
-      <button type="button" onClick={onBack} aria-label="Назад" className="bk-round">
+    <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background px-3 py-3">
+      <button type="button" onClick={onBack} aria-label="Назад" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground">
         <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
       </button>
       <div className="min-w-0">
@@ -424,13 +403,11 @@ function RecipientPicker({ catalog, onPick, onBack }: { catalog: BakerCatalogDto
     if (rows.length === 0) return null;
     return (
       <section className="mb-5">
-        <h2 className="mb-2 px-1 text-sm font-semibold uppercase tracking-wide text-muted">{title}</h2>
+        <h2 className="mb-2 text-base font-semibold text-muted">{title}</h2>
         <div className="space-y-2">
           {rows.map((r) => (
-            <button key={r.id} type="button" onClick={() => onPick(r)} className="bk-card flex min-h-[4.25rem] w-full items-center gap-3 rounded-[1.25rem] px-3.5 py-3 text-left">
-              <span className="bk-tint flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
-                <Icon className="h-5 w-5" strokeWidth={1.75} />
-              </span>
+            <button key={r.id} type="button" onClick={() => onPick(r)} className="flex min-h-[4rem] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted">
+              <Icon className="h-6 w-6 shrink-0 text-accent" strokeWidth={1.75} />
               <span className="flex-1 text-lg font-medium text-foreground">{r.name}</span>
               <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
             </button>
@@ -444,7 +421,7 @@ function RecipientPicker({ catalog, onPick, onBack }: { catalog: BakerCatalogDto
       <TopBar title="Кому накладная" onBack={onBack} />
       <div className="px-4 pt-4">
         {catalog.recipients.length > 8 && (
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Найти получателя" className="bk-card mb-4 h-14 w-full rounded-2xl px-4 text-lg text-foreground outline-none focus:border-accent" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Найти получателя" className="mb-4 h-14 w-full rounded-2xl border border-border bg-surface px-4 text-lg text-foreground outline-none focus:border-accent" />
         )}
         {group("location", "Свои точки", Store)}
         {group("customer", "Оптовики", Truck)}
@@ -641,7 +618,7 @@ function NoteEditor({
                 placeholder="Найти товар"
                 enterKeyHint="search"
                 autoComplete="off"
-                className="bk-card h-14 w-full rounded-2xl pl-12 pr-12 text-lg text-foreground outline-none focus:border-accent"
+                className="h-14 w-full rounded-2xl border border-border bg-surface pl-12 pr-12 text-lg text-foreground outline-none focus:border-accent"
               />
               {query && (
                 <button type="button" onClick={() => setQuery("")} aria-label="Очистить" className="absolute right-1 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center text-muted">
@@ -650,7 +627,7 @@ function NoteEditor({
               )}
             </div>
             {query.trim() && (
-              <div className="bk-card mb-4 overflow-hidden rounded-2xl">
+              <div className="mb-4 overflow-hidden rounded-2xl border border-border bg-surface">
                 {matches.length === 0 ? (
                   <p className="px-4 py-4 text-base text-muted">Такого товара нет в программе</p>
                 ) : (
@@ -660,7 +637,7 @@ function NoteEditor({
                       <button key={p.id} type="button" onClick={() => add(p.id)} className="flex min-h-[3.5rem] w-full items-center gap-3 border-b border-border px-4 py-2 text-left last:border-b-0 active:bg-surface-muted">
                         <span className="flex-1 text-lg text-foreground">{p.name}</span>
                         {!fridge && <span className="shrink-0 text-base text-muted">{formatMoney(priceOf(p.id))}</span>}
-                        {added ? <CheckCircle2 className="h-6 w-6 shrink-0 text-green-600" strokeWidth={1.75} /> : <Plus className="h-6 w-6 shrink-0 text-accent" strokeWidth={1.75} />}
+                        {added && <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" strokeWidth={1.75} />}
                       </button>
                     );
                   })
@@ -668,7 +645,7 @@ function NoteEditor({
               </div>
             )}
             {!note && lines.length === 0 && !query.trim() && (
-              <button type="button" onClick={likeYesterday} disabled={busy} className="bk-tint mb-4 flex h-16 w-full items-center justify-center gap-3 rounded-2xl text-lg font-semibold disabled:opacity-50">
+              <button type="button" onClick={likeYesterday} disabled={busy} className="mb-4 flex h-16 w-full items-center justify-center gap-3 rounded-2xl border border-accent bg-surface text-lg font-semibold text-accent disabled:opacity-50">
                 <History className="h-6 w-6" strokeWidth={1.75} />
                 Как вчера
               </button>
@@ -690,11 +667,11 @@ function NoteEditor({
               const price = readOnly ? (posted?.unitPrice ?? 0) : priceOf(l.productId);
               const q = parseBakerQuantity(l.qty);
               return (
-                <li key={l.productId} className="bk-card rounded-[1.25rem] px-4 py-3">
-                  <div className="mb-1 flex items-start gap-2">
+                <li key={l.productId} className="rounded-2xl border border-border bg-surface px-4 py-3">
+                  <div className="mb-2 flex items-start gap-2">
                     <span className="flex-1 text-lg font-medium leading-snug text-foreground">{name}</span>
                     {!readOnly && (
-                      <button type="button" onClick={() => setLines((cur) => cur.filter((x) => x.productId !== l.productId))} aria-label="Убрать" className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-muted">
+                      <button type="button" onClick={() => setLines((cur) => cur.filter((x) => x.productId !== l.productId))} aria-label="Убрать" className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center text-muted">
                         <X className="h-6 w-6" strokeWidth={1.75} />
                       </button>
                     )}
@@ -716,7 +693,7 @@ function NoteEditor({
                       enterKeyHint="done"
                       placeholder="0"
                       aria-label={`Количество: ${name}`}
-                      className="bk-qty h-14 w-28 rounded-2xl text-center text-2xl font-semibold text-foreground outline-none"
+                      className="h-14 w-28 rounded-xl border border-border bg-surface text-center text-2xl font-semibold text-foreground outline-none focus:border-accent disabled:bg-surface-muted"
                     />
                     <span className="text-base text-muted">{unit}</span>
                     {!fridge && (
@@ -733,26 +710,26 @@ function NoteEditor({
         )}
 
         {note && !fridge && note.status !== BakerNoteStatus.CANCELLED && (
-          <button type="button" onClick={() => onShare(note)} className="bk-tint mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-lg font-semibold">
+          <button type="button" onClick={() => onShare(note)} className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-accent bg-surface text-lg font-semibold text-accent">
             <Send className="h-6 w-6" strokeWidth={1.75} />
             Отправить в WhatsApp
           </button>
         )}
         {note && note.editable && !fridge && (
-          <button type="button" onClick={cancelNote} disabled={busy} className="mt-3 h-14 w-full rounded-2xl border border-red-200 bg-surface text-lg font-medium text-red-700 disabled:opacity-50">
+          <button type="button" onClick={cancelNote} disabled={busy} className="mt-3 h-14 w-full rounded-2xl border border-red-300 text-lg font-medium text-red-700 disabled:opacity-50">
             Отменить накладную
           </button>
         )}
       </div>
 
-      <footer className="bk-footer fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5">
+      <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto flex w-full max-w-xl items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-sm text-muted">Позиций: {filled.length}</p>
+            <p className="text-base text-muted">Позиций: {filled.length}</p>
             {!fridge && <p className="truncate text-2xl font-semibold text-foreground">{formatMoney(readOnly && note ? note.total : total)}</p>}
           </div>
           {!readOnly && (
-            <button type="button" onClick={send} disabled={busy} className="bk-hero h-16 shrink-0 rounded-2xl px-8 text-xl font-semibold">
+            <button type="button" onClick={send} disabled={busy} className="h-16 shrink-0 rounded-2xl bg-accent px-8 text-xl font-semibold text-accent-foreground disabled:opacity-40">
               {busy ? "Отправляем…" : fridge || note ? "Сохранить" : "Отправить"}
             </button>
           )}

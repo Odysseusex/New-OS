@@ -95,8 +95,8 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
 
   return (
     <main className="mx-auto flex min-h-screen min-h-[100dvh] w-full max-w-xl flex-col">
-      <header className="bk-topbar">
-        <button type="button" onClick={onBack} aria-label="Назад" className="bk-round">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background px-3 py-3">
+        <button type="button" onClick={onBack} aria-label="Назад" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground">
           <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
         </button>
         <div className="min-w-0">
@@ -232,13 +232,13 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
         )}
       </div>
 
-      <footer className="bk-footer fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5">
+      <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto flex w-full max-w-xl items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-base text-muted">Позиций: {filled.length}</p>
             {salary && <p className="truncate text-2xl font-semibold text-foreground">{formatMoney(total)}</p>}
           </div>
-          <button type="button" onClick={save} disabled={busy} className="bk-hero h-16 shrink-0 rounded-2xl px-8 text-xl font-semibold">
+          <button type="button" onClick={save} disabled={busy} className="h-16 shrink-0 rounded-2xl bg-accent px-8 text-xl font-semibold text-accent-foreground disabled:opacity-40">
             {busy ? "Записываем…" : salary ? "Записать" : "Списать"}
           </button>
         </div>

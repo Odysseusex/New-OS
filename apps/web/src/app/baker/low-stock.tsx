@@ -44,8 +44,8 @@ export function LowStock({ low, onBack }: { low: BakerLowStockDto; onBack: () =>
 
   return (
     <main className="mx-auto w-full max-w-xl pb-10">
-      <header className="bk-topbar">
-        <button type="button" onClick={onBack} aria-label="Назад" className="bk-round">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background px-3 py-3">
+        <button type="button" onClick={onBack} aria-label="Назад" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground">
           <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
         </button>
         <div className="min-w-0">

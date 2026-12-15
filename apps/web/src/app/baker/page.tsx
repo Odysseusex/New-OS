@@ -105,8 +105,8 @@ function Header({ subtitle }: { subtitle: string }) {
   return (
     <div className="mb-6 text-center">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/baker/icon-192.png" alt="" className="mx-auto mb-4 h-16 w-16 rounded-[1.25rem] object-cover shadow-card" />
-      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Накладные</h1>
+      <img src="/logo.png" alt="" className="mx-auto mb-3 h-14 w-14 rounded-2xl object-cover" />
+      <h1 className="text-2xl font-semibold text-foreground">Накладные</h1>
       <p className="mt-1 text-base text-muted">{subtitle}</p>
     </div>
   );
@@ -140,7 +140,7 @@ function PinScreen({ onDone, onReconnect }: { onDone: (token: string, user: Curr
       <form onSubmit={submit}>
         <PinPad value={pin} onChange={setPin} />
         {error && <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-center text-base text-red-700">{error}</p>}
-        <button type="submit" disabled={pin.length < 4 || busy} className="bk-hero mt-5 h-14 w-full rounded-2xl text-lg font-semibold">
+        <button type="submit" disabled={pin.length < 4 || busy} className="mt-5 h-14 w-full rounded-2xl bg-accent text-lg font-semibold text-accent-foreground disabled:opacity-40">
           {busy ? "Входим…" : "Войти"}
         </button>
       </form>
@@ -172,7 +172,7 @@ function Connect({ onDone }: { onDone: (token: string, user: CurrentUserDto) => 
     }
   }
 
-  const field = "bk-card h-14 w-full rounded-2xl px-4 text-lg text-foreground outline-none focus:border-accent";
+  const field = "h-14 w-full rounded-2xl border border-border bg-surface px-4 text-lg text-foreground outline-none focus:border-accent";
   return (
     <main className="mx-auto flex min-h-screen min-h-[100dvh] w-full max-w-sm flex-col justify-center px-5 py-8">
       <Header subtitle="Подключение телефона — один раз" />
@@ -180,7 +180,7 @@ function Connect({ onDone }: { onDone: (token: string, user: CurrentUserDto) => 
         <input type="email" required autoComplete="username" placeholder="Email пекаря" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
         <input type="password" required autoComplete="current-password" placeholder="Пароль" value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
         {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-base text-red-700">{error}</p>}
-        <button type="submit" disabled={busy} className="bk-hero h-14 w-full rounded-2xl text-lg font-semibold">
+        <button type="submit" disabled={busy} className="h-14 w-full rounded-2xl bg-accent text-lg font-semibold text-accent-foreground disabled:opacity-40">
           {busy ? "Подключаем…" : "Подключить"}
         </button>
       </form>
