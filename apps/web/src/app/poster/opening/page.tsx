@@ -17,8 +17,8 @@ import { BONUS } from "@/app/ar-amir/site-info";
 // «сыйлаймыз 5 000 ₸»), with the terms read live from the programme's settings.
 // ?k=<neighbour> picks whose storefront is shown, ?look= the colours.
 const LOOKS = [
-  ["graphite", "Графит"],
   ["white", "Белый"],
+  ["graphite", "Графит"],
   ["espresso", "Шоколад"],
 ] as const;
 
@@ -34,7 +34,7 @@ function Poster() {
   const params = useSearchParams();
   const code = (params.get("k") ?? Object.keys(NEIGHBORS)[0]).toLowerCase();
   const neighbor = neighborOf(code);
-  const look = LOOKS.some(([key]) => key === params.get("look")) ? (params.get("look") as string) : "graphite";
+  const look = LOOKS.some(([key]) => key === params.get("look")) ? (params.get("look") as string) : "white";
   const url = promoUrl(neighbor ? code : null);
 
   const [info, setInfo] = useState<ClubInfoDto | null>(null);
