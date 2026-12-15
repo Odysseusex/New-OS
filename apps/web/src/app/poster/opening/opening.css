@@ -1,0 +1,371 @@
+/* A4 poster for neighbouring businesses: the opening bonus. Three colour looks over
+   one layout. Sizes are in mm / pt — it is a printed sheet.
+   Type (15.12.2026): the owner's father found the first version cheap, its letters
+   «мелкие и тонкие»; the owner finds heavy type cheap too. So: Literata 500–600 for
+   the figures and headings (weight from the serif's own contrast, not from bulk),
+   Onest 500–600 for the text, nothing under 10 pt, few rules, few sizes. */
+
+.op {
+  --op-sans: var(--font-promo), system-ui, sans-serif;
+  --op-serif: var(--font-promo-serif), Georgia, serif;
+  font-family: var(--op-sans);
+}
+.op-bar {
+  justify-content: space-between;
+  align-items: center;
+}
+.op-looks {
+  display: flex;
+  gap: 6px;
+  font-family: var(--op-sans);
+  font-size: 14px;
+  font-weight: 600;
+}
+.op-looks a {
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #fff;
+  color: #1c1c1c;
+  text-decoration: none;
+}
+.op-looks a.is-on {
+  background: #1c1c1c;
+  color: #fff;
+}
+
+.op-sheet {
+  --bg: #141414;
+  --ink: #f6f2ea;
+  --soft: rgba(246, 242, 234, 0.78);
+  --accent: #d6ae66;
+  --line: rgba(214, 174, 102, 0.38);
+  --panel: rgba(255, 255, 255, 0.06);
+  --pill-ink: #141414;
+  --mark-bg: #fff8f0;
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  margin: 0 auto;
+  padding: 14mm 15mm 12mm;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 20px 50px -25px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: lining-nums;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.op-sheet p,
+.op-sheet h2,
+.op-sheet ol,
+.op-sheet ul,
+.op-sheet figure {
+  margin: 0;
+}
+.op-sheet--white {
+  --bg: #ffffff;
+  --ink: #17130f;
+  --soft: rgba(23, 19, 15, 0.74);
+  --accent: #946b26;
+  --line: rgba(148, 107, 38, 0.4);
+  --panel: #f6f2ea;
+  --pill-ink: #ffffff;
+  --mark-bg: transparent;
+}
+.op-sheet--espresso {
+  --bg: #2a1912;
+  --ink: #f8f1e6;
+  --soft: rgba(248, 241, 230, 0.8);
+  --accent: #e0bc7c;
+  --line: rgba(224, 188, 124, 0.38);
+  --panel: rgba(255, 255, 255, 0.07);
+  --pill-ink: #2a1912;
+}
+/* One fine frame, well inside what any printer can reach. */
+.op-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 6.5mm;
+  border: 0.3mm solid var(--line);
+  pointer-events: none;
+}
+
+/* ── header ─────────────────────────────────────────────────────────────── */
+.op-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.op-mark {
+  display: block;
+  padding: 2.4mm 3.6mm;
+  border-radius: 3mm;
+  background: var(--mark-bg);
+}
+.op-mark img {
+  display: block;
+  height: 15mm;
+  width: auto;
+}
+.op-sheet--white .op-mark {
+  padding: 0;
+}
+.op-days {
+  padding: 3.2mm 6.5mm;
+  border-radius: 99mm;
+  background: var(--accent);
+  color: var(--pill-ink);
+  font-size: 15pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* ── the offer ──────────────────────────────────────────────────────────── */
+.op-hero {
+  margin-top: 5mm;
+  text-align: center;
+}
+.op-kicker {
+  font-size: 14pt;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  margin-right: -0.24em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.op-sum {
+  margin-top: 2mm !important;
+  font-family: var(--op-serif);
+  font-size: 104pt;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.op-sum span {
+  margin-left: 0.18em;
+  font-size: 0.46em;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--accent);
+}
+.op-sub {
+  margin-top: 3mm !important;
+  font-size: 15pt;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+/* ── where we are ───────────────────────────────────────────────────────── */
+.op-where {
+  margin-top: 6.5mm;
+}
+.op-where h2 {
+  text-align: center;
+  font-family: var(--op-serif);
+  font-size: 19pt;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.op-where h2 b {
+  font-weight: 600;
+  color: var(--accent);
+}
+.op-fronts {
+  margin-top: 5mm;
+  display: grid;
+  grid-template-columns: 1fr 26mm 1fr;
+  align-items: start;
+}
+.op-fronts--one {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+.op-fronts--one .op-front {
+  width: 110mm;
+}
+.op-front {
+  min-width: 0;
+}
+.op-front img {
+  display: block;
+  width: 100%;
+  height: 46mm;
+  object-fit: cover;
+  object-position: 50% 12%;
+  border-radius: 2mm;
+}
+/* Both storefronts as they are; ours is only framed. */
+.op-front--us img {
+  outline: 0.8mm solid var(--accent);
+  outline-offset: 0.8mm;
+}
+.op-front figcaption {
+  margin-top: 3.2mm;
+  text-align: center;
+  line-height: 1.2;
+}
+.op-front figcaption b {
+  display: block;
+  font-size: 10.5pt;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.op-front figcaption span {
+  display: block;
+  margin-top: 0.8mm;
+  font-family: var(--op-serif);
+  font-size: 16pt;
+  font-weight: 500;
+}
+/* From their door to ours: the photos stand as on the street. */
+.op-gap {
+  height: 46mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  line-height: 1;
+}
+.op-gap span {
+  font-family: var(--op-serif);
+  font-size: 30pt;
+  font-weight: 600;
+}
+.op-gap small {
+  margin-top: 1mm;
+  font-size: 9pt;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.op-gap svg {
+  margin-top: 3mm;
+  width: 18mm;
+  height: 3.8mm;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ── what we bake ───────────────────────────────────────────────────────── */
+.op-offer {
+  margin-top: 6.5mm !important;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5mm;
+}
+.op-offer li {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  font-size: 11pt;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.op-offer svg {
+  flex: none;
+  width: 9mm;
+  height: 9mm;
+  color: var(--accent);
+}
+
+/* ── how to get it ──────────────────────────────────────────────────────── */
+.op-get {
+  margin-top: 6mm;
+  padding: 5.5mm;
+  border-radius: 4mm;
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  gap: 7mm;
+}
+.op-qr {
+  flex: none;
+  padding: 3mm;
+  background: #fff;
+  border-radius: 2.5mm;
+}
+.op-how {
+  min-width: 0;
+}
+.op-how-title {
+  font-family: var(--op-serif);
+  font-size: 16pt;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.op-how ol {
+  margin-top: 3.2mm !important;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2.4mm;
+}
+.op-how li {
+  display: flex;
+  align-items: flex-start;
+  gap: 3mm;
+  font-size: 11.5pt;
+  font-weight: 500;
+  line-height: 1.32;
+}
+.op-how li b {
+  flex: none;
+  width: 6.4mm;
+  height: 6.4mm;
+  margin-top: -0.4mm;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--pill-ink);
+  display: grid;
+  place-items: center;
+  font-size: 10pt;
+  font-weight: 700;
+}
+.op-fine {
+  margin-top: 3mm !important;
+  font-size: 10pt;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+/* ── footer ─────────────────────────────────────────────────────────────── */
+.op-foot {
+  margin-top: auto;
+  padding-top: 4mm;
+  text-align: center;
+}
+.op-come {
+  font-family: var(--op-serif);
+  font-size: 21pt;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.op-wait {
+  margin-top: 1.6mm !important;
+  font-size: 11pt;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+@media print {
+  .op-sheet {
+    box-shadow: none;
+    margin: 0;
+  }
+}

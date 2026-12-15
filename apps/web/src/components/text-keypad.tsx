@@ -26,7 +26,7 @@ const LATIN_ROWS = [
 ];
 const LATIN_SYMBOLS = ["@", ".", "_", "-", "!", "#", "$", "%", "&", "*"];
 
-const key =
+const baseKey =
   "flex h-14 min-w-0 flex-1 select-none items-center justify-center rounded-xl border border-border bg-surface text-xl font-medium text-foreground transition active:scale-[0.96] active:bg-surface-muted hover:bg-surface-muted";
 
 // A capital at the start of each word (names), unless the cashier flips it with ⇧.
@@ -118,6 +118,9 @@ export function TextKeypadModal({
   }, []);
 
   const letter = (l: string) => (upper ? l.toUpperCase() : l);
+  // With a list of matches above the keys (the till's search) the keys are a little lower, so the
+  // list gets the height: on a 768 px monoblock everything still fits without scrolling the window.
+  const key = live ? `${baseKey} !h-12` : baseKey;
 
   return (
     <Modal title={title} onClose={onClose} width="max-w-4xl">
@@ -215,7 +218,7 @@ export function TextKeypadModal({
         type="button"
         data-submit
         onClick={done}
-        className="mt-4 h-14 w-full rounded-2xl bg-accent text-lg font-semibold text-accent-foreground transition hover:opacity-90"
+        className={clsx("w-full rounded-2xl bg-accent text-lg font-semibold text-accent-foreground transition hover:opacity-90", live ? "mt-3 h-12" : "mt-4 h-14")}
       >
         Готово
       </button>

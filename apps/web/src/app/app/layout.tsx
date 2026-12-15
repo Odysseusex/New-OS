@@ -38,6 +38,16 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+// If the app's script never starts (a phone holding an old copy of the page whose files are gone
+// after a deploy), the screen would show the pulsing logo for ever. This plain script needs none
+// of those files: 12 s after opening, still on the logo and not started → reload once, fresh.
+const WATCHDOG = `(function(){setTimeout(function(){try{if(window.__aaBooted||!document.querySelector('.aa-splash'))return;var k='aa.reloadAt',t=0;try{t=+sessionStorage.getItem(k)||0}catch(e){}if(Date.now()-t<60000)return;try{sessionStorage.setItem(k,String(Date.now()))}catch(e){}location.replace(location.pathname+'?r='+Date.now())}catch(e){}},12000)})();`;
+
 export default function ClubLayout({ children }: { children: React.ReactNode }) {
-  return <div className={`aa ${serif.variable} ${sans.variable}`}>{children}</div>;
+  return (
+    <div className={`aa ${serif.variable} ${sans.variable}`}>
+      {children}
+      <script dangerouslySetInnerHTML={{ __html: WATCHDOG }} />
+    </div>
+  );
 }

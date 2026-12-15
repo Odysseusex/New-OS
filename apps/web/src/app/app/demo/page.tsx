@@ -64,14 +64,6 @@ const SHOWCASE: { id: string; tag: string }[] = [
   { id: "patyr", tag: "Пекарня" },
 ];
 
-const STORIES: { label: string; img: string; cat: Cat | "all" }[] = [
-  { label: "Хиты", img: "cinnabon", cat: "all" },
-  { label: "Торты", img: "honey", cat: "cake" },
-  { label: "К чаю", img: "croissant", cat: "pastry" },
-  { label: "Десерты", img: "cheesecake", cat: "cake" },
-  { label: "Хлеб", img: "country", cat: "bread" },
-];
-
 function Showcase({ onOpen }: { onOpen: (p: Product) => void }) {
   const items = SHOWCASE.map((s) => ({ ...s, p: PRODUCTS.find((p) => p.id === s.id)! }));
   const box = useRef<HTMLDivElement>(null);
@@ -80,7 +72,7 @@ function Showcase({ onOpen }: { onOpen: (p: Product) => void }) {
   const step = () => {
     const el = box.current;
     const first = el?.firstElementChild as HTMLElement | null;
-    return el && first ? first.offsetWidth + 12 : 1;
+    return el && first ? first.offsetWidth + 36 : 1;
   };
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -166,12 +158,6 @@ export default function DemoPage() {
   }, [open, qr]);
 
   const list = useMemo(() => PRODUCTS.filter((p) => cat === "all" || p.cat === cat), [cat]);
-  // Three ways to open the home screen, compared side by side: ?hero=a|b|c (a = default).
-  const [hero, setHero] = useState<"a" | "b" | "c">("a");
-  useEffect(() => {
-    const h = new URLSearchParams(window.location.search).get("hero");
-    if (h === "b" || h === "c") setHero(h);
-  }, []);
 
   return (
     <div className="nx-app" ref={top}>
@@ -196,47 +182,9 @@ export default function DemoPage() {
             </button>
           </header>
 
-          {hero === "a" && <Showcase onOpen={setOpen} />}
-          {hero === "b" && (
-            <div className="nx-duo">
-              <button type="button" className="nx-duo__tile" onClick={() => (setCat("cake"), go("menu"))}>
-                <img src={IMG("honey")} alt="" />
-                <span>
-                  <b>Кондитерская</b>
-                  <small>Торты и десерты · 50</small>
-                </span>
-              </button>
-              <button type="button" className="nx-duo__tile" onClick={() => (setCat("bread"), go("menu"))}>
-                <img src={IMG("patyr")} alt="" />
-                <span>
-                  <b>Пекарня</b>
-                  <small>Хлеб и выпечка · 42</small>
-                </span>
-              </button>
-            </div>
-          )}
-          {hero === "c" && (
-            <>
-              <div className="nx-stories">
-                {STORIES.map((s) => (
-                  <button type="button" key={s.label} className="nx-story" onClick={() => (setCat(s.cat), go("menu"))}>
-                    <span>
-                      <img src={IMG(s.img)} alt="" />
-                    </span>
-                    <small>{s.label}</small>
-                  </button>
-                ))}
-              </div>
-              <button type="button" className="nx-week" onClick={() => setOpen(PRODUCTS.find((p) => p.id === "napoleon") ?? null)}>
-                <img src={IMG("napoleon")} alt="" />
-                <span className="nx-week__body">
-                  <span className="nx-eyebrow">Торт недели</span>
-                  <b className="nx-h2">Воздушный наполеон</b>
-                  <span className="nx-price">{money(6500)}</span>
-                </span>
-              </button>
-            </>
-          )}
+          <Showcase onOpen={setOpen} />
+
+          <PlayCard />
 
           <section className="nx-sec">
             <div className="nx-sec__head">
@@ -271,14 +219,6 @@ export default function DemoPage() {
               </span>
               <ChevronRight size={18} color="var(--nx-muted)" />
             </button>
-          </section>
-
-          <section className="nx-sec">
-            <a className="nx-tile nx-tile--game" href="/app/igra">
-              <Flame />
-              <b>Огонёк: 3 недели подряд</b>
-              <small>+1 % баллов к каждой покупке, пока горит</small>
-            </a>
           </section>
 
           <section className="nx-sec">
@@ -717,5 +657,62 @@ function Flame() {
       <path d="M32 4c4 10 16 15 16 31a16 16 0 0 1-32 0c0-7 4-11 7-15 1 5 3 7 5 8 0-9 1-17 4-24z" fill="#fff3d6" />
       <path d="M32 26c3 6 8 8 8 15a8 8 0 0 1-16 0c0-4 2-6 4-8 0 3 1 4 2 5 0-5 0-8 2-12z" fill="#ffb347" />
     </svg>
+  );
+}
+
+/* The game, right under the showcase: a warm window into another world — embers rise, the cards float. */
+const PLAY_CARDS = ["medovik", "patyr", "samsa"];
+const EMBERS = [
+  [12, 0, 5.2], [24, 1.8, 6.1], [38, 3.1, 4.8], [52, 0.9, 5.6], [63, 2.4, 6.4],
+  [72, 4.0, 5.0], [81, 1.3, 5.8], [90, 3.4, 4.6], [46, 4.6, 6.0], [30, 5.2, 5.4],
+];
+function PlayCard() {
+  const [oven, setOven] = useState(false);
+  useEffect(() => {
+    setOven(new URLSearchParams(window.location.search).get("game") === "oven");
+  }, []);
+  return (
+    <section className="nx-sec nx-sec--play">
+      <a className={`nx-play${oven ? " nx-play--oven" : ""}`} href="/app/igra">
+        <span className="nx-play__world" aria-hidden="true">
+          <span className="nx-play__rays" />
+          <span className="nx-play__glow" />
+          {EMBERS.map(([x, d, t], i) => (
+            <i key={i} className="nx-ember" style={{ left: `${x}%`, animationDelay: `${d}s`, animationDuration: `${t}s` }} />
+          ))}
+          <span className="nx-play__cards">
+            {PLAY_CARDS.map((c, i) => (
+              <span key={c} className={`nx-play__card nx-play__card--${i}`}>
+                <img src={`/site/app/igra/${c}.webp`} alt="" loading="lazy" />
+              </span>
+            ))}
+            <span className="nx-play__flame">
+              <Flame />
+            </span>
+          </span>
+        </span>
+        <span className="nx-play__text">
+          <span className="nx-play__eyebrow">
+            <Sparkles size={13} strokeWidth={2} /> Игра
+          </span>
+          <b>
+            Огонёк: <br className="nx-play__br" />
+            3&nbsp;недели подряд
+          </b>
+          <small>+1 % баллов к каждой покупке, пока горит</small>
+          <span className="nx-play__row">
+            <span className="nx-play__weeks" aria-hidden="true">
+              <i className="is-lit" />
+              <i className="is-lit" />
+              <i className="is-lit" />
+              <i className="is-next" />
+            </span>
+            <span className="nx-play__go">
+              Играть <ChevronRight size={16} strokeWidth={2.4} />
+            </span>
+          </span>
+        </span>
+      </a>
+    </section>
   );
 }

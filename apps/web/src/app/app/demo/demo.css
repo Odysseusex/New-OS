@@ -287,24 +287,42 @@ body:has(.nx) {
 }
 
 
-/* ── home: the showcase carousel (variant A) ────────────────────────── */
+/* ── home: the showcase carousel ────────────────────────── */
 .nx-show {
   display: flex;
-  gap: 12px;
-  padding: 0 18px 4px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  scroll-padding: 0 18px;
   scrollbar-width: none;
+  padding-bottom: 4px;
 }
 .nx-show::-webkit-scrollbar {
   display: none;
 }
+/* One product per frame, shown whole: no zoom, no crop (the photo's cream ground is the frame's own). */
 .nx-hero--slide {
-  flex: 0 0 100%;
+  flex: 0 0 calc(100% - 36px);
   width: auto;
-  margin: 0;
-  scroll-snap-align: start;
+  margin: 0 18px;
+  scroll-snap-align: center;
+}
+.nx-hero--slide .nx-hero__img {
+  aspect-ratio: 1 / 0.72;
+  object-fit: contain;
+  padding: 52px 22px 0;
+  transform: none;
+  animation: none;
+  /* the photo's own cream is a shade off the frame's: its edges fade out so no square shows */
+  -webkit-mask-image: linear-gradient(90deg, transparent 22px, #000 calc(22px + 12%), #000 calc(100% - 22px - 12%), transparent calc(100% - 22px)),
+    linear-gradient(180deg, transparent 52px, #000 calc(52px + 12%), #000 88%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 22px, #000 calc(22px + 12%), #000 calc(100% - 22px - 12%), transparent calc(100% - 22px)),
+    linear-gradient(180deg, transparent 52px, #000 calc(52px + 12%), #000 88%, transparent 100%);
+  mask-composite: intersect;
+}
+.nx-hero--slide .nx-hero__body {
+  margin-top: 0;
+  padding: 10px 20px 20px;
+  background: none;
 }
 .nx-hero--slide .nx-hero__tag {
   font-size: 11px;
@@ -327,116 +345,6 @@ body:has(.nx) {
 .nx-dots i.is-on {
   width: 20px;
   background: var(--nx-ink);
-}
-
-/* ── home: two halves (variant B) ───────────────────────────────────── */
-.nx-duo {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  padding: 0 18px;
-}
-.nx-duo__tile {
-  position: relative;
-  display: block !important;
-  aspect-ratio: 0.72;
-  border-radius: 26px;
-  overflow: hidden;
-  background: var(--nx-photo) !important;
-  box-shadow: var(--nx-shadow);
-  text-align: left;
-}
-.nx-duo__tile img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: scale(1.12);
-}
-.nx-duo__tile span {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 40px 14px 14px;
-  background: linear-gradient(180deg, rgba(35, 22, 12, 0), rgba(35, 22, 12, 0.72));
-  color: #fff;
-}
-.nx-duo__tile b {
-  display: block;
-  font-family: var(--nx-serif);
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.05;
-}
-.nx-duo__tile small {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  opacity: 0.85;
-}
-
-/* ── home: stories + cake of the week (variant C) ───────────────────── */
-.nx-stories {
-  display: flex;
-  gap: 14px;
-  padding: 2px 18px 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.nx-stories::-webkit-scrollbar {
-  display: none;
-}
-.nx-story {
-  display: grid !important;
-  justify-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
-}
-.nx-story > span {
-  display: block;
-  width: 70px;
-  height: 70px;
-  padding: 3px;
-  border-radius: 50%;
-  background: conic-gradient(from 200deg, #e0262e, #f6c21a, #e0262e);
-}
-.nx-story img {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid var(--nx-bg);
-  background: var(--nx-photo);
-}
-.nx-story small {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--nx-ink2);
-}
-.nx-week {
-  display: flex !important;
-  align-items: stretch;
-  width: calc(100% - 36px);
-  margin: 18px 18px 0;
-  border-radius: 26px;
-  overflow: hidden;
-  background: var(--nx-photo) !important;
-  box-shadow: var(--nx-shadow);
-  text-align: left;
-}
-.nx-week img {
-  width: 48%;
-  aspect-ratio: 0.9;
-  object-fit: cover;
-}
-.nx-week__body {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
-  padding: 16px;
 }
 
 /* ── home: today's rail ─────────────────────────────────────────────── */
@@ -1320,3 +1228,231 @@ body:has(.nx) {
   margin: 0 18px;
   min-height: 132px;
 }
+
+.nx-sec--play { margin-top: 20px; }
+
+/* ── Game card under the showcase: a warm window into the game ── */
+.nx-play {
+  position: relative;
+  display: flex !important;
+  min-height: 236px;
+  margin: 0 18px;
+  border-radius: 26px;
+  overflow: hidden;
+  isolation: isolate;
+  text-decoration: none;
+  color: #fff8ee !important;
+  background: radial-gradient(120% 95% at 88% 0%, #ffbd66 0, #f0762f 44%, #c3431d 100%) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 180, 0.28), 0 22px 40px -22px rgba(150, 50, 10, 0.75);
+}
+.nx-play::after {
+  /* a soft vignette so the edges recede and the middle glows */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(130% 110% at 30% 100%, rgba(90, 20, 0, 0.38) 0, rgba(90, 20, 0, 0) 60%);
+  pointer-events: none;
+}
+.nx-play__world {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.nx-play__rays {
+  position: absolute;
+  top: -120%;
+  right: -60%;
+  width: 220%;
+  height: 260%;
+  background: repeating-conic-gradient(from 0deg at 62% 50%, rgba(255, 240, 200, 0.13) 0 6deg, rgba(255, 240, 200, 0) 6deg 18deg);
+  -webkit-mask-image: radial-gradient(circle at 62% 50%, #000 0, transparent 46%);
+  mask-image: radial-gradient(circle at 62% 50%, #000 0, transparent 46%);
+  animation: nx-rays 40s linear infinite;
+}
+@keyframes nx-rays {
+  to { transform: rotate(360deg); }
+}
+.nx-play__glow {
+  position: absolute;
+  top: 6%;
+  right: 4%;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 236, 170, 0.75) 0, rgba(255, 200, 110, 0.25) 40%, rgba(255, 200, 110, 0) 70%);
+  animation: nx-breathe 3.4s ease-in-out infinite alternate;
+}
+@keyframes nx-breathe {
+  from { opacity: 0.7; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1.06); }
+}
+.nx-ember {
+  position: absolute;
+  bottom: -6px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff1c4;
+  box-shadow: 0 0 6px 2px rgba(255, 190, 90, 0.8);
+  opacity: 0;
+  animation: nx-ember 5s linear infinite;
+}
+@keyframes nx-ember {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  12% { opacity: 0.95; }
+  60% { transform: translate(10px, -130px) scale(0.8); opacity: 0.7; }
+  100% { transform: translate(-6px, -230px) scale(0.3); opacity: 0; }
+}
+.nx-play__cards {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 140px;
+  height: 112px;
+}
+.nx-play__card {
+  position: absolute;
+  width: 58px;
+  height: 74px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffaf1, #f8e6cf);
+  box-shadow: 0 10px 22px -8px rgba(110, 30, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+  animation: nx-float 4.6s ease-in-out infinite alternate;
+}
+.nx-play__card img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+.nx-play__card--0 { left: 0; top: 20px; --r: -14deg; animation-delay: -1.2s; }
+.nx-play__card--1 { left: 41px; top: 0; --r: 3deg; z-index: 2; animation-delay: -2.6s; }
+.nx-play__card--2 { left: 82px; top: 22px; --r: 15deg; animation-delay: -0.4s; }
+@keyframes nx-float {
+  from { transform: translateY(0) rotate(var(--r)); }
+  to { transform: translateY(-7px) rotate(calc(var(--r) + 2deg)); }
+}
+.nx-play__flame {
+  position: absolute;
+  left: 48px;
+  top: 62px;
+  z-index: 3;
+}
+.nx-play__flame .nx-flame {
+  position: static;
+  width: 46px;
+  height: 46px;
+  filter: drop-shadow(0 0 12px rgba(255, 220, 140, 0.9)) drop-shadow(0 6px 10px rgba(120, 30, 0, 0.4));
+}
+.nx-play__text {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  padding: 16px;
+}
+.nx-play__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  margin-bottom: auto;
+  padding: 5px 10px 5px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.nx-play__text b {
+  font-family: var(--nx-serif);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.04;
+  text-shadow: 0 2px 14px rgba(110, 25, 0, 0.35);
+}
+.nx-play__text small {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  opacity: 0.9;
+}
+.nx-play__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+.nx-play__weeks {
+  display: flex;
+  gap: 6px;
+}
+.nx-play__weeks i {
+  width: 22px;
+  height: 8px;
+  border-radius: 999px;
+}
+.nx-play__weeks .is-lit {
+  background: linear-gradient(90deg, #fff3c9, #ffd27a);
+  box-shadow: 0 0 10px rgba(255, 220, 140, 0.85);
+}
+.nx-play__weeks .is-next {
+  border: 1.5px dashed rgba(255, 244, 220, 0.7);
+}
+.nx-play__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 12px 10px 18px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #b4401b;
+  background: #fff8ee;
+  box-shadow: 0 8px 18px -8px rgba(110, 25, 0, 0.7);
+  animation: nx-nudge 2.8s ease-in-out infinite;
+}
+@keyframes nx-nudge {
+  0%, 80%, 100% { transform: translateX(0); }
+  88% { transform: translateX(3px); }
+}
+
+/* Variant «печь» (?game=oven): the game seen through the mouth of a bread oven */
+.nx-play--oven {
+  background: linear-gradient(170deg, #4a2617 0%, #2c150c 100%) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 190, 120, 0.22), 0 22px 40px -22px rgba(60, 20, 5, 0.8);
+}
+.nx-play--oven .nx-play__world::before {
+  /* the oven mouth: an arch full of fire light */
+  content: "";
+  position: absolute;
+  top: 18px;
+  right: 14px;
+  width: 168px;
+  bottom: -2px;
+  border-radius: 84px 84px 0 0;
+  background: radial-gradient(110% 80% at 50% 100%, #ffe7a8 0, #ffb04d 30%, #e1621f 62%, #7a2a0e 100%);
+  box-shadow: 0 0 0 7px #5d3020, 0 0 0 9px rgba(255, 190, 120, 0.25), 0 0 40px 6px rgba(255, 140, 50, 0.45);
+}
+.nx-play--oven .nx-play__rays { display: none; }
+.nx-play--oven .nx-play__glow { top: auto; bottom: -50px; right: 0; }
+.nx-play--oven .nx-play__cards { right: 22px; top: 50px; }
+.nx-play--oven::after { background: none; }
+.nx-play--oven .nx-play__go { color: #4a2617; background: linear-gradient(180deg, #ffe1a6, #f3b65e); }
+.nx-play__br { display: none; }
+.nx-play--oven .nx-play__br { display: inline; }
+.nx-play--oven .nx-play__world::before { width: 142px; right: 12px; border-radius: 71px 71px 0 0; top: 14px; }
+.nx-play--oven .nx-play__cards { right: 14px; top: 44px; transform: scale(0.92); transform-origin: top right; }
+.nx-play--oven .nx-play__text b,
+.nx-play--oven .nx-play__text small { max-width: 180px; }
+.nx-play--oven .nx-play__text b { font-size: 25px; }

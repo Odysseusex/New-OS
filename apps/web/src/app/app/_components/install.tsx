@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { storageGet, storageSet } from "@/lib/club-api";
 import { ArrowDown, Check, Copy, Download, MoreHorizontal, MoreVertical, PlusSquare, Share } from "lucide-react";
 
 // Before sign-in in a phone's BROWSER: «add the app to your home screen first».
@@ -74,7 +75,7 @@ export function installEnv(): InstallEnv | null {
       const version = Number(/Version\/(\d+)/.exec(ua)?.[1] ?? 0);
       return { os: "ios", inApp, safari: !inApp && !other, compactSafari: version >= 26, ipad };
     }
-    if (/android/i.test(ua) && localStorage.getItem(ICON_KEY) === "1") return null;
+    if (/android/i.test(ua) && storageGet(ICON_KEY) === "1") return null;
     if (/android/i.test(ua)) return { os: "android", inApp: IN_APP.test(ua), safari: false, compactSafari: false, ipad: false };
     return { os: "desktop", inApp: false, safari: false, compactSafari: false, ipad: false };
   } catch {
@@ -143,7 +144,7 @@ function Android({ onDone }: { onDone: () => void }) {
   // from this very page is always offered (Android shares the browser's storage).
   const enter = () => {
     try {
-      localStorage.setItem(ICON_KEY, "1");
+      storageSet(ICON_KEY, "1");
     } catch {
       // asked again next time, nothing worse
     }

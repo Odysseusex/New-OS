@@ -15,6 +15,7 @@ import type {
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
 const TOKEN_KEY = "aa.club.token";
 const PENDING_KEY = "aa.club.pending";
+const REQUEST_TIMEOUT_MS = 20_000;
 
 export class ClubApiError extends Error {
   constructor(
@@ -25,22 +26,42 @@ export class ClubApiError extends Error {
   }
 }
 
-function read(key: string): string | null {
+// Some phones' browsers refuse a site its storage (cookies blocked in the settings): reading
+// localStorage then THROWS, and an unguarded read took the whole app down («Application error»,
+// 12.12.2026). Every read and write of the customer app goes through these two; without storage the
+// values live in memory, so sign-in still works until the page is closed.
+const memory = new Map<string, string>();
+
+export function storageGet(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
-    return null;
+    return memory.get(key) ?? null;
   }
 }
 
-function write(key: string, value: string | null): void {
+export function storageSet(key: string, value: string | null): void {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
   } catch {
-    // Nothing to do: the session simply lasts as long as the page.
+    if (value === null) memory.delete(key);
+    else memory.set(key, value);
   }
 }
+
+// The browser keeps nothing for this site: a sign-in lasts only while the page is open.
+export function storageBlocked(): boolean {
+  try {
+    localStorage.getItem("aa.club.probe");
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+const read = storageGet;
+const write = storageSet;
 
 export const clubToken = {
   get: () => read(TOKEN_KEY),
@@ -67,13 +88,24 @@ async function request<T>(path: string, init: RequestInit = {}, withToken = fals
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = withToken ? clubToken.get() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
+  // A request that never answers must not keep the app on its splash for ever (13.12.2026:
+  // phones sat on the pulsing logo): after REQUEST_TIMEOUT_MS it is given up as «no connection».
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = setTimeout(() => controller?.abort(), REQUEST_TIMEOUT_MS);
   let res: Response;
+  let text: string;
   try {
-    res = await fetch(`${API_URL}${path}`, { ...init, headers: { ...headers, ...(init.headers as Record<string, string> | undefined) } });
+    res = await fetch(`${API_URL}${path}`, {
+      ...init,
+      signal: controller?.signal,
+      headers: { ...headers, ...(init.headers as Record<string, string> | undefined) },
+    });
+    text = await res.text();
   } catch {
     throw new ClubApiError("Нет связи. Проверьте интернет и попробуйте ещё раз.", 0);
+  } finally {
+    clearTimeout(timer);
   }
-  const text = await res.text();
   const body = text ? (JSON.parse(text) as unknown) : null;
   if (!res.ok) {
     const message = (body as { message?: string | string[] } | null)?.message;

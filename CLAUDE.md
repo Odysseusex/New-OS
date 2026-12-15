@@ -33,10 +33,9 @@ originally connected to the old account. Current state:
   database round trips, each of which crossed the Atlantic. Copied with `scripts/move-database.sh` (pg_dump /
   pg_restore into an EMPTY target in one transaction, row counts compared; it was run by a one-off GitHub
   workflow with two repository secrets, since removed — see commit d392910). The old Neon project `BakeryOS`
-  is a stale copy kept for a couple of weeks; never point anything at it. Both Render and Neon are on FREE
-  plans: Render sleeps after 15 idle minutes (the first sale of the morning is slow), Neon gives 100 compute
-  hours per project per month and STOPS the database beyond it (about 90 are used in a month) — the owner
-  knows and means to buy Neon «Launch» in December; remind him if «slow» or «does not work» comes up again.
+  was DELETED by the owner on 13.12.2026. Neon is on the paid «Launch» plan since 13.12.2026 (bought by the owner;
+  the 100 compute-hour stop no longer applies; advised to cap autoscaling at 1 CU). Render is still FREE: it sleeps
+  after 15 idle minutes (the first sale of the morning is slow).
 - Two env vars are the most common source of "it's live but doesn't work":
   - Render's `WEB_ORIGIN` must exactly equal the frontend's production
     domain (CORS) — a mismatch surfaces as a generic "Не удалось войти"
@@ -242,7 +241,9 @@ check has lines, so it asks «В чеке есть товары. Обновит�
 
 **Product search on the till**: a tap on the scan/search field opens `TextKeypadModal` («Поиск товара», `lowercase`,
 `live` = up to 40 matching tiles above the keys; a tap adds the product and closes; «Готово» leaves the words as the grid
-filter). Matching (`matchesSearch` in the POS page, also used by the grid): every typed word must occur in name / SKU /
+filter). The matches are rows with the WHOLE name (no clamp — most share their first words, «Десерт в форме (…)») and
+the price beside it, three in a row; with `live` the keys are `h-12` so the list gets the height (owner's photo, 12.12.2026).
+Matching (`matchesSearch` in the POS page, also used by the grid): every typed word must occur in name / SKU /
 barcode, any order, «ё» = «е» («сло» → every «…слойка»). A scanner / physical keyboard still types straight in.
 
 **Buyer's screen (`/customer`, the till's «Экран покупателя») restyled 11.11.2026** on the owner's request («слишком
@@ -1703,6 +1704,10 @@ Spec `inventory/negative-stock.spec.ts`.
   catalogue `effectivePrice` (the till), `assertTillPrices`, coupon pricing, the dashboard shelf at sale price. The
   follower's own prices stay stored and come back on unlinking; editing them while linked is refused; no chains (a
   source cannot follow, a point followed by others cannot follow). A new reader of point prices must use the helper.
+- **The base price is edited on the same screen** (owner, 15.12.2026): «Базовая цена» on Склад → «Цены по точкам» is an
+  input too (PRODUCT_MANAGE_ROLES, saved on blur/Enter through the ordinary `PATCH /products/:id {price}` — the same
+  `Product.price` as Номенклатура, so every point without its own price and every wholesale customer without an agreed
+  price follow it). Editable even while the point follows another point's list.
 - Склад → Приёмка / Списание / Корректировка at a STORE point hide raw materials from the product picker unless that
   point already has some on its books (UI only — the server still accepts them, e.g. the Telegram bot).
 
@@ -2546,24 +2551,31 @@ with the programme on (else the oldest non-sandbox org).
 - **No Telegram on the phone** (15.11.2026, three customers stuck: Safari «адрес недействителен» on t.me): while
   Telegram is the only sign-in channel, the confirm screen shows «Нет Telegram на телефоне?» with an App Store / Google
   Play link (`NoTelegram` in `app/_components/login.tsx`). The real fix is WhatsApp sign-in (Meta webhook).
-- **Birthday days: points pay more of the check** (owner, 16.11.2026; migration `20261203120000_birthday_redeem_percent`,
-  additive, set 50 on running programmes): `LoyaltySettings.birthdayRedeemPercent` (0 = off; «Оплата баллами в дни
-  рождения…» on the programme card). From 7 days before to 7 days after ANY birthday on the card (holder or family;
-  `LOYALTY_BIRTHDAY_REDEEM_*`) the limit is that percent instead of `maxRedeemPercent`. The 30-day rule does NOT apply
-  to the limit (owner, 16.11.2026: a birthday customer whose date was typed in that day got only 30 %) — it only spends
-  points the customer already has; the GIFT keeps the rule. The gift now comes a WEEK EARLY (`currentBirthday` = from
-  7 days before to 7 after) and lives `birthdayBonusDays` from that first day, at least to the end of the birthday days;
-  the message says «с наступающим…» before the day and names the larger limit (app/Telegram; the WhatsApp template is
-  Meta's fixed text). ONE rule: `loyalty/birthday-redeem.ts` `memberRedeemLimit` →
-  `PreparedSaleLoyalty.redeemPercent` (the sale's check), `LoyaltyMemberDto.redeemPercent` / `birthdayRedeemUntil`
-  (lookup / card: the till's cap and its green «День рождения: баллами до N% чека»), `ClubProfileDto.redeem` (the app).
-  A new reader of the limit must use it, never `maxRedeemPercent` directly. Spec in `loyalty-birthday.spec.ts`.
+- **Birthday days with a larger points limit — REMOVED (owner, 12.12.2026)**: from 16.11.2026 to 12.12.2026 points paid up
+  to `birthdayRedeemPercent` (50 %) of a check around a birthday. Removed whole: the limit is ALWAYS `maxRedeemPercent`
+  (sale, till, app, CRM), no «День рождения: баллами до N%» on the till, no «в дни рождения» in the app, no sentence in
+  the birthday message or `/poster/rules`, no field on the programme card; `birthday-redeem.ts` is gone. The DB column
+  `LoyaltySettings.birthdayRedeemPercent` stays (no destructive migration) and nothing reads it. A birthday brings only
+  the gift (`birthdayBonusPoints`, 5 000), still a week early. Don't bring the larger limit back without a fresh request.
 - **The customer's own birthday in the app** (owner, 09.12.2026): «Профиль» → «День рождения» (`BirthdayPanel` in
   `app/app/page.tsx`, `POST /club/me/birthday`, `ClubService.setBirthday`) — entered ONCE as a «Сам клиент» row
   (`SELF_BIRTHDAY_RELATION`; confirm «… — всё верно?» first, NO explaining lines on the screen — owner, 09.12.2026); a second try is refused by the server, the bakery
   corrects it in CRM → «Изменить». Family birthdays stay the cashier's. The 30-day rule still guards the gift. Owner's
-  word the same day: NO larger points limit on birthdays (the gift of 5 000 is the whole birthday treat) — he sets
-  «Оплата баллами в дни рождения» to 0 on the programme card himself (Помощник cannot write /loyalty).
+  word the same day: NO larger points limit on birthdays (the gift of 5 000 is the whole birthday treat) — removed in
+  code on 12.12.2026, see above.
+- **A browser that refuses the site its storage** (12.12.2026: a customer's Android Chrome showed «Application error: a
+  client-side exception» on /app): with cookies / site data blocked, READING `localStorage` throws. The root
+  `AuthProvider` read it unguarded on every page, so /app and the public site went down. Now it is guarded, every read /
+  write of the customer app goes through `storageGet` / `storageSet` (`lib/club-api.ts`; values fall back to memory, so a
+  sign-in lasts while the page is open), the sign-in screens say «Браузер не даёт сайту сохранять данные…», and
+  `app/app/error.tsx` shows «Не получилось открыть приложение» + «Обновить» instead of Next's English error. Never touch
+  `localStorage` bare in code that runs on the public pages.
+- **The app never sits on its logo for ever** (13.12.2026: the owner and customers saw only the pulsing logo on
+  the installed app; the server and the page answered fine from here, the cause on the phones was not seen): every
+  `clubApi` request gives up after 20 s (`REQUEST_TIMEOUT_MS`, «Нет связи…» + «Повторить»), and the `/app` layout has a
+  plain inline watchdog — 12 s after opening, still on `.aa-splash` and the page script not started
+  (`window.__aaBooted`) → one reload to `/app?r=…` (at most once a minute, sessionStorage). Note: ar-amir.com
+  answers 308 → www.ar-amir.com (a Vercel domain setting, not our code); tokens live per origin.
 - **«Начислить бонусы» in CRM** (client page, OWNER/ADMIN): any amount, «Начислить / Списать», a reason — the existing
   `POST /loyalty/members/:id/points/adjust` (ordinary lifetime, audited). The customer is not notified by it.
 - Still not built: (3) a 2D USB scanner at the till (code done; hardware not bought).
@@ -2590,7 +2602,7 @@ tile colour) until he sends his own. Owner's remarks (09.12.2026), applied in th
 looks stale) — a product only carries «свежее сегодня»; the hero «Только что привезли · N минут назад» is meant for the
 first hour after a delivery only; the home shows CATEGORIES with their real counts («Торты · 36 видов», «Все 180+
 товаров»), never a short rail of a few products (people would think that is all there is); «Торт на заказ» is OUT for
-now (too much work for cashiers and confectioners). The splash is NOT the logo (owner, 09.12.2026: «выглядит дешево»): black only, no photos or video (owner: like Samal Cakes' cherry, but our own idea) — the owner PICKED «надрез» out of three (honey drop / score / falling letters): a baker's gold score slashes across, glows open like a crust in the oven, settles into the line under «Ар Амир», which rises out of a blur with one warm glint, «Дәстүрлі наубайхана» in gold, fade at ~2.9 s, a tap skips (canvas `ScoreName`, a pure function of time). Rejected before it: a drawn wheat ear («дешево»), photos with embers («убери фотки»), powdered sugar settling into the name (too long for every opening). Lesson: show him 2–3 variants side by side, not one at a time. Home screen (owner, 10.12.2026: a random «Только что привезли» product such as самса made the app look like a plain bakery, not a confectionery + bakery): the hero is now one of three variants to compare, `?hero=a|b|c` — A a slowly sliding showcase of hand-picked beautiful products (`SHOWCASE`; in the real app a mark «на главный экран»), B two halves «Кондитерская» / «Пекарня», C round «stories» + «Торт недели»; his pick is awaited. The header logo is his new red «ar amir» with a cart (`public/site/app/demo/logo-red.webp`) — demo only; the real app icon and the website still carry the old one. NOTHING of it is in the real app yet. The real «Сегодня привезли» would read the
+now (too much work for cashiers and confectioners). The splash is NOT the logo (owner, 09.12.2026: «выглядит дешево»): black only, no photos or video (owner: like Samal Cakes' cherry, but our own idea) — the owner PICKED «надрез» out of three (honey drop / score / falling letters): a baker's gold score slashes across, glows open like a crust in the oven, settles into the line under «Ар Амир», which rises out of a blur with one warm glint, «Дәстүрлі наубайхана» in gold, fade at ~2.9 s, a tap skips (canvas `ScoreName`, a pure function of time). Rejected before it: a drawn wheat ear («дешево»), photos with embers («убери фотки»), powdered sugar settling into the name (too long for every opening). Lesson: show him 2–3 variants side by side, not one at a time. Home screen (owner, 10.12.2026: a random «Только что привезли» product such as самса made the app look like a plain bakery, not a confectionery + bakery): the hero is a slowly sliding showcase of hand-picked beautiful products (`SHOWCASE`, cakes first; in the real app a mark «на главный экран») — he PICKED it (variant «А») over two halves «Кондитерская» / «Пекарня» and round «stories» + «Торт недели». His word (10.12.2026): change it in the DEMO only, do not roll it out to the real app. On 13.12.2026 he disliked it and was shown three other homes (a black-and-gold showcase, «Моя карта» first, «Время дня» by the hour) — he rejected all three («не зашло ни один») and asked for the showcase back (code in commit 96fc908 if ever wanted). The showcase now shows every product WHOLE (owner: photos did not fit the frame): `object-fit: contain`, no zoom or breathing animation, one slide per frame (neighbours do not peek), the photo's edges faded by a mask so its cream square does not show. The game is right UNDER the showcase (owner, 13.12.2026: few people scroll down). `PlayCard` went through two rounds the same day: a strict chocolate/gold card was «слишком деловой»; he liked the OLD orange tile, only «пустовато», and wants it to feel like «переход в другую реальность» without overdoing it. Now: the old orange glow + slowly turning light rays, rising embers, three game cards floating over a glowing flame, «Огонёк: 3 недели подряд», week pips, a «Играть» button; a second look `?game=oven` = the same seen through the arched mouth of a bread oven on dark clay. Mascot (his idea: a four-tailed fox; kawaii was rejected as not fitting the bakery): three storybook-gouache samples by Higgsfield `gpt_image_2_6` — a corsac (steppe fox) baker with a loaf `ccc5c19d-…`, a four-tailed fox whose tails glow like oven embers `8dd2e217-…`, an ember spirit in a clay oven on a loaf `fd7fed38-…` — rejected as «ретро, как в старых мультиках». Then three MODERN looks of the same fox with ember-tipped tails: 3D animated-film `2988a89c-…`, flat vector app mascot `f7a89abc-…`, matte designer vinyl toy `69493455-…` — all rejected; foxes dropped («забудь про лиса»). The mascot is now the «огонёк» itself (his word, 13.12.2026), six looks: glossy 3D drop `5baa76bb-…`, 3D baker with toque + bun `3fa9864e-…`, amber caramel glass `a1d54b04-…`, glowing bread-roll ember `bc702273-…`, felt plush `e984b7e1-…`, flat vector `0798a9ed-…` — rejected: all «пухляши», a chubby mascot is anti-advertising for a confectionery (keep any mascot SLIM). Slim round: candle flame on a striped birthday candle `d9db85f1-…`, flame ballerina `37d52cfb-…`, gold-foil line `2f4c9854-…`, amber sugar-glass figure `82c8fb5c-…`, flat vector slim `5ac6dbd1-…`, candle flame on a slice of honey cake `e18a8417-…` — rejected angrily («скелетские», «у огонька пол появился», «смотреть противно»). Mascot hunt STOPPED: no more mascot samples unless he asks and brings a reference he likes; never give a flame a body, limbs, gender or a human figure. He then asked for a few more styles anyway, kawaii included (13.12.2026) — flame ONLY, no limbs: kawaii sticker `f47dc590-…`, pastel kawaii `13185034-…`, paper-cut `14589d49-…`, neon `82113a32-…`, enamel pin `41fa9912-…` (a matte 3D one `733c837a-…` came out an unfortunate shape and was not shown); his pick is awaited. 15.12.2026 he said the slim ones looked awful BECAUSE they were made thin: «каждое моё уточнение… разрушаешь с обратной стороны». LESSON: a remark means move ONE step, never to the opposite extreme («не пухлый» = ordinary proportions, not skinny). Shown then: ordinary fire-emoji proportions in the cards' own style «А» (reference = croissant job): plain flame `5f113c12-…`, flame over a loaf `ed1e2cc2-…`, winking flame `2fd49ecb-…`. He dropped flames altogether the same day («эти огоньки вообще не собираюсь вставлять… другой маскот, не огонёк») and gave FULL freedom, no reference («сам почувствуй»). Reasoning used: a mascot that is ours and no other bakery's = an animal of the Kazakh steppe, drawn in the new logo's own colours (chocolate brown, burnt orange, cream) with the logo's small white toque, in ONE modern app-mascot style (flat shapes, soft shading, no outline, big eyes; natural proportions; no lashes / bows / clothes) so he judges the character, not the style. Never a rodent (a mouse in a bakery). Shown: «Қарлығаш» a barn swallow with a wheat ear in its beak `7534a92c-…` (my pick: a swallow's nest on a house means құт / береке, its real colours ARE the logo's, slim by nature), «Ботақан» a camel calf `8ea12cc1-…`, «Киік» a saiga calf sniffing warm bread `6c8a397c-…`. His word (15.12.2026): the saiga's STYLE is right (soft flat shading, big eyes, white toque, three curls of bread aroma, sniffing pose), the saiga itself is not. Same style, reference = `6c8a397c-…`: foal «Құлыншақ» `fbdcd0fe-…`, snow leopard cub «Ирбис» `87e6ea62-…`, lamb «Қозы» `ae38947d-…`, bear cub «Аю» `51cb0535-…`. His next word: they must look AT the viewer, not to the side, and stand on TWO legs with two arms like cartoon characters («немного сюрреалистично»), other animals. Shown (same style, front view, holding bakery things): hedgehog «Кірпі» with a loaf `281d6cd0-…`, hare «Қоян» with a rolling pin `c6a7ec7b-…`, snow leopard «Ирбис» with a tray of buns `939bb5f0-…`, red panda with a slice of honey cake `dcdbc2ee-…`; his pick is awaited. The game widget keeps its plain drawn flame (the strawberry cake stays until he decides). The header logo is his new red «ar amir» with a cart (`public/site/app/demo/logo-red.webp`) — demo only; the real app icon and the website still carry the old one. NOTHING of it is in the real app yet. The real «Сегодня привезли» would read the
 bakers' posted notes per point (a public read needs its own endpoint). A raffle like the competitor's needs a lawyer's
 word first. Kazakh language: asked for by the look of the competitor, not built (the toggle in the demo is a stub).
 
@@ -2669,6 +2681,41 @@ settings by hand. Domain **ar-amir.com** (bought in Vercel, `.com` on purpose �
 servers inside Kazahstan, which Vercel is not): `src/middleware.ts` serves the site at its root for that host
 (`/` → `/ar-amir`, `/privacy` → `/ar-amir/privacy`, `/ar-amir…` 308-redirects to the clean path) and every ERP route
 there is a 404; the ERP stays on the vercel.app address only.
+
+## Opening promo for neighbours — poster + `ar-amir.com/bonus/<code>` (built 15.12.2026)
+
+Owner: laminated A4 sheets stood at neighbouring businesses (first: «Жания», 20 m from the new shop), Kazakh text of
+his own (opening, 5 000 ₸ bonus to every buyer, «Тек 3 күн»), his two street photos, and a QR of its OWN that opens a
+page explaining where we are and how to get the bonus.
+- `lib/neighbors.ts` = the neighbours (`zhaniya`: name, storefront photo, metres) and `promoUrl(code)`. A new neighbour
+  = a photo in `public/site/promo/` + one line there; its poster is `?k=<code>`, its QR `ar-amir.com/bonus/<code>`.
+- Poster: `/poster/opening?k=zhaniya&look=graphite|white|espresso` (ERP address only, like `/poster`; «Печать»). One
+  layout, three colour looks shown side by side — HIS PICK IS AWAITED. Both storefronts stand as on the street: the
+  neighbour on the LEFT, us on the RIGHT (owner: «мы справа от Жании»), «10 метр» and an arrow from their door to
+  ours between them. BOTH photos in full colour with the same captions — a first version greyed the neighbour's photo
+  and caption and he said they would take offence; ours differs only by its gold frame. The Kazakh wording
+  on the sheet is his, word for word; mine are only «Біз осындамыз / Сіз осындасыз» and the line beside the QR.
+  Two other layouts were tried the same day («в другом стиле, нужно сравнить»: a photo-first one and a heavy-type one
+  with a round seal) — «фигня получилась», removed; don't redo them. The header carries the wordmark he sent
+  (15.12.2026: brown lowercase «ar amir» with an orange chef's hat and ear, `public/site/promo/logo-wordmark.png`, cut
+  out of its cream ground; on the dark looks it stands on a cream plate) — on the POSTER only, the page still shows
+  the round logo.
+- Page: `app/ar-amir/bonus/page.tsx` + `[code]/page.tsx` → `_components/bonus-landing.tsx` (+ `.css`, scoped `.bn`),
+  served at `ar-amir.com/bonus…` by the site's middleware rewrite. Kazakh first, «Рус» one tap away; hero, the two
+  storefronts, three steps, «Бонусты алу» → `/app`, and the TERMS read live from `/club/info` (opens the day after the
+  first purchase, pays up to 30 % of a check, lives 10 days) — the «5 000 ₸» is the programme's welcome bonus, nothing
+  new was built for it. An unknown code shows the page without «you are here». No scan counting.
+- Type: Kazakh needs ң ұ ү қ — Manrope and Tenor Sans do NOT have them (they fall back to a serif). Redone 15.12.2026
+  (the owner's father: «дешево», letters «мелкие и тонкие»; the owner: heavy type looks cheap too): `lib/promo-fonts.ts`
+  = Literata 500–600 (figures, headings) + Onest 500–600 (text), both with every Kazakh letter; nothing under 10 pt.
+- **The bonus is said as it really works** (the father objected that «Әрбір сатып алушыға 5 000 ₸ бонус сыйлаймыз» reads
+  as cash handed out): no ₸ beside the figure — «5 000 бонус» + «бонустық картаңызға — алғашқы сатып алудан кейін»,
+  and a panel «Бонусты қалай алуға болады» beside the QR with three steps (register in the app → 5 000 on the card
+  after the first purchase → from the next day pay up to 30 % of a check) + «1 бонус = 1 ₸ · жарамдылық мерзімі —
+  10 күн», figures read live from `/club/info` (fallback `BONUS`). The landing page says the same. The owner picked WHITE (15.12.2026): the poster's default look, and the landing page is white too (only the `--bn-*` colour tokens changed). Distance = 20 m
+  (owner, `neighbors.ts`).
+- Not done: «Тек 3 күн» is only words (the welcome bonus is a setting he changes himself); no video on the page; the
+  Kazakh I wrote was not read by a native speaker.
 
 ## Security review (25.11.2026) — what guards what
 
