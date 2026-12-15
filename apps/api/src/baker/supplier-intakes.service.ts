@@ -10,8 +10,11 @@ import {
   partnerShortName,
   supplierIntakePaymentLabel,
   SUPPLIER_INTAKE_PHOTO_MAX_CHARS,
+  SupplierIntakeDocumentDto,
   SupplierIntakeDto,
+  SupplierIntakeMineFilter,
   SupplierIntakePayment,
+  UNIT_LABELS_RU,
   SupplierIntakeStatus,
   debtDateKey,
 } from "@bakery-os/shared";
@@ -156,12 +159,16 @@ export class SupplierIntakesService {
 
   // A baker's own intakes of every date, newest first, with their outcome («Проведён» / «Отклонён» and why).
   // Paged by number (owner, 07.12.2026: the bakers must be able to look back at any photo they sent).
-  async mine(user: AuthenticatedUser, before?: number): Promise<SupplierIntakeDto[]> {
+  // `filter` narrows it to what is still waiting / entered / refused (owner, 15.12.2026: the bakers kept asking him
+  // whether a photo they sent was in the books).
+  async mine(user: AuthenticatedUser, before?: number, filter: SupplierIntakeMineFilter = "all"): Promise<SupplierIntakeDto[]> {
+    const status =
+      filter === "waiting" ? PrismaStatus.SENT : filter === "posted" ? PrismaStatus.POSTED : filter === "rejected" ? PrismaStatus.REJECTED : { not: PrismaStatus.UPLOADING };
     const rows = await this.prisma.supplierIntake.findMany({
       where: {
         organizationId: user.organizationId,
         createdById: user.id,
-        status: { not: PrismaStatus.UPLOADING },
+        status,
         ...(before !== undefined && Number.isFinite(before) ? { number: { lt: before } } : {}),
       },
       include: INCLUDE,
@@ -169,6 +176,54 @@ export class SupplierIntakesService {
       take: SUPPLIER_INTAKE_MINE_PAGE,
     });
     return rows.map((r) => this.toDto(r));
+  }
+
+  // What a posted intake became: the purchase order's delivered lines (current values — a corrected receipt
+  // shows as corrected). Null when it was posted without an order (only a line of text) or not posted yet.
+  async document(user: AuthenticatedUser, id: string): Promise<SupplierIntakeDocumentDto | null> {
+    const intake = await this.load(user, id);
+    if (intake.status !== PrismaStatus.POSTED || !intake.purchaseOrderId) return null;
+    const order = await this.prisma.purchaseOrder.findFirst({
+      where: { id: intake.purchaseOrderId, organizationId: user.organizationId },
+      select: {
+        number: true,
+        receivedAt: true,
+        totalCost: true,
+        receivedTotal: true,
+        supplier: { select: { name: true } },
+        location: { select: { name: true } },
+        items: {
+          select: {
+            quantity: true,
+            unitCost: true,
+            receivedQuantity: true,
+            receivedUnitCost: true,
+            product: { select: { name: true, unit: true } },
+          },
+          orderBy: { id: "asc" },
+        },
+      },
+    });
+    if (!order) return null;
+    const lines = order.items.map((item) => {
+      const quantity = (item.receivedQuantity ?? item.quantity).toNumber();
+      const unitPrice = (item.receivedUnitCost ?? item.unitCost).toNumber();
+      return {
+        productName: item.product.name,
+        unit: UNIT_LABELS_RU[item.product.unit] ?? item.product.unit,
+        quantity,
+        unitPrice,
+        amount: round2(quantity * unitPrice),
+      };
+    });
+    return {
+      number: order.number,
+      supplierName: order.supplier.name,
+      locationName: order.location.name,
+      receivedAt: order.receivedAt?.toISOString() ?? null,
+      lines,
+      total: (order.receivedTotal ?? order.totalCost).toNumber(),
+    };
   }
 
   async findOne(user: AuthenticatedUser, id: string): Promise<SupplierIntakeDto> {

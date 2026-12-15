@@ -17,7 +17,9 @@ import type {
   SaveBakerNoteRequestDto,
   CreateSupplierIntakeRequestDto,
   ResolveSupplierIntakeRequestDto,
+  SupplierIntakeDocumentDto,
   SupplierIntakeDto,
+  SupplierIntakeMineFilter,
   PriceListDto,
 } from "@bakery-os/shared";
 import type {
@@ -426,7 +428,11 @@ export const api = {
     // «Приход от поставщика»: photographs of a supplier's накладная.
     intakes: (params: { day?: string; pending?: string }) => request<SupplierIntakeDto[]>(withQuery("/baker/intakes", params)),
     priceList: (locationId?: string) => request<PriceListDto>(withQuery("/baker/price-list", { locationId })),
-    myIntakes: (before?: number) => request<SupplierIntakeDto[]>(withQuery("/baker/intakes/mine", { before: before !== undefined ? String(before) : undefined })),
+    myIntakes: (before?: number, status?: SupplierIntakeMineFilter) =>
+      request<SupplierIntakeDto[]>(
+        withQuery("/baker/intakes/mine", { before: before !== undefined ? String(before) : undefined, status: status && status !== "all" ? status : undefined }),
+      ),
+    intakeDocument: (id: string) => request<{ document: SupplierIntakeDocumentDto | null }>(`/baker/intakes/${id}/document`),
     createIntake: (dto: CreateSupplierIntakeRequestDto) => request<SupplierIntakeDto>("/baker/intakes", { method: "POST", body: JSON.stringify(dto) }),
     addIntakePhoto: (id: string, dataUrl: string) =>
       request<SupplierIntakeDto>(`/baker/intakes/${id}/photos`, { method: "POST", body: JSON.stringify({ dataUrl }) }),

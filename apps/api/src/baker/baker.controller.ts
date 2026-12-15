@@ -155,8 +155,9 @@ export class BakerController {
   }
 
   @Get("intakes/mine")
-  myIntakes(@CurrentUser() user: AuthenticatedUser, @Query("before") before?: string) {
-    return this.intakes.mine(user, before ? Number(before) : undefined);
+  myIntakes(@CurrentUser() user: AuthenticatedUser, @Query("before") before?: string, @Query("status") status?: string) {
+    const filter = status === "waiting" || status === "posted" || status === "rejected" ? status : "all";
+    return this.intakes.mine(user, before ? Number(before) : undefined, filter);
   }
 
   @Post("intakes")
@@ -167,6 +168,12 @@ export class BakerController {
   @Get("intakes/:id")
   intake(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.intakes.findOne(user, id);
+  }
+
+  // Wrapped in an object: a bare null would be an empty body, which the web client cannot parse.
+  @Get("intakes/:id/document")
+  async intakeDocument(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return { document: await this.intakes.document(user, id) };
   }
 
   @Post("intakes/:id/photos")

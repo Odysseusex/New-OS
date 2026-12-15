@@ -366,6 +366,28 @@ export interface SupplierIntakeDto {
   purchaseOrderId: string | null;
 }
 
+// What the bakery entered from a posted intake — the purchase order's delivered lines, read-only, so the
+// baker sees for themself that their photos are in the books (owner, 15.12.2026).
+export interface SupplierIntakeDocumentLineDto {
+  productName: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+}
+
+export interface SupplierIntakeDocumentDto {
+  number: number | null;
+  supplierName: string;
+  locationName: string;
+  receivedAt: string | null;
+  lines: SupplierIntakeDocumentLineDto[];
+  total: number;
+}
+
+// The baker's own list, narrowed by what became of an intake.
+export type SupplierIntakeMineFilter = "all" | "waiting" | "posted" | "rejected";
+
 export interface CreateSupplierIntakeRequestDto {
   locationId: string;
   payment: SupplierIntakePayment;

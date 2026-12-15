@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ArrowLeft, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, ShoppingBag, Trash2, Wallet, TriangleAlert, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
 import type { BakerCatalogDto, BakerDayDto, BakerLowStockDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
-import { BAKER_NOTE_STATUS_LABELS_RU, BakerNoteKind, BakerNoteStatus, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
+import { BAKER_NOTE_STATUS_LABELS_RU, BakerNoteKind, BakerNoteStatus, SUPPLIER_INTAKE_MINE_PAGE, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { AllIntakes, IntakeForm, IntakeView, MyIntakes } from "./intake";
@@ -45,6 +45,8 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   const [day, setDay] = useState<BakerDayDto | null>(null);
   const [intakes, setIntakes] = useState<SupplierIntakeDto[]>([]);
   const [low, setLow] = useState<BakerLowStockDto | null>(null);
+  // How many of the baker's own intakes still wait to be entered (null = not read).
+  const [waiting, setWaiting] = useState<number | null>(null);
   const [sourceId, setSourceId] = useState<string | undefined>(undefined);
   const [view, setView] = useState<View>({ name: "home" });
   // An earlier day's notes, to look at (owner, 28.11.2026: the bakers could not open yesterday's). null = today.
@@ -76,6 +78,10 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
       setDay(await api.baker.day(undefined, c.sourceLocationId));
       // The list of own intakes is a convenience: the screen works without it.
       api.baker.myIntakes().then(setIntakes).catch(() => undefined);
+      api.baker
+        .myIntakes(undefined, "waiting")
+        .then((list) => setWaiting(list.length))
+        .catch(() => undefined);
       api.baker.lowStock(c.sourceLocationId).then(setLow).catch(() => undefined);
     } catch (err) {
       fail(err, "Нет связи с программой. Проверьте интернет и нажмите «Обновить».");
@@ -249,6 +255,25 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
           onClick={() => setView({ name: "edit", kind: BakerNoteKind.FRIDGE, recipient: null, note: fridge })}
         />
         <Tile icon={ClipboardList} title="Остатки на точках" onClick={() => setView({ name: "counts" })} />
+        {/* Owner, 15.12.2026: the bakers kept asking him whether the photos they sent were in the books. */}
+        <button
+          type="button"
+          onClick={() => setView({ name: "allIntakes" })}
+          className="col-span-2 flex min-h-[3.75rem] items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left shadow-card active:bg-surface-muted"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-accent">
+            <History className="h-5 w-5" strokeWidth={1.75} />
+          </span>
+          <span className="min-w-0 flex-1 text-base font-semibold text-foreground">Мои приходы</span>
+          {waiting !== null && waiting > 0 ? (
+            <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">
+              Ждут: {waiting >= SUPPLIER_INTAKE_MINE_PAGE ? `${waiting}+` : waiting}
+            </span>
+          ) : waiting === 0 ? (
+            <span className="text-base text-muted">Все в базе</span>
+          ) : null}
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
+        </button>
         {low && (
           <button
             type="button"

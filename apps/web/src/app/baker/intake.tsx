@@ -3,12 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { ArrowLeft, Camera, ChevronRight, Images, Send, X } from "lucide-react";
-import type { BakerCatalogDto, SupplierIntakeDto } from "@bakery-os/shared";
+import type { BakerCatalogDto, SupplierIntakeDocumentDto, SupplierIntakeDto, SupplierIntakeMineFilter } from "@bakery-os/shared";
 import {
   SUPPLIER_INTAKE_MAX_PHOTOS,
   SUPPLIER_INTAKE_MINE_PAGE,
   SUPPLIER_INTAKE_PAYMENT_LABELS_RU,
-  SUPPLIER_INTAKE_STATUS_LABELS_RU,
   SupplierIntakePayment,
   SupplierIntakeStatus,
 } from "@bakery-os/shared";
@@ -290,17 +289,14 @@ function IntakeRow({ intake: i, onOpen }: { intake: SupplierIntakeDto; onOpen: (
       className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left active:bg-surface-muted"
     >
       <span className="min-w-0 flex-1">
-        <span className="block text-lg font-semibold leading-snug text-foreground">
-          № {i.number} · {i.locationName}
+        <span className="block truncate text-lg font-semibold leading-snug text-foreground">{i.supplierName || `Приход № ${i.number}`}</span>
+        <span className="mt-0.5 block text-base text-muted">
+          № {i.number} · {timeLabel(i.createdAt)} · фото {i.photos.length} · {i.paymentLabel}
+          {i.total !== null ? ` · ${formatMoney(i.total)}` : ""}
         </span>
-        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-muted">
-          <span>
-            {timeLabel(i.createdAt)} · фото {i.photos.length} · {i.paymentLabel}
-            {i.total !== null ? ` · ${formatMoney(i.total)}` : ""}
-          </span>
+        <span className="mt-1.5 flex">
           <IntakeStatus status={i.status} />
         </span>
-        {i.supplierName && <span className="mt-1 block truncate text-base text-muted">{i.supplierName}</span>}
         {i.status === SupplierIntakeStatus.REJECTED && i.rejectReason && <span className="mt-2 block text-base text-red-700">Причина: {i.rejectReason}</span>}
       </span>
       <ChevronRight className="h-6 w-6 shrink-0 text-muted" strokeWidth={1.75} />
@@ -320,31 +316,53 @@ function dayTitle(key: string): string {
   return date.toLocaleDateString("ru-RU", { timeZone: "UTC", day: "numeric", month: "long", ...(sameYear ? {} : { year: "numeric" }), weekday: "short" });
 }
 
-// «Все мои приходы»: every intake the baker ever sent, by day, newest first, read in pages.
+const FILTERS: { key: SupplierIntakeMineFilter; label: string }[] = [
+  { key: "all", label: "Все" },
+  { key: "waiting", label: "Ждут" },
+  { key: "posted", label: "В базе" },
+  { key: "rejected", label: "Отклонены" },
+];
+const EMPTY: Record<SupplierIntakeMineFilter, string> = {
+  all: "Приходов ещё нет",
+  waiting: "Все приходы занесены в базу",
+  posted: "Пока ни один приход не занесён",
+  rejected: "Отклонённых приходов нет",
+};
+const plural = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? "приход" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "прихода" : "приходов");
+
+// «Мои приходы»: every intake the baker ever sent, by day, newest first, read in pages, with what became of
+// each (owner, 15.12.2026: the bakers kept asking him whether a photo they sent was in the books).
 export function AllIntakes({ onOpen, onBack, onExpired }: { onOpen: (intake: SupplierIntakeDto) => void; onBack: () => void; onExpired: () => void }) {
+  const [filter, setFilter] = useState<SupplierIntakeMineFilter>("all");
   const [list, setList] = useState<SupplierIntakeDto[] | null>(null);
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A page answering after the filter was changed again is dropped.
+  const asked = useRef(0);
 
-  async function load(before?: number) {
+  async function load(which: SupplierIntakeMineFilter, before?: number) {
+    const ticket = ++asked.current;
     setBusy(true);
     setError(null);
     try {
-      const page = await api.baker.myIntakes(before);
+      const page = await api.baker.myIntakes(before, which);
+      if (ticket !== asked.current) return;
       setList((prev) => (before === undefined ? page : [...(prev ?? []), ...page]));
       setMore(page.length >= SUPPLIER_INTAKE_MINE_PAGE);
     } catch (err) {
+      if (ticket !== asked.current) return;
       if (err instanceof ApiError && err.status === 401) return onExpired();
       setError(err instanceof Error ? err.message : "Не удалось загрузить приходы");
     } finally {
-      setBusy(false);
+      if (ticket === asked.current) setBusy(false);
     }
   }
   useEffect(() => {
-    void load();
+    setList(null);
+    void load(filter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [filter]);
 
   const groups: { key: string; items: SupplierIntakeDto[] }[] = [];
   for (const i of list ?? []) {
@@ -356,19 +374,41 @@ export function AllIntakes({ onOpen, onBack, onExpired }: { onOpen: (intake: Sup
 
   return (
     <main className="mx-auto flex min-h-screen min-h-[100dvh] w-full max-w-xl flex-col">
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background px-3 py-3">
-        <button type="button" onClick={onBack} aria-label="Назад" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground">
-          <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
-        </button>
-        <h1 className="truncate text-xl font-semibold text-foreground">Все мои приходы</h1>
+      <header className="sticky top-0 z-20 border-b border-border bg-background px-3 pb-3 pt-3">
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={onBack} aria-label="Назад" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground">
+            <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
+          </button>
+          <h1 className="truncate text-xl font-semibold text-foreground">Мои приходы</h1>
+        </div>
+        <div className="mt-3 grid grid-cols-4 gap-1 rounded-2xl bg-surface-muted p-1">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setFilter(f.key)}
+              className={clsx(
+                "h-11 rounded-xl text-base font-medium",
+                filter === f.key ? "bg-surface text-foreground shadow-card" : "text-muted active:bg-surface",
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </header>
       <div className="flex-1 px-4 pb-10 pt-4">
         {error && <p className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-base text-red-700">{error}</p>}
         {list === null && !error && <p className="py-10 text-center text-base text-muted">Загрузка…</p>}
-        {list && list.length === 0 && <p className="py-10 text-center text-base text-muted">Приходов ещё нет</p>}
+        {list && list.length === 0 && <p className="py-10 text-center text-base text-muted">{EMPTY[filter]}</p>}
         {groups.map((g) => (
           <section key={g.key} className="mb-5">
-            <h2 className="mb-2 text-base font-semibold text-muted first-letter:uppercase">{dayTitle(g.key)}</h2>
+            <h2 className="mb-2 flex items-baseline justify-between gap-3 text-base font-semibold text-muted">
+              <span className="first-letter:uppercase">{dayTitle(g.key)}</span>
+              <span className="text-sm font-normal">
+                {g.items.length} {plural(g.items.length)}
+              </span>
+            </h2>
             <ul className="space-y-2">
               {g.items.map((i) => (
                 <li key={i.id}>
@@ -382,16 +422,24 @@ export function AllIntakes({ onOpen, onBack, onExpired }: { onOpen: (intake: Sup
           <button
             type="button"
             disabled={busy}
-            onClick={() => load(list[list.length - 1].number)}
+            onClick={() => load(filter, list[list.length - 1].number)}
             className="flex h-14 w-full items-center justify-center rounded-2xl border border-border bg-surface text-lg font-medium text-foreground active:bg-surface-muted disabled:opacity-50"
           >
-            {busy ? "Загрузка…" : "Показать ещё"}
+            {busy ? "Загрузка…" : "Показать раньше"}
           </button>
         )}
       </div>
     </main>
   );
 }
+
+// In the baker's words: the question they ask is «is it in the books yet?».
+const STATUS_WORDS: Record<SupplierIntakeStatus, string> = {
+  [SupplierIntakeStatus.UPLOADING]: "Не отправлен до конца",
+  [SupplierIntakeStatus.SENT]: "Ждёт проведения",
+  [SupplierIntakeStatus.POSTED]: "Занесён в базу",
+  [SupplierIntakeStatus.REJECTED]: "Отклонён",
+};
 
 function IntakeStatus({ status }: { status: SupplierIntakeStatus }) {
   return (
@@ -401,8 +449,62 @@ function IntakeStatus({ status }: { status: SupplierIntakeStatus }) {
         status === SupplierIntakeStatus.POSTED ? "bg-green-50 text-green-700" : status === SupplierIntakeStatus.REJECTED ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700",
       )}
     >
-      {SUPPLIER_INTAKE_STATUS_LABELS_RU[status]}
+      {STATUS_WORDS[status]}
     </span>
+  );
+}
+
+const quantityLabel = (n: number) => n.toLocaleString("ru-RU", { maximumFractionDigits: 3 });
+
+// What the bakery entered from this intake: the purchase order's lines as delivered.
+function EnteredDocument({ intakeId, bakerTotal }: { intakeId: string; bakerTotal: number | null }) {
+  const [doc, setDoc] = useState<SupplierIntakeDocumentDto | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.baker
+      .intakeDocument(intakeId)
+      .then((r) => live && setDoc(r.document))
+      .catch((err) => live && setError(err instanceof Error ? err.message : "Не удалось загрузить"));
+    return () => {
+      live = false;
+    };
+  }, [intakeId]);
+  if (error) return <p className="mb-5 rounded-2xl bg-red-50 px-4 py-3 text-base text-red-700">Что занесли — не удалось загрузить: {error}</p>;
+  if (doc === undefined) return <p className="mb-5 text-base text-muted">Загрузка того, что занесли…</p>;
+  if (doc === null) return null;
+  const differs = bakerTotal !== null && Math.abs(bakerTotal - doc.total) >= 1;
+  return (
+    <section className="mb-5">
+      <h2 className="mb-2 text-base font-semibold text-muted">
+        Что занесли{doc.number !== null ? ` · заказ поставщику № ${doc.number}` : ""}
+      </h2>
+      <div className="rounded-2xl border border-border bg-surface px-4">
+        {doc.lines.map((line, index) => (
+          <div key={index} className="border-b border-border py-2.5 last:border-0">
+            <div className="flex justify-between gap-3 text-base">
+              <span className="min-w-0 font-medium text-foreground">{line.productName}</span>
+              <span className="shrink-0 font-medium text-foreground">{formatMoney(line.amount)}</span>
+            </div>
+            <div className="text-sm text-muted">
+              {quantityLabel(line.quantity)} {line.unit} × {formatMoney(line.unitPrice)}
+            </div>
+          </div>
+        ))}
+        <div className="flex justify-between gap-3 border-t border-border py-3 text-lg font-semibold text-foreground">
+          <span>Итого занесено</span>
+          <span>{formatMoney(doc.total)}</span>
+        </div>
+      </div>
+      <p className="mt-2 text-sm text-muted">
+        {doc.supplierName} · {doc.locationName}
+      </p>
+      {differs && (
+        <p className="mt-2 rounded-2xl bg-amber-50 px-4 py-3 text-base text-amber-700">
+          На накладной вы указали {formatMoney(bakerTotal!)}, занесено {formatMoney(doc.total)}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -433,9 +535,16 @@ export function IntakeView({ intake, onBack }: { intake: SupplierIntakeDto; onBa
         {intake.status === SupplierIntakeStatus.REJECTED && intake.rejectReason && (
           <p className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-base text-red-700">Причина: {intake.rejectReason}</p>
         )}
-        {intake.status === SupplierIntakeStatus.POSTED && intake.document && (
-          <p className="mb-4 rounded-2xl bg-green-50 px-4 py-3 text-base text-green-700">{intake.document}</p>
+        {intake.status === SupplierIntakeStatus.SENT && (
+          <p className="mb-4 rounded-2xl bg-amber-50 px-4 py-3 text-base text-amber-700">Фото получены, приход ещё не занесён в базу</p>
         )}
+        {intake.status === SupplierIntakeStatus.POSTED && (
+          <p className="mb-4 rounded-2xl bg-green-50 px-4 py-3 text-base text-green-700">
+            {intake.resolvedAt ? `Занесён ${timeLabel(intake.resolvedAt)}` : "Занесён в базу"}
+            {intake.document ? ` · ${intake.document}` : ""}
+          </p>
+        )}
+        {intake.status === SupplierIntakeStatus.POSTED && <EnteredDocument intakeId={intake.id} bakerTotal={intake.total} />}
         <div className="mb-5 rounded-2xl border border-border bg-surface px-4">
           {row("Куда привезли", intake.locationName)}
           {row("Как оплатили", intake.paymentLabel)}

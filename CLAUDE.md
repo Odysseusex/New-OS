@@ -1518,6 +1518,13 @@ migration `20261209120000_supplier_intakes` (additive: `SupplierIntake`, `Suppli
   (status, reason / document, where, how paid, the photos, full screen on a tap). «Отправить фото в WhatsApp» (all photos)
   and «Отправить» on a photo opened full screen hand the ORIGINAL photos (fetched with the login) to `WaybillShareModal
   make=…` — the file keeps its own type (JPEG).
+- **«Мои приходы» on the baker's home** (owner, 15.12.2026: the bakers kept asking him whether a photo they sent was in
+  the books): a full-width bar under the tiles with «Ждут: N» (`GET /baker/intakes/mine?status=waiting`), opening the
+  list by day with filters Все / Ждут / В базе / Отклонены (`mine(user, before, filter)`). Statuses read in the baker's
+  words: «Ждёт проведения» / «Занесён в базу» / «Отклонён». A posted intake shows «Что занесли» = its purchase order's
+  delivered lines and total (`GET /baker/intakes/:id/document` → `{document}`, own intake only; null without an order)
+  and warns when the baker's typed total differs. Read-only. A design refresh of `/baker` (Notion/Linear-like looks) was
+  tried the same week and dropped by the owner — the look is unchanged.
 - Operator: Производство → «Приходы» (`components/supplier-intakes-tab.tsx`): a day or «Все непроведённые», photos
   enlarge on click (arrows / Escape), «Отметить „Проведён“» / «Отклонить». A waiting intake = a live notification
   (`NotificationType.SUPPLIER_INTAKE`) and a Telegram line «Приход от <пекарь>: N фото, <куда>, <оплата>».
