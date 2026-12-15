@@ -21,11 +21,12 @@
 }
 
 .bn {
-  --bn-bg: #131313;
-  --bn-ink: #f5f2ea;
-  --bn-muted: rgba(245, 242, 234, 0.64);
-  --bn-accent: #c9a35c;
-  --bn-line: rgba(201, 163, 92, 0.4);
+  /* White, like the poster the owner picked (15.12.2026). */
+  --bn-bg: #ffffff;
+  --bn-ink: #17130f;
+  --bn-muted: rgba(23, 19, 15, 0.66);
+  --bn-accent: #946b26;
+  --bn-line: rgba(148, 107, 38, 0.3);
   --bn-paper: #f6f4ef;
   --bn-dark: #161616;
   --bn-sans: var(--font-promo), "Montserrat", system-ui, sans-serif;
@@ -340,6 +341,7 @@
 
 .bn-sec--offer {
   background: #fff;
+  border-top: 1px solid var(--bn-line);
 }
 .bn-offer {
   list-style: none;
@@ -370,7 +372,7 @@
 }
 
 .bn-end {
-  background: var(--bn-bg);
+  background: var(--bn-paper);
   color: var(--bn-ink);
   padding: 48px 0 56px;
   text-align: center;
