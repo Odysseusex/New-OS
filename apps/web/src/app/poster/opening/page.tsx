@@ -41,11 +41,14 @@ function Poster() {
       <section className={`op-sheet op-sheet--${look}`}>
         <header className="op-head">
           <div className="op-brand">
-            <img src="/site/logo.png" alt="" />
-            <div>
-              <b>Ar Amir</b>
-              <span>дәстүрлі наубайхана дүкені</span>
-            </div>
+            <span className="op-mark">
+              <img src="/site/promo/logo-wordmark.png" alt="Ar Amir" />
+            </span>
+            <span className="op-tag">
+              дәстүрлі
+              <br />
+              наубайхана дүкені
+            </span>
           </div>
           <div className="op-days">Тек 3 күн!</div>
         </header>

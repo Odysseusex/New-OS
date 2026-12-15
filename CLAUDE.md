@@ -2688,6 +2688,11 @@ page explaining where we are and how to get the bonus.
   ours between them. BOTH photos in full colour with the same captions — a first version greyed the neighbour's photo
   and caption and he said they would take offence; ours differs only by its gold frame. The Kazakh wording
   on the sheet is his, word for word; mine are only «Біз осындамыз / Сіз осындасыз» and the line beside the QR.
+  Two other layouts were tried the same day («в другом стиле, нужно сравнить»: a photo-first one and a heavy-type one
+  with a round seal) — «фигня получилась», removed; don't redo them. The header carries the wordmark he sent
+  (15.12.2026: brown lowercase «ar amir» with an orange chef's hat and ear, `public/site/promo/logo-wordmark.png`, cut
+  out of its cream ground; on the dark looks it stands on a cream plate) — on the POSTER only, the page still shows
+  the round logo.
 - Page: `app/ar-amir/bonus/page.tsx` + `[code]/page.tsx` → `_components/bonus-landing.tsx` (+ `.css`, scoped `.bn`),
   served at `ar-amir.com/bonus…` by the site's middleware rewrite. Kazakh first, «Рус» one tap away; hero, the two
   storefronts, three steps, «Бонусты алу» → `/app`, and the TERMS read live from `/club/info` (opens the day after the

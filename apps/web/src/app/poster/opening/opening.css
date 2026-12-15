@@ -56,6 +56,7 @@
   --line: rgba(201, 163, 92, 0.42);
   --panel: rgba(255, 255, 255, 0.045);
   --pill-ink: #131313;
+  --mark-bg: #fff8f0;
   position: relative;
   width: 210mm;
   height: 297mm;
@@ -77,6 +78,7 @@
   --line: rgba(154, 118, 50, 0.5);
   --panel: #f5f3ee;
   --pill-ink: #ffffff;
+  --mark-bg: transparent;
 }
 .op-sheet--espresso {
   --bg: #2a1912;
@@ -106,26 +108,26 @@
   align-items: center;
   gap: 4mm;
 }
-.op-brand img {
-  width: 19mm;
-  height: 19mm;
-  border-radius: 50%;
-  background: #fbf7f0;
-}
-.op-brand b {
+/* The owner's wordmark is brown on cream: on a dark ground it stands on its
+   own cream plate, on white it needs none. */
+.op-mark {
   display: block;
-  font-family: var(--op-display);
-  font-weight: 400;
-  font-size: 19pt;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  line-height: 1;
+  padding: 2.6mm 3.8mm;
+  border-radius: 3mm;
+  background: var(--mark-bg);
 }
-.op-brand span {
+.op-mark img {
   display: block;
-  margin-top: 1.8mm;
+  height: 17mm;
+  width: auto;
+}
+.op-sheet--white .op-mark {
+  padding: 0;
+}
+.op-tag {
   font-size: 7.6pt;
   font-weight: 500;
+  line-height: 1.7;
   letter-spacing: 0.26em;
   text-transform: uppercase;
   color: var(--muted);
