@@ -2675,6 +2675,28 @@ servers inside Kazahstan, which Vercel is not): `src/middleware.ts` serves the s
 (`/` → `/ar-amir`, `/privacy` → `/ar-amir/privacy`, `/ar-amir…` 308-redirects to the clean path) and every ERP route
 there is a 404; the ERP stays on the vercel.app address only.
 
+## Opening promo for neighbours — poster + `ar-amir.com/bonus/<code>` (built 15.12.2026)
+
+Owner: laminated A4 sheets stood at neighbouring businesses (first: «Жания», 10 m from the new shop), Kazakh text of
+his own (opening, 5 000 ₸ bonus to every buyer, «Тек 3 күн»), his two street photos, and a QR of its OWN that opens a
+page explaining where we are and how to get the bonus.
+- `lib/neighbors.ts` = the neighbours (`zhaniya`: name, storefront photo, metres) and `promoUrl(code)`. A new neighbour
+  = a photo in `public/site/promo/` + one line there; its poster is `?k=<code>`, its QR `ar-amir.com/bonus/<code>`.
+- Poster: `/poster/opening?k=zhaniya&look=graphite|white|espresso` (ERP address only, like `/poster`; «Печать»). One
+  layout, three colour looks shown side by side — HIS PICK IS AWAITED. Both storefronts with the distance drawn as a
+  MEASURE, not an arrow (which way to walk depends on where the sheet hangs; our photo in colour on the left, the
+  neighbour's greyed on the right = the order I read from the street photos, not confirmed by him). The Kazakh wording
+  on the sheet is his, word for word; mine are only «Біз осындамыз / Сіз осындасыз» and the line beside the QR.
+- Page: `app/ar-amir/bonus/page.tsx` + `[code]/page.tsx` → `_components/bonus-landing.tsx` (+ `.css`, scoped `.bn`),
+  served at `ar-amir.com/bonus…` by the site's middleware rewrite. Kazakh first, «Рус» one tap away; hero, the two
+  storefronts, three steps, «Бонусты алу» → `/app`, and the TERMS read live from `/club/info` (opens the day after the
+  first purchase, pays up to 30 % of a check, lives 10 days) — the «5 000 ₸» is the programme's welcome bonus, nothing
+  new was built for it. An unknown code shows the page without «you are here». No scan counting.
+- Type: Kazakh needs ң ұ ү қ — Manrope and Tenor Sans do NOT have them (they fall back to a serif). `lib/promo-fonts.ts`
+  = Montserrat (all Kazakh letters + ₸), headings in Forum from `/fonts` («Promo Forum»; it has no ₸).
+- Not done: «Тек 3 күн» is only words (the welcome bonus is a setting he changes himself); no video on the page; the
+  Kazakh I wrote was not read by a native speaker.
+
 ## Security review (25.11.2026) — what guards what
 
 A full check of the system on the owner's request. No secrets in the repository or its history; the live server runs
