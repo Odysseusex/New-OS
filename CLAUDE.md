@@ -2705,7 +2705,7 @@ page explaining where we are and how to get the bonus.
   as cash handed out): no ₸ beside the figure — «5 000 бонус» + «бонустық картаңызға — алғашқы сатып алудан кейін»,
   and a panel «Бонусты қалай алуға болады» beside the QR with three steps (register in the app → 5 000 on the card
   after the first purchase → from the next day pay up to 30 % of a check) + «1 бонус = 1 ₸ · жарамдылық мерзімі —
-  10 күн», figures read live from `/club/info` (fallback `BONUS`). The landing page says the same. Distance = 20 m
+  10 күн», figures read live from `/club/info` (fallback `BONUS`). The landing page says the same. The owner picked WHITE (15.12.2026): the poster's default look, and the landing page is white too (only the `--bn-*` colour tokens changed). Distance = 20 m
   (owner, `neighbors.ts`).
 - Not done: «Тек 3 күн» is only words (the welcome bonus is a setting he changes himself); no video on the page; the
   Kazakh I wrote was not read by a native speaker.
