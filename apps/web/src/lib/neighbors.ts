@@ -10,7 +10,7 @@ export interface Neighbor {
 }
 
 export const NEIGHBORS: Record<string, Neighbor> = {
-  zhaniya: { name: "Жания", photo: "/site/promo/zhaniya-front.jpg", meters: 10 },
+  zhaniya: { name: "Жания", photo: "/site/promo/zhaniya-front.jpg", meters: 20 },
 };
 
 export const OUR_FRONT_PHOTO = "/site/promo/ar-amir-front.jpg";

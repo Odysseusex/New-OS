@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { CakeSlice, Croissant, Wheat } from "lucide-react";
 import type { ClubInfoDto } from "@bakery-os/shared";
 import { clubApi } from "@/lib/club-api";
-import { promoSans } from "@/lib/promo-fonts";
+import { promoSans, promoSerif } from "@/lib/promo-fonts";
 import { OUR_FRONT_PHOTO, neighborOf } from "@/lib/neighbors";
 import { BONUS } from "../site-info";
 import "./bonus-landing.css";
@@ -24,7 +24,7 @@ const T = {
   kz: {
     kicker: "Ашылуымызға орай",
     bonus: "бонус",
-    sub: "Әрбір сатып алушыға сыйлаймыз",
+    sub: "бонустық картаңызға — алғашқы сатып алудан кейін",
     days: "Тек 3 күн!",
     cta: "Бонусты алу",
     where: (m: number) => `Біз сізден бар болғаны ${m} метр жердеміз!`,
@@ -55,7 +55,7 @@ const T = {
   ru: {
     kicker: "В честь открытия",
     bonus: "бонус",
-    sub: "Дарим каждому покупателю",
+    sub: "на вашу бонусную карту — после первой покупки",
     days: "Только 3 дня!",
     cta: "Получить бонус",
     where: (m: number) => `Мы всего в ${m} метрах от вас!`,
@@ -103,7 +103,7 @@ export function BonusLanding({ code }: { code: string | null }) {
   const terms = ["1 бонус = 1 ₸", ...(p ? [t.opens(p.welcomeBonusDelayDays), t.redeem(p.maxRedeemPercent), t.lives(p.welcomeBonusDays)] : [t.redeem(BONUS.maxRedeemPercent)])];
 
   return (
-    <div className={`bn ${promoSans.variable}`} lang={lang === "kz" ? "kk" : "ru"}>
+    <div className={`bn ${promoSans.variable} ${promoSerif.variable}`} lang={lang === "kz" ? "kk" : "ru"}>
       <section className="bn-hero">
         <div className="bn-col">
           <header className="bn-top">
@@ -124,7 +124,6 @@ export function BonusLanding({ code }: { code: string | null }) {
           <p className="bn-kicker">{t.kicker}</p>
           <p className="bn-sum">
             {points}
-            <i>₸</i>
           </p>
           <p className="bn-bonus">{t.bonus}</p>
           <p className="bn-sub">{t.sub}</p>

@@ -1,14 +1,20 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { CakeSlice, Croissant, Wheat } from "lucide-react";
+import type { ClubInfoDto } from "@bakery-os/shared";
+import { clubApi } from "@/lib/club-api";
 import { NEIGHBORS, OUR_FRONT_PHOTO, neighborOf, promoUrl } from "@/lib/neighbors";
+import { BONUS } from "@/app/ar-amir/site-info";
 
 // A4 poster a neighbouring business stands at its own till: the opening bonus,
-// «we are 10 metres away» with both storefronts, and a QR of its own that opens
-// ar-amir.com/bonus/<code>. The Kazakh wording is the owner's, word for word.
+// «we are N metres away» with both storefronts as they stand on the street, and a
+// QR of its own that opens ar-amir.com/bonus/<code>. The headline lines are the
+// owner's Kazakh; the bonus is said as it really works (welcome points on the card
+// after the first purchase, not cash handed out — the owner's father objected to
+// «сыйлаймыз 5 000 ₸»), with the terms read live from the programme's settings.
 // ?k=<neighbour> picks whose storefront is shown, ?look= the colours.
 const LOOKS = [
   ["graphite", "Графит"],
@@ -16,12 +22,30 @@ const LOOKS = [
   ["espresso", "Шоколад"],
 ] as const;
 
+const fmt = new Intl.NumberFormat("ru-RU");
+
+function opensFrom(days: number): string {
+  if (days <= 0) return "Бірден";
+  if (days === 1) return "Келесі күннен бастап";
+  return `${days} күннен кейін`;
+}
+
 function Poster() {
   const params = useSearchParams();
   const code = (params.get("k") ?? Object.keys(NEIGHBORS)[0]).toLowerCase();
   const neighbor = neighborOf(code);
   const look = LOOKS.some(([key]) => key === params.get("look")) ? (params.get("look") as string) : "graphite";
   const url = promoUrl(neighbor ? code : null);
+
+  const [info, setInfo] = useState<ClubInfoDto | null>(null);
+  useEffect(() => {
+    clubApi.info().then(setInfo).catch(() => setInfo(null));
+  }, []);
+  const p = info?.programme;
+  const points = fmt.format(p && p.welcomeBonusPoints > 0 ? p.welcomeBonusPoints : BONUS.welcomeBonusPoints);
+  const redeem = p?.maxRedeemPercent ?? BONUS.maxRedeemPercent;
+  const delay = p?.welcomeBonusDelayDays ?? 1;
+  const lives = p?.welcomeBonusDays ?? 10;
 
   return (
     <main>
@@ -40,31 +64,24 @@ function Poster() {
 
       <section className={`op-sheet op-sheet--${look}`}>
         <header className="op-head">
-          <div className="op-brand">
-            <span className="op-mark">
-              <img src="/site/promo/logo-wordmark.png" alt="Ar Amir" />
-            </span>
-            <span className="op-tag">
-              дәстүрлі
-              <br />
-              наубайхана дүкені
-            </span>
-          </div>
+          <span className="op-mark">
+            <img src="/site/promo/logo-wordmark.png" alt="Ar Amir" />
+          </span>
           <div className="op-days">Тек 3 күн!</div>
         </header>
 
         <div className="op-hero">
           <p className="op-kicker">Ашылуымызға орай</p>
           <p className="op-sum">
-            5 000<i>₸</i>
+            {points}
+            <span>бонус</span>
           </p>
-          <p className="op-bonus">бонус</p>
-          <p className="op-sub">Әрбір сатып алушыға 5 000 ₸ бонус сыйлаймыз!</p>
+          <p className="op-sub">бонустық картаңызға — алғашқы сатып алудан кейін</p>
         </div>
 
         <div className="op-where">
           <h2>
-            Біз сізден бар болғаны <b>{neighbor?.meters ?? 10} метр</b> жердеміз!
+            Біз сізден бар болғаны <b>{neighbor?.meters ?? 20} метр</b> жердеміз!
           </h2>
           <div className={`op-fronts${neighbor ? "" : " op-fronts--one"}`}>
             {neighbor && (
@@ -77,13 +94,11 @@ function Poster() {
                   </figcaption>
                 </figure>
                 <div className="op-gap" aria-hidden="true">
-                  <span>
-                    {neighbor.meters}
-                    <small>метр</small>
-                  </span>
+                  <span>{neighbor.meters}</span>
+                  <small>метр</small>
                   <svg viewBox="0 0 60 12" preserveAspectRatio="none">
                     <line x1="1" y1="6" x2="52" y2="6" />
-                    <polyline points="46,1.5 53,6 46,10.5" />
+                    <polyline points="45,1 53,6 45,11" />
                   </svg>
                 </div>
               </>
@@ -100,20 +115,20 @@ function Poster() {
 
         <ul className="op-offer">
           <li>
-            <Wheat strokeWidth={1.2} />
+            <Wheat strokeWidth={1.5} />
             <span>Табиғи ашытқымен дайындалған нан</span>
           </li>
           <li>
-            <CakeSlice strokeWidth={1.2} />
+            <CakeSlice strokeWidth={1.5} />
             <span>Дәмді торттар мен десерттер</span>
           </li>
           <li>
-            <Croissant strokeWidth={1.2} />
+            <Croissant strokeWidth={1.5} />
             <span>Күнделікті жаңа піскен тоқаштар</span>
           </li>
         </ul>
 
-        <footer className="op-foot">
+        <div className="op-get">
           <div className="op-qr">
             <QRCodeSVG
               value={url}
@@ -122,14 +137,34 @@ function Poster() {
               marginSize={0}
               bgColor="#ffffff"
               fgColor="#111111"
-              style={{ width: "38mm", height: "38mm", display: "block" }}
+              style={{ width: "40mm", height: "40mm", display: "block" }}
             />
           </div>
-          <div className="op-call">
-            <p className="op-scan">Бонусты алу үшін камераны QR-кодқа бағыттаңыз</p>
-            <p className="op-come">Алысқа бармаңыз, бізге соғып кетіңіз!</p>
-            <p className="op-wait">AR AMIR сізді күтеді!</p>
+          <div className="op-how">
+            <p className="op-how-title">Бонусты қалай алуға болады</p>
+            <ol>
+              <li>
+                <b>1</b>
+                <span>QR-кодты сканерлеп, Ar Amir қосымшасына тіркеліңіз</span>
+              </li>
+              <li>
+                <b>2</b>
+                <span>Алғашқы сатып алудан кейін картаңызға {points} бонус түседі</span>
+              </li>
+              <li>
+                <b>3</b>
+                <span>
+                  {opensFrom(delay)} чектің {redeem}%-ына дейін бонуспен төлеңіз
+                </span>
+              </li>
+            </ol>
+            <p className="op-fine">1 бонус = 1 ₸ · жарамдылық мерзімі — {lives} күн</p>
           </div>
+        </div>
+
+        <footer className="op-foot">
+          <p className="op-come">Алысқа бармаңыз, бізге соғып кетіңіз!</p>
+          <p className="op-wait">AR AMIR сізді күтеді!</p>
         </footer>
       </section>
     </main>

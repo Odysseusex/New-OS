@@ -29,7 +29,7 @@
   --bn-paper: #f6f4ef;
   --bn-dark: #161616;
   --bn-sans: var(--font-promo), "Montserrat", system-ui, sans-serif;
-  --bn-display: "Promo Forum", var(--font-promo), serif;
+  --bn-display: var(--font-promo-serif), Georgia, serif;
   min-height: 100dvh;
   background: var(--bn-paper);
   color: var(--bn-dark);
@@ -114,38 +114,32 @@
 }
 .bn-kicker {
   margin-top: 46px !important;
-  font-family: var(--bn-display);
-  font-size: clamp(15px, 4.4vw, 20px);
-  letter-spacing: 0.3em;
-  margin-right: -0.3em !important;
+  font-size: clamp(14px, 4vw, 17px);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  margin-right: -0.22em !important;
   text-transform: uppercase;
   color: var(--bn-accent);
 }
 .bn-sum {
   margin-top: 10px !important;
-  font-size: clamp(84px, 27vw, 140px);
-  font-weight: 300;
+  font-family: var(--bn-display);
+  font-size: clamp(84px, 26vw, 132px);
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
-}
-.bn-sum i {
-  font-style: normal;
-  font-size: 0.58em;
-  margin-left: 0.08em;
-  color: var(--bn-accent);
 }
 .bn-bonus {
   font-family: var(--bn-display);
-  font-size: clamp(30px, 9vw, 44px);
-  line-height: 1.1;
-  letter-spacing: 0.5em;
-  margin-right: -0.5em !important;
-  text-transform: uppercase;
+  font-size: clamp(34px, 10vw, 48px);
+  font-weight: 500;
+  line-height: 1.05;
+  color: var(--bn-accent);
 }
 .bn-sub {
-  margin-top: 18px !important;
-  font-size: 16px;
+  margin-top: 14px !important;
+  font-size: 17px;
   font-weight: 500;
   color: var(--bn-muted);
 }

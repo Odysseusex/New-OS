@@ -2677,7 +2677,7 @@ there is a 404; the ERP stays on the vercel.app address only.
 
 ## Opening promo for neighbours — poster + `ar-amir.com/bonus/<code>` (built 15.12.2026)
 
-Owner: laminated A4 sheets stood at neighbouring businesses (first: «Жания», 10 m from the new shop), Kazakh text of
+Owner: laminated A4 sheets stood at neighbouring businesses (first: «Жания», 20 m from the new shop), Kazakh text of
 his own (opening, 5 000 ₸ bonus to every buyer, «Тек 3 күн»), his two street photos, and a QR of its OWN that opens a
 page explaining where we are and how to get the bonus.
 - `lib/neighbors.ts` = the neighbours (`zhaniya`: name, storefront photo, metres) and `promoUrl(code)`. A new neighbour
@@ -2698,8 +2698,15 @@ page explaining where we are and how to get the bonus.
   storefronts, three steps, «Бонусты алу» → `/app`, and the TERMS read live from `/club/info` (opens the day after the
   first purchase, pays up to 30 % of a check, lives 10 days) — the «5 000 ₸» is the programme's welcome bonus, nothing
   new was built for it. An unknown code shows the page without «you are here». No scan counting.
-- Type: Kazakh needs ң ұ ү қ — Manrope and Tenor Sans do NOT have them (they fall back to a serif). `lib/promo-fonts.ts`
-  = Montserrat (all Kazakh letters + ₸), headings in Forum from `/fonts` («Promo Forum»; it has no ₸).
+- Type: Kazakh needs ң ұ ү қ — Manrope and Tenor Sans do NOT have them (they fall back to a serif). Redone 15.12.2026
+  (the owner's father: «дешево», letters «мелкие и тонкие»; the owner: heavy type looks cheap too): `lib/promo-fonts.ts`
+  = Literata 500–600 (figures, headings) + Onest 500–600 (text), both with every Kazakh letter; nothing under 10 pt.
+- **The bonus is said as it really works** (the father objected that «Әрбір сатып алушыға 5 000 ₸ бонус сыйлаймыз» reads
+  as cash handed out): no ₸ beside the figure — «5 000 бонус» + «бонустық картаңызға — алғашқы сатып алудан кейін»,
+  and a panel «Бонусты қалай алуға болады» beside the QR with three steps (register in the app → 5 000 on the card
+  after the first purchase → from the next day pay up to 30 % of a check) + «1 бонус = 1 ₸ · жарамдылық мерзімі —
+  10 күн», figures read live from `/club/info` (fallback `BONUS`). The landing page says the same. Distance = 20 m
+  (owner, `neighbors.ts`).
 - Not done: «Тек 3 күн» is only words (the welcome bonus is a setting he changes himself); no video on the page; the
   Kazakh I wrote was not read by a native speaker.
 
