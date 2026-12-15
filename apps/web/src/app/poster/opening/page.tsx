@@ -64,23 +64,8 @@ function Poster() {
             Біз сізден бар болғаны <b>{neighbor?.meters ?? 10} метр</b> жердеміз!
           </h2>
           <div className={`op-fronts${neighbor ? "" : " op-fronts--one"}`}>
-            <figure className="op-front op-front--us">
-              <img src={OUR_FRONT_PHOTO} alt="" />
-              <figcaption>
-                <b>Біз осындамыз</b>
-                <span>Ар-Амир</span>
-              </figcaption>
-            </figure>
             {neighbor && (
               <>
-                <div className="op-gap" aria-hidden="true">
-                  <i />
-                  <span>
-                    {neighbor.meters}
-                    <small>метр</small>
-                  </span>
-                  <i />
-                </div>
                 <figure className="op-front">
                   <img src={neighbor.photo} alt="" />
                   <figcaption>
@@ -88,8 +73,25 @@ function Poster() {
                     <span>{neighbor.name}</span>
                   </figcaption>
                 </figure>
+                <div className="op-gap" aria-hidden="true">
+                  <span>
+                    {neighbor.meters}
+                    <small>метр</small>
+                  </span>
+                  <svg viewBox="0 0 60 12" preserveAspectRatio="none">
+                    <line x1="1" y1="6" x2="52" y2="6" />
+                    <polyline points="46,1.5 53,6 46,10.5" />
+                  </svg>
+                </div>
               </>
             )}
+            <figure className="op-front op-front--us">
+              <img src={OUR_FRONT_PHOTO} alt="" />
+              <figcaption>
+                <b>Біз осындамыз</b>
+                <span>Ар-Амир</span>
+              </figcaption>
+            </figure>
           </div>
         </div>
 

@@ -140,22 +140,25 @@ export function BonusLanding({ code }: { code: string | null }) {
           <h2>{neighbor ? t.where(neighbor.meters) : t.sign}</h2>
           {neighbor ? (
             <div className="bn-fronts">
-              <figure className="bn-front bn-front--us">
-                <img src={OUR_FRONT_PHOTO} alt="" />
-                <figcaption>
-                  <b>{t.us}</b>
-                  <span>Ар-Амир</span>
-                </figcaption>
-              </figure>
-              <div className="bn-gap" aria-hidden="true">
-                <span>{neighbor.meters}</span>
-                <small>{t.meters}</small>
-              </div>
               <figure className="bn-front">
                 <img src={neighbor.photo} alt="" />
                 <figcaption>
                   <b>{t.you}</b>
                   <span>{neighbor.name}</span>
+                </figcaption>
+              </figure>
+              <div className="bn-gap" aria-hidden="true">
+                <span>{neighbor.meters}</span>
+                <small>{t.meters}</small>
+                <svg viewBox="0 0 24 8">
+                  <path d="M1 4h21M18 1l4 3-4 3" />
+                </svg>
+              </div>
+              <figure className="bn-front bn-front--us">
+                <img src={OUR_FRONT_PHOTO} alt="" />
+                <figcaption>
+                  <b>{t.us}</b>
+                  <span>Ар-Амир</span>
                 </figcaption>
               </figure>
             </div>

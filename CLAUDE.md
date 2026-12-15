@@ -2683,9 +2683,10 @@ page explaining where we are and how to get the bonus.
 - `lib/neighbors.ts` = the neighbours (`zhaniya`: name, storefront photo, metres) and `promoUrl(code)`. A new neighbour
   = a photo in `public/site/promo/` + one line there; its poster is `?k=<code>`, its QR `ar-amir.com/bonus/<code>`.
 - Poster: `/poster/opening?k=zhaniya&look=graphite|white|espresso` (ERP address only, like `/poster`; «Печать»). One
-  layout, three colour looks shown side by side — HIS PICK IS AWAITED. Both storefronts with the distance drawn as a
-  MEASURE, not an arrow (which way to walk depends on where the sheet hangs; our photo in colour on the left, the
-  neighbour's greyed on the right = the order I read from the street photos, not confirmed by him). The Kazakh wording
+  layout, three colour looks shown side by side — HIS PICK IS AWAITED. Both storefronts stand as on the street: the
+  neighbour on the LEFT, us on the RIGHT (owner: «мы справа от Жании»), «10 метр» and an arrow from their door to
+  ours between them. BOTH photos in full colour with the same captions — a first version greyed the neighbour's photo
+  and caption and he said they would take offence; ours differs only by its gold frame. The Kazakh wording
   on the sheet is his, word for word; mine are only «Біз осындамыз / Сіз осындасыз» and the line beside the QR.
 - Page: `app/ar-amir/bonus/page.tsx` + `[code]/page.tsx` → `_components/bonus-landing.tsx` (+ `.css`, scoped `.bn`),
   served at `ar-amir.com/bonus…` by the site's middleware rewrite. Kazakh first, «Рус» one tap away; hero, the two
