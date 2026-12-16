@@ -63,3 +63,21 @@ it("pushes once a day per product, and only to a phone that asked", async () => 
   await service.pushNew();
   expect(mine()).toHaveLength(1);
 });
+
+it("shows what lies in the workshop and in a storage point now, finished goods only, and no other point", async () => {
+  const id = org.organizationId;
+  const freezer = await prisma.location.create({ data: { organizationId: id, name: "Морозильник", type: LocationType.WAREHOUSE, city: "Тест", address: "—" } });
+  const cake = await prisma.product.create({ data: { organizationId: id, name: "Торт", sku: "LS-6", type: ProductType.FINISHED_GOOD, price: 5000, unit: Unit.PCS } });
+  await prisma.stockLevel.create({ data: { organizationId: id, locationId: freezer.id, productId: cake.id, quantity: 37 } });
+
+  const workshop = await service.onHand(baker, {});
+  expect(workshop).toMatchObject({ locationId: workshopId, storage: false, pieces: 0 });
+  expect(workshop.items.map((i) => i.productName)).toEqual(["Хлеб"]);
+
+  const cold = await service.onHand(baker, { locationId: freezer.id });
+  expect(cold).toMatchObject({ locationName: "Морозильник", storage: true, pieces: 37 });
+
+  await expect(service.onHand(baker, { locationId: org.storeId })).rejects.toThrow("Склад не найден");
+  const recipients = (await new BakerNotesService(prisma).catalog(baker)).recipients;
+  expect(recipients.find((r) => r.id === freezer.id)).toMatchObject({ kind: "location", storage: true });
+});

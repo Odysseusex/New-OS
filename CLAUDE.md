@@ -1382,6 +1382,17 @@ release (it may be what halves are cut from). «Провести день» show
   One component `components/shelf-count-report.tsx` (phone variant on `/baker`, Excel/PDF on Склад), pictures for
   WhatsApp drawn by `lib/count-image.ts` and sent through `WaybillShareModal make=…`. No Telegram message (owner chose
   the app and the program).
+- **«Морозильник» + «Сейчас в холодильнике»** (owner, 16.12.2026: the confectioner freezes many cakes before New Year
+  in a freezer that stands apart, and wants to see the total at any time; and «the fridge disappears the next day» — the
+  FRIDGE sheet belongs to its evening, what is left is the workshop's stock). No new tables: the freezer is an ordinary
+  WAREHOUSE point the owner creates in Сеть точек (Помощник cannot — LOCATION_MANAGE_ROLES). `recipients()` now offers
+  active WAREHOUSE points too (`BakerRecipientDto.storage`, group «Склады» with a snowflake), so a note to the freezer is
+  a transfer like a note to a shop (auto-post bakes what the workshop lacks, then moves it). `GET /baker/stock
+  ?sourceLocationId&locationId` (`BakerLowStockService.onHand`, BAKER_LOW_STOCK_ROLES): own tracked finished goods above
+  zero at the workshop or at a WAREHOUSE, by category, `pieces` = Σ PCS. Home bars «Сейчас в холодильнике · N шт» and one
+  per storage point («ещё проводится: N шт» = today's own unposted notes to it). `StockView` in `app/baker/stock-view.tsx`.
+  NOT built yet (offered to the owner): «Достать из морозильника» = a transfer freezer → workshop before the cakes go to
+  a shop; without it a note to a shop would bake the cakes again (raw materials consumed twice).
 
 ## «Выдача накладных» — the door laptop (built 25.11.2026)
 

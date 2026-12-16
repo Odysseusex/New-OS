@@ -53,6 +53,12 @@ export class BakerController {
   }
 
   // ── «Низкие остатки» of the workshop ──
+  @Get("stock")
+  @Roles(...BAKER_LOW_STOCK_ROLES)
+  stockOnHand(@CurrentUser() user: AuthenticatedUser, @Query("sourceLocationId") sourceLocationId?: string, @Query("locationId") locationId?: string) {
+    return this.lowStock.onHand(user, { sourceLocationId, locationId });
+  }
+
   @Get("low-stock")
   @Roles(...BAKER_LOW_STOCK_ROLES)
   lowStockList(@CurrentUser() user: AuthenticatedUser, @Query("sourceLocationId") sourceLocationId?: string) {

@@ -1,6 +1,6 @@
-import { ForbiddenException, Injectable, Logger } from "@nestjs/common";
+import { ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
-import { BAKER_LOW_STOCK_ROLES, BAKER_PHONE_ROLES, BakerLowStockDto, BakerLowStockItemDto, Unit, debtDateKey, isStockLow } from "@bakery-os/shared";
+import { BAKER_LOW_STOCK_ROLES, BAKER_PHONE_ROLES, BakerLowStockDto, BakerLowStockItemDto, BakerStockDto, Unit, debtDateKey, isStockLow } from "@bakery-os/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { BakerNotesService } from "./baker-notes.service";
@@ -48,6 +48,42 @@ export class BakerLowStockService {
     const { source } = await this.notes.resolveSource(user, requestedSource);
     this.kick();
     return { locationId: source.id, locationName: source.name, items: await this.itemsAt(user.organizationId, source.id) };
+  }
+
+  // What is on the books right now, whatever the day: the workshop (= what stayed in the fridge, less what the
+  // day's notes already took) or a storage point such as the freezer. Own finished goods above zero only.
+  async onHand(user: AuthenticatedUser, query: { sourceLocationId?: string; locationId?: string }): Promise<BakerStockDto> {
+    if (!BAKER_LOW_STOCK_ROLES.includes(user.role)) throw new ForbiddenException("Нет доступа к остаткам производства");
+    const { source } = await this.notes.resolveSource(user, query.sourceLocationId);
+    let place: { id: string; name: string; storage: boolean } = { id: source.id, name: source.name, storage: false };
+    if (query.locationId && query.locationId !== source.id) {
+      const storage = await this.prisma.location.findFirst({
+        where: { id: query.locationId, organizationId: user.organizationId, isActive: true, type: "WAREHOUSE" },
+        select: { id: true, name: true },
+      });
+      if (!storage) throw new NotFoundException("Склад не найден");
+      place = { ...storage, storage: true };
+    }
+    const levels = await this.prisma.stockLevel.findMany({
+      where: {
+        organizationId: user.organizationId,
+        locationId: place.id,
+        quantity: { gt: 0 },
+        product: { type: "FINISHED_GOOD", trackInventory: true, consignmentSupplierId: null },
+      },
+      select: { quantity: true, product: { select: { id: true, name: true, unit: true, categoryRef: { select: { name: true } } } } },
+    });
+    const items = levels
+      .map((l) => ({
+        productId: l.product.id,
+        productName: l.product.name,
+        unit: l.product.unit as Unit,
+        categoryName: l.product.categoryRef?.name ?? null,
+        quantity: l.quantity.toNumber(),
+      }))
+      .sort((a, b) => (a.categoryName ?? "яяя").localeCompare(b.categoryName ?? "яяя", "ru") || a.productName.localeCompare(b.productName, "ru"));
+    const pieces = items.filter((i) => i.unit === Unit.PCS).reduce((sum, i) => sum + i.quantity, 0);
+    return { locationId: place.id, locationName: place.name, storage: place.storage, items, pieces: Math.round(pieces * 1000) / 1000 };
   }
 
   // The free server sleeps, so a baker opening the app also starts the check (at most once in ten minutes).

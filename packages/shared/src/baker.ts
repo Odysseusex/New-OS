@@ -74,6 +74,8 @@ export interface BakerRecipientDto {
   kind: BakerRecipientKind;
   id: string;
   name: string;
+  // An own WAREHOUSE point — the freezer the confectioners fill ahead of the holidays (owner, 16.12.2026).
+  storage?: boolean;
 }
 
 export interface BakerNoteLineDto {
@@ -579,6 +581,25 @@ export interface BakerLowStockDto {
   locationId: string;
   locationName: string;
   items: BakerLowStockItemDto[];
+}
+
+// «Сейчас в холодильнике» / «Морозильник» (owner, 16.12.2026): own finished goods on the books of the workshop or of a
+// storage point right now — not tied to a day. Read-only.
+export interface BakerStockItemDto {
+  productId: string;
+  productName: string;
+  unit: Unit;
+  categoryName: string | null;
+  quantity: number;
+}
+
+export interface BakerStockDto {
+  locationId: string;
+  locationName: string;
+  storage: boolean;
+  items: BakerStockItemDto[];
+  // Pieces in all (goods counted in pieces).
+  pieces: number;
 }
 
 // «Прайс-лист» on the door laptop (owner, 08.12.2026: drinks and water printed on paper with their prices).

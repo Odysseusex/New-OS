@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ArrowLeft, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, ShoppingBag, Trash2, Wallet, TriangleAlert, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
-import type { BakerCatalogDto, BakerDayDto, BakerLowStockDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
-import { BAKER_NOTE_STATUS_LABELS_RU, BakerNoteKind, BakerNoteStatus, SUPPLIER_INTAKE_MINE_PAGE, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
+import type { BakerCatalogDto, BakerDayDto, BakerLowStockDto, BakerStockDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
+import { BAKER_NOTE_STATUS_LABELS_RU, BakerNoteKind, BakerNoteStatus, SUPPLIER_INTAKE_MINE_PAGE, UNIT_LABELS_RU, Unit, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { AllIntakes, IntakeForm, IntakeView, MyIntakes } from "./intake";
 import { NeighborSale } from "./neighbor";
 import { BakerWriteOff } from "./write-off";
 import { LowStock } from "./low-stock";
+import { StockView } from "./stock-view";
 import { ShelfCountReport } from "@/components/shelf-count-report";
 import { bakerNoteWaybill } from "@/lib/waybill";
 import { WaybillShareModal } from "@/components/waybill-share-modal";
@@ -25,6 +26,7 @@ type View =
   | { name: "writeOff" }
   | { name: "salary" }
   | { name: "low" }
+  | { name: "stock"; stock: BakerStockDto; title: string }
   | { name: "counts" }
   | { name: "edit"; kind: BakerNoteKind; recipient: BakerRecipientDto | null; note: BakerNoteDto | null };
 
@@ -45,6 +47,8 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   const [day, setDay] = useState<BakerDayDto | null>(null);
   const [intakes, setIntakes] = useState<SupplierIntakeDto[]>([]);
   const [low, setLow] = useState<BakerLowStockDto | null>(null);
+  // What lies in the workshop's fridge and in each storage point (the freezer) by the books right now.
+  const [stocks, setStocks] = useState<BakerStockDto[]>([]);
   // How many of the baker's own intakes still wait to be entered (null = not read).
   const [waiting, setWaiting] = useState<number | null>(null);
   const [sourceId, setSourceId] = useState<string | undefined>(undefined);
@@ -83,6 +87,9 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
         .then((list) => setWaiting(list.length))
         .catch(() => undefined);
       api.baker.lowStock(c.sourceLocationId).then(setLow).catch(() => undefined);
+      Promise.all([undefined, ...c.recipients.filter((r) => r.storage).map((r) => r.id)].map((id) => api.baker.stock(c.sourceLocationId, id)))
+        .then(setStocks)
+        .catch(() => undefined);
     } catch (err) {
       fail(err, "Нет связи с программой. Проверьте интернет и нажмите «Обновить».");
     } finally {
@@ -164,6 +171,9 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   }
   if (view.name === "salary") {
     return <BakerWriteOff catalog={catalog} salary onBack={() => home()} onDone={(text) => home(text)} onExpired={onLock} />;
+  }
+  if (view.name === "stock") {
+    return <StockView stock={view.stock} title={view.title} onBack={() => home()} />;
   }
   if (view.name === "low" && low) {
     return <LowStock low={low} onBack={() => home()} />;
@@ -255,6 +265,36 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
           onClick={() => setView({ name: "edit", kind: BakerNoteKind.FRIDGE, recipient: null, note: fridge })}
         />
         <Tile icon={ClipboardList} title="Остатки на точках" onClick={() => setView({ name: "counts" })} />
+        {/* Owner, 16.12.2026: the fridge sheet belongs to its evening; what is left is on the books, any day. */}
+        {stocks.map((s) => {
+          const title = s.storage ? s.locationName : "Сейчас в холодильнике";
+          // Notes to the freezer post themselves after a few minutes: until then their cakes are not on the books.
+          const pending = s.storage
+            ? day.notes
+                .filter((n) => n.recipient?.kind === "location" && n.recipient.id === s.locationId && (n.status === BakerNoteStatus.SENT || n.status === BakerNoteStatus.POSTING))
+                .flatMap((n) => n.lines)
+                .filter((l) => l.unit === Unit.PCS)
+                .reduce((sum, l) => sum + l.quantity, 0)
+            : 0;
+          return (
+            <button
+              key={s.locationId}
+              type="button"
+              onClick={() => setView({ name: "stock", stock: s, title })}
+              className="col-span-2 flex min-h-[3.75rem] items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left shadow-card active:bg-surface-muted"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                <Snowflake className="h-5 w-5" strokeWidth={1.75} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold text-foreground">{title}</span>
+                {pending > 0 && <span className="block text-sm text-muted">ещё проводится: {formatQuantity(pending)} шт</span>}
+              </span>
+              <span className="text-base font-semibold text-foreground">{s.items.length > 0 ? `${formatQuantity(s.pieces)} шт` : <span className="font-normal text-muted">пусто</span>}</span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
+            </button>
+          );
+        })}
         {/* Owner, 15.12.2026: the bakers kept asking him whether the photos they sent were in the books. */}
         <button
           type="button"
@@ -423,8 +463,8 @@ function TopBar({ title, subtitle, onBack }: { title: string; subtitle?: string;
 function RecipientPicker({ catalog, onPick, onBack }: { catalog: BakerCatalogDto; onPick: (r: BakerRecipientDto) => void; onBack: () => void }) {
   const [query, setQuery] = useState("");
   const shown = catalog.recipients.filter((r) => bakerSearchMatches(query, r.name));
-  const group = (kind: BakerRecipientDto["kind"], title: string, Icon: typeof Store) => {
-    const rows = shown.filter((r) => r.kind === kind);
+  const group = (kind: BakerRecipientDto["kind"], title: string, Icon: typeof Store, storage = false) => {
+    const rows = shown.filter((r) => r.kind === kind && Boolean(r.storage) === storage);
     if (rows.length === 0) return null;
     return (
       <section className="mb-5">
@@ -449,6 +489,7 @@ function RecipientPicker({ catalog, onPick, onBack }: { catalog: BakerCatalogDto
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Найти получателя" className="mb-4 h-14 w-full rounded-2xl border border-border bg-surface px-4 text-lg text-foreground outline-none focus:border-accent" />
         )}
         {group("location", "Свои точки", Store)}
+        {group("location", "Склады", Snowflake, true)}
         {group("customer", "Оптовики", Truck)}
         {shown.length === 0 && <p className="py-8 text-center text-base text-muted">Никого не найдено</p>}
       </div>
