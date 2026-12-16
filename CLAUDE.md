@@ -1355,6 +1355,13 @@ release (it may be what halves are cut from). «Провести день» show
   Since 03.12.2026 (owner) «Списание» offers EVERY own stocked product (raw materials, semi-finished, packaging, finished;
   `GET /baker/write-offs/products` with «в цехе N» from the workshop's books): only FINISHED_GOOD lines are released first,
   anything else is a strict write-off (refused above the books). «Под зарплату» keeps the bakers' catalog only.
+  **Semi-finished products in «Списание»** (owner, 16.12.2026; all 36 in production have no stock of their own): an
+  untracked SEMI_FINISHED with an active техкарта is offered too (`BakerWriteOffProductDto.fromRecipe`, «Полуфабрикат ·
+  спишется сырьё по техкарте») and written off as the STOCKED things its техкарта takes for that quantity (`expandRecipe`,
+  water-like untracked items left out) — one ordinary write-off at the workshop, reason «С телефона пекаря: Полуфабрикат:
+  Крем 3 кг[ · comment]». Those raw materials WERE used, so like production consumption they may go below zero while
+  «Уход в минус» is on (`applyBatch(…, {allowNegative: true})` → `allowsNegativeStock`; every other write-off stays
+  strict). Mixed with other goods = two documents, each deduped by `clientId` on its own. Spec in `baker-write-offs.spec.ts`.
 - **«Под зарплату»** (owner, 30.11.2026: bakers take goods against their salary): `WriteOffReason.SALARY` (migration
   `20261220120000_write_off_salary`, enum value only; also in `MANUAL_WRITE_OFF_REASONS`), a `/baker` button «Под
   зарплату» = the same write-off screen with `salary` (no reason chips; «Кто взял» = the employee's name typed into the

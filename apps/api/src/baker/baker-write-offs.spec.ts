@@ -100,3 +100,55 @@ it("«Списание» takes raw materials too — strictly from the books, ne
   // «Под зарплату» stays the bakers' goods only.
   await expect(writeOffs.create(baker, { reason: WriteOffReason.SALARY, comment: "Айгуль", clientId: "r3", lines: [{ productId: flourId, quantity: 1 }] })).rejects.toThrow("нет в программе");
 });
+
+const semiDocCount = (day: { writeOffs: { comment: string | null }[] }) => day.writeOffs.filter((w) => w.comment?.startsWith("Полуфабрикат")).length;
+
+it("16.12: a semi-finished product without stock is written off as its техкарта's raw materials", async () => {
+  const id = org.organizationId;
+  const sugarId = (await prisma.product.create({ data: { organizationId: id, name: "Сахар", sku: "WO-3", type: ProductType.RAW_MATERIAL, price: 500, unit: Unit.KG } })).id;
+  const waterId = (await prisma.product.create({ data: { organizationId: id, name: "Вода", sku: "WO-4", type: ProductType.RAW_MATERIAL, price: 0, unit: Unit.L, trackInventory: false } })).id;
+  const creamId = (await prisma.product.create({ data: { organizationId: id, name: "Крем", sku: "WO-5", type: ProductType.SEMI_FINISHED, price: 0, unit: Unit.KG, trackInventory: false } })).id;
+  await prisma.product.create({ data: { organizationId: id, name: "Глазурь без техкарты", sku: "WO-6", type: ProductType.SEMI_FINISHED, price: 0, unit: Unit.KG, trackInventory: false } });
+  // 2 kg of cream = 1 kg flour + 0.5 kg sugar + water.
+  await recipes.create(org.user, { productId: creamId, yieldQuantity: 2, items: [{ ingredientProductId: flourId, quantity: 1 }, { ingredientProductId: sugarId, quantity: 0.5 }, { ingredientProductId: waterId, quantity: 1 }] } as never);
+
+  const list = await writeOffs.products(baker);
+  const cream = list.find((p) => p.name === "Крем")!;
+  expect(cream.fromRecipe).toBe(true);
+  expect(list.some((p) => p.name === "Глазурь без техкарты")).toBe(false);
+
+  // No sugar on the books and «Уход в минус» off: refused, nothing written (bread included).
+  const flourBefore = await stock(flourId);
+  const breadBefore = await stock(breadId);
+  await expect(
+    writeOffs.create(baker, { reason: WriteOffReason.PRODUCTION_DEFECT, clientId: "pf1", lines: [{ productId: creamId, quantity: 3 }] }),
+  ).rejects.toThrow("Сахар");
+  expect(await stock(flourId)).toBeCloseTo(flourBefore, 3);
+
+  // With «Уход в минус» on, sugar goes below zero exactly as production would take it.
+  await prisma.organization.update({ where: { id }, data: { allowNegativeStock: true } });
+  const day = await writeOffs.create(baker, {
+    reason: WriteOffReason.PRODUCTION_DEFECT,
+    clientId: "pf2",
+    lines: [{ productId: creamId, quantity: 3 }, { productId: breadId, quantity: 1 }],
+  });
+  // Flour: 1.5 kg for the cream (+ whatever baking the missing loaf took first).
+  const flourOut = await prisma.stockMovement.findMany({ where: { organizationId: id, productId: flourId, type: "WRITE_OFF", reason: { contains: "Крем" } } });
+  expect(flourOut.map((m) => m.quantity.toNumber())).toEqual([1.5]);
+  expect(await stock(flourId)).toBeLessThanOrEqual(flourBefore - 1.5);
+  expect(await stock(sugarId)).toBeCloseTo(-0.75, 3);
+  expect(await stock(waterId)).toBe(0);
+  expect(await stock(breadId)).toBeCloseTo(Math.max(breadBefore - 1, 0), 3);
+  expect(semiDocCount(day)).toBe(1);
+  const semiDoc = day.writeOffs.find((w) => w.comment?.startsWith("Полуфабрикат"))!;
+  expect(semiDoc.comment).toBe("Полуфабрикат: Крем 3 кг");
+  expect(semiDoc.lines.map((l) => l.productName).sort()).toEqual(["Мука", "Сахар"]);
+  // A resend writes nothing twice.
+  await writeOffs.create(baker, { reason: WriteOffReason.PRODUCTION_DEFECT, clientId: "pf2", lines: [{ productId: creamId, quantity: 3 }, { productId: breadId, quantity: 1 }] });
+  expect(await stock(sugarId)).toBeCloseTo(-0.75, 3);
+  expect(await stock(breadId)).toBeCloseTo(Math.max(breadBefore - 1, 0), 3);
+  // Stock movements carry the reason and are ordinary write-offs at the workshop.
+  const moves = await prisma.stockMovement.findMany({ where: { organizationId: id, productId: sugarId, type: "WRITE_OFF" } });
+  expect(moves).toHaveLength(1);
+  expect(moves[0].reason).toBe("С телефона пекаря: Полуфабрикат: Крем 3 кг");
+});

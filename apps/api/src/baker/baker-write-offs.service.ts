@@ -9,6 +9,7 @@ import {
   NEIGHBOR_SALE_MAX_LINES,
   ProductType,
   Role,
+  UNIT_LABELS_RU,
   Unit,
   WriteOffReason,
   debtDateKey,
@@ -20,6 +21,7 @@ import { startOfZonedDate } from "../common/day-ranges";
 import { InventoryService } from "../inventory/inventory.service";
 import { BakerNotesService, NOTE_PRODUCT } from "./baker-notes.service";
 import { BakerAutoPostService } from "./baker-auto-post.service";
+import { expandRecipe, loadRecipeIndex } from "../recipes/recipe-tree";
 
 const SEEN_TTL_MS = 30 * 60_000;
 // Movements of one write-off are written in one transaction: same author and reason, within seconds.
@@ -27,7 +29,11 @@ const SAME_DOCUMENT_MS = 5_000;
 export const BAKER_WRITE_OFF_NOTE = "С телефона пекаря";
 // «Списание» takes any own stocked product (owner, 03.12.2026: raw materials too); «Под зарплату» only the bakers' goods.
 const WRITE_OFF_PRODUCT = { isActive: true, trackInventory: true, consignmentSupplierId: null };
+// A semi-finished product with no stock of its own (cream, dough — all of them, 16.12.2026): it is written
+// off as the raw materials its техкарта takes (owner, 16.12.2026: «списать полуфабрикаты в приложении»).
+const RECIPE_SEMI_PRODUCT = { isActive: true, trackInventory: false, consignmentSupplierId: null, type: ProductType.SEMI_FINISHED };
 const TYPE_ORDER: Record<string, number> = { RAW_MATERIAL: 0, SEMI_FINISHED: 1, PACKAGING: 2, FINISHED_GOOD: 3 };
+export const SEMI_WRITE_OFF_LABEL = "Полуфабрикат";
 
 // «Списание» from the bakers' phone (owner, 30.11.2026). Nothing new in the books: what the workshop's
 // books do not hold yet is released first (the same rule as a note or a neighbour's sale — the bread WAS
@@ -53,6 +59,7 @@ export class BakerWriteOffsService {
     const key = `${user.organizationId}:${dto.clientId}`;
     const now = Date.now();
     for (const [k, at] of this.seen) if (now - at > SEEN_TTL_MS) this.seen.delete(k);
+    const semiKey = `${key}:pf`;
     if (this.seen.has(key)) return this.day(user, undefined, source.id);
 
     const salary = dto.reason === WriteOffReason.SALARY;
@@ -68,12 +75,17 @@ export class BakerWriteOffsService {
     if (new Set(ids).size !== ids.length) throw new BadRequestException("Один и тот же товар указан дважды");
     if (lines.some((l) => !Number.isFinite(l.quantity) || l.quantity > 10_000)) throw new BadRequestException("Проверьте количество");
     const products = await this.prisma.product.findMany({
-      where: { organizationId: user.organizationId, id: { in: ids }, ...(salary ? NOTE_PRODUCT : WRITE_OFF_PRODUCT) },
-      select: { id: true, name: true, type: true },
+      where: { organizationId: user.organizationId, id: { in: ids }, ...(salary ? NOTE_PRODUCT : { OR: [WRITE_OFF_PRODUCT, RECIPE_SEMI_PRODUCT] }) },
+      select: { id: true, name: true, type: true, trackInventory: true, unit: true },
     });
     if (products.length !== ids.length) throw new BadRequestException("Одного из товаров нет в программе — выберите товар из списка");
     const byId = new Map(products.map((p) => [p.id, p]));
-    const items = lines.map((l) => ({ productId: l.productId, productName: byId.get(l.productId)!.name, quantity: round3(l.quantity) }));
+    const all = lines.map((l) => ({ productId: l.productId, productName: byId.get(l.productId)!.name, quantity: round3(l.quantity) }));
+    const isRecipeSemi = (id: string) => byId.get(id)!.type === ProductType.SEMI_FINISHED && !byId.get(id)!.trackInventory;
+    const items = all.filter((i) => !isRecipeSemi(i.productId));
+    const semis = all.filter((i) => isRecipeSemi(i.productId));
+    // Checked before anything is written: a semi-finished product the техкарта cannot lay out stops the whole request.
+    const semiLines = semis.length > 0 && !this.seen.has(semiKey) ? await this.semiRawLines(user.organizationId, semis) : [];
 
     // Only baked goods may be «released» first (the bread was baked); a raw material is written off strictly
     // from what the workshop's books hold — the ordinary write-off refuses more than that.
@@ -82,30 +94,73 @@ export class BakerWriteOffsService {
       const actor = await this.auto.actor(user.organizationId);
       await this.auto.releaseShortage(actor, source.id, baked, "списание с телефона пекаря");
     }
-    await this.inventory.applyBatch(user, "write-off", {
-      locationId: source.id,
-      writeOffReason: dto.reason,
-      reason: comment ? `${BAKER_WRITE_OFF_NOTE}: ${comment}` : BAKER_WRITE_OFF_NOTE,
-      lines: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
-    });
+    // Two documents when both kinds are in one request, each remembered on its own: a resend after the
+    // second one failed never writes the first again.
+    if (semiLines.length > 0) {
+      const made = semis.map((s) => `${s.productName} ${formatQty(s.quantity)} ${UNIT_LABELS_RU[byId.get(s.productId)!.unit as Unit]}`).join(", ");
+      const text = `${SEMI_WRITE_OFF_LABEL}: ${made}${comment ? ` · ${comment}` : ""}`;
+      await this.inventory.applyBatch(user, "write-off", {
+        locationId: source.id,
+        writeOffReason: dto.reason,
+        reason: `${BAKER_WRITE_OFF_NOTE}: ${text}`,
+        lines: semiLines,
+        // The raw materials WERE used to make it: like production consumption, they may go below zero
+        // while «Уход в минус» is on (a forgotten supplier intake must not block the write-off).
+        allowNegative: true,
+      });
+      this.seen.set(semiKey, Date.now());
+    }
+    if (items.length > 0) {
+      await this.inventory.applyBatch(user, "write-off", {
+        locationId: source.id,
+        writeOffReason: dto.reason,
+        reason: comment ? `${BAKER_WRITE_OFF_NOTE}: ${comment}` : BAKER_WRITE_OFF_NOTE,
+        lines: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+      });
+    }
     this.seen.set(key, Date.now());
     return this.day(user, undefined, source.id);
+  }
+
+  // The stocked things the техкарты of these semi-finished products take for these quantities, summed
+  // per product (virtual fillings inside are laid out too; untracked items such as water are left out).
+  private async semiRawLines(organizationId: string, semis: { productId: string; productName: string; quantity: number }[]) {
+    const index = await loadRecipeIndex(this.prisma, organizationId, semis.map((s) => s.productId));
+    const total = new Map<string, number>();
+    for (const semi of semis) {
+      const recipe = index.get(semi.productId);
+      if (!recipe || recipe.yieldQuantity <= 0) throw new BadRequestException(`У «${semi.productName}» нет действующей техкарты — списать по ней нечего`);
+      const { lines, missing } = expandRecipe(recipe, semi.quantity / recipe.yieldQuantity, index);
+      if (missing.length > 0) throw new BadRequestException(`В техкарте «${semi.productName}» нет техкарты у: ${missing.join(", ")}`);
+      for (const line of lines) {
+        if (!line.ingredient.trackInventory) continue;
+        total.set(line.ingredient.productId, (total.get(line.ingredient.productId) ?? 0) + line.quantity);
+      }
+    }
+    const out = [...total.entries()].map(([productId, quantity]) => ({ productId, quantity: round3(quantity) })).filter((l) => l.quantity > 0);
+    if (out.length === 0) throw new BadRequestException(`В техкарте «${semis.map((s) => s.productName).join("», «")}» нет сырья, которое учитывается на складе`);
+    return out;
   }
 
   async products(user: AuthenticatedUser, requestedSource?: string): Promise<BakerWriteOffProductDto[]> {
     this.assertRole(user);
     const { source } = await this.notes.resolveSource(user, requestedSource);
-    const [products, levels] = await Promise.all([
+    const [products, semis, levels] = await Promise.all([
       this.prisma.product.findMany({
         where: { organizationId: user.organizationId, ...WRITE_OFF_PRODUCT },
+        select: { id: true, name: true, sku: true, unit: true, type: true },
+      }),
+      this.prisma.product.findMany({
+        where: { organizationId: user.organizationId, ...RECIPE_SEMI_PRODUCT, recipe: { is: { isActive: true } } },
         select: { id: true, name: true, sku: true, unit: true, type: true },
       }),
       this.prisma.stockLevel.findMany({ where: { organizationId: user.organizationId, locationId: source.id }, select: { productId: true, quantity: true } }),
     ]);
     const onHand = new Map(levels.map((l) => [l.productId, l.quantity.toNumber()]));
-    return products
-      .map((p) => ({ id: p.id, name: p.name, sku: p.sku, unit: p.unit as Unit, type: p.type as ProductType, onHand: onHand.get(p.id) ?? 0 }))
-      .sort((a, b) => (TYPE_ORDER[a.type] ?? 9) - (TYPE_ORDER[b.type] ?? 9) || a.name.localeCompare(b.name, "ru"));
+    return [
+      ...products.map((p) => ({ id: p.id, name: p.name, sku: p.sku, unit: p.unit as Unit, type: p.type as ProductType, onHand: onHand.get(p.id) ?? 0 })),
+      ...semis.map((p) => ({ id: p.id, name: p.name, sku: p.sku, unit: p.unit as Unit, type: p.type as ProductType, onHand: 0, fromRecipe: true })),
+    ].sort((a, b) => (TYPE_ORDER[a.type] ?? 9) - (TYPE_ORDER[b.type] ?? 9) || a.name.localeCompare(b.name, "ru"));
   }
 
   // The day's write-offs at the workshop: a baker sees their own, the day roles everyone's.
@@ -157,6 +212,10 @@ export class BakerWriteOffsService {
 function commentOf(reason: string | null): string | null {
   if (!reason || reason === BAKER_WRITE_OFF_NOTE) return null;
   return reason.startsWith(`${BAKER_WRITE_OFF_NOTE}: `) ? reason.slice(BAKER_WRITE_OFF_NOTE.length + 2) : reason;
+}
+
+function formatQty(q: number): string {
+  return String(q).replace(".", ",");
 }
 
 function nextDay(key: string): string {

@@ -557,6 +557,9 @@ export interface BakerWriteOffProductDto {
   unit: Unit;
   type: ProductType;
   onHand: number;
+  // A semi-finished product with no stock of its own (cream, dough): writing it off takes its
+  // техкарта's raw materials off the workshop's books (owner, 16.12.2026).
+  fromRecipe?: boolean;
 }
 
 export interface BakerWriteOffsDayDto {
