@@ -11,7 +11,7 @@ import { AllIntakes, IntakeForm, IntakeView, MyIntakes } from "./intake";
 import { NeighborSale } from "./neighbor";
 import { BakerWriteOff } from "./write-off";
 import { LowStock } from "./low-stock";
-import { StockView } from "./stock-view";
+import { StockView, StorageTake } from "./stock-view";
 import { ShelfCountReport } from "@/components/shelf-count-report";
 import { bakerNoteWaybill } from "@/lib/waybill";
 import { WaybillShareModal } from "@/components/waybill-share-modal";
@@ -27,6 +27,7 @@ type View =
   | { name: "salary" }
   | { name: "low" }
   | { name: "stock"; stock: BakerStockDto; title: string }
+  | { name: "storageTake"; stock: BakerStockDto }
   | { name: "counts" }
   | { name: "edit"; kind: BakerNoteKind; recipient: BakerRecipientDto | null; note: BakerNoteDto | null };
 
@@ -173,7 +174,11 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
     return <BakerWriteOff catalog={catalog} salary onBack={() => home()} onDone={(text) => home(text)} onExpired={onLock} />;
   }
   if (view.name === "stock") {
-    return <StockView stock={view.stock} title={view.title} onBack={() => home()} />;
+    const stock = view.stock;
+    return <StockView stock={stock} title={view.title} onBack={() => home()} onTake={stock.storage ? () => setView({ name: "storageTake", stock }) : undefined} />;
+  }
+  if (view.name === "storageTake") {
+    return <StorageTake stock={view.stock} sourceLocationId={catalog.sourceLocationId} onBack={() => home()} onDone={(text) => home(text)} onExpired={onLock} />;
   }
   if (view.name === "low" && low) {
     return <LowStock low={low} onBack={() => home()} />;

@@ -1391,8 +1391,13 @@ release (it may be what halves are cut from). «Провести день» show
   ?sourceLocationId&locationId` (`BakerLowStockService.onHand`, BAKER_LOW_STOCK_ROLES): own tracked finished goods above
   zero at the workshop or at a WAREHOUSE, by category, `pieces` = Σ PCS. Home bars «Сейчас в холодильнике · N шт» and one
   per storage point («ещё проводится: N шт» = today's own unposted notes to it). `StockView` in `app/baker/stock-view.tsx`.
-  NOT built yet (offered to the owner): «Достать из морозильника» = a transfer freezer → workshop before the cakes go to
-  a shop; without it a note to a shop would bake the cakes again (raw materials consumed twice).
+  **«Достать в цех»** (owner's yes, 16.12.2026): a button on a storage point's view → `StorageTake` (per product «есть N»,
+  a typed quantity or «Все») → `POST /baker/storage-take` (`baker/baker-storage.service.ts`, BAKER_LOW_STOCK_ROLES): an
+  ordinary transfer storage → workshop made as the org's owner (`BakerAutoPostService.actor`, a baker may not transfer),
+  note «Достали из «…» · <пекарь>», audited `bakerStorage.take`, strict (never above the storage's books), `clientId`
+  dedup in memory. So a note to a shop afterwards finds the cakes on the workshop's books and bakes nothing again (spec
+  in `baker-auto-post.spec.ts`, ledger diagnostics clean). Taking out MUST come before the shop's note — otherwise the
+  cakes are baked a second time on paper.
 
 ## «Выдача накладных» — the door laptop (built 25.11.2026)
 

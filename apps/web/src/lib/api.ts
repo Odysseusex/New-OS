@@ -1,4 +1,4 @@
-import type { BakerLowStockDto, BakerStockDto, BakerWriteOffProductDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
+import type { BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
 import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ZeroUncountedRequestDto, ZeroUncountedResultDto, ShelfCountDto, ShelfCountStatusDto, ShelfCountSettingsDto, UpdateShelfCountSettingsRequestDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
@@ -412,6 +412,7 @@ export const api = {
     neighborSales: (day?: string, sourceLocationId?: string) => request<NeighborSalesDayDto>(withQuery("/baker/neighbor-sales", { day, sourceLocationId })),
     lowStock: (sourceLocationId?: string) => request<BakerLowStockDto>(withQuery("/baker/low-stock", { sourceLocationId })),
     stock: (sourceLocationId?: string, locationId?: string) => request<BakerStockDto>(withQuery("/baker/stock", { sourceLocationId, locationId })),
+    storageTake: (dto: BakerStorageTakeRequestDto) => request<BakerStorageTakeDto>("/baker/storage-take", { method: "POST", body: JSON.stringify(dto) }),
     writeOffs: (day?: string, sourceLocationId?: string) => request<BakerWriteOffsDayDto>(withQuery("/baker/write-offs", { day, sourceLocationId })),
     writeOffProducts: (sourceLocationId?: string) => request<BakerWriteOffProductDto[]>(withQuery("/baker/write-offs/products", { sourceLocationId })),
     writeOff: (dto: CreateBakerWriteOffRequestDto) => request<BakerWriteOffsDayDto>("/baker/write-offs", { method: "POST", body: JSON.stringify(dto) }),

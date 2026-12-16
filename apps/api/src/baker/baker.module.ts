@@ -10,6 +10,7 @@ import { PrintJobsService } from "./print-jobs.service";
 import { StaffPushService } from "./staff-push.service";
 import { BakerAutoPostService } from "./baker-auto-post.service";
 import { NeighborSalesService } from "./neighbor-sales.service";
+import { BakerStorageService } from "./baker-storage.service";
 import { BakerWriteOffsService } from "./baker-write-offs.service";
 import { BakerLowStockService } from "./baker-low-stock.service";
 import { PriceListService } from "./price-list.service";
@@ -18,6 +19,6 @@ import { InventoryModule } from "../inventory/inventory.module";
 @Module({
   imports: [InventoryModule, ProductionModule, SalesModule, TelegramModule],
   controllers: [BakerController],
-  providers: [BakerNotesService, BakerDayService, SupplierIntakesService, PrintJobsService, StaffPushService, BakerAutoPostService, NeighborSalesService, BakerWriteOffsService, BakerLowStockService, PriceListService],
+  providers: [BakerNotesService, BakerDayService, SupplierIntakesService, PrintJobsService, StaffPushService, BakerAutoPostService, NeighborSalesService, BakerWriteOffsService, BakerLowStockService, PriceListService, BakerStorageService],
 })
 export class BakerModule {}

@@ -583,6 +583,26 @@ export interface BakerLowStockDto {
   items: BakerLowStockItemDto[];
 }
 
+// «Достать из морозильника» (owner, 16.12.2026): cakes taken out of a storage point back to the workshop — an ordinary
+// transfer, so a note to a shop afterwards finds them on the workshop's books and does not bake them again.
+export const BAKER_STORAGE_TAKE_MAX_LINES = 60;
+
+export interface BakerStorageTakeRequestDto {
+  sourceLocationId?: string;
+  storageLocationId: string;
+  // The phone's own id for this press: a resend within minutes returns the same transfer.
+  clientId: string;
+  lines: { productId: string; quantity: number }[];
+}
+
+export interface BakerStorageTakeDto {
+  number: number;
+  storageName: string;
+  workshopName: string;
+  pieces: number;
+  lines: { productName: string; unit: Unit; quantity: number }[];
+}
+
 // «Сейчас в холодильнике» / «Морозильник» (owner, 16.12.2026): own finished goods on the books of the workshop or of a
 // storage point right now — not tied to a day. Read-only.
 export interface BakerStockItemDto {
