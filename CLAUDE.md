@@ -2659,6 +2659,10 @@ backend `apps/api/src/crm/`, shared `packages/shared/src/crm.ts`, migration `202
   every non-GET except that one, `ROLE_API_SCOPE` keeps her to `/auth`, `/crm`, `/loyalty`; out of revenue views and
   the staff bot. Screens hide what she cannot do (`components/crm/read-only.ts` `useCrmReadOnly`: «Изменить», bonuses,
   bulk selection, cake orders, chat reply / «Рассылка», «Отправить в приложение»).
+- **Bonus level in the CRM** (owner, 16.12.2026): CRM → Клиенты shows a column «Уровень» (Бронза … Платина), chips
+  «Уровень: …» with counts and `?tier=` filter; the client card shows «Золото · 4%» and «до «Платина» — N ₸». The list
+  works the level out in bulk by the SAME rule as `memberTier()` (own spend over `tierWindowDays` from the already loaded
+  sales + `resolveLoyaltyTier` with the stored level / hold) and writes nothing; shown only while «Уровни включены».
 - Not built yet (next): a WhatsApp inbox («Чаты») once Meta approves the number (or via Wazzup's API), automatic
   welcome/win-back chains, campaign results. The ERP's Клиенты → «Розница» still exists alongside.
 

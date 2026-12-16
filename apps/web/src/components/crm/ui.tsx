@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { X } from "lucide-react";
-import { LOYALTY_SEGMENT_LABELS_RU, LoyaltySegment } from "@bakery-os/shared";
+import { LOYALTY_SEGMENT_LABELS_RU, LOYALTY_TIER_LABELS_RU, LoyaltySegment, LoyaltyTier } from "@bakery-os/shared";
 
 // Small building blocks of the CRM's look. Colours are always token names
 // (green, orange…) resolved by crm.css, never hex values here.
@@ -57,6 +57,19 @@ export const SEGMENT_TONES: Record<LoyaltySegment, Tone> = {
   [LoyaltySegment.AT_RISK]: "red",
   [LoyaltySegment.INACTIVE]: "gray",
 };
+
+// Bonus levels: Бронза → Серебро → Золото → Платина, each in its own colour.
+export const TIER_TONES: Record<LoyaltyTier, Tone> = {
+  [LoyaltyTier.BASE]: "orange",
+  [LoyaltyTier.SILVER]: "gray",
+  [LoyaltyTier.GOLD]: "yellow",
+  [LoyaltyTier.PLATINUM]: "purple",
+};
+
+export function TierTag({ tier, percent }: { tier: LoyaltyTier | null; percent?: number }) {
+  if (!tier) return null;
+  return <Tag tone={TIER_TONES[tier]}>{percent === undefined ? LOYALTY_TIER_LABELS_RU[tier] : `${LOYALTY_TIER_LABELS_RU[tier]} · ${percent}%`}</Tag>;
+}
 
 export function SegmentTag({ segment }: { segment: LoyaltySegment | null }) {
   if (!segment) return null;

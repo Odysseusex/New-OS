@@ -12,6 +12,7 @@ import {
   CrmTimelineKind,
   LOYALTY_ADMIN_ROLES,
   LOYALTY_MANAGE_ROLES,
+  LOYALTY_TIER_LABELS_RU,
   LoyaltyMemberStatus,
 } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
@@ -20,7 +21,7 @@ import { useCrm } from "@/components/crm/shell";
 import { ContactDialog } from "@/components/crm/contact-dialog";
 import { OrderDialog } from "@/components/crm/order-dialog";
 import { MemberEditDialog } from "@/components/crm/member-edit-dialog";
-import { Avatar, CrmModal, daysWord, ErrorBox, everyDays, fmtDayKey, fmtDayMonth, fmtMoney, fmtPhone, fmtWhen, plural, SegmentTag, Skeleton, Tag, telLink, Tone } from "@/components/crm/ui";
+import { Avatar, CrmModal, daysWord, ErrorBox, everyDays, fmtDayKey, fmtDayMonth, fmtMoney, fmtPhone, fmtWhen, plural, SegmentTag, Skeleton, Tag, telLink, TierTag, Tone } from "@/components/crm/ui";
 import { useCrmReadOnly } from "@/components/crm/read-only";
 
 const KIND: Record<CrmTimelineKind, { icon: React.ElementType; tone: Tone | "tx3" }> = {
@@ -167,6 +168,10 @@ export default function CrmClientPage() {
             </div>
             <p style={{ margin: 0, fontSize: 16.5, lineHeight: 1.6, color: "var(--tx2)" }}>{sentence}</p>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {member.tier && <TierTag tier={member.tier.tier} percent={member.tier.percent} />}
+              {member.tier?.next && (
+                <Tag tone="gray" dot={false}>{`до «${LOYALTY_TIER_LABELS_RU[member.tier.next.tier]}» — ${fmtMoney(member.tier.next.remaining)}`}</Tag>
+              )}
               <SegmentTag segment={data.segment} />
               {overdue && <Tag tone="red">{`Просрочено на ${rhythm.overdueDays} ${daysWord(rhythm.overdueDays!)}`}</Tag>}
               <Tag tone="gray" dot={false}>{`${Math.floor(member.pointsBalance)} ${plural(Math.floor(member.pointsBalance), "балл", "балла", "баллов")}`}</Tag>
