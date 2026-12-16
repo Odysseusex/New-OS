@@ -21,8 +21,8 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
   const products = useMemo(
     () =>
       salary || !all
-        ? catalog.products.map((p) => ({ id: p.id, name: p.name, sku: p.sku, unit: p.unit, type: ProductType.FINISHED_GOOD, onHand: null as number | null }))
-        : all.map((p) => ({ ...p, onHand: p.onHand as number | null })),
+        ? catalog.products.map((p) => ({ id: p.id, name: p.name, sku: p.sku, unit: p.unit, type: ProductType.FINISHED_GOOD, onHand: null as number | null, fromRecipe: false }))
+        : all.map((p) => ({ ...p, onHand: p.fromRecipe ? null : (p.onHand as number | null), fromRecipe: p.fromRecipe === true })),
     [salary, all, catalog],
   );
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -131,10 +131,14 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
                 <button key={p.id} type="button" onClick={() => add(p.id)} className="flex min-h-[3.5rem] w-full items-center gap-3 border-b border-border px-4 py-2 text-left last:border-b-0 active:bg-surface-muted">
                   <span className="min-w-0 flex-1">
                     <span className="block text-lg leading-snug text-foreground">{p.name}</span>
-                    {p.onHand !== null && (
-                      <span className="block text-sm text-muted">
-                        {p.type !== ProductType.FINISHED_GOOD ? `${PRODUCT_TYPE_LABELS_RU[p.type]} · ` : ""}в цехе {formatQuantity(p.onHand)} {UNIT_LABELS_RU[p.unit]}
-                      </span>
+                    {p.fromRecipe ? (
+                      <span className="block text-sm text-muted">Полуфабрикат · спишется сырьё по техкарте</span>
+                    ) : (
+                      p.onHand !== null && (
+                        <span className="block text-sm text-muted">
+                          {p.type !== ProductType.FINISHED_GOOD ? `${PRODUCT_TYPE_LABELS_RU[p.type]} · ` : ""}в цехе {formatQuantity(p.onHand)} {UNIT_LABELS_RU[p.unit]}
+                        </span>
+                      )
                     )}
                   </span>
                   {lines.some((l) => l.productId === p.id) && <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" strokeWidth={1.75} />}
@@ -154,10 +158,15 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
                 <li key={l.productId} className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
                   <span className="min-w-0 flex-1">
                     <span className="block text-lg font-medium leading-snug text-foreground">{p?.name}</span>
-                    {p && p.onHand !== null && (
-                      <span className="block text-sm text-muted">
-                        в цехе {formatQuantity(p.onHand)} {UNIT_LABELS_RU[p.unit]}
-                      </span>
+                    {p?.fromRecipe ? (
+                      <span className="block text-sm text-muted">спишется сырьё по техкарте</span>
+                    ) : (
+                      p &&
+                      p.onHand !== null && (
+                        <span className="block text-sm text-muted">
+                          в цехе {formatQuantity(p.onHand)} {UNIT_LABELS_RU[p.unit]}
+                        </span>
+                      )
                     )}
                   </span>
                   <input

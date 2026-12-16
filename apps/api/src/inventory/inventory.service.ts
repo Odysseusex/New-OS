@@ -18,7 +18,7 @@ import {
 import { AuthenticatedUser } from "../auth/auth.types";
 import { round2 } from "../common/money";
 import { recordRawMaterialPurchase } from "../costing/raw-material-average";
-import { decrementStockOrThrow } from "../common/stock-guard";
+import { allowsNegativeStock, decrementStock, decrementStockOrThrow } from "../common/stock-guard";
 import { requireLocationScope, resolveLocationScope } from "../common/location-scope";
 import { ReceiveStockDto } from "./dto/receive-stock.dto";
 import { WriteOffStockDto } from "./dto/write-off-stock.dto";
@@ -306,7 +306,9 @@ export class InventoryService {
   async applyBatch(
     user: AuthenticatedUser,
     kind: "receive" | "write-off" | "adjustment",
-    dto: { locationId?: string; reason?: string; writeOffReason?: WriteOffReason; lines: StockBatchLineDto[] },
+    // allowNegative: a write-off of what production really used (a spoiled semi-finished product's raw
+    // materials) may go below zero exactly where production consumption may (allowsNegativeStock).
+    dto: { locationId?: string; reason?: string; writeOffReason?: WriteOffReason; lines: StockBatchLineDto[]; allowNegative?: boolean },
   ): Promise<StockBatchResultDto> {
     const organizationId = user.organizationId;
     const locationId = requireLocationScope(user, dto.locationId);
@@ -353,6 +355,7 @@ export class InventoryService {
 
     return this.prisma.$transaction(async (tx) => {
       const unchanged: string[] = [];
+      const loose = kind === "write-off" && dto.allowNegative === true && (await allowsNegativeStock(tx, organizationId, locationId));
       let lines: { productId: string; quantity: number; delta: number }[];
       if (kind === "adjustment") {
         // The count is the truth; the difference is computed against stock as it is
@@ -399,12 +402,13 @@ export class InventoryService {
         });
         movementIds.push(created.id);
         if (line.delta < 0) {
-          await decrementStockOrThrow(
+          await decrementStock(
             tx,
-            { locationId, productId: line.productId, quantity: -line.delta },
+            { organizationId, locationId, productId: line.productId, quantity: -line.delta, minQuantity: product.minQuantity },
             kind === "adjustment"
               ? `Остаток изменился во время корректировки — обновите данные и повторите (${product.name})`
               : `Недостаточно товара на складе для списания: ${product.name}`,
+            loose,
           );
         } else {
           await tx.stockLevel.upsert({

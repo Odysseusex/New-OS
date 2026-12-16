@@ -74,6 +74,8 @@ export interface BakerRecipientDto {
   kind: BakerRecipientKind;
   id: string;
   name: string;
+  // An own WAREHOUSE point — the freezer the confectioners fill ahead of the holidays (owner, 16.12.2026).
+  storage?: boolean;
 }
 
 export interface BakerNoteLineDto {
@@ -366,6 +368,28 @@ export interface SupplierIntakeDto {
   purchaseOrderId: string | null;
 }
 
+// What the bakery entered from a posted intake — the purchase order's delivered lines, read-only, so the
+// baker sees for themself that their photos are in the books (owner, 15.12.2026).
+export interface SupplierIntakeDocumentLineDto {
+  productName: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+}
+
+export interface SupplierIntakeDocumentDto {
+  number: number | null;
+  supplierName: string;
+  locationName: string;
+  receivedAt: string | null;
+  lines: SupplierIntakeDocumentLineDto[];
+  total: number;
+}
+
+// The baker's own list, narrowed by what became of an intake.
+export type SupplierIntakeMineFilter = "all" | "waiting" | "posted" | "rejected";
+
 export interface CreateSupplierIntakeRequestDto {
   locationId: string;
   payment: SupplierIntakePayment;
@@ -533,6 +557,9 @@ export interface BakerWriteOffProductDto {
   unit: Unit;
   type: ProductType;
   onHand: number;
+  // A semi-finished product with no stock of its own (cream, dough): writing it off takes its
+  // техкарта's raw materials off the workshop's books (owner, 16.12.2026).
+  fromRecipe?: boolean;
 }
 
 export interface BakerWriteOffsDayDto {
@@ -557,6 +584,45 @@ export interface BakerLowStockDto {
   locationId: string;
   locationName: string;
   items: BakerLowStockItemDto[];
+}
+
+// «Достать из морозильника» (owner, 16.12.2026): cakes taken out of a storage point back to the workshop — an ordinary
+// transfer, so a note to a shop afterwards finds them on the workshop's books and does not bake them again.
+export const BAKER_STORAGE_TAKE_MAX_LINES = 60;
+
+export interface BakerStorageTakeRequestDto {
+  sourceLocationId?: string;
+  storageLocationId: string;
+  // The phone's own id for this press: a resend within minutes returns the same transfer.
+  clientId: string;
+  lines: { productId: string; quantity: number }[];
+}
+
+export interface BakerStorageTakeDto {
+  number: number;
+  storageName: string;
+  workshopName: string;
+  pieces: number;
+  lines: { productName: string; unit: Unit; quantity: number }[];
+}
+
+// «Сейчас в холодильнике» / «Морозильник» (owner, 16.12.2026): own finished goods on the books of the workshop or of a
+// storage point right now — not tied to a day. Read-only.
+export interface BakerStockItemDto {
+  productId: string;
+  productName: string;
+  unit: Unit;
+  categoryName: string | null;
+  quantity: number;
+}
+
+export interface BakerStockDto {
+  locationId: string;
+  locationName: string;
+  storage: boolean;
+  items: BakerStockItemDto[];
+  // Pieces in all (goods counted in pieces).
+  pieces: number;
 }
 
 // «Прайс-лист» on the door laptop (owner, 08.12.2026: drinks and water printed on paper with their prices).

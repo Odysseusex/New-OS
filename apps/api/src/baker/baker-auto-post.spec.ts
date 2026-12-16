@@ -14,6 +14,7 @@ import { RecipesService } from "../recipes/recipes.service";
 import { BakerNotesService } from "./baker-notes.service";
 import { BakerDayService } from "./baker-day.service";
 import { BakerAutoPostService } from "./baker-auto-post.service";
+import { BakerStorageService } from "./baker-storage.service";
 import { RecipelessReleaseService } from "../production/recipeless-release.service";
 
 // «Проводить накладные пекарей сразу». The day of 26.11.2026: halves of a cake delivered in the morning
@@ -295,6 +296,34 @@ it("06.12: a minus on the workshop's books is baked away too, so the transfer ne
   expect(bakerDayOutput(0, 0, -4)).toEqual({ output: 0, surplus: 0 });
   expect(bakerDayOutput(3, 2, -4)).toEqual({ output: 9, surplus: 0 });
   expect(bakerDayOutput(3, 0, 5)).toEqual({ output: 0, surplus: 2 });
+});
+
+it("16.12: cakes go into the freezer by a note, come out by «Достать в цех» and are not baked again", async () => {
+  const storage = new BakerStorageService(prisma, notes, auto, requisitions);
+  const freezer = await prisma.location.create({ data: { organizationId: org.organizationId, name: "Морозильник", type: LocationType.WAREHOUSE, city: "Тест", address: "—" } });
+  expect((await notes.catalog(baker)).recipients.find((r) => r.id === freezer.id)).toMatchObject({ storage: true });
+
+  const workshopBefore = await stock(ids.bread, workshopId);
+  const before = await baked(ids.bread);
+  await notes.create(baker, { kind: BakerNoteKind.DELIVERY, locationId: freezer.id, lines: [{ productId: ids.bread, quantity: 5 }] });
+  expect(await auto.runDue()).toBe(1);
+  expect(await baked(ids.bread)).toBe(before + Math.max(0, 5 - Math.max(workshopBefore, 0)));
+  expect(await stock(ids.bread, freezer.id)).toBe(5);
+
+  await expect(storage.take(baker, { storageLocationId: freezer.id, clientId: "over", lines: [{ productId: ids.bread, quantity: 6 }] })).rejects.toThrow("по учёту 5");
+  const taken = await storage.take(baker, { storageLocationId: freezer.id, clientId: "take-1", lines: [{ productId: ids.bread, quantity: 3 }] });
+  // A resend of the same press moves nothing twice.
+  expect(await storage.take(baker, { storageLocationId: freezer.id, clientId: "take-1", lines: [{ productId: ids.bread, quantity: 3 }] })).toEqual(taken);
+  expect(taken).toMatchObject({ storageName: "Морозильник", pieces: 3 });
+  expect([await stock(ids.bread, freezer.id), await stock(ids.bread, workshopId)]).toEqual([2, Math.max(workshopBefore, 0) - Math.min(5, Math.max(workshopBefore, 0)) + 3]);
+
+  // The shop's note for the three taken out bakes nothing.
+  const bakedBefore = await baked(ids.bread);
+  const inStore = await stock(ids.bread, org.storeId);
+  await toStore(baker, ids.bread, 3);
+  expect(await auto.runDue()).toBe(1);
+  expect(await baked(ids.bread)).toBe(bakedBefore);
+  expect(await stock(ids.bread, org.storeId)).toBe(inStore + 3);
 });
 
 it("switched off, a posted note cannot be changed any more", async () => {

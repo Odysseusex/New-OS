@@ -108,15 +108,16 @@ export class BakerNotesService {
 
   private async recipients(organizationId: string, sourceId: string): Promise<BakerRecipientDto[]> {
     const [stores, customers] = await Promise.all([
+      // Shops, plus storage points (a freezer filled ahead of the holidays — a note to it is a transfer like any other).
       this.prisma.location.findMany({
-        where: { organizationId, isActive: true, type: LocationType.STORE, id: { not: sourceId } },
+        where: { organizationId, isActive: true, type: { in: [LocationType.STORE, LocationType.WAREHOUSE] }, id: { not: sourceId } },
         orderBy: { name: "asc" },
-        select: { id: true, name: true },
+        select: { id: true, name: true, type: true },
       }),
       this.prisma.customer.findMany({ where: { organizationId, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     ]);
     return [
-      ...stores.map((s) => ({ kind: "location" as const, id: s.id, name: s.name })),
+      ...stores.map((s) => ({ kind: "location" as const, id: s.id, name: s.name, ...(s.type === LocationType.WAREHOUSE ? { storage: true } : {}) })),
       ...customers.map((c) => ({ kind: "customer" as const, id: c.id, name: c.name })),
     ];
   }

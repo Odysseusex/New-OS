@@ -11,12 +11,13 @@ import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { BakerNotesService } from "./baker-notes.service";
 import { BakerDayService } from "./baker-day.service";
-import { AddIntakePhotoInput, BakerDayPostInput, CreatePrintJobInput, MarkNotesPrintedInput, CreateSupplierIntakeInput, ResolveSupplierIntakeInput, SaveBakerNoteInput, BakerAutoPostSettingsInput, CreateNeighborSaleInput, CreateBakerWriteOffInput, StaffPushSubscribeInput, StaffPushUnsubscribeInput } from "./baker.dto";
+import { AddIntakePhotoInput, BakerDayPostInput, CreatePrintJobInput, MarkNotesPrintedInput, CreateSupplierIntakeInput, ResolveSupplierIntakeInput, SaveBakerNoteInput, BakerAutoPostSettingsInput, CreateNeighborSaleInput, BakerStorageTakeInput, CreateBakerWriteOffInput, StaffPushSubscribeInput, StaffPushUnsubscribeInput } from "./baker.dto";
 import { SupplierIntakesService } from "./supplier-intakes.service";
 import { PrintJobsService } from "./print-jobs.service";
 import { isPushEndpoint, StaffPushService } from "./staff-push.service";
 import { BakerAutoPostService } from "./baker-auto-post.service";
 import { NeighborSalesService } from "./neighbor-sales.service";
+import { BakerStorageService } from "./baker-storage.service";
 import { BakerWriteOffsService } from "./baker-write-offs.service";
 import { BakerLowStockService } from "./baker-low-stock.service";
 import { PriceListService } from "./price-list.service";
@@ -37,6 +38,7 @@ export class BakerController {
     private writeOffs: BakerWriteOffsService,
     private lowStock: BakerLowStockService,
     private priceList: PriceListService,
+    private storage: BakerStorageService,
   ) {}
 
   // ── «Продажа соседу»: a retail sale at the workshop, paid on the spot ──
@@ -53,6 +55,19 @@ export class BakerController {
   }
 
   // ── «Низкие остатки» of the workshop ──
+  @Get("stock")
+  @Roles(...BAKER_LOW_STOCK_ROLES)
+  stockOnHand(@CurrentUser() user: AuthenticatedUser, @Query("sourceLocationId") sourceLocationId?: string, @Query("locationId") locationId?: string) {
+    return this.lowStock.onHand(user, { sourceLocationId, locationId });
+  }
+
+  // «Достать из морозильника»: storage point → workshop, an ordinary transfer.
+  @Post("storage-take")
+  @Roles(...BAKER_LOW_STOCK_ROLES)
+  takeFromStorage(@CurrentUser() user: AuthenticatedUser, @Body() dto: BakerStorageTakeInput) {
+    return this.storage.take(user, dto);
+  }
+
   @Get("low-stock")
   @Roles(...BAKER_LOW_STOCK_ROLES)
   lowStockList(@CurrentUser() user: AuthenticatedUser, @Query("sourceLocationId") sourceLocationId?: string) {
@@ -155,8 +170,9 @@ export class BakerController {
   }
 
   @Get("intakes/mine")
-  myIntakes(@CurrentUser() user: AuthenticatedUser, @Query("before") before?: string) {
-    return this.intakes.mine(user, before ? Number(before) : undefined);
+  myIntakes(@CurrentUser() user: AuthenticatedUser, @Query("before") before?: string, @Query("status") status?: string) {
+    const filter = status === "waiting" || status === "posted" || status === "rejected" ? status : "all";
+    return this.intakes.mine(user, before ? Number(before) : undefined, filter);
   }
 
   @Post("intakes")
@@ -167,6 +183,12 @@ export class BakerController {
   @Get("intakes/:id")
   intake(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.intakes.findOne(user, id);
+  }
+
+  // Wrapped in an object: a bare null would be an empty body, which the web client cannot parse.
+  @Get("intakes/:id/document")
+  async intakeDocument(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return { document: await this.intakes.document(user, id) };
   }
 
   @Post("intakes/:id/photos")

@@ -1,4 +1,4 @@
-import type { BakerLowStockDto, BakerWriteOffProductDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
+import type { BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
 import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ZeroUncountedRequestDto, ZeroUncountedResultDto, ShelfCountDto, ShelfCountStatusDto, ShelfCountSettingsDto, UpdateShelfCountSettingsRequestDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
@@ -17,7 +17,9 @@ import type {
   SaveBakerNoteRequestDto,
   CreateSupplierIntakeRequestDto,
   ResolveSupplierIntakeRequestDto,
+  SupplierIntakeDocumentDto,
   SupplierIntakeDto,
+  SupplierIntakeMineFilter,
   PriceListDto,
 } from "@bakery-os/shared";
 import type {
@@ -409,6 +411,8 @@ export const api = {
     // «Рейс»: bakers press «Рейс готов»; when all have, the new notes print on the door laptop.
     neighborSales: (day?: string, sourceLocationId?: string) => request<NeighborSalesDayDto>(withQuery("/baker/neighbor-sales", { day, sourceLocationId })),
     lowStock: (sourceLocationId?: string) => request<BakerLowStockDto>(withQuery("/baker/low-stock", { sourceLocationId })),
+    stock: (sourceLocationId?: string, locationId?: string) => request<BakerStockDto>(withQuery("/baker/stock", { sourceLocationId, locationId })),
+    storageTake: (dto: BakerStorageTakeRequestDto) => request<BakerStorageTakeDto>("/baker/storage-take", { method: "POST", body: JSON.stringify(dto) }),
     writeOffs: (day?: string, sourceLocationId?: string) => request<BakerWriteOffsDayDto>(withQuery("/baker/write-offs", { day, sourceLocationId })),
     writeOffProducts: (sourceLocationId?: string) => request<BakerWriteOffProductDto[]>(withQuery("/baker/write-offs/products", { sourceLocationId })),
     writeOff: (dto: CreateBakerWriteOffRequestDto) => request<BakerWriteOffsDayDto>("/baker/write-offs", { method: "POST", body: JSON.stringify(dto) }),
@@ -426,7 +430,11 @@ export const api = {
     // «Приход от поставщика»: photographs of a supplier's накладная.
     intakes: (params: { day?: string; pending?: string }) => request<SupplierIntakeDto[]>(withQuery("/baker/intakes", params)),
     priceList: (locationId?: string) => request<PriceListDto>(withQuery("/baker/price-list", { locationId })),
-    myIntakes: (before?: number) => request<SupplierIntakeDto[]>(withQuery("/baker/intakes/mine", { before: before !== undefined ? String(before) : undefined })),
+    myIntakes: (before?: number, status?: SupplierIntakeMineFilter) =>
+      request<SupplierIntakeDto[]>(
+        withQuery("/baker/intakes/mine", { before: before !== undefined ? String(before) : undefined, status: status && status !== "all" ? status : undefined }),
+      ),
+    intakeDocument: (id: string) => request<{ document: SupplierIntakeDocumentDto | null }>(`/baker/intakes/${id}/document`),
     createIntake: (dto: CreateSupplierIntakeRequestDto) => request<SupplierIntakeDto>("/baker/intakes", { method: "POST", body: JSON.stringify(dto) }),
     addIntakePhoto: (id: string, dataUrl: string) =>
       request<SupplierIntakeDto>(`/baker/intakes/${id}/photos`, { method: "POST", body: JSON.stringify({ dataUrl }) }),

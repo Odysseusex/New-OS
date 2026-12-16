@@ -1355,6 +1355,13 @@ release (it may be what halves are cut from). «Провести день» show
   Since 03.12.2026 (owner) «Списание» offers EVERY own stocked product (raw materials, semi-finished, packaging, finished;
   `GET /baker/write-offs/products` with «в цехе N» from the workshop's books): only FINISHED_GOOD lines are released first,
   anything else is a strict write-off (refused above the books). «Под зарплату» keeps the bakers' catalog only.
+  **Semi-finished products in «Списание»** (owner, 16.12.2026; all 36 in production have no stock of their own): an
+  untracked SEMI_FINISHED with an active техкарта is offered too (`BakerWriteOffProductDto.fromRecipe`, «Полуфабрикат ·
+  спишется сырьё по техкарте») and written off as the STOCKED things its техкарта takes for that quantity (`expandRecipe`,
+  water-like untracked items left out) — one ordinary write-off at the workshop, reason «С телефона пекаря: Полуфабрикат:
+  Крем 3 кг[ · comment]». Those raw materials WERE used, so like production consumption they may go below zero while
+  «Уход в минус» is on (`applyBatch(…, {allowNegative: true})` → `allowsNegativeStock`; every other write-off stays
+  strict). Mixed with other goods = two documents, each deduped by `clientId` on its own. Spec in `baker-write-offs.spec.ts`.
 - **«Под зарплату»** (owner, 30.11.2026: bakers take goods against their salary): `WriteOffReason.SALARY` (migration
   `20261220120000_write_off_salary`, enum value only; also in `MANUAL_WRITE_OFF_REASONS`), a `/baker` button «Под
   зарплату» = the same write-off screen with `salary` (no reason chips; «Кто взял» = the employee's name typed into the
@@ -1382,6 +1389,22 @@ release (it may be what halves are cut from). «Провести день» show
   One component `components/shelf-count-report.tsx` (phone variant on `/baker`, Excel/PDF on Склад), pictures for
   WhatsApp drawn by `lib/count-image.ts` and sent through `WaybillShareModal make=…`. No Telegram message (owner chose
   the app and the program).
+- **«Морозильник» + «Сейчас в холодильнике»** (owner, 16.12.2026: the confectioner freezes many cakes before New Year
+  in a freezer that stands apart, and wants to see the total at any time; and «the fridge disappears the next day» — the
+  FRIDGE sheet belongs to its evening, what is left is the workshop's stock). No new tables: the freezer is an ordinary
+  WAREHOUSE point the owner creates in Сеть точек (Помощник cannot — LOCATION_MANAGE_ROLES). `recipients()` now offers
+  active WAREHOUSE points too (`BakerRecipientDto.storage`, group «Склады» with a snowflake), so a note to the freezer is
+  a transfer like a note to a shop (auto-post bakes what the workshop lacks, then moves it). `GET /baker/stock
+  ?sourceLocationId&locationId` (`BakerLowStockService.onHand`, BAKER_LOW_STOCK_ROLES): own tracked finished goods above
+  zero at the workshop or at a WAREHOUSE, by category, `pieces` = Σ PCS. Home bars «Сейчас в холодильнике · N шт» and one
+  per storage point («ещё проводится: N шт» = today's own unposted notes to it). `StockView` in `app/baker/stock-view.tsx`.
+  **«Достать в цех»** (owner's yes, 16.12.2026): a button on a storage point's view → `StorageTake` (per product «есть N»,
+  a typed quantity or «Все») → `POST /baker/storage-take` (`baker/baker-storage.service.ts`, BAKER_LOW_STOCK_ROLES): an
+  ordinary transfer storage → workshop made as the org's owner (`BakerAutoPostService.actor`, a baker may not transfer),
+  note «Достали из «…» · <пекарь>», audited `bakerStorage.take`, strict (never above the storage's books), `clientId`
+  dedup in memory. So a note to a shop afterwards finds the cakes on the workshop's books and bakes nothing again (spec
+  in `baker-auto-post.spec.ts`, ledger diagnostics clean). Taking out MUST come before the shop's note — otherwise the
+  cakes are baked a second time on paper.
 
 ## «Выдача накладных» — the door laptop (built 25.11.2026)
 
@@ -1519,6 +1542,13 @@ migration `20261209120000_supplier_intakes` (additive: `SupplierIntake`, `Suppli
   (status, reason / document, where, how paid, the photos, full screen on a tap). «Отправить фото в WhatsApp» (all photos)
   and «Отправить» on a photo opened full screen hand the ORIGINAL photos (fetched with the login) to `WaybillShareModal
   make=…` — the file keeps its own type (JPEG).
+- **«Мои приходы» on the baker's home** (owner, 15.12.2026: the bakers kept asking him whether a photo they sent was in
+  the books): a full-width bar under the tiles with «Ждут: N» (`GET /baker/intakes/mine?status=waiting`), opening the
+  list by day with filters Все / Ждут / В базе / Отклонены (`mine(user, before, filter)`). Statuses read in the baker's
+  words: «Ждёт проведения» / «Занесён в базу» / «Отклонён». A posted intake shows «Что занесли» = its purchase order's
+  delivered lines and total (`GET /baker/intakes/:id/document` → `{document}`, own intake only; null without an order)
+  and warns when the baker's typed total differs. Read-only. A design refresh of `/baker` (Notion/Linear-like looks) was
+  tried the same week and dropped by the owner — the look is unchanged.
 - Operator: Производство → «Приходы» (`components/supplier-intakes-tab.tsx`): a day or «Все непроведённые», photos
   enlarge on click (arrows / Escape), «Отметить „Проведён“» / «Отклонить». A waiting intake = a live notification
   (`NotificationType.SUPPLIER_INTAKE`) and a Telegram line «Приход от <пекарь>: N фото, <куда>, <оплата>».

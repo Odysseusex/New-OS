@@ -79,7 +79,7 @@ let customerNoteId: string;
 it("the catalogue gives recipients, real products and each recipient's prices", async () => {
   const catalog = await notes.catalog(baker);
   expect(catalog.sourceLocationId).toBe(workshopId);
-  expect(catalog.recipients.map((r) => `${r.kind}:${r.name}`)).toEqual(["location:Точка А", "customer:Керемет Батыс"]);
+  expect(catalog.recipients.map((r) => `${r.kind}:${r.name}`)).toEqual(["location:Склад", "location:Точка А", "customer:Керемет Батыс"]);
   expect(catalog.products.map((p) => p.name)).toEqual(["Булочка с маком", "Торт без техкарты", "Хлеб"]);
   expect(catalog.prices[`location:${org.storeId}`]).toEqual({ [breadId]: 320 });
   expect(catalog.prices[`customer:${customerId}`]).toEqual({ [breadId]: 250 });

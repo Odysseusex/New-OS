@@ -163,3 +163,28 @@ it("marking «Проведён» names the document, «Отклонён» needs 
   expect(await footprint()).toEqual(before);
   expect(await prisma.auditLog.count({ where: { organizationId: org.organizationId, action: { in: ["supplierIntake.send", "supplierIntake.resolve"] } } })).toBe(4);
 });
+
+it("the baker reads back what was entered from a posted intake, and narrows their list by outcome", async () => {
+  const flour = await prisma.product.create({
+    data: { organizationId: org.organizationId, name: "Мука в/с", sku: `ING-${Math.random().toString(36).slice(2, 8)}`, unit: "KG", type: "RAW_MATERIAL", price: 300 },
+  });
+  // Ordered 50 kg at 300, delivered 48 kg at 310: the delivered figures are what was entered.
+  await prisma.purchaseOrderItem.create({
+    data: { purchaseOrderId: orderId, productId: flour.id, quantity: 50, unitCost: 300, subtotal: 15000, receivedQuantity: 48, receivedUnitCost: 310 },
+  });
+  await prisma.purchaseOrder.update({ where: { id: orderId }, data: { status: "RECEIVED", receivedAt: new Date(), totalCost: 15000, receivedTotal: 14880 } });
+
+  const owner = (await intakes.findOne(assistant, firstId)).createdById === baker.id ? baker : baker2;
+  const doc = await intakes.document(owner, firstId);
+  expect(doc).toMatchObject({ number: 7, supplierName: "Мукомол", locationName: "Производство", total: 14880 });
+  expect(doc?.lines).toEqual([{ productName: "Мука в/с", unit: "кг", quantity: 48, unitPrice: 310, amount: 14880 }]);
+  // Another baker cannot read it; a rejected intake has no document.
+  const other = owner === baker ? baker2 : baker;
+  await expect(intakes.document(other, firstId)).rejects.toThrow(/другого пекаря/);
+  expect(await intakes.document(baker2, secondId)).toBeNull();
+
+  expect((await intakes.mine(owner, undefined, "posted")).map((i) => i.id)).toEqual([firstId]);
+  expect(await intakes.mine(owner, undefined, "waiting")).toEqual([]);
+  expect((await intakes.mine(baker2, undefined, "rejected")).map((i) => i.id)).toEqual([secondId]);
+  expect(await intakes.mine(baker2, undefined, "posted")).toEqual([]);
+});
