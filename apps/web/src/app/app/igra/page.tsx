@@ -156,7 +156,7 @@ export default function IgraDemoPage() {
         {tab === "home" && (
           <>
             <div className="gd-hero">
-              <Mascot size={112} mood={safe ? "joy" : "worry"} />
+              <Mascot size={safe ? 124 : 140} mood={safe ? "joy" : "worry"} />
               <div className="gd-bubble" key={safe ? "s" : "w"}>
                 {safe ? <><b>{streak} {weeksWord(streak)}</b> подряд. Ты в ударе!</> : <>Огонёк проголодался! Загляни до воскресенья.</>}
               </div>
@@ -285,14 +285,14 @@ function Celebration({ step, last, fx, onNext }: { step: Step; last: boolean; fx
         )}
         {step.kind === "gift" && (
           <>
-            <div className="gd-big"><Mascot size={180} mood="joy" /></div>
+            <div className="gd-big"><Mascot size={290} mood="gift" /></div>
             <h2>{step.title}</h2>
             <div className="gd-prize"><Art name={step.art} size={72} /><div><span>Твой подарок</span><b>{step.gift}</b><span>Покажи купон кассиру</span></div></div>
           </>
         )}
         {step.kind === "points" && (
           <>
-            <div className="gd-big"><Mascot size={150} mood="hi" /></div>
+            <div className="gd-big"><Mascot size={260} mood="cake" /></div>
             <h2>+{step.to - step.from} баллов</h2>
             <p>За эту покупку — на бонусную карту.</p>
             <div className="gd-pts"><span>На карте</span><b>{fmt(pts)}</b></div>

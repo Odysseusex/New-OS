@@ -48,10 +48,21 @@ export function MiniFlame({ size = 22 }: { size?: number }) {
   );
 }
 
-/** The mascot: a kawaii strawberry cake piece, drawn in three moods. */
-export function Mascot({ size = 120, mood = "hi" }: { size?: number; mood?: "hi" | "joy" | "worry" }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img className={`gd-mascot${mood === "joy" ? " cheer" : ""}`} src={`/site/app/igra/mascot-${mood}.webp`} alt="" width={size} height={size} draggable={false} />;
+/** The mascot: the owner's bakery griffin (18.12.2026), drawn whole. `size` is its width; the height follows the pose. */
+export type MascotMood = "hi" | "joy" | "worry" | "gift" | "cake";
+const MASCOT_POSE: Record<MascotMood, string> = { hi: "front", worry: "front", joy: "hug", gift: "gift", cake: "cake" };
+export function Mascot({ size = 120, mood = "hi" }: { size?: number; mood?: MascotMood }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      className={`gd-mascot${mood === "joy" ? " cheer" : ""}`}
+      src={`/site/app/igra/sova/${MASCOT_POSE[mood]}.webp`}
+      alt=""
+      width={size}
+      style={{ height: "auto" }}
+      draggable={false}
+    />
+  );
 }
 
 
