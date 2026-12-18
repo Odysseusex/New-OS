@@ -110,29 +110,37 @@ export function SetBlock({ name, gift, giftPicture, cards, tone = 0, fresh = nul
  * «home»: it flies in once, then stands breathing and flapping; «gift»: it hops and hands over the box.
  * The arrival and the idle loop share one frame, so the switch is seamless.
  */
+const ARRIVE_MS = 4200; // the arrival clip's length (63 frames at 15 fps)
+const LIVE = "/site/app/igra/sova/live";
+const HOME_RATIO = 444 / 480; // the home clips' frame
 export function LiveMascot({ kind, size }: { kind: "home" | "gift"; size: number }) {
   const [phase, setPhase] = useState<"arrive" | "idle">("arrive");
-  const [started, setStarted] = useState(false);
+  // An animated picture plays once per image, not per <img>: the arrival gets its own address for this visit and
+  // is put on the screen only once it has loaded, so it always starts from its first frame.
+  const [arriveUrl, setArriveUrl] = useState<string | null>(null);
   useEffect(() => {
     if (kind !== "home") return;
-    new Image().src = "/site/app/igra/sova/live/idle.webp";
+    const url = `${LIVE}/arrive.webp?v=${Date.now()}`;
+    const img = new Image();
+    img.onload = () => setArriveUrl(url);
+    img.onerror = () => setPhase("idle");
+    img.src = url;
+    new Image().src = `${LIVE}/idle.webp`;
   }, [kind]);
   useEffect(() => {
-    if (kind !== "home" || !started || phase !== "arrive") return;
-    const t = setTimeout(() => setPhase("idle"), 4950);
+    if (kind !== "home" || phase !== "arrive") return;
+    // never stay empty: without the arrival in 8 s, simply show the bird standing
+    const t = setTimeout(() => setPhase("idle"), arriveUrl ? ARRIVE_MS : 8000);
     return () => clearTimeout(t);
-  }, [kind, started, phase]);
-  const src = kind === "gift" ? "gift" : phase;
+  }, [kind, phase, arriveUrl]);
+  if (kind === "home" && phase === "arrive" && !arriveUrl) {
+    return <div className="gd-live" style={{ width: size, height: Math.round(size * HOME_RATIO) }} />;
+  }
+  const src = kind === "gift" ? `${LIVE}/gift.webp` : phase === "arrive" ? arriveUrl! : `${LIVE}/idle.webp`;
+  // The clip starts with the bird already inside its frame; the swoop in from the top of the screen is CSS.
+  const fly = kind === "home" && phase === "arrive" ? " gd-live-fly" : "";
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img
-      className={`gd-live gd-live-${kind}`}
-      src={`/site/app/igra/sova/live/${src}.webp`}
-      alt=""
-      width={size}
-      style={{ height: "auto" }}
-      draggable={false}
-      onLoad={() => setStarted(true)}
-    />
+    <img className={`gd-live gd-live-${kind}${fly}`} src={src} alt="" width={size} style={{ height: "auto" }} draggable={false} />
   );
 }
