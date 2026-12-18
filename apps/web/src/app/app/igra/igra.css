@@ -266,11 +266,13 @@
 .gd-rules .gd-btn { margin-top: 16px; }
 
 /* the living griffin (animated webp, transparent) */
-.gd-live { display: block; flex-shrink: 0; pointer-events: none; -webkit-user-drag: none; }
+.gd-live { position: relative; display: block; flex-shrink: 0; pointer-events: none; -webkit-user-drag: none; }
+.gd-live img { display: block; width: 100%; height: auto; -webkit-user-drag: none; }
+.gd-live img + img { position: absolute; left: 0; top: 0; }
 .gd-hero .gd-live { margin: -18px 0 -8px -14px; }
 .gd-live-gift { -webkit-mask-image: linear-gradient(to bottom, #000 86%, transparent 100%); mask-image: linear-gradient(to bottom, #000 86%, transparent 100%); }
 .gd-live-wait { opacity: 0; }
-.gd-live-fly { animation: gd-fly-in 0.75s cubic-bezier(0.2, 0.8, 0.3, 1) both; transform-origin: 60% 40%; }
+.gd-live-fly { animation: gd-fly-in 1.6s cubic-bezier(0.25, 0.7, 0.35, 1) both; transform-origin: 60% 40%; }
 @keyframes gd-fly-in {
   0% { transform: translate(52vw, -46vh) scale(0.45) rotate(-14deg); opacity: 0.2; }
   25% { opacity: 1; }

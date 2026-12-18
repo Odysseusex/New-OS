@@ -108,13 +108,15 @@ export function SetBlock({ name, gift, giftPicture, cards, tone = 0, fresh = nul
 /**
  * The griffin, alive (Higgsfield clips with the green background keyed out, animated webp).
  * «home»: it flies in once, then stands breathing and flapping; «gift»: it hops and hands over the box.
- * The arrival and the idle loop share one frame, so the switch is seamless.
+ * The arrival ends on the idle loop's first frame (the bird blinking, wings down) and HOLDS it for 30 s, so it
+ * never plays a second time (Safari reads a webp's loop count as repeats and played it twice); the idle loop is
+ * laid over it and the arrival is taken away once the idle one is on screen — no blank frame, no jump.
  */
-const ARRIVE_MS = 4200; // the arrival clip's length (63 frames at 15 fps)
+const ARRIVE_MS = 2300; // the arrival's frames before the held last one (20 × 90 ms + 6 × 75 ms) + a little
 const LIVE = "/site/app/igra/sova/live";
 const HOME_RATIO = 444 / 480; // the home clips' frame
 export function LiveMascot({ kind, size }: { kind: "home" | "gift"; size: number }) {
-  const [phase, setPhase] = useState<"arrive" | "idle">("arrive");
+  const [phase, setPhase] = useState<"arrive" | "swap" | "idle">("arrive");
   // An animated picture plays once per image, not per <img>: the arrival gets its own address for this visit and
   // is put on the screen only once it has loaded, so it always starts from its first frame.
   const [arriveUrl, setArriveUrl] = useState<string | null>(null);
@@ -128,19 +130,34 @@ export function LiveMascot({ kind, size }: { kind: "home" | "gift"; size: number
     new Image().src = `${LIVE}/idle.webp`;
   }, [kind]);
   useEffect(() => {
-    if (kind !== "home" || phase !== "arrive") return;
+    if (kind !== "home" || phase === "idle") return;
+    if (phase === "swap") {
+      const t = setTimeout(() => setPhase("idle"), 3000); // the idle loop never reported loading
+      return () => clearTimeout(t);
+    }
     // never stay empty: without the arrival in 8 s, simply show the bird standing
-    const t = setTimeout(() => setPhase("idle"), arriveUrl ? ARRIVE_MS : 8000);
+    const t = setTimeout(() => setPhase(arriveUrl ? "swap" : "idle"), arriveUrl ? ARRIVE_MS : 8000);
     return () => clearTimeout(t);
   }, [kind, phase, arriveUrl]);
   if (kind === "home" && phase === "arrive" && !arriveUrl) {
     return <div className="gd-live" style={{ width: size, height: Math.round(size * HOME_RATIO) }} />;
   }
-  const src = kind === "gift" ? `${LIVE}/gift.webp` : phase === "arrive" ? arriveUrl! : `${LIVE}/idle.webp`;
   // The clip starts with the bird already inside its frame; the swoop in from the top of the screen is CSS.
   const fly = kind === "home" && phase === "arrive" ? " gd-live-fly" : "";
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img className={`gd-live gd-live-${kind}${fly}`} src={src} alt="" width={size} style={{ height: "auto" }} draggable={false} />
+    <div className={`gd-live gd-live-${kind}${fly}`} style={{ width: size }}>
+      {/* eslint-disable @next/next/no-img-element */}
+      {kind === "gift" && <img src={`${LIVE}/gift.webp`} alt="" draggable={false} />}
+      {kind === "home" && phase !== "idle" && arriveUrl && <img src={arriveUrl} alt="" draggable={false} />}
+      {kind === "home" && phase !== "arrive" && (
+        <img
+          src={`${LIVE}/idle.webp`}
+          alt=""
+          draggable={false}
+          onLoad={() => setTimeout(() => setPhase("idle"), 400)}
+        />
+      )}
+      {/* eslint-enable @next/next/no-img-element */}
+    </div>
   );
 }
