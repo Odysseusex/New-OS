@@ -2772,6 +2772,12 @@ on its own `JWT_SECRET`; the README's demo logins do not open production. What w
   on our own files; no Pages Router, no rewrites, no server actions) — moving to Next 15 is its own task with a full
   retest. Login tokens live in localStorage (as before).
 
+**Design trials for a new site** (owner, 18.12.2026: «уровня призёров Awwwards»): `app/ar-amir/proba/` — `ar-amir.com/proba`
+lists three, `/proba/1` «Утро» (light editorial), `/2` «Печь» (dark, sparks, light follows the finger), `/3` «Слои»
+(terracotta, running words, cards in layers). On the CURRENT photos (owner's choice). No library: `_lib/motion.tsx` writes
+scroll progress as CSS variables (`Scene` --p/--e, `Steps`, `HTrack`, `Words`, `Rise`, `Counter`, `Embers`, `Spotlight`),
+`proba.css` scoped `.pr`. `noindex`, linked from nowhere; the live site is untouched. Waiting for his pick.
+
 ## Prisma migration workflow (this sandbox has no direct prod DB access)
 
 Shadow-database diff, not `prisma migrate dev` (which can hang/prompt):
