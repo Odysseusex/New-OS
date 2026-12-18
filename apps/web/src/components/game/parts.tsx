@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 // The look of «Игра» shared by the design demo (/app/igra) and the real screens: the kawaii
 // pictures, the flame, the mascot and the block of one set. Styles: app/app/igra/igra.css (.gd).
 
@@ -100,5 +102,37 @@ export function SetBlock({ name, gift, giftPicture, cards, tone = 0, fresh = nul
           ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * The griffin, alive (Higgsfield clips with the green background keyed out, animated webp).
+ * «home»: it flies in once, then stands breathing and flapping; «gift»: it hops and hands over the box.
+ * The arrival and the idle loop share one frame, so the switch is seamless.
+ */
+export function LiveMascot({ kind, size }: { kind: "home" | "gift"; size: number }) {
+  const [phase, setPhase] = useState<"arrive" | "idle">("arrive");
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    if (kind !== "home") return;
+    new Image().src = "/site/app/igra/sova/live/idle.webp";
+  }, [kind]);
+  useEffect(() => {
+    if (kind !== "home" || !started || phase !== "arrive") return;
+    const t = setTimeout(() => setPhase("idle"), 4950);
+    return () => clearTimeout(t);
+  }, [kind, started, phase]);
+  const src = kind === "gift" ? "gift" : phase;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      className={`gd-live gd-live-${kind}`}
+      src={`/site/app/igra/sova/live/${src}.webp`}
+      alt=""
+      width={size}
+      style={{ height: "auto" }}
+      draggable={false}
+      onLoad={() => setStarted(true)}
+    />
   );
 }

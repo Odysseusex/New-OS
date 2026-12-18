@@ -264,3 +264,8 @@
 .gd-rule p i { font-style: normal; padding: 4px 9px; border-radius: 10px; background: #fff1d6; font-size: 13px; font-weight: 800; color: #7a6450; }
 .gd-rule p i b { display: inline; font-size: 13px; color: var(--orange-d); }
 .gd-rules .gd-btn { margin-top: 16px; }
+
+/* the living griffin (animated webp, transparent) */
+.gd-live { display: block; flex-shrink: 0; pointer-events: none; -webkit-user-drag: none; }
+.gd-hero .gd-live { margin: -18px 0 -8px -14px; }
+.gd-live-gift { -webkit-mask-image: linear-gradient(to bottom, #000 86%, transparent 100%); mask-image: linear-gradient(to bottom, #000 86%, transparent 100%); }

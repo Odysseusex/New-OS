@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFx, type Fx } from "./fx";
 import { Tower } from "./tower";
-import { Art, Flame, MiniFlame, Mascot, SetBlock } from "@/components/game/parts";
+import { Art, Flame, LiveMascot, MiniFlame, Mascot, SetBlock } from "@/components/game/parts";
 
 // A tappable design demo of the game idea «Своя пекарня». All state lives in this component:
 // no login, no API, nothing saved. «Покупка в магазине» only pretends a purchase happened.
@@ -156,7 +156,7 @@ export default function IgraDemoPage() {
         {tab === "home" && (
           <>
             <div className="gd-hero">
-              <Mascot size={safe ? 124 : 140} mood={safe ? "joy" : "worry"} />
+              <LiveMascot kind="home" size={170} />
               <div className="gd-bubble" key={safe ? "s" : "w"}>
                 {safe ? <><b>{streak} {weeksWord(streak)}</b> подряд. Ты в ударе!</> : <>Огонёк проголодался! Загляни до воскресенья.</>}
               </div>
@@ -285,7 +285,7 @@ function Celebration({ step, last, fx, onNext }: { step: Step; last: boolean; fx
         )}
         {step.kind === "gift" && (
           <>
-            <div className="gd-big"><Mascot size={290} mood="gift" /></div>
+            <div className="gd-big"><LiveMascot kind="gift" size={300} /></div>
             <h2>{step.title}</h2>
             <div className="gd-prize"><Art name={step.art} size={72} /><div><span>Твой подарок</span><b>{step.gift}</b><span>Покажи купон кассиру</span></div></div>
           </>
