@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFx, type Fx } from "./fx";
 import { Tower } from "./tower";
+import { Match3 } from "./match3";
 import { Art, CakeMascot, Flame, LiveMascot, MiniFlame, SetBlock } from "@/components/game/parts";
 
 // A tappable design demo of the game idea «Своя пекарня». All state lives in this component:
@@ -85,6 +86,7 @@ export default function IgraDemoPage() {
   const [safe, setSafe] = useState(false);
   const [newGifts, setNewGifts] = useState(0);
   const [tries, setTries] = useState(3);
+  const [game, setGame] = useState<"m3" | "tower">("m3");
   const [best, setBest] = useState(0);
   const [flow, setFlow] = useState<Step[]>([]);
   const [at, setAt] = useState(0);
@@ -182,15 +184,30 @@ export default function IgraDemoPage() {
             <SetBlock {...blockOf(focusSet, open, fresh)} />
 
             <div className="gd-card gd-play">
+              <Art name="frambini" size={64} />
+              <div><h3>Три в ряд</h3><b>Уровней: 12</b><span>Жизней: {tries}. За покупку +2, каждый день +1</span></div>
+              <button className="gd-btn small" onClick={() => { fx.tap(); setGame("m3"); setTab("game"); }}>Играть</button>
+            </div>
+            <div className="gd-card gd-play">
               <Art name="medovik" size={64} />
               <div><h3>Башня торта</h3><b>Рекорд: {best}</b><span>Попыток: {tries}. За покупку +2, каждый день +1</span></div>
-              <button className="gd-btn small" onClick={() => { fx.tap(); setTab("game"); }}>Играть</button>
+              <button className="gd-btn small" onClick={() => { fx.tap(); setGame("tower"); setTab("game"); }}>Играть</button>
             </div>
             <button className="gd-link" onClick={reset}>Начать демо заново</button>
           </>
         )}
 
-        {tab === "game" && <Tower fx={fx} tries={tries} best={best} onStart={useTry} onScore={onScore} onBuy={buy} />}
+        {tab === "game" && (
+          <>
+            <div className="m3-switch">
+              <button className={game === "m3" ? "on" : ""} onClick={() => { fx.tap(); setGame("m3"); }}>Три в ряд</button>
+              <button className={game === "tower" ? "on" : ""} onClick={() => { fx.tap(); setGame("tower"); }}>Башня торта</button>
+            </div>
+            {game === "m3"
+              ? <Match3 fx={fx} tries={tries} streak={streak} open={open} onLose={useTry} onBuy={buy} />
+              : <Tower fx={fx} tries={tries} best={best} onStart={useTry} onScore={onScore} onBuy={buy} />}
+          </>
+        )}
 
         {tab === "album" && (
           <>
