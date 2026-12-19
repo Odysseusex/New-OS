@@ -110,20 +110,20 @@ export function SetBlock({ name, gift, giftPicture, cards, tone = 0, fresh = nul
  * «home»: it flies in once, then stands breathing and flapping — drawn frame by frame on ONE canvas from still
  * sprite sheets (6 frames a row). Animated webp was given up for it: Safari left light outlines of earlier frames
  * behind the bird while it flew in and while the idle loop lay over the arrival. The arrival's last frame is the idle
- * loop's first (the blink, wings down), so the hand-over needs nothing. «gift»: one animated webp, it hops and hands
+ * loop's frame 19 (wings spread, tail out) and the loop goes on from frame 20, so no part of the bird appears or vanishes at the hand-over. «gift»: one animated webp, it hops and hands
  * over the box.
  */
 const LIVE = "/site/app/igra/sova/live";
 const FRAME_W = 480;
 const FRAME_H = 444;
 const SHEET_COLS = 6;
-const ARRIVE_FRAMES = 27; // 20 × 90 ms of flight, then 6 × 75 ms of landing, the 27th is the idle loop's first
-const IDLE_FRAMES = 76; // 67 ms each, in two sheets of 38
+const ARRIVE_FRAMES = 21; // 90 ms each; the 21st (wings spread) = the idle loop's frame 19
+const IDLE_FRAMES = 76; // 67 ms each, in two sheets of 38, starting right after the arrival's last pose
 const IDLE_PER_SHEET = 38;
 const IDLE_MS = 67;
-const ARRIVE_STEPS = Array.from({ length: ARRIVE_FRAMES - 1 }, (_, k) => (k < 20 ? 90 : 75));
+const ARRIVE_STEPS = Array.from({ length: ARRIVE_FRAMES }, () => 90);
 const ARRIVE_MS = ARRIVE_STEPS.reduce((a, b) => a + b, 0);
-const SHEETS = ["arrive", "idle-1", "idle-2"].map((n) => `${LIVE}/sheets/${n}.webp?v=1`);
+const SHEETS = ["arrive", "idle-1", "idle-2"].map((n) => `${LIVE}/sheets/${n}.webp?v=2`);
 
 function arriveFrameAt(t: number): number {
   let acc = 0;
