@@ -127,7 +127,7 @@ export function LiveMascot({ kind, size }: { kind: "home" | "gift"; size: number
     img.onload = () => setArriveUrl(url);
     img.onerror = () => setPhase("idle");
     img.src = url;
-    new Image().src = `${LIVE}/idle.webp`;
+    new Image().src = `${LIVE}/idle.webp?v=2`;
   }, [kind]);
   useEffect(() => {
     if (kind !== "home" || phase === "idle") return;
@@ -147,11 +147,11 @@ export function LiveMascot({ kind, size }: { kind: "home" | "gift"; size: number
   return (
     <div className={`gd-live gd-live-${kind}${fly}`} style={{ width: size }}>
       {/* eslint-disable @next/next/no-img-element */}
-      {kind === "gift" && <img src={`${LIVE}/gift.webp`} alt="" draggable={false} />}
+      {kind === "gift" && <img src={`${LIVE}/gift.webp?v=2`} alt="" draggable={false} />}
       {kind === "home" && phase !== "idle" && arriveUrl && <img src={arriveUrl} alt="" draggable={false} />}
       {kind === "home" && phase !== "arrive" && (
         <img
-          src={`${LIVE}/idle.webp`}
+          src={`${LIVE}/idle.webp?v=2`}
           alt=""
           draggable={false}
           onLoad={() => setTimeout(() => setPhase("idle"), 400)}
