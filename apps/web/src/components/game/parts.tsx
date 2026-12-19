@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // The look of «Игра» shared by the design demo (/app/igra) and the real screens: the kawaii
 // pictures, the flame, the mascot and the block of one set. Styles: app/app/igra/igra.css (.gd).
@@ -106,58 +106,108 @@ export function SetBlock({ name, gift, giftPicture, cards, tone = 0, fresh = nul
 }
 
 /**
- * The griffin, alive (Higgsfield clips with the green background keyed out, animated webp).
- * «home»: it flies in once, then stands breathing and flapping; «gift»: it hops and hands over the box.
- * The arrival ends on the idle loop's first frame (the bird blinking, wings down) and HOLDS it for 30 s, so it
- * never plays a second time (Safari reads a webp's loop count as repeats and played it twice); the idle loop is
- * laid over it and the arrival is taken away once the idle one is on screen — no blank frame, no jump.
+ * The griffin, alive (Higgsfield clips with the green background keyed out).
+ * «home»: it flies in once, then stands breathing and flapping — drawn frame by frame on ONE canvas from still
+ * sprite sheets (6 frames a row). Animated webp was given up for it: Safari left light outlines of earlier frames
+ * behind the bird while it flew in and while the idle loop lay over the arrival. The arrival's last frame is the idle
+ * loop's first (the blink, wings down), so the hand-over needs nothing. «gift»: one animated webp, it hops and hands
+ * over the box.
  */
-const ARRIVE_MS = 2300; // the arrival's frames before the held last one (20 × 90 ms + 6 × 75 ms) + a little
 const LIVE = "/site/app/igra/sova/live";
-const HOME_RATIO = 444 / 480; // the home clips' frame
+const FRAME_W = 480;
+const FRAME_H = 444;
+const SHEET_COLS = 6;
+const ARRIVE_FRAMES = 27; // 20 × 90 ms of flight, then 6 × 75 ms of landing, the 27th is the idle loop's first
+const IDLE_FRAMES = 76; // 67 ms each, in two sheets of 38
+const IDLE_PER_SHEET = 38;
+const IDLE_MS = 67;
+const ARRIVE_STEPS = Array.from({ length: ARRIVE_FRAMES - 1 }, (_, k) => (k < 20 ? 90 : 75));
+const ARRIVE_MS = ARRIVE_STEPS.reduce((a, b) => a + b, 0);
+const SHEETS = ["arrive", "idle-1", "idle-2"].map((n) => `${LIVE}/sheets/${n}.webp?v=1`);
+
+function arriveFrameAt(t: number): number {
+  let acc = 0;
+  for (let k = 0; k < ARRIVE_STEPS.length; k++) {
+    acc += ARRIVE_STEPS[k];
+    if (t < acc) return k;
+  }
+  return ARRIVE_FRAMES - 1;
+}
+
 export function LiveMascot({ kind, size }: { kind: "home" | "gift"; size: number }) {
-  const [phase, setPhase] = useState<"arrive" | "swap" | "idle">("arrive");
-  // An animated picture plays once per image, not per <img>: the arrival gets its own address for this visit and
-  // is put on the screen only once it has loaded, so it always starts from its first frame.
-  const [arriveUrl, setArriveUrl] = useState<string | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [state, setState] = useState<"loading" | "fly" | "live" | "failed">("loading");
   useEffect(() => {
     if (kind !== "home") return;
-    const url = `${LIVE}/arrive.webp?v=${Date.now()}`;
-    const img = new Image();
-    img.onload = () => setArriveUrl(url);
-    img.onerror = () => setPhase("idle");
-    img.src = url;
-    new Image().src = `${LIVE}/idle.webp?v=2`;
+    let cancelled = false;
+    let raf = 0;
+    const sheets = SHEETS.map((src) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = src;
+      return img;
+    });
+    Promise.all(sheets.map((img) => img.decode().then(() => img)))
+      .then(() => {
+        if (cancelled) return;
+        setState("fly");
+        const started = performance.now();
+        let shown = -1;
+        const draw = (now: number) => {
+          const el = canvas.current;
+          const ctx = el?.getContext("2d");
+          if (!el || !ctx) return;
+          const t = now - started;
+          let sheet: HTMLImageElement;
+          let index: number;
+          if (t < ARRIVE_MS) {
+            sheet = sheets[0];
+            index = arriveFrameAt(t);
+          } else {
+            const k = Math.floor((t - ARRIVE_MS) / IDLE_MS) % IDLE_FRAMES;
+            sheet = sheets[1 + Math.floor(k / IDLE_PER_SHEET)];
+            index = k % IDLE_PER_SHEET;
+          }
+          const key = (sheet === sheets[0] ? 0 : sheet === sheets[1] ? 1000 : 2000) + index;
+          if (key !== shown) {
+            shown = key;
+            const x = (index % SHEET_COLS) * FRAME_W;
+            const y = Math.floor(index / SHEET_COLS) * FRAME_H;
+            ctx.clearRect(0, 0, FRAME_W, FRAME_H);
+            ctx.drawImage(sheet, x, y, FRAME_W, FRAME_H, 0, 0, FRAME_W, FRAME_H);
+          }
+          raf = requestAnimationFrame(draw);
+        };
+        raf = requestAnimationFrame(draw);
+      })
+      .catch(() => !cancelled && setState("failed"));
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+    };
   }, [kind]);
   useEffect(() => {
-    if (kind !== "home" || phase === "idle") return;
-    if (phase === "swap") {
-      const t = setTimeout(() => setPhase("idle"), 3000); // the idle loop never reported loading
-      return () => clearTimeout(t);
-    }
-    // never stay empty: without the arrival in 8 s, simply show the bird standing
-    const t = setTimeout(() => setPhase(arriveUrl ? "swap" : "idle"), arriveUrl ? ARRIVE_MS : 8000);
+    if (state !== "fly") return;
+    const t = setTimeout(() => setState("live"), 1700); // the CSS swoop lasts 1.6 s
     return () => clearTimeout(t);
-  }, [kind, phase, arriveUrl]);
-  if (kind === "home" && phase === "arrive" && !arriveUrl) {
-    return <div className="gd-live" style={{ width: size, height: Math.round(size * HOME_RATIO) }} />;
+  }, [state]);
+
+  if (kind === "gift") {
+    return (
+      <div className="gd-live gd-live-gift" style={{ width: size }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`${LIVE}/gift.webp?v=2`} alt="" draggable={false} />
+      </div>
+    );
   }
+  if (state === "failed") return <Mascot size={size} />;
   // The clip starts with the bird already inside its frame; the swoop in from the top of the screen is CSS.
-  const fly = kind === "home" && phase === "arrive" ? " gd-live-fly" : "";
   return (
-    <div className={`gd-live gd-live-${kind}${fly}`} style={{ width: size }}>
-      {/* eslint-disable @next/next/no-img-element */}
-      {kind === "gift" && <img src={`${LIVE}/gift.webp?v=2`} alt="" draggable={false} />}
-      {kind === "home" && phase !== "idle" && arriveUrl && <img src={arriveUrl} alt="" draggable={false} />}
-      {kind === "home" && phase !== "arrive" && (
-        <img
-          src={`${LIVE}/idle.webp?v=2`}
-          alt=""
-          draggable={false}
-          onLoad={() => setTimeout(() => setPhase("idle"), 400)}
-        />
-      )}
-      {/* eslint-enable @next/next/no-img-element */}
+    <div
+      className={`gd-live gd-live-home${state === "fly" ? " gd-live-fly" : ""}`}
+      style={{ width: size, height: Math.round((size * FRAME_H) / FRAME_W), visibility: state === "loading" ? "hidden" : undefined }}
+    >
+      <canvas ref={canvas} width={FRAME_W} height={FRAME_H} />
     </div>
   );
 }

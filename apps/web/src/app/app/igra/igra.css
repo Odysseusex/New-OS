@@ -267,7 +267,7 @@
 
 /* the living griffin (animated webp, transparent) */
 .gd-live { position: relative; display: block; flex-shrink: 0; pointer-events: none; -webkit-user-drag: none; }
-.gd-live img { display: block; width: 100%; height: auto; -webkit-user-drag: none; }
+.gd-live img, .gd-live canvas { display: block; width: 100%; height: auto; -webkit-user-drag: none; }
 .gd-live img + img { position: absolute; left: 0; top: 0; }
 .gd-hero .gd-live { margin: -18px 0 -8px -14px; }
 .gd-live-gift { -webkit-mask-image: linear-gradient(to bottom, #000 86%, transparent 100%); mask-image: linear-gradient(to bottom, #000 86%, transparent 100%); }
