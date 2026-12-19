@@ -632,7 +632,7 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
     await afterTurn();
   };
 
-  const useBooster = async (id: BoosterId, cell: number) => {
+  const applyBooster = async (id: BoosterId, cell: number) => {
     if (busy.current) return;
     busy.current = true;
     setMode(null); setHint([]); clearTimeout(hintTimer.current);
@@ -657,7 +657,7 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
   };
   const tapCell = (cell: number) => {
     if (busy.current || end) return;
-    if (mode) { void useBooster(mode, cell); return; }
+    if (mode) { void applyBooster(mode, cell); return; }
     if (sel == null) { fx.tap(); setSel(cell); return; }
     if (sel === cell) { setSel(null); return; }
     const near = Math.abs(rowOf(sel) - rowOf(cell)) + Math.abs(colOf(sel) - colOf(cell)) === 1;
