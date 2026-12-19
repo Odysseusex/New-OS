@@ -151,6 +151,8 @@ export function LiveMascot({ kind, size }: { kind: "home" | "gift"; size: number
       .then(() => {
         if (cancelled) return;
         setState("fly");
+        // the cake screen comes after a purchase: fetch its sheets now, while the bird stands
+        for (const src of CAKE_SHEETS) new Image().src = src;
         const started = performance.now();
         let shown = -1;
         const draw = (now: number) => {
@@ -208,6 +210,74 @@ export function LiveMascot({ kind, size }: { kind: "home" | "gift"; size: number
       style={{ width: size, height: Math.round((size * FRAME_H) / FRAME_W), visibility: state === "loading" ? "hidden" : undefined }}
     >
       <canvas ref={canvas} width={FRAME_W} height={FRAME_H} />
+    </div>
+  );
+}
+
+/**
+ * The griffin with the cake (the points screen): a Higgsfield clip that starts and ends on the same pose, drawn as an
+ * endless loop on a canvas from two sprite sheets (76 frames, 67 ms) — the same way as «home», not an animated webp.
+ * The still picture stands in until the sheets have loaded.
+ */
+const CAKE_W = 480;
+const CAKE_H = 461;
+const CAKE_FRAMES = 76;
+const CAKE_PER_SHEET = 38;
+const CAKE_SHEETS = ["cake-1", "cake-2"].map((n) => `${LIVE}/sheets/${n}.webp?v=1`);
+
+export function CakeMascot({ size }: { size: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    let raf = 0;
+    const sheets = CAKE_SHEETS.map((src) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = src;
+      return img;
+    });
+    Promise.all(sheets.map((img) => img.decode()))
+      .then(() => {
+        if (cancelled) return;
+        setReady(true);
+        const started = performance.now();
+        let shown = -1;
+        const draw = (now: number) => {
+          const ctx = canvas.current?.getContext("2d");
+          if (ctx) {
+            const k = Math.floor((now - started) / IDLE_MS) % CAKE_FRAMES;
+            if (k !== shown) {
+              shown = k;
+              const index = k % CAKE_PER_SHEET;
+              ctx.clearRect(0, 0, CAKE_W, CAKE_H);
+              ctx.drawImage(
+                sheets[Math.floor(k / CAKE_PER_SHEET)],
+                (index % SHEET_COLS) * CAKE_W,
+                Math.floor(index / SHEET_COLS) * CAKE_H,
+                CAKE_W,
+                CAKE_H,
+                0,
+                0,
+                CAKE_W,
+                CAKE_H,
+              );
+            }
+          }
+          raf = requestAnimationFrame(draw);
+        };
+        raf = requestAnimationFrame(draw);
+      })
+      .catch(() => undefined); // the still picture simply stays
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  return (
+    <div className="gd-live" style={{ width: size, height: Math.round((size * CAKE_H) / CAKE_W) }}>
+      {!ready && <Mascot size={size} mood="cake" />}
+      <canvas ref={canvas} width={CAKE_W} height={CAKE_H} style={ready ? undefined : { display: "none" }} />
     </div>
   );
 }

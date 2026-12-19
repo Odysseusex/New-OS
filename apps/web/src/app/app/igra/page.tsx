@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFx, type Fx } from "./fx";
 import { Tower } from "./tower";
-import { Art, Flame, LiveMascot, MiniFlame, Mascot, SetBlock } from "@/components/game/parts";
+import { Art, CakeMascot, Flame, LiveMascot, MiniFlame, SetBlock } from "@/components/game/parts";
 
 // A tappable design demo of the game idea «Своя пекарня». All state lives in this component:
 // no login, no API, nothing saved. «Покупка в магазине» only pretends a purchase happened.
@@ -292,7 +292,7 @@ function Celebration({ step, last, fx, onNext }: { step: Step; last: boolean; fx
         )}
         {step.kind === "points" && (
           <>
-            <div className="gd-big"><Mascot size={260} mood="cake" /></div>
+            <div className="gd-big"><CakeMascot size={270} /></div>
             <h2>+{step.to - step.from} баллов</h2>
             <p>За эту покупку — на бонусную карту.</p>
             <div className="gd-pts"><span>На карте</span><b>{fmt(pts)}</b></div>
