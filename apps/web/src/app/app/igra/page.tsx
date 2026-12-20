@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFx, type Fx } from "./fx";
 import { Tower } from "./tower";
-import { Art, Flame, MiniFlame, Mascot, SetBlock } from "@/components/game/parts";
+import { Match3 } from "./match3";
+import { Art, CakeMascot, Flame, LiveMascot, MiniFlame, SetBlock } from "@/components/game/parts";
 
 // A tappable design demo of the game idea «Своя пекарня». All state lives in this component:
 // no login, no API, nothing saved. «Покупка в магазине» only pretends a purchase happened.
@@ -85,6 +86,7 @@ export default function IgraDemoPage() {
   const [safe, setSafe] = useState(false);
   const [newGifts, setNewGifts] = useState(0);
   const [tries, setTries] = useState(3);
+  const [game, setGame] = useState<"m3" | "tower">("m3");
   const [best, setBest] = useState(0);
   const [flow, setFlow] = useState<Step[]>([]);
   const [at, setAt] = useState(0);
@@ -156,7 +158,7 @@ export default function IgraDemoPage() {
         {tab === "home" && (
           <>
             <div className="gd-hero">
-              <Mascot size={112} mood={safe ? "joy" : "worry"} />
+              <LiveMascot kind="home" size={170} />
               <div className="gd-bubble" key={safe ? "s" : "w"}>
                 {safe ? <><b>{streak} {weeksWord(streak)}</b> подряд. Ты в ударе!</> : <>Огонёк проголодался! Загляни до воскресенья.</>}
               </div>
@@ -182,15 +184,30 @@ export default function IgraDemoPage() {
             <SetBlock {...blockOf(focusSet, open, fresh)} />
 
             <div className="gd-card gd-play">
+              <Art name="frambini" size={64} />
+              <div><h3>Три в ряд</h3><b>Уровней: 12</b><span>Жизней: {tries}. За покупку +2, каждый день +1</span></div>
+              <button className="gd-btn small" onClick={() => { fx.tap(); setGame("m3"); setTab("game"); }}>Играть</button>
+            </div>
+            <div className="gd-card gd-play">
               <Art name="medovik" size={64} />
               <div><h3>Башня торта</h3><b>Рекорд: {best}</b><span>Попыток: {tries}. За покупку +2, каждый день +1</span></div>
-              <button className="gd-btn small" onClick={() => { fx.tap(); setTab("game"); }}>Играть</button>
+              <button className="gd-btn small" onClick={() => { fx.tap(); setGame("tower"); setTab("game"); }}>Играть</button>
             </div>
             <button className="gd-link" onClick={reset}>Начать демо заново</button>
           </>
         )}
 
-        {tab === "game" && <Tower fx={fx} tries={tries} best={best} onStart={useTry} onScore={onScore} onBuy={buy} />}
+        {tab === "game" && (
+          <>
+            <div className="m3-switch">
+              <button className={game === "m3" ? "on" : ""} onClick={() => { fx.tap(); setGame("m3"); }}>Три в ряд</button>
+              <button className={game === "tower" ? "on" : ""} onClick={() => { fx.tap(); setGame("tower"); }}>Башня торта</button>
+            </div>
+            {game === "m3"
+              ? <Match3 fx={fx} tries={tries} streak={streak} open={open} onLose={useTry} onBuy={buy} />
+              : <Tower fx={fx} tries={tries} best={best} onStart={useTry} onScore={onScore} onBuy={buy} />}
+          </>
+        )}
 
         {tab === "album" && (
           <>
@@ -285,14 +302,14 @@ function Celebration({ step, last, fx, onNext }: { step: Step; last: boolean; fx
         )}
         {step.kind === "gift" && (
           <>
-            <div className="gd-big"><Mascot size={180} mood="joy" /></div>
+            <div className="gd-big"><LiveMascot kind="gift" size={300} /></div>
             <h2>{step.title}</h2>
             <div className="gd-prize"><Art name={step.art} size={72} /><div><span>Твой подарок</span><b>{step.gift}</b><span>Покажи купон кассиру</span></div></div>
           </>
         )}
         {step.kind === "points" && (
           <>
-            <div className="gd-big"><Mascot size={150} mood="hi" /></div>
+            <div className="gd-big"><CakeMascot size={270} /></div>
             <h2>+{step.to - step.from} баллов</h2>
             <p>За эту покупку — на бонусную карту.</p>
             <div className="gd-pts"><span>На карте</span><b>{fmt(pts)}</b></div>

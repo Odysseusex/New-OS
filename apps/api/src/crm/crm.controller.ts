@@ -35,8 +35,14 @@ export class CrmController {
 
   @Get("members")
   @Roles(...CRM_VIEW_ROLES)
-  list(@CurrentUser() user: AuthenticatedUser, @Query("q") q?: string, @Query("segment") segment?: string, @Query("sort") sort?: string) {
-    return this.crm.list(user.organizationId, { q, segment, sort });
+  list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query("q") q?: string,
+    @Query("segment") segment?: string,
+    @Query("sort") sort?: string,
+    @Query("tier") tier?: string,
+  ) {
+    return this.crm.list(user.organizationId, { q, segment, sort, tier });
   }
 
   @Get("members/:id")

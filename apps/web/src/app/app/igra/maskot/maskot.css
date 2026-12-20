@@ -1,0 +1,148 @@
+/* Mascot animation demo — everything under .mk (inside the game's .gd). Sizes in px for a phone. */
+@property --glow { syntax: "<color>"; inherits: true; initial-value: #ffe3b8; }
+
+.mk { --hero: min(330px, 84vw); }
+.mk .gd-scroll { padding-top: calc(34px + env(safe-area-inset-top)); }
+
+.mk-stage {
+  position: relative; height: calc(var(--hero) + 118px); border-radius: 30px; overflow: hidden;
+  background: #fff3e2; border: 2px solid var(--line);
+  box-shadow: 0 4px 0 var(--line);
+  transition: --glow 0.6s ease;
+}
+.mk-stage.mk-hi { --glow: #ffe1b5; }
+.mk-stage.mk-card { --glow: #ffe08a; }
+.mk-stage.mk-gift { --glow: #ffd0dc; }
+.mk-stage.mk-fire { --glow: #ffc58a; }
+.mk-stage.mk-miss { --glow: #e6dcff; }
+.mk-stage.mk-tea { --glow: #f3dcc4; }
+.mk-glow {
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 72%, var(--glow) 0%, rgba(255, 243, 226, 0) 62%);
+}
+/* the bakery counter the mascot stands behind: it hides where the picture is cut off */
+.mk-counter {
+  position: absolute; z-index: 3; left: -2px; right: -2px; bottom: 0; height: 64px; pointer-events: none;
+  background: linear-gradient(to bottom, #f2c48c 0, #f2c48c 9px, #e3a564 9px, #d4904d 100%);
+  border-top: 2px solid #c98546;
+  box-shadow: 0 -6px 14px rgba(150, 80, 20, 0.16);
+}
+.mk-counter::before { /* a lighter top edge, like a polished board */
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: rgba(255, 255, 255, 0.45);
+}
+.mk-counter::after { /* a row of little scallops along the front */
+  content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 10px;
+  background: radial-gradient(circle at 10px 0, #f2c48c 7px, transparent 7.5px) 0 0 / 20px 10px repeat-x;
+}
+
+/* ---- speech bubble ---- */
+.mk-bubble {
+  position: absolute; z-index: 3; top: 18px; left: 50%; transform: translateX(-50%);
+  max-width: 82%; padding: 10px 16px; border-radius: 18px; background: #fff; border: 2px solid var(--line);
+  font-size: 18px; font-weight: 900; color: var(--ink); white-space: nowrap;
+  box-shadow: 0 3px 0 var(--line);
+  animation: mk-bubble 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.mk-bubble::after {
+  content: ""; position: absolute; left: 50%; bottom: -9px; width: 16px; height: 16px; margin-left: -8px;
+  background: #fff; border-right: 2px solid var(--line); border-bottom: 2px solid var(--line);
+  transform: rotate(45deg); border-bottom-right-radius: 4px;
+}
+@keyframes mk-bubble { from { opacity: 0; transform: translate(-50%, 10px) scale(0.6); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+
+/* ---- the mascot ---- */
+.mk-hero {
+  position: absolute; z-index: 2; left: 50%; bottom: 26px; width: var(--hero); height: var(--hero);
+  margin-left: calc(var(--hero) / -2); transform-origin: 50% 100%;
+}
+.mk-hero.swap-out { animation: mk-out 0.16s ease-in forwards; }
+.mk-hero.swap-in { animation: mk-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes mk-out { to { transform: scale(1.1, 0.84); opacity: 0.2; } }
+@keyframes mk-in {
+  0% { transform: translateY(14%) scale(0.86, 1.12); opacity: 0; }
+  55% { transform: translateY(-3%) scale(1.04, 0.97); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+
+.mk-jump, .mk-idle, .mk-rig { position: absolute; inset: 0; transform-origin: 50% 100%; }
+.mk-jump.go { animation: mk-jump 0.6s cubic-bezier(0.3, 0.7, 0.4, 1); }
+@keyframes mk-jump {
+  0% { transform: none; }
+  15% { transform: scale(1.08, 0.9); }
+  45% { transform: translateY(-7%) scale(0.97, 1.04); }
+  75% { transform: translateY(0) scale(1.06, 0.93); }
+  100% { transform: none; }
+}
+
+.mk-l { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+.mk-off { opacity: 0; }
+
+/* greeting pose: separate parts */
+.mk-wing-l { transform-origin: 43% 74%; animation: mk-wing-l 1.9s ease-in-out infinite; }
+.mk-wing-r { transform-origin: 73% 72%; animation: mk-wing-r 1.9s ease-in-out infinite; }
+.mk-tail { transform-origin: 30% 100%; animation: mk-tail 2.6s ease-in-out infinite; }
+@keyframes mk-wing-l { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(9deg); } }
+@keyframes mk-wing-r { 0%, 100% { transform: rotate(2deg); } 50% { transform: rotate(-9deg); } }
+@keyframes mk-tail { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(7deg); } }
+
+/* idle movement per scene */
+.idle-hi { animation: mk-breathe 3s ease-in-out infinite; }
+.idle-card { animation: mk-hop 0.9s ease-in-out infinite; }
+.idle-gift { animation: mk-wiggle 1.3s ease-in-out infinite; }
+.idle-fire { animation: mk-sway 1.6s ease-in-out infinite; }
+.idle-miss { animation: mk-sway-slow 4.2s ease-in-out infinite; }
+.idle-tea { animation: mk-breathe 3.6s ease-in-out infinite; }
+@keyframes mk-breathe { 0%, 100% { transform: rotate(-0.8deg) scale(1, 1); } 50% { transform: rotate(0.8deg) scale(1.012, 1.018); } }
+@keyframes mk-hop { 0%, 100% { transform: translateY(0) scale(1.02, 0.98); } 50% { transform: translateY(-3%) scale(0.99, 1.02); } }
+@keyframes mk-wiggle { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg) translateY(-1.5%); } }
+@keyframes mk-sway { 0%, 100% { transform: rotate(-2deg) translateY(0); } 50% { transform: rotate(2deg) translateY(-1.5%); } }
+@keyframes mk-sway-slow { 0%, 100% { transform: rotate(-2.2deg); } 50% { transform: rotate(2.2deg) scale(1.005, 1.012); } }
+
+/* ---- particles ---- */
+.mk-bits { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.mk-bit {
+  position: absolute; display: block; transform: translate(-50%, -50%);
+  animation-name: mk-fly; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); animation-fill-mode: forwards;
+}
+@keyframes mk-fly {
+  0% { transform: translate(-50%, -50%) scale(0) rotate(0); opacity: 1; }
+  20% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(var(--s)) rotate(var(--r)); opacity: 0; }
+}
+.mk-bit.spark {
+  width: 22px; height: 22px; background: #ffd23c;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  filter: drop-shadow(0 0 4px rgba(255, 210, 60, 0.9));
+}
+.mk-bit.conf { width: 9px; height: 14px; border-radius: 2px; background: var(--c); animation-timing-function: cubic-bezier(0.15, 0.6, 0.4, 1); }
+.mk-bit.heart { color: #ff6b8b; font-size: 28px; line-height: 1; animation-name: mk-float; animation-timing-function: ease-out; }
+.mk-bit.flame { animation-name: mk-float; animation-timing-function: ease-out; }
+.mk-bit.steam {
+  width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); filter: blur(5px);
+  animation-name: mk-steam; animation-timing-function: ease-out;
+}
+@keyframes mk-float {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+  20% { opacity: 1; }
+  50% { transform: translate(calc(-50% + var(--dx) * 0.15 + 10px), calc(-50% + var(--dy) * 0.5)) scale(var(--s)); }
+  100% { transform: translate(calc(-50% - 8px), calc(-50% + var(--dy))) scale(var(--s)); opacity: 0; }
+}
+@keyframes mk-steam {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+  25% { opacity: 0.9; }
+  100% { transform: translate(calc(-50% + 12px), calc(-50% + var(--dy))) scale(2.2); opacity: 0; }
+}
+
+/* ---- scene buttons ---- */
+.mk-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.mk-btn {
+  height: 52px; border-radius: 16px; background: #fff; border: 2px solid var(--line) !important;
+  box-shadow: 0 4px 0 var(--line); font-size: 16px; font-weight: 900; color: var(--ink) !important;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.mk-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+.mk-btn.on { background: var(--orange); border-color: var(--orange-d) !important; color: #fff !important; box-shadow: 0 4px 0 var(--orange-d); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-idle, .mk-wing-l, .mk-wing-r, .mk-tail { animation: none !important; }
+}

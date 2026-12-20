@@ -3,9 +3,9 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Gift, Search, Users } from "lucide-react";
-import { CrmMemberListDto, LOYALTY_SEGMENT_LABELS_RU, LOYALTY_SEGMENTS, LoyaltySegment } from "@bakery-os/shared";
+import { CrmMemberListDto, LOYALTY_SEGMENT_LABELS_RU, LOYALTY_SEGMENTS, LOYALTY_TIER_LABELS_RU, LoyaltySegment, LoyaltyTier } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
-import { agoDays, Avatar, CrmModal, ErrorBox, plural, everyDays, fmtMoney, fmtPhone, PageHeader, SegmentTag, SEGMENT_TONES, Skeleton } from "@/components/crm/ui";
+import { agoDays, Avatar, CrmModal, ErrorBox, plural, everyDays, fmtMoney, fmtPhone, PageHeader, SegmentTag, SEGMENT_TONES, Skeleton, TierTag, TIER_TONES } from "@/components/crm/ui";
 import { useCrmReadOnly } from "@/components/crm/read-only";
 
 const SORTS = [
@@ -31,6 +31,7 @@ function ClientsList() {
   const [query, setQuery] = useState("");
   const [segment, setSegment] = useState<LoyaltySegment | "">((params.get("segment") as LoyaltySegment) ?? "");
   const [sort, setSort] = useState("recent");
+  const [tier, setTier] = useState<LoyaltyTier | "">((params.get("tier") as LoyaltyTier) ?? "");
   const [data, setData] = useState<CrmMemberListDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,14 +53,14 @@ function ClientsList() {
     setLoading(true);
     setError(null);
     api.crm
-      .members({ q: query || undefined, segment: segment || undefined, sort })
+      .members({ q: query || undefined, segment: segment || undefined, sort, tier: tier || undefined })
       .then((d) => !cancelled && setData(d))
       .catch((e) => !cancelled && setError(e instanceof ApiError ? e.message : "Не удалось загрузить"))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [query, segment, sort, reload]);
+  }, [query, segment, sort, tier, reload]);
 
   const shownIds = data?.items.map((m) => m.id) ?? [];
   const allShown = shownIds.length > 0 && shownIds.every((id) => picked.has(id));
@@ -116,6 +117,22 @@ function ClientsList() {
       </div>
       {data && !data.segmentsAvailable && segment && <span className="muted">Группы считаются, когда покупки есть хотя бы у 30 клиентов</span>}
 
+      {data?.tiersEnabled && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }} aria-label="Уровень">
+          <span className="muted" style={{ fontSize: 13, marginRight: 2 }}>Уровень:</span>
+          <button type="button" className={`crm-choice${tier === "" ? " on" : ""}`} onClick={() => setTier("")}>
+            Все
+          </button>
+          {TIERS.map((t) => (
+            <button key={t} type="button" className={`crm-choice${tier === t ? " on" : ""}`} onClick={() => setTier(t)}>
+              <span className="crm-dot" style={{ background: `var(--${TIER_TONES[t]})` }} />
+              {LOYALTY_TIER_LABELS_RU[t]}
+              {data.tierCounts && <span className="muted num">{data.tierCounts[t]}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+
       {error && <ErrorBox message={error} />}
 
       {!readOnly && pickedCount > 0 && (
@@ -142,6 +159,7 @@ function ClientsList() {
         <div className="crm-row" style={{ borderTop: 0, color: "var(--tx3)", fontSize: 12.5, fontWeight: 500 }}>
           {!readOnly && <input type="checkbox" className="crm-check" checked={everyone || allShown} onChange={toggleShown} aria-label="Выбрать всех в списке" />}
           <span style={{ flex: "2 1 220px" }}>Клиент</span>
+          {data?.tiersEnabled && <span className="hide-sm" style={{ width: 96 }}>Уровень</span>}
           <span className="hide-sm" style={{ flex: "1 1 130px" }}>Группа</span>
           <span className="hide-sm" style={{ width: 70, textAlign: "right" }}>Визиты</span>
           <span style={{ width: 100, textAlign: "right" }}>Сумма</span>
@@ -166,8 +184,18 @@ function ClientsList() {
               <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
                 <span style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name ?? "Без имени"}</span>
                 <span className="muted num" style={{ fontSize: 12.5 }}>{fmtPhone(m.phone)}</span>
+                {m.tier && (
+                  <span className="show-sm" style={{ marginTop: 3 }}>
+                    <TierTag tier={m.tier} />
+                  </span>
+                )}
               </span>
             </span>
+            {data.tiersEnabled && (
+              <span className="hide-sm" style={{ width: 96 }}>
+                <TierTag tier={m.tier} />
+              </span>
+            )}
             <span className="hide-sm" style={{ flex: "1 1 130px" }}>
               <SegmentTag segment={m.segment} />
             </span>
@@ -203,12 +231,15 @@ function ClientsList() {
         />
       )}
       <style>{`@media (max-width: 700px) { .crm .hide-sm { display: none; } }
+.crm .show-sm { display: none; }
+@media (max-width: 700px) { .crm .show-sm { display: block; } }
 .crm-check { width: 17px; height: 17px; flex-shrink: 0; accent-color: var(--acc); cursor: pointer; }
 .crm-bulk { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; position: sticky; top: 8px; z-index: 5; }`}</style>
     </div>
   );
 }
 
+const TIERS = [LoyaltyTier.BASE, LoyaltyTier.SILVER, LoyaltyTier.GOLD, LoyaltyTier.PLATINUM];
 const clientsDat = (n: number) => plural(n, "клиенту", "клиентам", "клиентам");
 const clientsGen = (n: number) => plural(n, "клиента", "клиентов", "клиентов");
 const num = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });

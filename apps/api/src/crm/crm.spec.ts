@@ -9,6 +9,7 @@ import {
   PaymentMethod,
   ProductType,
   Unit,
+  LoyaltyTier,
 } from "@bakery-os/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { createIsolatedOrg, destroyOrg, IsolatedOrg } from "../../test/support/isolated-org";
@@ -182,6 +183,38 @@ describe("CrmService (database)", () => {
     await crm.recordContact(org.user, { memberId: fresh, channel: CrmContactChannel.WHATSAPP, outcome: CrmContactOutcome.SENT, reason: CrmContactReason.NEW });
     expect((await crm.today(org.organizationId, now)).newcomers).toEqual([]);
     expect((await crm.today(org.organizationId, new Date(now.getTime() + 2 * DAY))).newcomers).toEqual([]); // welcomed once
+  });
+
+  it("the list shows each customer's bonus level — the same as the card — and filters by it", async () => {
+    await points.updateSettings(org.user, { enabled: true, tiersEnabled: false });
+    const product = (await prisma.product.create({ data: { organizationId: org.organizationId, name: "Торт уровня", sku: "CRM-TIER", unit: Unit.PCS, type: ProductType.FINISHED_GOOD, trackInventory: false, price: 20000 } as never })).id;
+    const reg = async (phone: string, name: string) =>
+      (await loyalty.register(org.user, { phone, name, personalDataConsent: true, marketingChannels: [], source: S.AT_TILL })).id;
+    const big = await reg("+77082000071", "Уровень Золото");
+    const small = await reg("+77082000072", "Уровень Бронза");
+    const buy = (memberId: string, quantity: number) =>
+      services.sales.create(org.user, { locationId: org.storeId, paymentMethod: PaymentMethod.CASH, items: [{ productId: product, quantity, unitPrice: 20000 }], loyaltyMemberId: memberId } as never);
+    await buy(big, 4); // 80 000 ₸ in the window → Золото (75 000)
+    await buy(small, 1); // 20 000 ₸ → Бронза
+
+    const off = await crm.list(org.organizationId, { q: "Уровень" });
+    expect(off.tiersEnabled).toBe(false);
+    expect(off.tierCounts).toBeNull();
+    expect(off.items.every((r) => r.tier === null)).toBe(true);
+
+    await points.updateSettings(org.user, { tiersEnabled: true });
+    const on = await crm.list(org.organizationId, { q: "Уровень" });
+    const tierOf = (id: string) => on.items.find((r) => r.id === id)?.tier;
+    expect(tierOf(big)).toBe(LoyaltyTier.GOLD);
+    expect(tierOf(small)).toBe(LoyaltyTier.BASE);
+    expect(on.tierCounts).toMatchObject({ [LoyaltyTier.GOLD]: 1, [LoyaltyTier.BASE]: 1 });
+    // The card works the level out by the same rule.
+    expect((await crm.profile(org.organizationId, big)).member.tier?.tier).toBe(LoyaltyTier.GOLD);
+
+    const gold = await crm.list(org.organizationId, { q: "Уровень", tier: LoyaltyTier.GOLD });
+    expect(gold.items.map((r) => r.id)).toEqual([big]);
+    expect(gold.total).toBe(1);
+    await points.updateSettings(org.user, { tiersEnabled: false });
   });
 
   it("orders: numbered per organization, stage changes are recorded", async () => {

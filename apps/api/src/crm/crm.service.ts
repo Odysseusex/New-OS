@@ -22,6 +22,9 @@ import {
   LoyaltyConsentPurpose,
   LoyaltyMemberStatus,
   LoyaltySegment,
+  LoyaltyTier,
+  loyaltyTierBySpend,
+  resolveLoyaltyTier,
 } from "@bakery-os/shared";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { OWN_ITEMS, ownAmount } from "../common/own-sales";
@@ -97,6 +100,8 @@ export class CrmService {
         status: true,
         mergedIntoId: true,
         createdAt: true,
+        tier: true,
+        tierHeldUntil: true,
         consents: { select: { purpose: true, channel: true, granted: true }, orderBy: [{ recordedAt: "asc" }, { id: "asc" }] },
       },
     });
@@ -533,17 +538,35 @@ export class CrmService {
 
   // ── customers list ──────────────────────────────────────────────────────
 
-  async list(organizationId: string, query: { q?: string; segment?: string; sort?: string }, now = new Date()): Promise<CrmMemberListDto> {
+  async list(organizationId: string, query: { q?: string; segment?: string; sort?: string; tier?: string }, now = new Date()): Promise<CrmMemberListDto> {
     const today = startOfZonedDay(now).getTime();
     const where = memberSearchWhere(organizationId, { q: query.q });
-    const [universe, segments, members, total] = await Promise.all([
+    const [universe, segments, members, total, settings] = await Promise.all([
       this.members(organizationId),
       this.segments(organizationId, now),
       this.prisma.loyaltyMember.findMany({ where, select: { id: true }, orderBy: { createdAt: "desc" }, take: 5000 }),
       this.prisma.loyaltyMember.count({ where }),
+      this.points.getSettings(organizationId),
     ]);
     const sales = await this.memberSales(organizationId, new Date(today - RETAIL_HISTORY_DAYS * DAY), universe.finalId);
     const segment = Object.values(LoyaltySegment).includes(query.segment as LoyaltySegment) ? (query.segment as LoyaltySegment) : null;
+    const tierFilter = settings.tiersEnabled && Object.values(LoyaltyTier).includes(query.tier as LoyaltyTier) ? (query.tier as LoyaltyTier) : null;
+    // The same rule as the member's own card (`memberTier`): own spend over the window,
+    // the level reached kept until its hold runs out — read here for the whole list at
+    // once, without writing anything back (the card / the next purchase stores it).
+    const windowStart = now.getTime() - settings.tierWindowDays * DAY;
+    const tierOf = (id: string): LoyaltyTier | null => {
+      const m = universe.byId.get(id);
+      if (!settings.tiersEnabled || !m || m.status !== LoyaltyMemberStatus.ACTIVE) return null;
+      const spend = (sales.get(id) ?? []).filter((s) => s.soldAt.getTime() >= windowStart && s.soldAt.getTime() <= now.getTime()).reduce((sum, s) => sum + s.net, 0);
+      return resolveLoyaltyTier({
+        earned: loyaltyTierBySpend(Math.max(0, round2(spend)), settings),
+        stored: m.tier as LoyaltyTier,
+        heldUntil: m.tierHeldUntil,
+        now,
+        holdDays: settings.tierHoldDays,
+      }).tier;
+    };
 
     let rows: CrmMemberRowDto[] = members.map(({ id }) => {
       const m = universe.byId.get(id)!;
@@ -560,6 +583,7 @@ export class CrmService {
         rhythmDays: p.rhythmDays,
         overdueDays: p.overdueDays,
         segment: segments.of.get(id) ?? null,
+        tier: tierOf(id),
         pointsBalance: 0,
         pointsPending: 0,
         whatsapp: consentState(m.consents as never).marketing.WHATSAPP,
@@ -567,6 +591,12 @@ export class CrmService {
       };
     });
     if (segment) rows = rows.filter((r) => r.segment === segment);
+    let tierCounts: Record<LoyaltyTier, number> | null = null;
+    if (settings.tiersEnabled) {
+      tierCounts = { [LoyaltyTier.BASE]: 0, [LoyaltyTier.SILVER]: 0, [LoyaltyTier.GOLD]: 0, [LoyaltyTier.PLATINUM]: 0 };
+      for (const r of rows) if (r.tier) tierCounts[r.tier] += 1;
+    }
+    if (tierFilter) rows = rows.filter((r) => r.tier === tierFilter);
     const sorters: Record<string, (a: CrmMemberRowDto, b: CrmMemberRowDto) => number> = {
       spend: (a, b) => b.spend - a.spend,
       visits: (a, b) => b.visits - a.visits,
@@ -574,14 +604,14 @@ export class CrmService {
       new: (a, b) => b.createdAt.localeCompare(a.createdAt),
     };
     rows.sort(sorters[query.sort ?? "recent"] ?? sorters.recent);
-    const filteredTotal = segment ? rows.length : total;
+    const filteredTotal = segment || tierFilter ? rows.length : total;
     rows = rows.slice(0, LIST_LIMIT);
     const positions = await this.points.positions(organizationId, rows.map((r) => r.id));
     for (const r of rows) {
       r.pointsBalance = positions.get(r.id)?.available ?? 0;
       r.pointsPending = positions.get(r.id)?.pending ?? 0;
     }
-    return { items: rows, total: filteredTotal, segmentsAvailable: segments.available };
+    return { items: rows, total: filteredTotal, segmentsAvailable: segments.available, tiersEnabled: settings.tiersEnabled, tierCounts };
   }
 
   // ── a customer's card ───────────────────────────────────────────────────

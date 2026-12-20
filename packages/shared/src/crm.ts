@@ -1,4 +1,4 @@
-import { LoyaltyMemberDetailDto, LoyaltySegment } from "./loyalty";
+import { LoyaltyMemberDetailDto, LoyaltySegment, LoyaltyTier } from "./loyalty";
 
 // ── CRM (/crm) ───────────────────────────────────────────────────────────────
 // Everything here is computed from the books (sales, members, birthdays); the
@@ -176,6 +176,8 @@ export interface CrmMemberRowDto {
   rhythmDays: number | null;
   overdueDays: number | null;
   segment: LoyaltySegment | null;
+  // Bonus level (Бронза … Платина); null while levels are off or the record is not active.
+  tier: LoyaltyTier | null;
   pointsBalance: number;
   // Given but not spendable yet (a welcome bonus waits for the next day).
   pointsPending: number;
@@ -188,6 +190,9 @@ export interface CrmMemberListDto {
   total: number;
   // Whether RFM groups are computed (needs enough customers with purchases).
   segmentsAvailable: boolean;
+  // Whether bonus levels are switched on; with them, how many customers of the base stand on each.
+  tiersEnabled: boolean;
+  tierCounts: Record<LoyaltyTier, number> | null;
 }
 
 export type CrmTimelineKind = "SALE" | "RETURN" | "POINTS" | "MESSAGE" | "CONTACT" | "CONSENT" | "ORDER" | "REGISTERED";
