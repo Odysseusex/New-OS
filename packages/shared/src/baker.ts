@@ -543,7 +543,8 @@ export interface BakerWriteOffDto {
   reason: WriteOffReason;
   comment: string | null;
   createdByName: string;
-  // Each line at the product's base price — what «Под зарплату» is worth (to take off the salary later).
+  // «Под зарплату»: each line at the shop's price stamped when taken (old rows: the base price) — what is
+  // taken off the salary.
   lines: { productId: string; productName: string; unit: Unit; quantity: number; unitPrice: number }[];
   total: number;
 }
@@ -565,6 +566,52 @@ export interface BakerWriteOffProductDto {
 export interface BakerWriteOffsDayDto {
   day: string;
   writeOffs: BakerWriteOffDto[];
+}
+
+// ── «Под зарплату» (owner, 20.12.2026) ──
+// Until employees are in the program the person is typed — first name AND surname, so two Айгуль never mix.
+// One spelling for everyone: spaces collapsed, each word with a capital letter. Null = fewer than two words.
+export function normalizeSalaryName(raw: string | null | undefined): string | null {
+  const words = (raw ?? "").replace(/\s+/g, " ").trim().split(" ").filter((w) => w.length > 0);
+  if (words.length < 2) return null;
+  return words
+    .map((w) => w.split("-").map((part) => (part ? part[0].toLocaleUpperCase("ru") + part.slice(1).toLocaleLowerCase("ru") : part)).join("-"))
+    .join(" ");
+}
+
+// What the phone needs for «Под зарплату»: the names already used (latest first, for suggestions) and the
+// shop's price per product — goods are taken off the salary at the shop's price, not the base price.
+export interface BakerSalaryInfoDto {
+  priceLocationName: string | null;
+  prices: Record<string, number>;
+  names: string[];
+}
+
+// Report «Под зарплату» for any period: per person, what they took and when, at the price stamped then.
+export const SALARY_REPORT_ROLES: Role[] = [...new Set([...BAKER_DAY_ROLES, Role.ACCOUNTANT])];
+
+export interface BakerSalaryReportEntryDto {
+  at: string;
+  locationName: string;
+  createdByName: string;
+  productName: string;
+  unit: Unit;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+}
+
+export interface BakerSalaryReportPersonDto {
+  name: string;
+  total: number;
+  entries: BakerSalaryReportEntryDto[];
+}
+
+export interface BakerSalaryReportDto {
+  from: string;
+  to: string;
+  total: number;
+  people: BakerSalaryReportPersonDto[];
 }
 
 // ── «Низкие остатки» on the bakers' phone (owner, 30.11.2026) ──

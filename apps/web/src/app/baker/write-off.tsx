@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ArrowLeft, CheckCircle2, Search, X } from "lucide-react";
-import type { BakerCatalogDto, BakerWriteOffProductDto, BakerWriteOffsDayDto } from "@bakery-os/shared";
-import { BAKER_WRITE_OFF_REASONS, BAKER_WRITE_OFF_REASON_LABELS_RU, PRODUCT_TYPE_LABELS_RU, ProductType, UNIT_LABELS_RU, WriteOffReason, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
+import type { BakerCatalogDto, BakerSalaryInfoDto, BakerWriteOffProductDto, BakerWriteOffsDayDto } from "@bakery-os/shared";
+import { BAKER_WRITE_OFF_REASONS, BAKER_WRITE_OFF_REASON_LABELS_RU, PRODUCT_TYPE_LABELS_RU, ProductType, UNIT_LABELS_RU, WriteOffReason, bakerSearchMatches, normalizeSalaryName, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatQuantity } from "@/lib/format";
 
@@ -13,11 +13,16 @@ const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { t
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 // «Списание» from the bakers' phone: spoiled / defective goods written off at the workshop. With `salary`:
-// «Под зарплату» — goods an employee takes against their salary; who took them is typed until employees are in the program.
+// «Под зарплату» — goods an employee takes against their salary; who took them (first name + surname, names used
+// before are offered) is typed until employees are in the program; the sum is at the shop's price.
 export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpired }: { catalog: BakerCatalogDto; salary?: boolean; onBack: () => void; onDone: (text: string) => void; onExpired: () => void }) {
   // «Списание» offers every stocked product of the workshop (raw materials too); «Под зарплату» only the bakers' goods.
   const [all, setAll] = useState<BakerWriteOffProductDto[] | null>(null);
-  const prices = useMemo(() => new Map(catalog.products.map((p) => [p.id, p.price])), [catalog]);
+  const [salaryInfo, setSalaryInfo] = useState<BakerSalaryInfoDto | null>(null);
+  const prices = useMemo(
+    () => (salary && salaryInfo ? new Map(Object.entries(salaryInfo.prices)) : new Map(catalog.products.map((p) => [p.id, p.price]))),
+    [catalog, salary, salaryInfo],
+  );
   const products = useMemo(
     () =>
       salary || !all
@@ -44,6 +49,14 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
   }, [catalog.sourceLocationId]);
 
   useEffect(() => {
+    if (!salary) return;
+    api.baker
+      .salaryInfo()
+      .then(setSalaryInfo)
+      .catch(() => undefined);
+  }, [salary]);
+
+  useEffect(() => {
     if (salary) return;
     api.baker
       .writeOffProducts(catalog.sourceLocationId)
@@ -55,6 +68,14 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
   const filled = lines.filter((l) => parseBakerQuantity(l.qty) > 0);
   const total = filled.reduce((s, l) => s + Math.round(parseBakerQuantity(l.qty) * (prices.get(l.productId) ?? 0) * 100) / 100, 0);
   const shown = (day?.writeOffs ?? []).filter((w) => (w.reason === WriteOffReason.SALARY) === salary);
+  const salaryName = salary ? normalizeSalaryName(comment) : null;
+  // Names used before: matching every typed word, or the latest ones while nothing is typed.
+  const nameHints = useMemo(() => {
+    if (!salary || !salaryInfo) return [];
+    const words = comment.toLocaleLowerCase("ru").split(/\s+/).filter(Boolean);
+    const hits = salaryInfo.names.filter((n) => words.every((w) => n.toLocaleLowerCase("ru").includes(w)));
+    return hits.filter((n) => n !== salaryName).slice(0, 6);
+  }, [salary, salaryInfo, comment, salaryName]);
 
   function add(productId: string) {
     setQuery("");
@@ -67,18 +88,18 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
     if (filled.length === 0) return setError("Добавьте товар и количество");
     if (!reason) return setError("Выберите причину");
     if (reason === WriteOffReason.OTHER && !comment.trim()) return setError("Напишите, почему списываете");
-    if (salary && comment.trim().length < 2) return setError("Впишите, кто из сотрудников взял");
+    if (salary && !salaryName) return setError("Впишите имя и фамилию сотрудника");
     setBusy(true);
     try {
       await api.baker.writeOff({
         sourceLocationId: catalog.sourceLocationId,
         reason,
-        comment: comment.trim() || undefined,
+        comment: (salaryName ?? comment.trim()) || undefined,
         clientId: clientId.current,
         lines: filled.map((l) => ({ productId: l.productId, quantity: parseBakerQuantity(l.qty) })),
       });
       clientId.current = newId();
-      onDone(salary ? `Под зарплату записано: ${comment.trim()}, ${formatMoney(total)}` : `Списание записано: позиций ${filled.length}, ${BAKER_WRITE_OFF_REASON_LABELS_RU[reason]?.toLowerCase()}`);
+      onDone(salary ? `Под зарплату записано: ${salaryName}, ${formatMoney(total)}` : `Списание записано: позиций ${filled.length}, ${BAKER_WRITE_OFF_REASON_LABELS_RU[reason]?.toLowerCase()}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) onExpired();
       else if (err instanceof ApiError) {
@@ -158,7 +179,9 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
                 <li key={l.productId} className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
                   <span className="min-w-0 flex-1">
                     <span className="block text-lg font-medium leading-snug text-foreground">{p?.name}</span>
-                    {p?.fromRecipe ? (
+                    {salary ? (
+                      prices.has(l.productId) && <span className="block text-sm text-muted">по {formatMoney(prices.get(l.productId) ?? 0)}</span>
+                    ) : p?.fromRecipe ? (
                       <span className="block text-sm text-muted">спишется сырьё по техкарте</span>
                     ) : (
                       p &&
@@ -196,6 +219,7 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
           </ul>
         )}
 
+        {salary && lines.length > 0 && salaryInfo?.priceLocationName && <p className="mt-2 text-sm text-muted">Цены: {salaryInfo.priceLocationName}</p>}
         {salary ? (
           <p className="mb-2 mt-6 text-base font-medium text-foreground">Кто взял</p>
         ) : (
@@ -213,9 +237,20 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
         <input
           value={comment}
           onChange={(e) => setComment(e.target.value.slice(0, 200))}
-          placeholder={salary ? "Имя сотрудника" : reason === WriteOffReason.OTHER ? "Почему списываете" : "Комментарий (необязательно)"}
+          placeholder={salary ? "Имя и фамилия" : reason === WriteOffReason.OTHER ? "Почему списываете" : "Комментарий (необязательно)"}
+          autoComplete="off"
+          autoCapitalize={salary ? "words" : undefined}
           className="mb-3 h-14 w-full rounded-2xl border border-border bg-surface px-4 text-lg text-foreground outline-none focus:border-accent"
         />
+        {nameHints.length > 0 && (
+          <div className="-mt-1 mb-3 flex flex-wrap gap-2">
+            {nameHints.map((n) => (
+              <button key={n} type="button" onClick={() => setComment(n)} className="h-11 rounded-full border border-border bg-surface px-4 text-base text-foreground active:bg-surface-muted">
+                {n}
+              </button>
+            ))}
+          </div>
+        )}
         {error && <p className="mb-3 rounded-2xl bg-red-50 px-4 py-3 text-base text-red-700">{error}</p>}
 
         {shown.length > 0 && (

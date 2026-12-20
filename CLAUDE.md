@@ -1368,6 +1368,16 @@ release (it may be what halves are cut from). «Провести день» show
   comment, required — employees are not in the program yet; the next step the owner named is picking the employee and
   their salary). The day list shows it apart with Σ qty × base price (`BakerWriteOffDto.total`). In the books it is an
   ordinary write-off at cost (a loss line «Под зарплату»), nothing is deducted from any salary yet.
+  **Improved 20.12.2026 (owner's yes; employees are still not in the program):** the name must be FIRST NAME + SURNAME
+  (shared `normalizeSalaryName`: ≥ 2 words, spaces collapsed, each word capitalised — so one person is one spelling);
+  the phone offers names used in the last 180 days (`GET /baker/salary/info` → `names`, plus the prices). Goods are
+  counted at the SHOP's price (owner: «по цене на точках»): the first active STORE by creation (`priceListLocationId`,
+  base price where it has none), stamped per row as `StockMovement.salaryPrice` (migration `20261226120000_salary_price`,
+  additive, null on every other row; old rows read the base price) — a later price change never alters what was taken.
+  Report Производство → «Под зарплату» (`components/salary-takes-tab.tsx`, `GET /baker/salary/report?from&to` Almaty
+  days ≤ 366, `SALARY_REPORT_ROLES` = BAKER_DAY_ROLES + ACCOUNTANT): per person a total, a click shows what and when,
+  Excel/PDF. Accounting UNCHANGED (variant А: a write-off at cost). Offered for later, NOT built: variant Б — a sale to
+  the employee on account closed against salary, once employees are entered in Персонал.
 - **«Низкие остатки» on `/baker`** (owner, 01.12.2026; `app/baker/low-stock.tsx`, `baker/baker-low-stock.service.ts`,
   `GET /baker/low-stock`, `BAKER_LOW_STOCK_ROLES`, spec `baker/baker-low-stock.spec.ts`): everything at the workshop
   (the warehouse is the same place) with `isStockLow` — raw materials first; a home row turns amber with «Заканчивается:
