@@ -231,6 +231,13 @@ after 8 hours every press answered «Unauthorized» and cashiers reloaded and lo
 15 min while visible, a login older than 30 min is swapped, the shared till login kept aside too); the check is kept in
 localStorage `pos_cart` (product, quantity, markdown; prices re-read from the point's list; 12 h) and put back after a
 reload; a bare 401 reads «Время входа истекло…» in Russian. The check column is 400 px (was 340; cashiers' wish).
+**«Отложить» on the till** (owner, 21.12.2026: a buyer steps away for one more thing, the next one is served): the check's
+header has «Отложить»; up to `PARKED_MAX` (5) parked checks per monoblock and point, shown as amber chips «сумма · N поз. ·
+время · клиент» under the header (`pos/page.tsx`, localStorage `pos_parked`, kept 12 h like `pos_cart`). A tap on a chip
+brings it back; a check being rung up meanwhile is parked in its place (swap). Kept: lines (prices re-read from the point's
+list) + the bonus card (its balance read again); a coupon, points, a check discount, a CRM order go and are applied again at
+payment; a «Заказ торта» check cannot be parked. Nothing reaches the server — no stock is reserved. Deleting a parked check
+(«×») asks, and needs the senior cashier's PIN when «удаление позиции с подтверждением» is on (`LINE_REMOVAL`).
 **Colour palettes per device** (owner, 10.12.2026, «попробовать»): `lib/ui-palette.ts` + `components/ui-palette-control.tsx`
 (a palette button beside «− 100% +» on the till) — Терракота (default) / Графит / Тёмно-синий / Зелёный, set as
 `data-palette` on <html> before first paint (localStorage `ui-palette`); globals.css redefines only the colour tokens.

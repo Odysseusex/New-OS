@@ -8,6 +8,7 @@ import {
   History,
   Minus,
   MonitorSmartphone,
+  PauseCircle,
   Plus,
   Printer,
   RefreshCw,
@@ -126,29 +127,68 @@ interface SavedCart {
 }
 function saveCart(locationId: string, cart: CartLine[]) {
   try {
-    const lines = cart
-      .filter((line) => !line.product.isCustomOrder)
-      .map((line) => ({ productId: line.product.id, quantity: line.quantity, markdown: line.markdown }));
+    const lines = savedLines(cart);
     if (lines.length === 0) localStorage.removeItem(CART_STORAGE_KEY);
     else localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({ locationId, savedAt: Date.now(), lines } satisfies SavedCart));
   } catch {
     // Storage blocked: the check simply is not kept across a reload.
   }
 }
+// Saved lines back into a check at the point's prices of today (a product gone from the till is dropped).
+function linesFromSaved(lines: SavedCart["lines"], products: ProductDto[]): CartLine[] {
+  const byId = new Map(products.map((p) => [p.id, p]));
+  return lines.flatMap((line) => {
+    const product = byId.get(line.productId);
+    if (!product || !(line.quantity > 0)) return [];
+    const markdown = line.markdown && (MARKDOWN_PERCENTS as readonly number[]).includes(line.markdown) ? line.markdown : null;
+    const unitPrice = markdown !== null ? markdownPrice(product.effectivePrice, markdown) : product.effectivePrice;
+    return [{ key: product.id, product, quantity: line.quantity, unitPrice, markdown }];
+  });
+}
+function savedLines(cart: CartLine[]): SavedCart["lines"] {
+  return cart
+    .filter((line) => !line.product.isCustomOrder)
+    .map((line) => ({ productId: line.product.id, quantity: line.quantity, markdown: line.markdown }));
+}
 function restoreCart(locationId: string, products: ProductDto[]): CartLine[] {
   try {
     const saved = JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? "null") as SavedCart | null;
     if (!saved || saved.locationId !== locationId || Date.now() - saved.savedAt > CART_KEEP_HOURS * 3_600_000) return [];
-    const byId = new Map(products.map((p) => [p.id, p]));
-    return saved.lines.flatMap((line) => {
-      const product = byId.get(line.productId);
-      if (!product || !(line.quantity > 0)) return [];
-      const markdown = line.markdown && (MARKDOWN_PERCENTS as readonly number[]).includes(line.markdown) ? line.markdown : null;
-      const unitPrice = markdown !== null ? markdownPrice(product.effectivePrice, markdown) : product.effectivePrice;
-      return [{ key: product.id, product, quantity: line.quantity, unitPrice, markdown }];
-    });
+    return linesFromSaved(saved.lines, products);
   } catch {
     return [];
+  }
+}
+
+// «Отложить» (owner, 21.12.2026): a buyer stepped away for one more thing, the next one is served meanwhile. A
+// parked check lives only in this browser — nothing is sold, reserved or written until it is paid. Lines and the
+// bonus card are kept; a coupon, points, a check discount or an order are applied again when it is paid.
+const PARKED_STORAGE_KEY = "pos_parked";
+const PARKED_MAX = 5;
+interface ParkedCheck {
+  id: string;
+  locationId: string;
+  savedAt: number;
+  lines: SavedCart["lines"];
+  // What the cashier sees on the chip: the check as it was when parked.
+  total: number;
+  itemCount: number;
+  member: LoyaltyMemberDto | null;
+}
+function loadParked(): ParkedCheck[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(PARKED_STORAGE_KEY) ?? "[]") as ParkedCheck[];
+    return Array.isArray(all) ? all.filter((p) => Date.now() - p.savedAt <= CART_KEEP_HOURS * 3_600_000) : [];
+  } catch {
+    return [];
+  }
+}
+function storeParked(all: ParkedCheck[]) {
+  try {
+    if (all.length === 0) localStorage.removeItem(PARKED_STORAGE_KEY);
+    else localStorage.setItem(PARKED_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // Storage blocked: parked checks live while the page is open.
   }
 }
 
@@ -306,6 +346,10 @@ export default function PosPage() {
   const [appliedCoupon, setAppliedCoupon] = useState<PromotionCouponPreviewDto | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
+  // Checks put aside on this monoblock (all points; the chips show this point's only).
+  const [parked, setParked] = useState<ParkedCheck[]>([]);
+  const [parkedToDrop, setParkedToDrop] = useState<ParkedCheck | null>(null);
+  useEffect(() => setParked(loadParked()), []);
 
   const scanRef = useRef<HTMLInputElement>(null);
   // A drag across the tiles scrolls; only a clean press adds a product (touch monoblock).
@@ -544,6 +588,73 @@ export default function PosPage() {
     } finally {
       setCouponLoading(false);
     }
+  }
+
+  const parkedHere = parked.filter((p) => p.locationId === locationId);
+  function updateParked(next: ParkedCheck[]) {
+    setParked(next);
+    storeParked(next);
+  }
+  function currentAsParked(): ParkedCheck {
+    return {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      locationId,
+      savedAt: Date.now(),
+      lines: savedLines(cart),
+      total: Math.round(cartTotal * 100) / 100,
+      itemCount,
+      member: loyaltyMember,
+    };
+  }
+  // The check is emptied the way «Очистить» empties it (a coupon, points, a discount, an order go too).
+  function emptyCheck() {
+    setCart([]);
+    removeCoupon();
+    setLoyaltyMember(null);
+    setCrmOrder(null);
+    setCustomOrder(null);
+    setPointsToRedeem(0);
+    setCheckDiscount(null);
+  }
+  function parkCheck() {
+    if (cart.length === 0 || customOrder) return;
+    if (parkedHere.length >= PARKED_MAX) {
+      setError(`Отложено уже ${PARKED_MAX} чеков — сначала верните или удалите один из них`);
+      return;
+    }
+    updateParked([...parked, currentAsParked()]);
+    emptyCheck();
+    setError(null);
+    focusScan();
+  }
+  // Back to a parked check. A check being rung up meanwhile is put aside in its place, so two buyers can be
+  // switched between with one tap.
+  function resumeParked(entry: ParkedCheck) {
+    if (customOrder) {
+      setError("Сначала завершите или очистите заказ торта");
+      return;
+    }
+    const lines = linesFromSaved(entry.lines, products);
+    const rest = parked.filter((p) => p.id !== entry.id);
+    updateParked(cart.length > 0 ? [...rest, currentAsParked()] : rest);
+    emptyCheck();
+    setCart(lines);
+    setLoyaltyMember(entry.member);
+    setError(lines.length < entry.lines.length ? "Часть товаров отложенного чека больше не продаётся на этой точке" : null);
+    // The card's balance may have changed since: read it again (the sale checks it on the server anyway).
+    if (entry.member) {
+      const phone = entry.member.phone;
+      api.loyalty
+        .lookup(phone)
+        .then((found) => setLoyaltyMember((current) => (current && current.phone === phone && found.member ? found.member : current)))
+        .catch(() => {});
+    }
+    focusScan();
+  }
+  function dropParked(entry: ParkedCheck) {
+    updateParked(parked.filter((p) => p.id !== entry.id));
+    setParkedToDrop(null);
+    focusScan();
   }
 
   function removeCoupon() {
@@ -1261,22 +1372,64 @@ export default function PosPage() {
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <h2 className="text-sm font-semibold text-foreground">Чек</h2>
             {cart.length > 0 && (
-              <button
-                onClick={() => {
-                  setCart([]);
-                  removeCoupon();
-                  setLoyaltyMember(null);
-                  setCrmOrder(null);
-                  setCustomOrder(null);
-                  setPointsToRedeem(0);
-                  focusScan();
-                }}
-                className="text-xs font-medium text-muted transition hover:text-foreground"
-              >
-                Очистить
-              </button>
+              <div className="flex items-center gap-2">
+                {!customOrder && !chargedButUnrecorded && (
+                  <button
+                    onClick={parkCheck}
+                    className="flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-sm font-semibold text-foreground transition hover:border-accent hover:text-accent"
+                  >
+                    <PauseCircle className="h-4 w-4" />
+                    Отложить
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setCart([]);
+                    removeCoupon();
+                    setLoyaltyMember(null);
+                    setCrmOrder(null);
+                    setCustomOrder(null);
+                    setPointsToRedeem(0);
+                    focusScan();
+                  }}
+                  className="px-1 text-xs font-medium text-muted transition hover:text-foreground"
+                >
+                  Очистить
+                </button>
+              </div>
             )}
           </div>
+          {parkedHere.length > 0 && (
+            <div className="border-b border-border px-3 py-2.5">
+              <p className="mb-1.5 px-1 text-xs font-medium text-muted">Отложенные чеки</p>
+              <div className="flex flex-wrap gap-2">
+                {parkedHere.map((p) => (
+                  <div key={p.id} className="flex items-stretch overflow-hidden rounded-xl border border-amber-300 bg-amber-50">
+                    <button
+                      onClick={() => resumeParked(p)}
+                      disabled={!!chargedButUnrecorded || payMode !== null}
+                      className="px-3 py-2 text-left transition hover:bg-amber-100 disabled:opacity-50"
+                    >
+                      <span className="block text-sm font-semibold text-amber-900">
+                        {formatMoney(p.total)} · {formatQuantity(p.itemCount)} поз.
+                      </span>
+                      <span className="block text-xs text-amber-800">
+                        {new Date(p.savedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
+                        {p.member ? ` · ${p.member.name ?? "клиент с картой"}` : ""}
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => setParkedToDrop(p)}
+                      aria-label="Удалить отложенный чек"
+                      className="border-l border-amber-300 px-2.5 text-amber-800 transition hover:bg-amber-100"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {locationId && <PosCardShare locationId={locationId} reloadKey={lastSale} />}
 
           {/* Lines, coupon, orders, discount and the bonus card scroll together INSIDE the check on a
@@ -1744,6 +1897,37 @@ export default function PosPage() {
       <CustomOrderModal initial={customOrder} onClose={() => setCustomOrderOpen(false)} onDone={putCustomOrder} />
     )}
     {ordersOpen && <TillOrdersModal onClose={() => setOrdersOpen(false)} />}
+    {parkedToDrop && (lineRemovalApproval && !isApprover ? (
+      <SeniorPinModal
+        action="LINE_REMOVAL"
+        locationId={locationId || undefined}
+        detail={`Отложенный чек ${formatMoney(parkedToDrop.total)} · ${formatQuantity(parkedToDrop.itemCount)} поз.`}
+        onApproved={() => dropParked(parkedToDrop)}
+        onClose={() => setParkedToDrop(null)}
+      />
+    ) : (
+      <Modal title="Удалить отложенный чек?" onClose={() => setParkedToDrop(null)} width="max-w-sm">
+        <p className="mb-5 text-sm text-foreground">
+          {formatMoney(parkedToDrop.total)} · {formatQuantity(parkedToDrop.itemCount)} поз.
+          {parkedToDrop.member ? ` · ${parkedToDrop.member.name ?? "клиент с картой"}` : ""}
+        </p>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setParkedToDrop(null)}
+            className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold text-foreground"
+          >
+            Оставить
+          </button>
+          <button
+            data-submit
+            onClick={() => dropParked(parkedToDrop)}
+            className="flex-1 rounded-xl bg-red-600 py-3 text-sm font-semibold text-white"
+          >
+            Удалить
+          </button>
+        </div>
+      </Modal>
+    ))}
     {pendingLine && (
       <SeniorPinModal
         action="LINE_REMOVAL"
