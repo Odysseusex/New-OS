@@ -261,7 +261,7 @@ export class ClubChatService {
     }
 
     const now = new Date();
-    const analytics = await this.analytics.analytics(organizationId, new Date(now.getTime() - 30 * DAY), now, DEFAULT_LOYALTY_CHURN_SETTINGS);
+    const analytics = await this.analytics.analytics(organizationId, new Date(now.getTime() - 30 * DAY), now, DEFAULT_LOYALTY_CHURN_SETTINGS, { groupsOnly: true });
     if (analytics.segments.available) {
       for (const segment of LOYALTY_SEGMENTS) {
         groups.push({

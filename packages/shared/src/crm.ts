@@ -128,6 +128,8 @@ export interface CrmTodayDto {
   lapsed: CrmTodayCardDto[];
   wholesale: CrmTodayCardDto[];
   birthdays: CrmTodayCardDto[];
+  // Everybody waiting per column: the lists above carry only the first 60 of each.
+  totals: { due: number; newcomers: number; lapsed: number; wholesale: number; birthdays: number };
   // Dealt with today (moved here from their own column).
   done: CrmTodayCardDto[];
   agenda: CrmAgendaItemDto[];

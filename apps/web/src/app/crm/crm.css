@@ -155,6 +155,13 @@
 
 .crm-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1px; background: var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
 .crm-metric { background: var(--card); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+/* On a phone four full-width tiles filled the whole first screen and pushed «Кому написать» under it. */
+@media (max-width: 640px) {
+  .crm-metrics { grid-template-columns: 1fr 1fr; }
+  .crm-metric { padding: 12px 14px; justify-content: space-between; line-height: 1.25; }
+  .crm-icon-hero { width: 44px; height: 44px; }
+  .crm-icon-hero svg { width: 22px; height: 22px; }
+}
 
 /* ── chats ─────────────────────────────────────────────────────────────── */
 .crm-chat { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 12px; height: calc(100dvh - 190px); min-height: 420px; }

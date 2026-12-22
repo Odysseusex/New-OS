@@ -28,7 +28,9 @@ export class LoyaltyAnalyticsService {
     return loyaltyRegistrations(this.prisma, organizationId, from, to);
   }
 
-  async analytics(organizationId: string, from: Date, to: Date, churn: Partial<LoyaltyChurnSettings>): Promise<LoyaltyAnalyticsDto> {
+  // `groupsOnly`: the caller needs the RFM groups alone (CRM, mass messages) — the sales
+  // without a card and who can be written to are then not read (they are most of the time).
+  async analytics(organizationId: string, from: Date, to: Date, churn: Partial<LoyaltyChurnSettings>, only: { groupsOnly?: boolean } = {}): Promise<LoyaltyAnalyticsDto> {
     if (!(from < to)) throw new BadRequestException("Неверный период");
     const settings = { ...DEFAULT_LOYALTY_CHURN_SETTINGS, ...Object.fromEntries(Object.entries(churn).filter(([, v]) => v !== undefined)) } as LoyaltyChurnSettings;
     for (const value of Object.values(settings)) {
@@ -53,10 +55,12 @@ export class LoyaltyAnalyticsService {
         },
       }),
       // Anonymous retail: no member and no wholesale customer.
-      this.prisma.sale.findMany({
-        where: { organizationId, loyaltyMemberId: null, customerId: null, soldAt: { gte: from, lte: to } },
-        select: { totalAmount: true, consignmentAmount: true, returns: { select: { totalAmount: true, consignmentAmount: true } } },
-      }),
+      only.groupsOnly
+        ? []
+        : this.prisma.sale.findMany({
+            where: { organizationId, loyaltyMemberId: null, customerId: null, soldAt: { gte: from, lte: to } },
+            select: { totalAmount: true, consignmentAmount: true, returns: { select: { totalAmount: true, consignmentAmount: true } } },
+          }),
     ]);
 
     // A merged duplicate's sales count for the record it was merged into.
@@ -70,8 +74,8 @@ export class LoyaltyAnalyticsService {
       }
       return current;
     };
-    const reachable = this.customerBot?.isEnabled() ? await this.customerBot.reachableIds(memberRows.map((m) => m.id)) : new Set<string>();
-    const whatsappReachable = this.whatsapp?.isEnabled() ? await this.whatsapp.reachableIds(memberRows.map((m) => m.id)) : new Set<string>();
+    const reachable = !only.groupsOnly && this.customerBot?.isEnabled() ? await this.customerBot.reachableIds(memberRows.map((m) => m.id)) : new Set<string>();
+    const whatsappReachable = !only.groupsOnly && this.whatsapp?.isEnabled() ? await this.whatsapp.reachableIds(memberRows.map((m) => m.id)) : new Set<string>();
     const members = new Map<string, AnalyticsMember>(
       memberRows
         .filter((m) => m.status !== LoyaltyMemberStatus.MERGED)

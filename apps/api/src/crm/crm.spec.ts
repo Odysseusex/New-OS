@@ -229,6 +229,27 @@ describe("CrmService (database)", () => {
     await expect(orders.update(org.user, a.id, { price: -1 })).rejects.toThrow(/больше нуля/);
     expect((await orders.list(org.organizationId)).map((o) => o.number)).toEqual([1, 2]);
   });
+
+  it("counts everybody waiting in a column, though it carries only the first 60 cards", async () => {
+    const now = new Date();
+    const before = await crm.today(org.organizationId, now);
+    const ids = Array.from({ length: 63 }, (_, i) => `crm-many-${org.organizationId}-${i}`);
+    await prisma.loyaltyMember.createMany({ data: ids.map((id, i) => ({ id, organizationId: org.organizationId, phone: `+7709${String(1000000 + i)}`, name: `Новичок ${i}` })) });
+    await prisma.loyaltyConsent.createMany({
+      data: ids.flatMap((memberId) => [
+        { organizationId: org.organizationId, memberId, purpose: "PERSONAL_DATA" as const, granted: true, source: "AT_TILL" as const },
+        { organizationId: org.organizationId, memberId, purpose: "MARKETING" as const, channel: "WHATSAPP" as const, granted: true, source: "AT_TILL" as const },
+      ]),
+    });
+    await prisma.sale.createMany({
+      data: ids.map((loyaltyMemberId) => ({ organizationId: org.organizationId, locationId: org.storeId, createdById: org.user.id, loyaltyMemberId, totalAmount: 700, amountPaid: 700, soldAt: new Date(now.getTime() - 2 * DAY) })),
+    });
+    const board = await crm.today(org.organizationId, now);
+    expect(board.newcomers).toHaveLength(60);
+    expect(board.totals.newcomers).toBe(before.totals.newcomers + 63);
+    expect(board.stats.toContact).toBe(before.stats.toContact + 63);
+    expect(board.newcomers.every((c) => c.channels.whatsapp && c.suggestedText.length > 0)).toBe(true);
+  });
 });
 
 describe("timeline text", () => {

@@ -183,7 +183,7 @@ function ClientsList() {
               <Avatar name={m.name} size={26} />
               <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
                 <span style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name ?? "Без имени"}</span>
-                <span className="muted num" style={{ fontSize: 12.5 }}>{fmtPhone(m.phone)}</span>
+                <span className="muted num" style={{ fontSize: 12.5, whiteSpace: "nowrap" }}>{fmtPhone(m.phone)}</span>
                 {m.tier && (
                   <span className="show-sm" style={{ marginTop: 3 }}>
                     <TierTag tier={m.tier} />

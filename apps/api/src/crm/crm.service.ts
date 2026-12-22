@@ -146,7 +146,7 @@ export class CrmService {
   }
 
   private async segments(organizationId: string, now: Date): Promise<{ available: boolean; of: Map<string, LoyaltySegment> }> {
-    const result = await this.analytics.analytics(organizationId, new Date(now.getTime() - 30 * DAY), now, {});
+    const result = await this.analytics.analytics(organizationId, new Date(now.getTime() - 30 * DAY), now, {}, { groupsOnly: true });
     return { available: result.segments.available, of: new Map(result.segments.rows.map((r) => [r.memberId, r.segment as LoyaltySegment])) };
   }
 
@@ -408,11 +408,29 @@ export class CrmService {
       });
     }
 
-    const memberIds = [...new Set(drafts.map((d) => d.memberId).filter((id): id is string => !!id))];
+    // The columns are cut BEFORE the details are read: what a customer usually buys and
+    // their points are needed only for the cards shown, not for everybody who is due.
+    const open = drafts.filter((d) => !doneContact.has(d.key));
+    const pick = (reason: CrmContactReason, sort: (a: Draft, b: Draft) => number) => {
+      const all = open.filter((d) => d.reason === reason).sort(sort);
+      return { total: all.length, shown: all.slice(0, COLUMN_LIMIT) };
+    };
+    const columns = {
+      newcomers: pick(CrmContactReason.NEW, (a, b) => (a.daysSinceLastVisit ?? 0) - (b.daysSinceLastVisit ?? 0)),
+      due: pick(CrmContactReason.DUE, (a, b) => (b.overdueDays ?? 0) - (a.overdueDays ?? 0) || b.visits - a.visits),
+      lapsed: pick(CrmContactReason.LAPSED, (a, b) => b.visits - a.visits),
+      // A reorder that is merely late comes before a customer who stopped ordering.
+      wholesale: pick(CrmContactReason.WHOLESALE, (a, b) => Number(a.stopped) - Number(b.stopped) || (b.overdueDays ?? 0) - (a.overdueDays ?? 0)),
+      birthdays: pick(CrmContactReason.BIRTHDAY, (a, b) => (a.birthday?.inDays ?? 0) - (b.birthday?.inDays ?? 0)),
+    };
+    const doneDrafts = drafts.filter((d) => doneContact.has(d.key));
+    const shown = [...Object.values(columns).flatMap((c) => c.shown), ...doneDrafts];
+
+    const memberIds = [...new Set(shown.map((d) => d.memberId).filter((id): id is string => !!id))];
     const [retailUsual, wholesaleUsual, positions, telegram, inApp, loyaltySettings] = await Promise.all([
       // Keyed by person, not card: a birthday card and a «пора» card share the same purchases.
-      this.usualFor(new Map(drafts.filter((d) => d.memberId).map((d) => [d.memberId as string, d.saleIds])), false),
-      this.usualFor(new Map(drafts.filter((d) => d.customerId).map((d) => [d.customerId as string, d.saleIds])), true),
+      this.usualFor(new Map(shown.filter((d) => d.memberId).map((d) => [d.memberId as string, d.saleIds])), false),
+      this.usualFor(new Map(shown.filter((d) => d.customerId).map((d) => [d.customerId as string, d.saleIds])), true),
       this.points.positions(organizationId, memberIds),
       this.telegramReachable(memberIds),
       this.appReachable(memberIds),
@@ -420,7 +438,7 @@ export class CrmService {
     ]);
     const soonMs = now.getTime() + EXPIRY_MENTION_DAYS * DAY;
 
-    const cards = drafts.map(({ saleIds: _saleIds, consentsOf, ...d }): CrmTodayCardDto => {
+    const toCard = ({ saleIds: _saleIds, consentsOf, ...d }: Draft): CrmTodayCardDto => {
       const usual = (d.customerId ? wholesaleUsual.get(d.customerId) : retailUsual.get(d.memberId as string)) ?? [];
       const position = d.memberId ? positions.get(d.memberId) : undefined;
       const pointsBalance = position?.available ?? 0;
@@ -452,11 +470,7 @@ export class CrmService {
             : undefined,
         }),
       };
-    });
-
-    const open = cards.filter((c) => !c.contactedAt);
-    const pick = (reason: CrmContactReason, sort: (a: CrmTodayCardDto, b: CrmTodayCardDto) => number) =>
-      open.filter((c) => c.reason === reason).sort(sort).slice(0, COLUMN_LIMIT);
+    };
 
     // «Вернулись после сообщения»: a contact in the last 30 days followed by a purchase within a week.
     const since30 = today - 30 * DAY;
@@ -476,25 +490,27 @@ export class CrmService {
       }
     }
 
-    const newcomers = pick(CrmContactReason.NEW, (a, b) => (a.daysSinceLastVisit ?? 0) - (b.daysSinceLastVisit ?? 0));
-    const due = pick(CrmContactReason.DUE, (a, b) => (b.overdueDays ?? 0) - (a.overdueDays ?? 0) || b.visits - a.visits);
-    const lapsed = pick(CrmContactReason.LAPSED, (a, b) => b.visits - a.visits);
-    // A reorder that is merely late comes before a customer who stopped ordering.
-    const wholesale = pick(CrmContactReason.WHOLESALE, (a, b) => Number(a.stopped) - Number(b.stopped) || (b.overdueDays ?? 0) - (a.overdueDays ?? 0));
-    const birthdays = pick(CrmContactReason.BIRTHDAY, (a, b) => (a.birthday?.inDays ?? 0) - (b.birthday?.inDays ?? 0));
-    const done = cards.filter((c) => c.contactedAt).sort((a, b) => (b.contactedAt ?? "").localeCompare(a.contactedAt ?? ""));
+    const done = doneDrafts.map(toCard).sort((a, b) => (b.contactedAt ?? "").localeCompare(a.contactedAt ?? ""));
+    const totals = {
+      due: columns.due.total,
+      newcomers: columns.newcomers.total,
+      lapsed: columns.lapsed.total,
+      wholesale: columns.wholesale.total,
+      birthdays: columns.birthdays.total,
+    };
 
     return {
       date: dayKey.format(now),
-      due,
-      newcomers,
-      lapsed,
-      wholesale,
-      birthdays,
+      due: columns.due.shown.map(toCard),
+      newcomers: columns.newcomers.shown.map(toCard),
+      lapsed: columns.lapsed.shown.map(toCard),
+      wholesale: columns.wholesale.shown.map(toCard),
+      birthdays: columns.birthdays.shown.map(toCard),
+      totals,
       done,
       agenda: orders.map((o) => ({ orderId: o.id, number: o.number, title: o.title, customerName: o.customerName, dueAt: o.dueAt.toISOString(), stage: o.stage as CrmOrderStage })),
       stats: {
-        toContact: due.length + newcomers.length + lapsed.length + wholesale.length + birthdays.length,
+        toContact: Object.values(totals).reduce((sum, n) => sum + n, 0),
         contactedToday: done.length,
         contacts30: recent.length,
         returned30: returned,

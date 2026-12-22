@@ -90,11 +90,13 @@ export default function CrmTodayPage() {
       <section className="crm-board" aria-label="Кому написать сегодня">
         {COLUMNS.map((col) => {
           const cards = data?.[col.key] ?? [];
+          // The board carries the first 60 of a column; the figure is everybody waiting.
+          const total = data?.totals?.[col.key] ?? cards.length;
           return (
             <div key={col.key} className="crm-col" style={{ background: `color-mix(in srgb, var(--${col.tone}-bg) var(--col), transparent)` }}>
               <div className="crm-colhead">
                 <Tag tone={col.tone}>{col.name}</Tag>
-                {data && <span className="num" style={{ color: `var(--${col.tone})`, fontWeight: 500, fontSize: 13.5 }}>{cards.length}</span>}
+                {data && <span className="num" style={{ color: `var(--${col.tone})`, fontWeight: 500, fontSize: 13.5 }}>{total}</span>}
               </div>
               {!data && !error && [0, 1].map((i) => <Skeleton key={i} height={96} />)}
               {data && cards.length === 0 && <div className="crm-empty">{col.empty}</div>}
@@ -105,6 +107,11 @@ export default function CrmTodayPage() {
                 <button type="button" className="crm-btn" style={{ justifyContent: "center" }} onClick={() => setExpanded((e) => ({ ...e, [col.key]: !e[col.key] }))}>
                   {expanded[col.key] ? "Свернуть" : `Показать ещё ${cards.length - COLUMN_PREVIEW}`}
                 </button>
+              )}
+              {expanded[col.key] && total > cards.length && (
+                <div className="muted" style={{ fontSize: 12.5, textAlign: "center" }}>
+                  Показаны первые {cards.length} из {total}
+                </div>
               )}
             </div>
           );
