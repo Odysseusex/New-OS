@@ -1,4 +1,4 @@
-import type { BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
+import type { BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerSalaryInfoDto, BakerSalaryReportDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
 import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ZeroUncountedRequestDto, ZeroUncountedResultDto, ShelfCountDto, ShelfCountStatusDto, ShelfCountSettingsDto, UpdateShelfCountSettingsRequestDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
@@ -416,6 +416,8 @@ export const api = {
     writeOffs: (day?: string, sourceLocationId?: string) => request<BakerWriteOffsDayDto>(withQuery("/baker/write-offs", { day, sourceLocationId })),
     writeOffProducts: (sourceLocationId?: string) => request<BakerWriteOffProductDto[]>(withQuery("/baker/write-offs/products", { sourceLocationId })),
     writeOff: (dto: CreateBakerWriteOffRequestDto) => request<BakerWriteOffsDayDto>("/baker/write-offs", { method: "POST", body: JSON.stringify(dto) }),
+    salaryInfo: () => request<BakerSalaryInfoDto>("/baker/salary/info"),
+    salaryReport: (from: string, to: string) => request<BakerSalaryReportDto>(withQuery("/baker/salary/report", { from, to })),
     sellToNeighbor: (dto: CreateNeighborSaleRequestDto) => request<NeighborSaleDto>("/baker/neighbor-sales", { method: "POST", body: JSON.stringify(dto) }),
     pushKey: () => request<{ publicKey: string }>("/baker/push/key"),
     pushSubscribe: (dto: StaffPushSubscribeRequestDto) => request<{ subscribed: true }>("/baker/push/subscribe", { method: "POST", body: JSON.stringify(dto) }),

@@ -6,6 +6,7 @@ import { Calculator, Copy, FileDown, Plus, Search, Trash2, XCircle } from "lucid
 import type { LocationDto, ProductDto, ProductionBatchDto, RecipeDto } from "@bakery-os/shared";
 import {
   BAKER_DAY_ROLES,
+  SALARY_REPORT_ROLES,
   HARD_DELETE_ROLES,
   ORG_WIDE_ROLES,
   PRODUCTION_BATCH_STATUS_LABELS_RU,
@@ -24,6 +25,7 @@ import { ProductionReleaseModal } from "@/components/production-release-modal";
 import { DistributionTab } from "@/components/distribution-tab";
 import { BakerDayTab } from "@/components/baker-day-tab";
 import { SupplierIntakesTab } from "@/components/supplier-intakes-tab";
+import { SalaryTakesTab } from "@/components/salary-takes-tab";
 import { RecipelessTab } from "@/components/recipeless-tab";
 import { ProductionDeviationsTab } from "@/components/production-deviations-tab";
 import { ProductionOutputTab } from "@/components/production-output-tab";
@@ -34,7 +36,7 @@ import { ExportRecipesPdfModal } from "@/components/export-recipes-pdf-modal";
 import { RecipeScaleModal } from "@/components/recipe-scale-modal";
 import { ArchivedBadge, ArchivedToggle, RowActions } from "@/components/row-actions";
 
-type Tab = "batches" | "baker" | "intakes" | "recipeless" | "distribution" | "recipes" | "requisitions" | "output" | "deviations";
+type Tab = "batches" | "baker" | "intakes" | "salary" | "recipeless" | "distribution" | "recipes" | "requisitions" | "output" | "deviations";
 
 export default function ProductionPage() {
   const { user } = useAuth();
@@ -44,12 +46,13 @@ export default function ProductionPage() {
   const canDelete = user ? HARD_DELETE_ROLES.includes(user.role) : false;
 
   const canSeeBakerNotes = user ? BAKER_DAY_ROLES.includes(user.role) : false;
+  const canSeeSalary = user ? SALARY_REPORT_ROLES.includes(user.role) : false;
 
   const [tab, setTab] = useState<Tab>("batches");
   // A notification about a baker's note opens its tab directly (/production?tab=baker).
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search).get("tab");
-    if (asked === "baker" || asked === "intakes" || asked === "recipeless") setTab(asked);
+    if (asked === "baker" || asked === "intakes" || asked === "recipeless" || asked === "salary") setTab(asked);
   }, []);
   // Releases without a техкарта waiting for their raw materials: the tab shows how many.
   const [recipelessCount, setRecipelessCount] = useState(0);
@@ -196,6 +199,15 @@ export default function ProductionPage() {
               <TabButton active={tab === "intakes"} onClick={() => setTab("intakes")}>
                 Приходы
               </TabButton>
+            </>
+          )}
+          {canSeeSalary && (
+            <TabButton active={tab === "salary"} onClick={() => setTab("salary")}>
+              Под зарплату
+            </TabButton>
+          )}
+          {canSeeBakerNotes && (
+            <>
               {(recipelessCount > 0 || tab === "recipeless") && (
                 <TabButton active={tab === "recipeless"} onClick={() => setTab("recipeless")}>
                   Без техкарты{recipelessCount > 0 ? ` (${recipelessCount})` : ""}
@@ -295,6 +307,7 @@ export default function ProductionPage() {
 
       {tab === "baker" && canSeeBakerNotes && <BakerDayTab />}
       {tab === "intakes" && canSeeBakerNotes && <SupplierIntakesTab />}
+      {tab === "salary" && canSeeSalary && <SalaryTakesTab />}
       {tab === "recipeless" && canSeeBakerNotes && <RecipelessTab onCount={setRecipelessCount} />}
       {tab === "distribution" && <DistributionTab locations={locations} />}
       {tab === "requisitions" && <RequisitionsTab locations={locations} products={products} />}

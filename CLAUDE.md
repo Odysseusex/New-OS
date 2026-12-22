@@ -231,6 +231,13 @@ after 8 hours every press answered «Unauthorized» and cashiers reloaded and lo
 15 min while visible, a login older than 30 min is swapped, the shared till login kept aside too); the check is kept in
 localStorage `pos_cart` (product, quantity, markdown; prices re-read from the point's list; 12 h) and put back after a
 reload; a bare 401 reads «Время входа истекло…» in Russian. The check column is 400 px (was 340; cashiers' wish).
+**«Отложить» on the till** (owner, 21.12.2026: a buyer steps away for one more thing, the next one is served): the check's
+header has «Отложить»; up to `PARKED_MAX` (5) parked checks per monoblock and point, shown as amber chips «сумма · N поз. ·
+время · клиент» under the header (`pos/page.tsx`, localStorage `pos_parked`, kept 12 h like `pos_cart`). A tap on a chip
+brings it back; a check being rung up meanwhile is parked in its place (swap). Kept: lines (prices re-read from the point's
+list) + the bonus card (its balance read again); a coupon, points, a check discount, a CRM order go and are applied again at
+payment; a «Заказ торта» check cannot be parked. Nothing reaches the server — no stock is reserved. Deleting a parked check
+(«×») asks, and needs the senior cashier's PIN when «удаление позиции с подтверждением» is on (`LINE_REMOVAL`).
 **Colour palettes per device** (owner, 10.12.2026, «попробовать»): `lib/ui-palette.ts` + `components/ui-palette-control.tsx`
 (a palette button beside «− 100% +» on the till) — Терракота (default) / Графит / Тёмно-синий / Зелёный, set as
 `data-palette` on <html> before first paint (localStorage `ui-palette`); globals.css redefines only the colour tokens.
@@ -1368,6 +1375,16 @@ release (it may be what halves are cut from). «Провести день» show
   comment, required — employees are not in the program yet; the next step the owner named is picking the employee and
   their salary). The day list shows it apart with Σ qty × base price (`BakerWriteOffDto.total`). In the books it is an
   ordinary write-off at cost (a loss line «Под зарплату»), nothing is deducted from any salary yet.
+  **Improved 20.12.2026 (owner's yes; employees are still not in the program):** the name must be FIRST NAME + SURNAME
+  (shared `normalizeSalaryName`: ≥ 2 words, spaces collapsed, each word capitalised — so one person is one spelling);
+  the phone offers names used in the last 180 days (`GET /baker/salary/info` → `names`, plus the prices). Goods are
+  counted at the SHOP's price (owner: «по цене на точках»): the first active STORE by creation (`priceListLocationId`,
+  base price where it has none), stamped per row as `StockMovement.salaryPrice` (migration `20261226120000_salary_price`,
+  additive, null on every other row; old rows read the base price) — a later price change never alters what was taken.
+  Report Производство → «Под зарплату» (`components/salary-takes-tab.tsx`, `GET /baker/salary/report?from&to` Almaty
+  days ≤ 366, `SALARY_REPORT_ROLES` = BAKER_DAY_ROLES + ACCOUNTANT): per person a total, a click shows what and when,
+  Excel/PDF. Accounting UNCHANGED (variant А: a write-off at cost). Offered for later, NOT built: variant Б — a sale to
+  the employee on account closed against salary, once employees are entered in Персонал.
 - **«Низкие остатки» on `/baker`** (owner, 01.12.2026; `app/baker/low-stock.tsx`, `baker/baker-low-stock.service.ts`,
   `GET /baker/low-stock`, `BAKER_LOW_STOCK_ROLES`, spec `baker/baker-low-stock.spec.ts`): everything at the workshop
   (the warehouse is the same place) with `isStockLow` — raw materials first; a home row turns amber with «Заканчивается:

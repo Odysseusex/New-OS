@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Param, Post, Put, Query, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
-import { BAKER_DAY_ROLES, BAKER_NOTE_ROLES, BAKER_PRINT_ROLES, BAKER_AUTO_POST_ROLES, NEIGHBOR_SALE_ROLES, BAKER_WRITE_OFF_ROLES, BAKER_LOW_STOCK_ROLES, Role } from "@bakery-os/shared";
+import { BAKER_DAY_ROLES, BAKER_NOTE_ROLES, BAKER_PRINT_ROLES, BAKER_AUTO_POST_ROLES, NEIGHBOR_SALE_ROLES, BAKER_WRITE_OFF_ROLES, BAKER_LOW_STOCK_ROLES, SALARY_REPORT_ROLES, Role } from "@bakery-os/shared";
 
 // Reading a day / one note: the bakers and the door laptop («Выдача накладных»).
 const NOTE_READ_ROLES = [...new Set([...BAKER_NOTE_ROLES, ...BAKER_PRINT_ROLES])];
@@ -85,6 +85,18 @@ export class BakerController {
   @Roles(...BAKER_WRITE_OFF_ROLES)
   writeOffProducts(@CurrentUser() user: AuthenticatedUser, @Query("sourceLocationId") sourceLocationId?: string) {
     return this.writeOffs.products(user, sourceLocationId);
+  }
+
+  @Get("salary/info")
+  @Roles(...BAKER_WRITE_OFF_ROLES)
+  salaryInfo(@CurrentUser() user: AuthenticatedUser) {
+    return this.writeOffs.salaryInfo(user);
+  }
+
+  @Get("salary/report")
+  @Roles(...SALARY_REPORT_ROLES)
+  salaryReport(@CurrentUser() user: AuthenticatedUser, @Query("from") from?: string, @Query("to") to?: string) {
+    return this.writeOffs.salaryReport(user, from, to);
   }
 
   @Post("write-offs")

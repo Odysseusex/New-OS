@@ -1189,6 +1189,9 @@ model StockMovement {
   // never rewrite what a past write-off, count or sale cost.
   unitCost        Decimal?          @db.Decimal(14, 4)
   costBasis       String?
+  // «Под зарплату» (WriteOffReason.SALARY) only: the shop's price per unit at the moment the employee took it —
+  // what is taken off their salary. Not accounting (the write-off stays at cost); null on every other row.
+  salaryPrice     Decimal?          @db.Decimal(12, 2)
   createdById     String
   createdBy       User              @relation(fields: [createdById], references: [id])
   createdAt       DateTime          @default(now())
