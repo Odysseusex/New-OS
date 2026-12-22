@@ -40,6 +40,10 @@ reports · Sun speed, security, backups, tests. Something burning in another zon
   effect is measured and not guessed. Needs: his yes and his approval of the text (Kazakh + Russian).
 - **P2 Render paid plan** ($7 a month): the free server is weak and falls asleep after 15 minutes. Advised before, not bought.
 
+## Started, to be finished
+- CRM «Сегодня» and the client list still take ~4 s on live data: a year of member sales and every consent row are read on each
+  opening (twice in «Сегодня»: once for the groups, once for the rhythm). Read the sales once, aggregate in SQL; aim under 1.5 s.
+
 ## Answers
 (none yet)
 
@@ -49,6 +53,6 @@ reports · Sun speed, security, backups, tests. Something burning in another zon
 - The till was restyled twice and rolled back twice.
 
 ## Log
-- 22.12.2026 CRM. «Написать сегодня» counted only the first 60 people of a column (it said 183) → the true number. «Сегодня»
-  answered in ~7 s, the client list in ~5.5 s on live data → reads only what is shown. Phone: four tiles filled the first screen →
+- 22.12.2026 CRM. «Написать сегодня» counted only the first 60 people of a column (it said 183) → the true number (389). Live,
+  measured: «Сегодня» 7.1 s → 3.7–5.0 s, client list 5.5 → 3.2–4.0 s, chat groups 3.3 → 1.5 s (reads only what is shown). Phone: four tiles filled the first screen →
   two by two; phone numbers no longer break in two. Added `tools/kaizen/sweep.js`; all 35 screens × 3 sizes are clean.
