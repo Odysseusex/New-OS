@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Fx } from "./fx";
 import { Art, Mascot, MiniFlame } from "@/components/game/parts";
 
@@ -206,11 +207,20 @@ function goalTotal(lv: Level, g: Goal) {
   return n;
 }
 
+/** Full-screen layers go straight into .gd-app: on an iPhone the scrolling block is its own layer, so a sheet drawn
+    inside it lies UNDER the bottom tabs and its button cannot be seen. */
+function OnTop({ children }: { children: ReactNode }) {
+  const [host, setHost] = useState<Element | null>(null);
+  useEffect(() => setHost(document.querySelector(".gd-app")), []);
+  return host ? createPortal(children, host) : null;
+}
+
 function StartSheet({ index, flame, tries, best, onClose, onPlay, onBuy }: {
   index: number; flame: boolean; tries: number; best: number; onClose: () => void; onPlay: () => void; onBuy: () => void;
 }) {
   const lv = LEVELS[index];
   return (
+    <OnTop>
     <div className="m3-dim" onClick={onClose}>
       <div className="m3-sheet" onClick={(e) => e.stopPropagation()}>
         <b className="m3-sheet-title">Уровень {index + 1}</b>
@@ -231,6 +241,7 @@ function StartSheet({ index, flame, tries, best, onClose, onPlay, onBuy }: {
         )}
       </div>
     </div>
+    </OnTop>
   );
 }
 
@@ -784,6 +795,7 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
       {mode && <p className="m3-aim-note">Нажми на фишку, которую убрать</p>}
 
       {end && (
+        <OnTop>
         <div className={`gd-over ${end.win ? "card" : "m3-lose"}`}>
           <div className="gd-over-body">
             {end.win ? <Mascot size={210} mood="joy" /> : <Mascot size={190} mood="worry" />}
@@ -800,6 +812,7 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
           )}
           <button className="m3-end-map" onClick={() => onExit()}>На карту</button>
         </div>
+        </OnTop>
       )}
     </>
   );

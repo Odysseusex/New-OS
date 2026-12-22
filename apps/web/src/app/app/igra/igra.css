@@ -314,7 +314,7 @@
 @keyframes m3-glow { 50% { box-shadow: 0 6px 0 var(--orange-d), 0 0 0 14px rgba(255, 150, 0, 0.1); } }
 
 /* start sheet */
-.m3-dim { position: absolute; inset: 0; z-index: 30; background: rgba(60, 42, 30, 0.45); display: flex; align-items: flex-end; animation: gd-fade 0.2s both; }
+.m3-dim { position: absolute; inset: 0; z-index: 15; background: rgba(60, 42, 30, 0.45); display: flex; align-items: flex-end; animation: gd-fade 0.2s both; }
 .m3-sheet { width: 100%; background: var(--bg); border-radius: 28px 28px 0 0; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; animation: m3-slide 0.3s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
 .m3-sheet-title { font-size: 28px; font-weight: 900; }
 .m3-sheet-stars { display: flex; gap: 4px; margin: 6px 0 14px; }
@@ -416,3 +416,6 @@
 /* a cell still under cream: the plate is white frosting with rings, cleared = the pastry's own colour */
 .m3-t.cr:not(.s-h):not(.s-v) .m3-plate { inset: 4%; opacity: 1; background: radial-gradient(circle at 30% 24%, #fff 0 18%, transparent 19%), repeating-radial-gradient(circle at 50% 58%, #fffdf8 0 4px, #f0d3a6 4px 6px); box-shadow: 0 0 0 3px #e9c58e, inset 0 -4px 0 rgba(190, 130, 60, 0.35); }
 .m3-t.cr.s-wrap .m3-plate { box-shadow: 0 0 0 2px #edd3ab, 0 0 10px 2px rgba(255, 200, 0, 0.7); }
+/* while a level is on, the board needs the height: the chips and the game switch step aside */
+.gd-scroll:has(.m3-hud) > .gd-top, .gd-scroll:has(.m3-hud) > .m3-switch { display: none; }
+.gd-scroll:has(.m3-hud) .m3-hud { margin-top: calc(24px + env(safe-area-inset-top)); }
