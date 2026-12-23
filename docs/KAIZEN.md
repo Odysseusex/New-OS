@@ -1,8 +1,24 @@
-# Кайдзен — the daily improvement round
+# Кайдзен — improvement without stopping
 
-The owner's order (22.12.2026): work like the best employee — find what is wrong yourself, fix it yourself, bring
-results and great ideas without being asked, every day. A scheduled task wakes the standing session «Кайдзен ArAmir» each morning (23.12.2026: the first round ran in a fresh session with no repository attached, and nothing of it reached main); this file is
-its memory. Read it first, write to it last.
+The owner's order (22.12.2026): work like the best employee — find what is wrong yourself, fix it yourself, bring results and great
+ideas without being asked. Widened on 23.12.2026: NOT one fix a morning — round after round, all day, «безостановочно»: the bonus
+programme, the game, the customers' app and everything around them. «Устал — отдохни и дальше продолжай.» When it is truly as good as it can
+be, tell him so. This file is the memory of the standing session «Кайдзен ArAmir»: read it first, write to it last.
+
+## The rhythm
+- One round = ONE improvement (or a few tiny ones in one place) brought to the end. Then the next: before finishing a round, plan it with
+  `send_later` (10 minutes; only one such reminder may be waiting). A scheduled task every two hours picks the work up if the chain broke
+  or the usage limit stopped it. Limit reached = that is the rest; go on when it is back.
+- Order of zones: bonuses → customers' app → the game (`/app/igra`, `/game-preview`, server `game/`) → CRM and messages → the till's bonus part.
+  Every third round goes to the rest by the weekday table below, so nothing is forgotten.
+- The game: he made us its lead (`CLAUDE.md`), so its look, feel, levels, sounds, speed and server rules already agreed may be improved
+  freely in the demo and the preview. Showing it to customers, prizes and their cost, the gift coupon at the till = his yes.
+- Shipping: web alone — any time. API / shared (a server restart) — collect several rounds, at most once in about three hours between
+  08:00 and 22:00 Almaty, never between :25 and :50 from 11 to 19 (messages of «Возврат клиентов» are going out); at night freely.
+- Do not churn: no change for the sake of a change, no restyling back and forth, nothing he has already rejected. A round that finds nothing
+  worth doing says so in the log and moves to the next zone.
+- **Perfection**: when TWO full passes over all the zones in a row found nothing worth fixing, stop the chain, make the scheduled task once a
+  day, and tell him: «Амир, мне кажется, дальше улучшать нечего» — with what was checked. Never say it to be done with the work.
 
 ## One round
 1. Read this file, the parts of `CLAUDE.md` for today's zone, `git log origin/main --since="3 days ago"`. Another session may
@@ -25,11 +41,13 @@ other settings; roles and access; the till's layout; removing or moving somethin
 module. A «нет» is final: write it down and never bring it back in other words.
 
 ## Report to the owner (in Russian, short, no technical words)
+Not after every round — that is noise: a round ends with ONE line. The report proper is once a day, in the round nearest 20:00 Almaty, for the
+whole day; earlier only for something burning or a question that blocks the work.
 «Сделал» — what was wrong → what is now, with a number or a picture. «Предлагаю» — at most TWO ideas, each: the problem in his
 own figures, what I will do, what it costs, «да / нет». No filler: nothing worth fixing found = say so in one line. Never
 invent a finding to have something to show; never call a guess a fact.
 
-## Zones by weekday
+## Zones by weekday (the third-round rota)
 Mon CRM · Tue customers' app and bonuses · Wed till · Thu bakers and production · Fri stock and purchasing · Sat finance and
 reports · Sun speed, security, backups, tests. Something burning in another zone goes first.
 
@@ -40,6 +58,7 @@ reports · Sun speed, security, backups, tests. Something burning in another zon
 (nothing)
 
 ## Answers
+- 23.12.2026 Rhythm: not once a day but without stopping, bonuses and the game first; tell him when it is perfect.
 - 23.12.2026 P1 automatic «давно вас не видели»: YES — 14 days, 500 bonuses for whoever holds less than 500, warm tone. Built: CRM →
   «Возврат клиентов», switched on by the owner himself.
 
