@@ -5,7 +5,10 @@ ideas without being asked. Widened on 23.12.2026: NOT one fix a morning — roun
 programme, the game, the customers' app and everything around them. «Устал — отдохни и дальше продолжай.» When it is truly as good as it can
 be, tell him so. This file is the memory of the standing session «Кайдзен ArAmir»: read it first, write to it last.
 
-## The rhythm
+**STOPPED by the owner the same day (23.12.2026): «завязывай, я сам буду тебя просить, если надо». The scheduled task is paused: no round starts
+by itself, neither daily nor round after round. The rules below hold only for a round he asks for.**
+
+## The rhythm (not in force)
 - One round = ONE improvement (or a few tiny ones in one place) brought to the end. Then the next: before finishing a round, plan it with
   `send_later` (10 minutes; only one such reminder may be waiting). A scheduled task every two hours picks the work up if the chain broke
   or the usage limit stopped it. Limit reached = that is the rest; go on when it is back.
@@ -58,6 +61,7 @@ reports · Sun speed, security, backups, tests. Something burning in another zon
 (nothing)
 
 ## Answers
+- 23.12.2026 STOP: improvements only when he asks.
 - 23.12.2026 Rhythm: not once a day but without stopping, bonuses and the game first; tell him when it is perfect.
 - 23.12.2026 P1 automatic «давно вас не видели»: YES — 14 days, 500 bonuses for whoever holds less than 500, warm tone. Built: CRM →
   «Возврат клиентов», switched on by the owner himself.
