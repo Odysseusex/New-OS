@@ -1390,7 +1390,7 @@ release (it may be what halves are cut from). «Провести день» show
   additive, null on every other row; old rows read the base price) — a later price change never alters what was taken.
   Report Производство → «Под зарплату» (`components/salary-takes-tab.tsx`, `GET /baker/salary/report?from&to` Almaty
   days ≤ 366, `SALARY_REPORT_ROLES` = BAKER_DAY_ROLES + ACCOUNTANT): per person a total, a click shows what and when,
-  Excel/PDF. Accounting UNCHANGED (variant А: a write-off at cost). Offered for later, NOT built: variant Б — a sale to
+  Excel/PDF. Accounting UNCHANGED (variant А: a write-off at cost). The phone's «Списание» / «Под зарплату» list has «‹ дата ›» (owner, 23.12.2026; `GET /baker/write-offs?day=`): a baker sees their own entries of any earlier day, the day roles everyone's; read only. Offered for later, NOT built: variant Б — a sale to
   the employee on account closed against salary, once employees are entered in Персонал.
 - **«Низкие остатки» on `/baker`** (owner, 01.12.2026; `app/baker/low-stock.tsx`, `baker/baker-low-stock.service.ts`,
   `GET /baker/low-stock`, `BAKER_LOW_STOCK_ROLES`, spec `baker/baker-low-stock.spec.ts`): everything at the workshop

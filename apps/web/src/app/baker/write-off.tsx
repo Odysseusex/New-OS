@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft, CheckCircle2, Search, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import type { BakerCatalogDto, BakerSalaryInfoDto, BakerWriteOffProductDto, BakerWriteOffsDayDto } from "@bakery-os/shared";
 import { BAKER_WRITE_OFF_REASONS, BAKER_WRITE_OFF_REASON_LABELS_RU, PRODUCT_TYPE_LABELS_RU, ProductType, UNIT_LABELS_RU, WriteOffReason, bakerSearchMatches, normalizeSalaryName, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
@@ -10,6 +10,16 @@ import { formatMoney, formatQuantity } from "@/lib/format";
 
 type Line = { productId: string; qty: string };
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" });
+const dayLabel = (key: string) => {
+  const [y, m, d] = key.split("-");
+  return `${d}.${m}.${y}`;
+};
+// A day key moved by whole days (keys are Almaty dates, so plain UTC arithmetic is exact).
+const shiftDay = (key: string, by: number) => {
+  const d = new Date(`${key}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + by);
+  return d.toISOString().slice(0, 10);
+};
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 // «Списание» from the bakers' phone: spoiled / defective goods written off at the workshop. With `salary`:
@@ -38,15 +48,28 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [day, setDay] = useState<BakerWriteOffsDayDto | null>(null);
+  // Earlier days (owner, 22.12.2026): null = today; a baker sees their own, the day roles everyone's.
+  const [listDay, setListDay] = useState<string | null>(null);
+  const [today, setToday] = useState<string | null>(null);
+  const [dayError, setDayError] = useState<string | null>(null);
   const clientId = useRef(newId());
   const qtyRefs = useRef(new Map<string, HTMLInputElement>());
 
   useEffect(() => {
+    let live = true;
+    setDayError(null);
     api.baker
-      .writeOffs(undefined, catalog.sourceLocationId)
-      .then(setDay)
-      .catch(() => undefined);
-  }, [catalog.sourceLocationId]);
+      .writeOffs(listDay ?? undefined, catalog.sourceLocationId)
+      .then((d) => {
+        if (!live) return;
+        setDay(d);
+        if (!listDay) setToday(d.day);
+      })
+      .catch((err) => live && (setDay(null), setDayError(err instanceof ApiError ? err.message : "Не удалось загрузить — проверьте интернет")));
+    return () => {
+      live = false;
+    };
+  }, [catalog.sourceLocationId, listDay]);
 
   useEffect(() => {
     if (!salary) return;
@@ -253,25 +276,71 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
         )}
         {error && <p className="mb-3 rounded-2xl bg-red-50 px-4 py-3 text-base text-red-700">{error}</p>}
 
-        {shown.length > 0 && (
+        {today && (
           <section className="mt-3 rounded-2xl border border-border bg-surface px-4 py-3">
-            <h2 className="mb-1 text-lg font-semibold text-foreground">{salary ? "Сегодня под зарплату" : "Сегодня списано"}</h2>
-            <ul className="divide-y divide-border">
-              {shown.map((w) => (
-                <li key={w.key} className="py-2 text-base">
-                  <p className="flex justify-between gap-3 text-foreground">
-                    <span>
-                      {timeLabel(w.at)} · {salary ? w.comment : `${BAKER_WRITE_OFF_REASON_LABELS_RU[w.reason] ?? "Списание"}${w.comment ? ` · ${w.comment}` : ""}`}
-                    </span>
-                    {salary && <span className="font-semibold">{formatMoney(w.total)}</span>}
+            <h2 className="mb-2 text-lg font-semibold text-foreground">
+              {salary ? "Под зарплату" : "Списано"} {listDay ? `за ${dayLabel(listDay)}` : "сегодня"}
+            </h2>
+            <div className="mb-2 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setListDay(shiftDay(listDay ?? today, -1))}
+                aria-label="Предыдущий день"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground active:bg-surface-muted"
+              >
+                <ChevronLeft className="h-6 w-6" strokeWidth={1.75} />
+              </button>
+              <input
+                type="date"
+                value={listDay ?? today}
+                max={today}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v) setListDay(v >= today ? null : v);
+                }}
+                aria-label="День"
+                className="h-12 min-w-0 flex-1 rounded-2xl border border-border bg-surface px-3 text-center text-lg text-foreground"
+              />
+              <button
+                type="button"
+                disabled={!listDay}
+                onClick={() => listDay && setListDay(shiftDay(listDay, 1) >= today ? null : shiftDay(listDay, 1))}
+                aria-label="Следующий день"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-foreground active:bg-surface-muted disabled:opacity-30"
+              >
+                <ChevronRight className="h-6 w-6" strokeWidth={1.75} />
+              </button>
+            </div>
+            {dayError ? (
+              <p className="py-2 text-base text-red-700">{dayError}</p>
+            ) : shown.length === 0 ? (
+              <p className="py-2 text-base text-muted">{day ? "Ничего не записано" : "Загрузка…"}</p>
+            ) : (
+              <>
+                <ul className="divide-y divide-border">
+                  {shown.map((w) => (
+                    <li key={w.key} className="py-2 text-base">
+                      <p className="flex justify-between gap-3 text-foreground">
+                        <span>
+                          {timeLabel(w.at)} · {salary ? w.comment : `${BAKER_WRITE_OFF_REASON_LABELS_RU[w.reason] ?? "Списание"}${w.comment ? ` · ${w.comment}` : ""}`}
+                        </span>
+                        {salary && <span className="shrink-0 font-semibold">{formatMoney(w.total)}</span>}
+                      </p>
+                      <p className="text-sm text-muted">
+                        {w.lines.map((l) => `${l.productName} ${formatQuantity(l.quantity)} ${UNIT_LABELS_RU[l.unit]}`).join(", ")}
+                        {catalog.seesAll ? ` · ${w.createdByName}` : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                {salary && shown.length > 1 && (
+                  <p className="flex justify-between border-t border-border pt-2 text-base font-semibold text-foreground">
+                    <span>Итого</span>
+                    <span>{formatMoney(shown.reduce((sum, w) => Math.round((sum + w.total) * 100) / 100, 0))}</span>
                   </p>
-                  <p className="text-sm text-muted">
-                    {w.lines.map((l) => `${l.productName} ${formatQuantity(l.quantity)} ${UNIT_LABELS_RU[l.unit]}`).join(", ")}
-                    {catalog.seesAll ? ` · ${w.createdByName}` : ""}
-                  </p>
-                </li>
-              ))}
-            </ul>
+                )}
+              </>
+            )}
           </section>
         )}
       </div>
