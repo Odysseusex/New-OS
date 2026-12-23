@@ -2714,6 +2714,9 @@ backend `apps/api/src/crm/`, shared `packages/shared/src/crm.ts`, migration `202
   every non-GET except that one, `ROLE_API_SCOPE` keeps her to `/auth`, `/crm`, `/loyalty`; out of revenue views and
   the staff bot. Screens hide what she cannot do (`components/crm/read-only.ts` `useCrmReadOnly`: «Изменить», bonuses,
   bulk selection, cake orders, chat reply / «Рассылка», «Отправить в приложение»).
+- **Purchases are added up by the database, once** (23.12.2026, `loyalty/buyer-activity.ts`): «Сегодня», the list and the RFM
+  groups (`LoyaltyAnalyticsService.groups`) read one row per buyer, never a year of checks. In raw SQL compare a Date through its
+  `utc()` helper — a bare `::timestamp` reads it on the database's own clock.
 - **Bonus level in the CRM** (owner, 16.12.2026): CRM → Клиенты shows a column «Уровень» (Бронза … Платина), chips
   «Уровень: …» with counts and `?tier=` filter; the client card shows «Золото · 4%» and «до «Платина» — N ₸». The list
   works the level out in bulk by the SAME rule as `memberTier()` (own spend over `tierWindowDays` from the already loaded

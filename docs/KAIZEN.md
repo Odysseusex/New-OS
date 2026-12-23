@@ -42,8 +42,7 @@ reports · Sun speed, security, backups, tests. Something burning in another zon
 - **P2 Render paid plan** ($7 a month): the free server is weak and falls asleep after 15 minutes. Advised before, not bought.
 
 ## Started, to be finished
-- CRM «Сегодня» and the client list still take ~4 s on live data: a year of member sales and every consent row are read on each
-  opening (twice in «Сегодня»: once for the groups, once for the rhythm). Read the sales once, aggregate in SQL; aim under 1.5 s.
+(nothing)
 
 ## Answers
 (none yet)
@@ -52,8 +51,14 @@ reports · Sun speed, security, backups, tests. Something burning in another zon
 - He judges by looking: a picture or a number, not a description.
 - One remark = one step, never the opposite extreme. Two or three variants side by side for anything about taste.
 - The till was restyled twice and rolled back twice.
+- `sales/analytics.spec.ts` (ABC classes, 2 tests) can fail on a fresh database depending on which specs ran before it: it reads
+  the whole demo organization. It passes alone; to be made independent in a Sunday round.
 
 ## Log
+- 23.12.2026 CRM speed, first round in the standing session. Live: «Сегодня» 3.4–4.7 s → 0.8–1.9 s (median 1.1), client list
+  2.6–3.5 → 0.6–1.4 (median 1.1), «Чаты» groups 1.0–1.8 → 0.2–0.3. The database adds the purchases up once
+  (`loyalty/buyer-activity.ts`) instead of sending a year of checks twice; `sale_items` had no index by check (added, no data
+  changed). Answers before and after compared field by field: identical, live and on 40 000 invented checks.
 - 22.12.2026 CRM. «Написать сегодня» counted only the first 60 people of a column (it said 183) → the true number (389). Live,
   measured: «Сегодня» 7.1 s → 3.7–5.0 s, client list 5.5 → 3.2–4.0 s, chat groups 3.3 → 1.5 s (reads only what is shown). Phone: four tiles filled the first screen →
   two by two; phone numbers no longer break in two. Added `tools/kaizen/sweep.js`; all 35 screens × 3 sizes are clean.
