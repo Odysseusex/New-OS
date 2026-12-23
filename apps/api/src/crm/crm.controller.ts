@@ -79,8 +79,11 @@ export class CrmController {
 
   @Put("comeback")
   @Roles(...LOYALTY_ADMIN_ROLES)
-  comebackSwitch(@CurrentUser() user: AuthenticatedUser, @Body() dto: SaveComebackDto) {
-    return this.comeback.setEnabled(user, dto.enabled);
+  async comebackSwitch(@CurrentUser() user: AuthenticatedUser, @Body() dto: SaveComebackDto) {
+    const saved = await this.comeback.setEnabled(user, dto.enabled);
+    // In the background: a hundred messages take minutes.
+    if (saved.enabled) void this.comeback.runSafely(user.organizationId);
+    return saved;
   }
 
   // ── chats with customers (the app) ────────────────────────────────────────

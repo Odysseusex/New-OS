@@ -2726,7 +2726,7 @@ backend `apps/api/src/crm/`, shared `packages/shared/src/crm.ts`, migration `202
   purchase for 14 days AND longer than the person's own usual gap (two purchase days = their one gap); holding < 500 bonuses → GIVEN
   500 (`LoyaltyPointsEntryType.GIFT`, lives 14 days), else reminded of what they hold; bought on ONE day only → thanked, no gift. One message
   per absence and at most once in 90 days; ≤ 100 a day, 11:00–19:00 Almaty (cron every hour at :30, the daily count makes repeats
-  harmless); skipped: no marketing consent, staff wrote in the last 14 days, nowhere to write (no app session / push / Telegram). Gift and
+  harmless; switching on sends at once); skipped: no marketing consent, staff wrote in the last 14 days, nowhere to write (no app session / push / Telegram). Gift and
   `LoyaltyComeback` row commit together under the member's lock. Channel: app chat + push, Telegram when no push; never WhatsApp (paid).
   **OFF until OWNER/ADMIN presses «Включить отправку»** (`LoyaltySettings.comebackEnabled`, own endpoint `PUT /crm/comeback`, audited). The
   written-to leave «Сегодня» for 14 days. Texts: `comebackText` in `rhythm.ts` (= `docs/LAPSED-MESSAGES.md`).

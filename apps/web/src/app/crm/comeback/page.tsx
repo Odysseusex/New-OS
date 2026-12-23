@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Undo2 } from "lucide-react";
 import { COMEBACK_RULES, LOYALTY_ADMIN_ROLES, LOYALTY_COMEBACK_KIND_LABELS_RU, LOYALTY_COMEBACK_KINDS, LoyaltyComebackKind, type CrmComebackDto } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
+import { serverNow } from "@/lib/server-clock";
 import { useAuth } from "@/lib/auth-context";
 import { agoDays, Avatar, CrmModal, ErrorBox, fmtMoney, fmtPhone, fmtWhen, PageHeader, plural, Skeleton, Tag, type Tone } from "@/components/crm/ui";
 
@@ -14,6 +15,22 @@ const TONES: Record<LoyaltyComebackKind, Tone> = {
   [LoyaltyComebackKind.ONCE]: "orange",
 };
 const SHOWN = 50;
+const POLL_MS = 20_000;
+
+// The server sends at half past every hour of the sending window (Almaty, UTC+5).
+function nextSending(now: number): string {
+  const local = new Date(now + 5 * 3_600_000);
+  const hour = local.getUTCHours() + (local.getUTCMinutes() >= 30 ? 1 : 0);
+  if (hour < COMEBACK_RULES.fromHour) return `сегодня в ${COMEBACK_RULES.fromHour}:30`;
+  return hour < COMEBACK_RULES.toHour ? `в ${hour}:30` : `завтра в ${COMEBACK_RULES.fromHour}:30`;
+}
+
+function status(d: CrmComebackDto): string {
+  if (!d.enabled) return "Выключено";
+  const today = `Включено · сегодня ${d.sentToday} из ${COMEBACK_RULES.dailyLimit}`;
+  if (d.waiting.length === 0) return today;
+  return `${today} · следующая отправка ${d.sentToday >= COMEBACK_RULES.dailyLimit ? `завтра в ${COMEBACK_RULES.fromHour}:30` : nextSending(serverNow().getTime())}`;
+}
 const num = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
 const clients = (n: number) => `${num.format(n)} ${plural(n, "клиент", "клиента", "клиентов")}`;
 
@@ -35,6 +52,13 @@ export default function CrmComebackPage() {
       .catch((e) => setError(e instanceof ApiError ? e.message : "Не удалось загрузить"));
   }, []);
   useEffect(() => load(), [load]);
+  // While messages are going out the figures move by themselves.
+  const enabled = !!data?.enabled;
+  useEffect(() => {
+    if (!enabled) return;
+    const id = window.setInterval(() => document.visibilityState === "visible" && load(), POLL_MS);
+    return () => window.clearInterval(id);
+  }, [enabled, load]);
 
   const waiting = (data?.waiting ?? []).filter((w) => !kind || w.kind === kind);
   const sent = (data?.sent ?? []).filter((s) => !kind || s.kind === kind);
@@ -42,7 +66,7 @@ export default function CrmComebackPage() {
 
   return (
     <div className="crm-wrap">
-      <PageHeader icon={<Undo2 size={30} strokeWidth={1.6} />} tone="yellow" title="Возврат клиентов" subtitle={data ? (data.enabled ? `Включено · сегодня ${data.sentToday} из ${COMEBACK_RULES.dailyLimit}` : "Выключено") : undefined}>
+      <PageHeader icon={<Undo2 size={30} strokeWidth={1.6} />} tone="yellow" title="Возврат клиентов" subtitle={data ? status(data) : undefined}>
         {data && canSwitch && (
           <button type="button" className={`crm-btn${data.enabled ? "" : " primary"}`} onClick={() => setAsking(true)}>
             {data.enabled ? "Выключить" : "Включить отправку"}

@@ -192,9 +192,12 @@ export class ComebackService {
   @Cron("30 * * * *")
   async scheduled() {
     const rows = await this.prisma.loyaltySettings.findMany({ where: { enabled: true, comebackEnabled: true }, select: { organizationId: true } });
-    for (const { organizationId } of rows) {
-      await this.run(organizationId).catch((err) => this.logger.error("Comeback run failed", err instanceof Error ? err.stack : String(err)));
-    }
+    for (const { organizationId } of rows) await this.runSafely(organizationId);
+  }
+
+  // Also right after the owner switches it on: nobody should wait for the next half hour wondering.
+  async runSafely(organizationId: string): Promise<void> {
+    await this.run(organizationId).catch((err) => this.logger.error("Comeback run failed", err instanceof Error ? err.stack : String(err)));
   }
 
   async run(organizationId: string, now = new Date()): Promise<number> {
