@@ -34,18 +34,14 @@ Mon CRM · Tue customers' app and bonuses · Wed till · Thu bakers and producti
 reports · Sun speed, security, backups, tests. Something burning in another zone goes first.
 
 ## Waiting for the owner's word
-- **P1 (22.12.2026) Automatic «мы соскучились» in the app chat.** 1 086 customers have the app and can be written to free of charge;
-  in 30 days 5 were written to and no mass message was ever sent. 433 of 1 024 active members bought once. Plan: one message to
-  whoever is late by their own rhythm, once per 30 days, at most N a day, daytime only; a fifth of them get nothing, so that the
-  effect is measured and not guessed. 23.12.2026: he asked for the texts — `docs/LAPSED-MESSAGES.md` — chose the warm tone and a gift of 500 bonuses; the rest
-  (days, limits) waits for his word. Do NOT build or send before his yes.
 - **P2 Render paid plan** ($7 a month): the free server is weak and falls asleep after 15 minutes. Advised before, not bought.
 
 ## Started, to be finished
 (nothing)
 
 ## Answers
-(none yet)
+- 23.12.2026 P1 automatic «давно вас не видели»: YES — 14 days, 500 bonuses for whoever holds less than 500, warm tone. Built: CRM →
+  «Возврат клиентов», switched on by the owner himself.
 
 ## Lessons
 - He judges by looking: a picture or a number, not a description.

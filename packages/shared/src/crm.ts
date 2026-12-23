@@ -312,3 +312,70 @@ export function medianInterval(dayStarts: number[]): number | null {
   const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   return Math.max(1, Math.round(median));
 }
+
+// ── «Возврат клиентов»: automatic messages to those who stopped coming ───────
+// The owner's rule (23.12.2026): no purchase for 14 days and longer than the
+// person's own usual gap; holding under 500 bonuses — 500 are given, for 14
+// days, at most once in three months; bought only once — thanked, no gift.
+
+export enum LoyaltyComebackKind {
+  POINTS = "POINTS",
+  GIFT = "GIFT",
+  ONCE = "ONCE",
+}
+
+export const LOYALTY_COMEBACK_KINDS: LoyaltyComebackKind[] = [LoyaltyComebackKind.GIFT, LoyaltyComebackKind.POINTS, LoyaltyComebackKind.ONCE];
+
+export const LOYALTY_COMEBACK_KIND_LABELS_RU: Record<LoyaltyComebackKind, string> = {
+  [LoyaltyComebackKind.GIFT]: "Подарок 500 бонусов",
+  [LoyaltyComebackKind.POINTS]: "Напоминание о бонусах",
+  [LoyaltyComebackKind.ONCE]: "Купили один раз",
+};
+
+export const COMEBACK_RULES = {
+  afterDays: 14,
+  // Gone longer than this: no longer chased (as on «Сегодня»).
+  giveUpDays: 120,
+  giftPoints: 500,
+  giftDays: 14,
+  repeatDays: 90,
+  // Messages a day, sent between these hours (Almaty).
+  dailyLimit: 100,
+  fromHour: 11,
+  toHour: 19,
+  // A purchase within so many days of the message counts as «вернулся».
+  returnDays: 14,
+} as const;
+
+export interface CrmComebackPersonDto {
+  memberId: string;
+  name: string | null;
+  phone: string;
+  kind: LoyaltyComebackKind;
+  daysSinceLastVisit: number;
+  visits: number;
+  points: number;
+}
+
+export interface CrmComebackSentDto {
+  id: string;
+  memberId: string;
+  name: string | null;
+  phone: string;
+  kind: LoyaltyComebackKind;
+  sentAt: string;
+  returnedAt: string | null;
+}
+
+export interface CrmComebackDto {
+  enabled: boolean;
+  // Who would be written to now, in the order they would be.
+  waiting: CrmComebackPersonDto[];
+  totals: Record<LoyaltyComebackKind, number>;
+  // Of them, whose phone would not ring (no app notifications, no Telegram): the message waits in the app's chat.
+  silent: number;
+  samples: Record<LoyaltyComebackKind, string>;
+  sentToday: number;
+  stats: { sent: number; giftPoints: number; returned: number; revenue: number };
+  sent: CrmComebackSentDto[];
+}

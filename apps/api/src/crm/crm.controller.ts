@@ -1,14 +1,15 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
-import { CRM_CONTACT_ROLES, CRM_ROLES, CRM_VIEW_ROLES } from "@bakery-os/shared";
+import { Body, Controller, Get, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { CRM_CONTACT_ROLES, CRM_ROLES, CRM_VIEW_ROLES, LOYALTY_ADMIN_ROLES } from "@bakery-os/shared";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { CrmService } from "./crm.service";
+import { ComebackService } from "./comeback.service";
 import { CrmOrdersService } from "./crm-orders.service";
 import { ClubChatService } from "../loyalty/club-chat.service";
-import { CreateCrmContactDto, CrmChatBroadcastDto, CrmChatReplyDto, SaveCrmOrderDto } from "./dto/crm.dto";
+import { CreateCrmContactDto, CrmChatBroadcastDto, CrmChatReplyDto, SaveComebackDto, SaveCrmOrderDto } from "./dto/crm.dto";
 
 // People's names, phones and habits: closed to everyone outside CRM_ROLES.
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -19,6 +20,7 @@ export class CrmController {
     private crm: CrmService,
     private orders: CrmOrdersService,
     private chat: ClubChatService,
+    private comeback: ComebackService,
   ) {}
 
   @Get("today")
@@ -65,6 +67,20 @@ export class CrmController {
   @Patch("orders/:id")
   updateOrder(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: SaveCrmOrderDto) {
     return this.orders.update(user, id, dto);
+  }
+
+  // ── automatic messages to those who stopped coming ────────────────────────
+
+  @Get("comeback")
+  @Roles(...CRM_VIEW_ROLES)
+  comebackOverview(@CurrentUser() user: AuthenticatedUser) {
+    return this.comeback.overview(user.organizationId);
+  }
+
+  @Put("comeback")
+  @Roles(...LOYALTY_ADMIN_ROLES)
+  comebackSwitch(@CurrentUser() user: AuthenticatedUser, @Body() dto: SaveComebackDto) {
+    return this.comeback.setEnabled(user, dto.enabled);
   }
 
   // ── chats with customers (the app) ────────────────────────────────────────

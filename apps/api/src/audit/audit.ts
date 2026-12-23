@@ -81,6 +81,7 @@ export const AUDIT_ACTION_GROUPS = {
   dataExport: ["dataExport.download"],
   cleanStart: ["organization.cleanStart"],
   loyalty: ["loyaltyMember.create", "loyaltyMember.update", "loyaltyMember.consent", "loyaltyMember.merge", "loyaltyMember.import"],
+  loyaltyComeback: ["loyaltyComeback.switch"],
   loyaltyPoints: ["loyaltySettings.update", "loyaltyPoints.adjust", "loyaltyPoints.welcome"],
   clubChat: ["clubChat.broadcast"],
   loyaltyFamily: ["loyaltyFamily.add", "loyaltyFamily.update", "loyaltyFamily.remove"],

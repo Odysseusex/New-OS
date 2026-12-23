@@ -404,6 +404,7 @@ export enum LoyaltyPointsEntryType {
   MERGE_IN = "MERGE_IN",
   MERGE_OUT = "MERGE_OUT",
   BIRTHDAY = "BIRTHDAY",
+  GIFT = "GIFT",
 }
 
 export const LOYALTY_POINTS_ENTRY_TYPE_LABELS_RU: Record<LoyaltyPointsEntryType, string> = {
@@ -416,6 +417,7 @@ export const LOYALTY_POINTS_ENTRY_TYPE_LABELS_RU: Record<LoyaltyPointsEntryType,
   [LoyaltyPointsEntryType.MERGE_IN]: "Перенесены при объединении",
   [LoyaltyPointsEntryType.MERGE_OUT]: "Перенесены в основную запись",
   [LoyaltyPointsEntryType.BIRTHDAY]: "Подарок на день рождения",
+  [LoyaltyPointsEntryType.GIFT]: "Подарок",
 };
 
 export interface LoyaltyPointsEntryDto {

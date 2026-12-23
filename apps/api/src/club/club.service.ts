@@ -209,6 +209,7 @@ export class ClubService {
       if (e.saleId) bySale.set(e.saleId, (bySale.get(e.saleId) ?? 0) + pts);
       else if (e.saleReturnId) byReturn.set(e.saleReturnId, (byReturn.get(e.saleReturnId) ?? 0) + pts);
       else if (e.type === T.BIRTHDAY) items.push(this.item(e.id, e.createdAt, "BONUS", "Подарок на день рождения", null, null, pts));
+      else if (e.type === T.GIFT) items.push(this.item(e.id, e.createdAt, "BONUS", "Подарок от пекарни", null, null, pts));
       else if (e.type === T.EXPIRE) items.push(this.item(e.id, e.createdAt, "EXPIRED", "Сгорели бонусы", null, null, pts));
       else if (e.type === T.ADJUSTMENT) items.push(this.item(e.id, e.createdAt, "ADJUSTMENT", pts > 0 ? "Начисление от пекарни" : "Корректировка бонусов", null, null, pts));
     }

@@ -2721,8 +2721,19 @@ backend `apps/api/src/crm/`, shared `packages/shared/src/crm.ts`, migration `202
   «Уровень: …» with counts and `?tier=` filter; the client card shows «Золото · 4%» and «до «Платина» — N ₸». The list
   works the level out in bulk by the SAME rule as `memberTier()` (own spend over `tierWindowDays` from the already loaded
   sales + `resolveLoyaltyTier` with the stored level / hold) and writes nothing; shown only while «Уровни включены».
+- **«Возврат клиентов»** (`/crm/comeback`, owner, 23.12.2026; `crm/comeback.service.ts`, migration `20261228120000_loyalty_comeback`,
+  additive; spec `crm/comeback.spec.ts`): one automatic message to whoever stopped coming. Rules = shared `COMEBACK_RULES` (his words): no
+  purchase for 14 days AND longer than the person's own usual gap (two purchase days = their one gap); holding < 500 bonuses → GIVEN
+  500 (`LoyaltyPointsEntryType.GIFT`, lives 14 days), else reminded of what they hold; bought on ONE day only → thanked, no gift. One message
+  per absence and at most once in 90 days; ≤ 100 a day, 11:00–19:00 Almaty (cron every hour at :30, the daily count makes repeats
+  harmless); skipped: no marketing consent, staff wrote in the last 14 days, nowhere to write (no app session / push / Telegram). Gift and
+  `LoyaltyComeback` row commit together under the member's lock. Channel: app chat + push, Telegram when no push; never WhatsApp (paid).
+  **OFF until OWNER/ADMIN presses «Включить отправку»** (`LoyaltySettings.comebackEnabled`, own endpoint `PUT /crm/comeback`, audited). The
+  written-to leave «Сегодня» for 14 days. Texts: `comebackText` in `rhythm.ts` (= `docs/LAPSED-MESSAGES.md`).
+- **What a customer types to the Telegram bot now lands in CRM → «Чаты»** (`CustomerBotService.onText`; it used to be ignored, while our texts
+  invite an answer); the staff's reply goes to the app's chat.
 - Not built yet (next): a WhatsApp inbox («Чаты») once Meta approves the number (or via Wazzup's API), automatic
-  welcome/win-back chains, campaign results. The ERP's Клиенты → «Розница» still exists alongside.
+  welcome chains. The ERP's Клиенты → «Розница» still exists alongside.
 
 ## Public bakery website — `/ar-amir` (built)
 

@@ -130,4 +130,19 @@ describe("customer app chat (database)", () => {
     expect((await chat.overview(org.organizationId)).broadcasts[0]).toMatchObject({ id: sent.id, recipients: 1 });
     await flush();
   });
+
+  it("what a linked customer types to the Telegram bot lands in the same chat", async () => {
+    const memberId = await register("+77071000499");
+    const chatId = `cc-${memberId}`;
+    await prisma.loyaltyTelegramLink.create({ data: { organizationId: org.organizationId, memberId, chatId, telegramUserId: chatId } });
+    expect((await bot.onText(chatId, "Самса была холодная")).text).toBe("Спасибо! Сообщение передано в пекарню.");
+    await signIn(memberId, "+77071000499");
+    expect((await bot.onText(chatId, "И ещё")).text).toContain("Ответ придёт в приложение");
+    const thread = await chat.thread(org.organizationId, memberId);
+    expect(thread.messages.map((m) => [m.from, m.text])).toEqual([["CUSTOMER", "Самса была холодная"], ["CUSTOMER", "И ещё"]]);
+    // A command, or a stranger, is answered as before and written nowhere.
+    expect((await bot.onText(chatId, "/help")).text).toContain("Вы подключены");
+    expect((await bot.onText("nobody", "Привет")).text).toContain("Здравствуйте!");
+    expect((await chat.thread(org.organizationId, memberId)).messages).toHaveLength(2);
+  });
 });

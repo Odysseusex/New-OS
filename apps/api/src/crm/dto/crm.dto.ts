@@ -95,3 +95,8 @@ export class CrmChatBroadcastDto {
   @MaxLength(4000)
   text!: string;
 }
+
+export class SaveComebackDto {
+  @IsBoolean()
+  enabled!: boolean;
+}

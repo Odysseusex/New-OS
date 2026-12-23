@@ -13,6 +13,7 @@ import {
   CrmTimelineItemDto,
   CrmTodayCardDto,
   CrmTodayDto,
+  COMEBACK_RULES,
   CRM_CONTACT_CHANNEL_LABELS_RU,
   CRM_CONTACT_OUTCOME_LABELS_RU,
   CRM_ORDER_STAGE_LABELS_RU,
@@ -130,7 +131,7 @@ export class CrmService {
     const today = startOfZonedDay(now).getTime();
     const retailSince = new Date(today - RETAIL_HISTORY_DAYS * DAY);
     const wholesaleSince = new Date(today - WHOLESALE_HISTORY_DAYS * DAY);
-    const [org, universe, agreed, activity, contacts, family, customers, customerActivity, orders] = await Promise.all([
+    const [org, universe, agreed, activity, contacts, family, customers, customerActivity, orders, comebacks] = await Promise.all([
       this.organization(organizationId),
       this.members(organizationId),
       marketingChannels(this.prisma, organizationId),
@@ -144,6 +145,7 @@ export class CrmService {
         orderBy: { dueAt: "asc" },
         take: 10,
       }),
+      this.prisma.loyaltyComeback.findMany({ where: { organizationId, sentAt: { gte: new Date(today - COMEBACK_RULES.returnDays * DAY) } }, select: { memberId: true } }),
     ]);
     const { byId, finalId } = universe;
     // Member → what they bought in the year; the groups come from the same figures.
@@ -151,6 +153,8 @@ export class CrmService {
     const segments = purchaseGroups(bought, byId);
 
     const contactable = (id: string) => byId.get(id)?.status === LoyaltyMemberStatus.ACTIVE && agreed.has(id);
+    // Written to automatically («Возврат клиентов»): not asked for a second message by hand.
+    const writtenTo = new Set(comebacks.map((c) => finalId(c.memberId)));
     const contactsOf = new Map<string, typeof contacts>();
     for (const c of contacts) {
       const key = c.memberId ? `m:${finalId(c.memberId)}` : c.customerId ? `c:${c.customerId}` : null;
@@ -173,7 +177,7 @@ export class CrmService {
     const doneContact = new Map<string, (typeof contacts)[number]>();
 
     for (const [memberId, { days, lastAt }] of bought) {
-      if (!contactable(memberId)) continue;
+      if (!contactable(memberId) || writtenTo.has(memberId)) continue;
       const p = rhythmPosition(days, today);
       if (isNewcomer(p)) {
         newcomerCandidates.push({ memberId, lastAt, p });
@@ -583,7 +587,7 @@ export class CrmService {
     const member = await this.loyalty.findOne(organizationId, memberId);
     const today = startOfZonedDay(now).getTime();
     const ids = [member.id, ...member.mergedFrom.map((m) => m.id)];
-    const [org, segments, sales, messages, contacts, orders, telegram, inApp] = await Promise.all([
+    const [org, segments, sales, messages, contacts, orders, telegram, inApp, comebacks] = await Promise.all([
       this.organization(organizationId),
       this.analytics.groups(organizationId, now),
       this.prisma.sale.findMany({
@@ -604,6 +608,7 @@ export class CrmService {
       this.prisma.crmOrder.findMany({ where: { organizationId, memberId: { in: ids } }, include: ORDER_INCLUDE, orderBy: { dueAt: "desc" }, take: 30 }),
       this.telegramReachable([member.id]),
       this.appReachable([member.id]),
+      this.prisma.loyaltyComeback.findMany({ where: { memberId: { in: ids } }, orderBy: { sentAt: "desc" }, take: 10 }),
     ]);
 
     const own = sales.filter((s) => ownAmount(s) > 0);
@@ -655,7 +660,12 @@ export class CrmService {
         amount: null,
       });
     }
+    for (const c of comebacks) {
+      timeline.push({ id: `comeback:${c.id}`, kind: "MESSAGE", at: c.sentAt.toISOString(), title: "Автоматическое сообщение", detail: c.text, byName: null, amount: null });
+    }
     for (const m of messages) {
+      // The same message in Telegram is already shown above.
+      if (m.key.startsWith("comeback:")) continue;
       timeline.push({
         id: `msg:${m.id}`,
         kind: "MESSAGE",

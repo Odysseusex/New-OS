@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { BadRequestException, Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { BadRequestException, HttpException, Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { Markup, Telegraf } from "telegraf";
 import type { Update } from "telegraf/types";
 import {
+  CLUB_CHAT_MAX_LENGTH,
   LoyaltyConsentChannel,
   LoyaltyConsentSource,
   LoyaltyMemberStatus,
@@ -230,8 +231,7 @@ export class CustomerBotService implements OnModuleInit {
     bot.on("message", (ctx) =>
       safe(
         async () => {
-          const text = "text" in ctx.message ? ctx.message.text.trim().toLowerCase() : "";
-          return STOP_WORDS.has(text) ? this.setSubscription(String(ctx.chat.id), false) : this.onStart(String(ctx.chat.id));
+          return this.onText(String(ctx.chat.id), "text" in ctx.message ? ctx.message.text : "");
         },
         (r) => ctx.reply(r.text, { parse_mode: "HTML", ...(r.extra ?? {}) }),
       ),
@@ -256,6 +256,24 @@ export class CustomerBotService implements OnModuleInit {
       text: "Здравствуйте! Здесь можно смотреть свои бонусные баллы и получать уведомления о них.\n\nНажмите кнопку ниже, чтобы отправить свой номер телефона.",
       extra: ASK_PHONE,
     };
+  }
+
+  // Anything a customer types to the bot is a message to the bakery: it lands in CRM →
+  // «Чаты» beside what they write in the app (our own messages invite them to answer).
+  async onText(chatId: string, raw: string): Promise<BotReply> {
+    const text = raw.trim();
+    if (STOP_WORDS.has(text.toLowerCase())) return this.setSubscription(chatId, false);
+    const link = text && !text.startsWith("/") && this.chat ? (await this.linksForChat(chatId))[0] : undefined;
+    const member = link ? await this.finalMember(link.memberId) : null;
+    if (!member || member.status !== LoyaltyMemberStatus.ACTIVE) return this.onStart(chatId);
+    try {
+      await this.chat!.sendFromMember(member.organizationId, member.id, text.slice(0, CLUB_CHAT_MAX_LENGTH));
+    } catch (err) {
+      if (err instanceof HttpException) return { text: escapeHtml(err.message), extra: MENU };
+      throw err;
+    }
+    const inApp = await this.chat!.isAppMember(member.id);
+    return { text: `Спасибо! Сообщение передано в пекарню.${inApp ? " Ответ придёт в приложение Ar Amir, раздел «Чат»." : ""}`, extra: MENU };
   }
 
   async onContact(chatId: string, fromUserId: string, contact: { phone_number: string; user_id?: number }): Promise<BotReply> {
@@ -509,6 +527,18 @@ export class CustomerBotService implements OnModuleInit {
       return await this.sendToMember(memberId, text, key, null);
     } catch (err) {
       this.logger.error(`Birthday message for ${memberId} failed`, err instanceof Error ? err.stack : String(err));
+      return false;
+    }
+  }
+
+  // «Давно вас не видели»: into the app's chat, ringing the phone; Telegram for whoever has
+  // no app notifications. Never WhatsApp — it is paid, and nobody agreed to that expense.
+  async notifyComeback(memberId: string, text: string, key: string): Promise<boolean> {
+    try {
+      if (await this.inApp(memberId, key, async () => ({ title: null, body: text }))) return true;
+      return (await this.viaTelegram(memberId)) && (await this.sendToMember(memberId, escapeHtml(text), key, null));
+    } catch (err) {
+      this.logger.error(`Comeback message for ${memberId} failed`, err instanceof Error ? err.stack : String(err));
       return false;
     }
   }

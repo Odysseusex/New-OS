@@ -1,4 +1,4 @@
-import { medianInterval } from "@bakery-os/shared";
+import { COMEBACK_RULES, LoyaltyComebackKind, medianInterval } from "@bakery-os/shared";
 
 // Pure arithmetic behind «Кому написать»: a customer's own rhythm and where
 // they stand against it today. No database here, so each rule is tested alone.
@@ -167,4 +167,41 @@ export function suggestedText(reason: "DUE" | "LAPSED" | "BIRTHDAY" | "WHOLESALE
     case "WHOLESALE":
       return `Добрый день! Это ${brand}. Обычно в это время вы дозаказываете${ctx.usual.length ? `: ${ctx.usual.join(", ")}` : ""}. Оформить заказ?`;
   }
+}
+
+// ── «Возврат клиентов» ───────────────────────────────────────────────────────
+
+// Whom an automatic message is due to: nobody seen for 14 days who normally
+// comes more often than that. Two purchases have one gap — it stands for the habit.
+export function comebackKind(dayStarts: number[], today: number, points: number): LoyaltyComebackKind | null {
+  const p = rhythmPosition(dayStarts, today);
+  if (p.daysSince === null || p.daysSince < COMEBACK_RULES.afterDays || p.daysSince > COMEBACK_RULES.giveUpDays) return null;
+  if (p.visitDays === 1) return LoyaltyComebackKind.ONCE;
+  const usualGap = p.rhythmDays ?? Math.round(Math.abs(dayStarts[1] - dayStarts[0]) / DAY);
+  if (p.daysSince <= usualGap) return null;
+  return points < COMEBACK_RULES.giftPoints ? LoyaltyComebackKind.GIFT : LoyaltyComebackKind.POINTS;
+}
+
+// The texts the owner chose (docs/LAPSED-MESSAGES.md): Kazakh, then Russian.
+export function comebackText(kind: LoyaltyComebackKind, ctx: { name: string | null; points: number; redeemPercent: number }): string {
+  const name = firstName(ctx.name);
+  const hello = name ? { kz: `${name}, сәлеметсіз бе!`, ru: `${name}, здравствуйте!` } : { kz: "Сәлеметсіз бе!", ru: "Здравствуйте!" };
+  const pct = Math.floor(ctx.redeemPercent);
+  // «1 240» is never torn between two lines.
+  const held = num(ctx.points).replace(/ /g, "\u00a0");
+  const body = {
+    [LoyaltyComebackKind.POINTS]: {
+      kz: `Сізді көптен көрмедік, сағындық. Картаңызда ${held} бонус бар — олармен чектің ${pct}%-ына дейін төлей аласыз. Келіңіз, күтеміз!`,
+      ru: `Давно вас не видели, соскучились. На вашей карте ${held} ${bonusWord(ctx.points)} — ими можно оплатить до ${pct}% чека. Заходите, будем рады!`,
+    },
+    [LoyaltyComebackKind.GIFT]: {
+      kz: `Сізді көптен көрмедік, сағындық. Сізге ${num(COMEBACK_RULES.giftPoints)} бонус сыйлаймыз, олар қазірдің өзінде картаңызда. Олармен чектің ${pct}%-ына дейін төлей аласыз, ${COMEBACK_RULES.giftDays} күн жарамды. Келіңіз, күтеміз!`,
+      ru: `Давно вас не видели, соскучились. Дарим вам ${num(COMEBACK_RULES.giftPoints)} бонусов, они уже на вашей карте. Ими можно оплатить до ${pct}% чека, действуют ${COMEBACK_RULES.giftDays} дней. Заходите, будем рады!`,
+    },
+    [LoyaltyComebackKind.ONCE]: {
+      kz: "Бізге келгеніңізге үлкен рақмет! Бәрі ұнады деп үміттенеміз. Тағы келіңіз, сізге әрқашан қуаныштымыз. Тілегіңіз болса, осында жазыңыз.",
+      ru: "Большое спасибо, что зашли к нам! Надеемся, вам всё понравилось. Заходите ещё, мы вам всегда рады. А если есть пожелания, пишите прямо сюда.",
+    },
+  }[kind];
+  return `${hello.kz} ${body.kz}\n\n${hello.ru} ${body.ru}`;
 }

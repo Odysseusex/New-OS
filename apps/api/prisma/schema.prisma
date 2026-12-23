@@ -3614,6 +3614,7 @@ model LoyaltyMember {
   pushSubscriptions ClubPushSubscription[]
   pushNotices   ClubPushNotice[]
   chatMessages  ClubChatMessage[]
+  comebacks     LoyaltyComeback[]
   sales         Sale[]
   pointsEntries LoyaltyPointsEntry[]
   telegramLink  LoyaltyTelegramLink?
@@ -3698,6 +3699,8 @@ model LoyaltySettings {
   goldPercent              Decimal  @default(4) @db.Decimal(5, 2)
   platinumThreshold        Decimal  @default(150000) @db.Decimal(12, 2)
   platinumPercent          Decimal  @default(5) @db.Decimal(5, 2)
+  // Automatic messages to customers who stopped coming (crm/comeback.service.ts).
+  comebackEnabled          Boolean  @default(false)
   updatedAt                DateTime @updatedAt
   updatedById              String?
 
@@ -3717,6 +3720,35 @@ enum LoyaltyPointsEntryType {
   MERGE_OUT
   // Birthday gift (LoyaltyBirthdayGrant names whose birthday it was).
   BIRTHDAY
+  // Given with a «давно вас не видели» message (LoyaltyComeback).
+  GIFT
+}
+
+enum LoyaltyComebackKind {
+  // Used to buy, holds enough points: reminded of them.
+  POINTS
+  // Used to buy, holds almost nothing: given a few points.
+  GIFT
+  // Bought once and did not return: thanked, no gift.
+  ONCE
+}
+
+// One automatic message to a customer who stopped coming, append-only: the
+// history the repeat limit and «вернулись» are worked out from.
+model LoyaltyComeback {
+  id             String              @id @default(cuid())
+  organizationId String
+  memberId       String
+  member         LoyaltyMember       @relation(fields: [memberId], references: [id])
+  kind           LoyaltyComebackKind
+  giftPoints     Decimal             @default(0) @db.Decimal(12, 2)
+  text           String
+  lastPurchaseAt DateTime
+  sentAt         DateTime            @default(now())
+
+  @@index([memberId, sentAt])
+  @@index([organizationId, sentAt])
+  @@map("loyalty_comebacks")
 }
 
 // Append-only (UPDATE rejected by a trigger), like every other ledger here. The

@@ -1,10 +1,9 @@
 # Messages to customers who stopped coming — texts, version 2 (23.12.2026)
 
 The owner chose the warm tone, called the first text for one-time buyers rude (it asked what they did not like), and decided:
-under 500 bonuses counts as «почти нет», and such a customer is GIVEN 500 bonuses. Nothing is built, nothing is sent yet.
-Asked of him and waiting: «давно» = 14 days without a purchase and longer than the person's own usual gap, from 2 purchases up
-(today's CRM column «Давно не были» needs 3 purchase days and max(3 x rhythm, rhythm + 7), so two-time buyers are in no column);
-the gift lives 14 days and is given at most once in 3 months; one-time buyers get no gift, only text 3, after the same 14 days.
+under 500 bonuses counts as «почти нет», and such a customer is GIVEN 500 bonuses.
+He agreed (23.12.2026): 14 days, the gift lives 14 days, at most once in 3 months, one-time buyers get no gift. Built as CRM → «Возврат
+клиентов» (`crm/comeback.service.ts`); sending starts when he switches it on.
 The name and the number of bonuses are examples. The Kazakh was not read by a native speaker.
 
 **1. Давно не был, бонусов 500 и больше**
