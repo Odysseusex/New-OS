@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { priceListLocationId } from "../common/price-source";
-import { assertTillShiftOpen } from "../till-shifts/till-shift-guard";
 import { resolveTillApproval } from "../auth/till-pin";
 import { directionIdOfSale, FINANCE_VIEW_ROLES, LoyaltyTier, isPointsRedeemableLine, manualDiscountTarget, TILL_ROLES, CRM_ORDER_STAGE_LABELS_RU, CrmOrderStage, TillCustomOrderDto, TillCardShareDto, TILL_CARD_SHARE_GOAL_PERCENT } from "@bakery-os/shared";
 import { loadDirectionContext } from "../directions/direction-context";
@@ -1283,7 +1282,8 @@ export class SalesService {
     }
 
     if (TILL_ROLES.includes(user.role)) {
-      await assertTillShiftOpen(this.prisma, user, locationId);
+      // Till shifts are off the till (owner, 23.12.2026: two or three cashiers and the baristas share one till), so a
+      // sale never waits for an open shift; `assertTillShiftOpen` stays for when they come back.
       // The order's own price was checked above; every other line must be the point's.
       await this.assertTillPrices(user.organizationId, locationId, dto.items.filter((i) => i.productId !== customOrderProductId));
     }

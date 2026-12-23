@@ -70,7 +70,6 @@ import { UiScaleControl } from "@/components/ui-scale-control";
 import { UiPaletteControl } from "@/components/ui-palette-control";
 import { reloadPage, setReloadGuard } from "@/lib/refresh";
 import { TextKeypadModal } from "@/components/text-keypad";
-import { TillShiftControl } from "@/components/till-shift-control";
 import { NumberPad } from "@/components/number-pad";
 import { NumberKeypadModal } from "@/components/numeric-keypad";
 import { LabelPrintPicker } from "@/components/label-print-modal";
@@ -327,6 +326,15 @@ export default function PosPage() {
   const [pinLoginOpen, setPinLoginOpen] = useState(false);
   const [pendingLine, setPendingLine] = useState<{ key: string; quantity: number; detail: string } | null>(null);
   const [lineRemovalApproval, setLineRemovalApproval] = useState(false);
+  // The «Смена» button is off the till (owner, 23.12.2026: a few cashiers and the baristas share one till); the
+  // line-removal switch it used to bring is read here instead.
+  useEffect(() => {
+    if (!locationId) return;
+    api.tillShifts
+      .current(locationId)
+      .then((st) => setLineRemovalApproval(st.lineRemovalApproval))
+      .catch(() => undefined);
+  }, [locationId, lastSale]);
   // Set only when openCustomerDisplay() cannot tell which physical monitor is
   // the customer's — no remembered choice yet, or Windows' own displays
   // changed since. See customer-screen-picker.tsx for why this exists at all.
@@ -1137,7 +1145,6 @@ export default function PosPage() {
           <MonitorSmartphone className="h-4 w-4" strokeWidth={1.75} />
           Экран покупателя
         </button>
-        {locationId && <TillShiftControl locationId={locationId} reloadKey={lastSale} onState={(st) => setLineRemovalApproval(st.lineRemovalApproval)} />}
         <button
           onClick={() => setPinLoginOpen(true)}
           title="Сменить кассира"

@@ -1960,6 +1960,12 @@ search (every word, ё = е), category chips, «Не посчитано: N», a 
 
 ## Кассовая смена (till shift, ТЗ §5.4) — built
 
+**OFF the till since 23.12.2026** (owner: two or three cashiers and the baristas ring up on one till): no «Смена» button on /pos,
+`SalesService.create` no longer calls `assertTillShiftOpen` (the guard and its spec stay), the «Продажа на кассе только в
+открытой смене» checkbox is gone from Продажи → «Смены» (history and the line-removal switch stay; the till reads that
+switch itself). To bring shifts back: put `TillShiftControl` on /pos and the guard call back. What follows describes
+the feature as built.
+
 The till's «Смена» button (`components/till-shift-control.tsx`): open with the cash counted in the drawer → («Внесение» /
 «Выемка» with a comment — their buttons were REMOVED from the till on 23.11.2026, owner: cashiers neither add nor take
 cash, it is collected only after the shift is closed; the forms and the API stay) → («X-отчёт» any time — button removed the same day, owner) → «Закрыть смену» with the cash counted → Z-отчёт (printable via
