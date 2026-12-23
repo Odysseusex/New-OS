@@ -1,7 +1,7 @@
 # Кайдзен — the daily improvement round
 
 The owner's order (22.12.2026): work like the best employee — find what is wrong yourself, fix it yourself, bring
-results and great ideas without being asked, every day. A scheduled task starts a FRESH session each morning; this file is
+results and great ideas without being asked, every day. A scheduled task wakes the standing session «Кайдзен ArAmir» each morning (23.12.2026: the first round ran in a fresh session with no repository attached, and nothing of it reached main); this file is
 its memory. Read it first, write to it last.
 
 ## One round
@@ -37,7 +37,8 @@ reports · Sun speed, security, backups, tests. Something burning in another zon
 - **P1 (22.12.2026) Automatic «мы соскучились» in the app chat.** 1 086 customers have the app and can be written to free of charge;
   in 30 days 5 were written to and no mass message was ever sent. 433 of 1 024 active members bought once. Plan: one message to
   whoever is late by their own rhythm, once per 30 days, at most N a day, daytime only; a fifth of them get nothing, so that the
-  effect is measured and not guessed. Needs: his yes and his approval of the text (Kazakh + Russian).
+  effect is measured and not guessed. 23.12.2026: he asked for the texts — `docs/LAPSED-MESSAGES.md` — chose the warm tone and a gift of 500 bonuses; the rest
+  (days, limits) waits for his word. Do NOT build or send before his yes.
 - **P2 Render paid plan** ($7 a month): the free server is weak and falls asleep after 15 minutes. Advised before, not bought.
 
 ## Started, to be finished
