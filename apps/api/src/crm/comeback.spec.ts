@@ -42,6 +42,8 @@ describe("who gets a comeback message (pure)", () => {
       "Здравствуйте! Давно вас не видели, соскучились. Дарим вам 500 бонусов, они уже на вашей карте. Ими можно оплатить до 30% чека, действуют 14 дней.",
     );
     expect(comebackText(K.ONCE, { name: "Асель", points: 0, redeemPercent: 30 })).toContain("Асель, здравствуйте! Большое спасибо, что зашли к нам!");
+    const hello = (name: string) => comebackText(K.ONCE, { name, points: 0, redeemPercent: 30 }).split("!")[0];
+    expect(["ГҮЛБАРШЫН", "маржан", "Gulmaral🦋", "Е"].map(hello)).toEqual(["Гүлбаршын, сәлеметсіз бе", "Маржан, сәлеметсіз бе", "Gulmaral, сәлеметсіз бе", "Сәлеметсіз бе"]);
   });
 });
 

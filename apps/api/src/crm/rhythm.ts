@@ -182,9 +182,16 @@ export function comebackKind(dayStarts: number[], today: number, points: number)
   return points < COMEBACK_RULES.giftPoints ? LoyaltyComebackKind.GIFT : LoyaltyComebackKind.POINTS;
 }
 
+// The name as one would write it to a person: «ГҮЛБАРШЫН», «маржан», «Gulmaral🦋» are typed by
+// customers themselves; a single letter is no name.
+function politeName(raw: string | null): string | null {
+  const word = (firstName(raw) ?? "").replace(/[^\p{L}-]/gu, "");
+  return word.length < 2 ? null : word[0].toLocaleUpperCase("ru") + word.slice(1).toLocaleLowerCase("ru");
+}
+
 // The texts the owner chose (docs/LAPSED-MESSAGES.md): Kazakh, then Russian.
 export function comebackText(kind: LoyaltyComebackKind, ctx: { name: string | null; points: number; redeemPercent: number }): string {
-  const name = firstName(ctx.name);
+  const name = politeName(ctx.name);
   const hello = name ? { kz: `${name}, сәлеметсіз бе!`, ru: `${name}, здравствуйте!` } : { kz: "Сәлеметсіз бе!", ru: "Здравствуйте!" };
   const pct = Math.floor(ctx.redeemPercent);
   // «1 240» is never torn between two lines.
