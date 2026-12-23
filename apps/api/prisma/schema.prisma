@@ -1527,6 +1527,7 @@ model SaleItem {
   // The part of this line's price taken off by the check's manual discount (so markdown figures skip it).
   manualDiscount Decimal? @db.Decimal(12, 2)
 
+  @@index([saleId])
   @@index([consignmentSupplierId])
   @@index([promotionId])
   @@map("sale_items")

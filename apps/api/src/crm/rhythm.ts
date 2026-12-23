@@ -64,20 +64,13 @@ export function wholesaleVerdict(p: RhythmPosition): boolean {
 export const contactCooldownDays = (rhythmDays: number | null) => Math.max(3, rhythmDays ?? 0);
 
 // The products bought on the most purchase occasions, most frequent first.
-export function usualProducts(occasions: { saleId: string; name: string; quantity: number }[], limit = 3, withQuantity = false): string[] {
-  const byName = new Map<string, { sales: Set<string>; quantity: number }>();
-  for (const o of occasions) {
-    const e = byName.get(o.name) ?? { sales: new Set<string>(), quantity: 0 };
-    e.sales.add(o.saleId);
-    e.quantity += o.quantity;
-    byName.set(o.name, e);
-  }
-  return [...byName]
-    .sort(([an, a], [bn, b]) => b.sales.size - a.sales.size || an.localeCompare(bn, "ru"))
+export function usualProducts(bought: { name: string; sales: number; quantity: number }[], limit = 3, withQuantity = false): string[] {
+  return [...bought]
+    .sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name, "ru"))
     .slice(0, limit)
-    .map(([name, e]) => {
+    .map(({ name, sales, quantity }) => {
       if (!withQuantity) return name;
-      const avg = e.quantity / e.sales.size;
+      const avg = quantity / sales;
       const shown = avg >= 10 ? Math.round(avg) : Math.round(avg * 10) / 10;
       return `${name} ×${String(shown).replace(".", ",")}`;
     });

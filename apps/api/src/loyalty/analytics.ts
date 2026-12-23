@@ -81,6 +81,19 @@ export function rfmSegment(r: number, f: number, m: number): LoyaltySegment {
   return SEGMENT_BY_CODE.get(`${r}${f}${m}`) ?? LoyaltySegment.NEEDS_ATTENTION;
 }
 
+// The year's R / F / M of every member who bought in it → their group; empty while
+// there are too few members for thirds to mean anything.
+export function rfmGroups(scored: { id: string; lastAt: Date; visits: number; spend: number }[]): { available: boolean; of: Map<string, LoyaltySegment> } {
+  const of = new Map<string, LoyaltySegment>();
+  if (scored.length < RFM_MINIMUM_MEMBERS) return { available: false, of };
+  const r = tertileScores(scored.map((m) => m.lastAt.getTime()));
+  const f = tertileScores(scored.map((m) => m.visits));
+  // To the тиын: equal sums must share a third however they were added up.
+  const mo = tertileScores(scored.map((m) => round2(m.spend)));
+  scored.forEach((m, i) => of.set(m.id, rfmSegment(r[i], f[i], mo[i])));
+  return { available: true, of };
+}
+
 function mondayKey(dayKey: string): string {
   const [y, m, d] = dayKey.split("-").map(Number);
   const utc = Date.UTC(y, m - 1, d);
@@ -143,14 +156,9 @@ export function computeLoyaltyAnalytics(input: AnalyticsInput): LoyaltyAnalytics
   const scored = [...byMember]
     .map(([id, list]) => ({ id, window: list.filter((v) => v.at >= rfmFrom) }))
     .filter((m) => m.window.length > 0);
-  const available = scored.length >= RFM_MINIMUM_MEMBERS;
-  const segmentOf = new Map<string, LoyaltySegment>();
-  if (available) {
-    const r = tertileScores(scored.map((m) => m.window[m.window.length - 1].at.getTime()));
-    const f = tertileScores(scored.map((m) => m.window.length));
-    const mo = tertileScores(scored.map((m) => m.window.reduce((s, v) => s + v.amount, 0)));
-    scored.forEach((m, i) => segmentOf.set(m.id, rfmSegment(r[i], f[i], mo[i])));
-  }
+  const { available, of: segmentOf } = rfmGroups(
+    scored.map((m) => ({ id: m.id, lastAt: m.window[m.window.length - 1].at, visits: m.window.length, spend: m.window.reduce((s, v) => s + v.amount, 0) })),
+  );
   const segmentRows = available
     ? scored.map((m) => row(m.id, m.window, segmentOf.get(m.id)!)).sort((a, b) => b.spend - a.spend)
     : [];

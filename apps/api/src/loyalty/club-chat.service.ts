@@ -9,7 +9,6 @@ import {
   CrmChatListDto,
   CrmChatOverviewDto,
   CrmChatThreadDto,
-  DEFAULT_LOYALTY_CHURN_SETTINGS,
   LOYALTY_SEGMENT_LABELS_RU,
   LOYALTY_SEGMENTS,
   LOYALTY_TIER_LABELS_RU,
@@ -31,7 +30,6 @@ import { LoyaltyPointsService } from "./loyalty-points.service";
 
 const THREAD_LIMIT = 300;
 const LIST_LIMIT = 300;
-const DAY = 86_400_000;
 // A customer's own messages: enough for a conversation, not for a flood.
 const CUSTOMER_LIMIT = { messages: 30, minutes: 10 };
 const CHAT_URL = "/app?tab=chat";
@@ -250,7 +248,6 @@ export class ClubChatService {
     const app = await this.appMemberIds(organizationId);
     const groups: { key: string; label: string; memberIds: string[] }[] = [{ key: "ALL", label: "Все клиенты с приложением", memberIds: app }];
     if (app.length === 0) return groups;
-    const inApp = new Set(app);
 
     const settings = await this.points.getSettings(organizationId);
     if (settings.tiersEnabled) {
@@ -260,14 +257,13 @@ export class ClubChatService {
       }
     }
 
-    const now = new Date();
-    const analytics = await this.analytics.analytics(organizationId, new Date(now.getTime() - 30 * DAY), now, DEFAULT_LOYALTY_CHURN_SETTINGS, { groupsOnly: true });
-    if (analytics.segments.available) {
+    const segments = await this.analytics.groups(organizationId, new Date());
+    if (segments.available) {
       for (const segment of LOYALTY_SEGMENTS) {
         groups.push({
           key: `SEGMENT:${segment}`,
           label: `Группа: ${LOYALTY_SEGMENT_LABELS_RU[segment as LoyaltySegment]}`,
-          memberIds: analytics.segments.rows.filter((r) => r.segment === segment && inApp.has(r.memberId)).map((r) => r.memberId),
+          memberIds: app.filter((id) => segments.of.get(id) === segment),
         });
       }
     }

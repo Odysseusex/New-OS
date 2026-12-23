@@ -44,14 +44,12 @@ describe("rhythm (pure)", () => {
 
   it("usual products by purchase occasions, wholesale with the average quantity", () => {
     const o = [
-      { saleId: "1", name: "Багет", quantity: 1 },
-      { saleId: "2", name: "Багет", quantity: 2 },
-      { saleId: "2", name: "Круассан", quantity: 1 },
-      { saleId: "3", name: "Батон", quantity: 40 },
-      { saleId: "4", name: "Батон", quantity: 42 },
+      { name: "Круассан", sales: 1, quantity: 1 },
+      { name: "Батон", sales: 2, quantity: 82 },
+      { name: "Багет", sales: 2, quantity: 3 },
     ];
     expect(usualProducts(o, 2)).toEqual(["Багет", "Батон"]);
-    expect(usualProducts(o.slice(3), 1, true)).toEqual(["Батон ×41"]);
+    expect(usualProducts(o.slice(0, 2), 1, true)).toEqual(["Батон ×41"]);
   });
 
   it("the suggested message names the person and what they buy", () => {

@@ -27,19 +27,19 @@ import {
   resolveLoyaltyTier,
 } from "@bakery-os/shared";
 import { AuthenticatedUser } from "../auth/auth.types";
-import { OWN_ITEMS, ownAmount } from "../common/own-sales";
+import { ownAmount } from "../common/own-sales";
 import { startOfZonedDay } from "../common/zoned-day";
 import { PrismaService } from "../prisma/prisma.service";
 import { nextBirthday } from "../loyalty/birthdays";
 import { CustomerBotService } from "../loyalty/customer-bot.service";
-import { LoyaltyAnalyticsService } from "../loyalty/loyalty-analytics.service";
+import { boughtProducts, buyerActivity, foldMerged, marketingChannels, mergeResolver } from "../loyalty/buyer-activity";
+import { LoyaltyAnalyticsService, purchaseGroups, rfmFrom } from "../loyalty/loyalty-analytics.service";
 import { LoyaltyPointsService } from "../loyalty/loyalty-points.service";
 import { consentState, LoyaltyService, memberSearchWhere } from "../loyalty/loyalty.service";
 import { toOrderDto, ORDER_INCLUDE } from "./crm-orders.service";
 import { contactCooldownDays, DAY, dueLimit, isNewcomer, retailVerdict, rhythmPosition, suggestedText, usualProducts, wholesaleVerdict } from "./rhythm";
 
 const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Almaty", year: "numeric", month: "2-digit", day: "2-digit" });
-const MAX_MERGE_HOPS = 10;
 const RETAIL_HISTORY_DAYS = 365;
 const WHOLESALE_HISTORY_DAYS = 180;
 const RETURN_WINDOW_DAYS = 7;
@@ -53,12 +53,6 @@ const LIST_LIMIT = 300;
 const NEWCOMER_COOLDOWN_DAYS = 30;
 
 type Money = { toNumber(): number };
-interface SaleLite {
-  id: string;
-  soldAt: Date;
-  net: number;
-}
-
 const netOf = (s: { totalAmount: Money; consignmentAmount: Money; returns: { totalAmount: Money; consignmentAmount: Money }[] }) =>
   ownAmount(s) - s.returns.reduce((sum, r) => sum + ownAmount(r), 0);
 const round2 = (v: number) => Math.round(v * 100) / 100;
@@ -102,52 +96,11 @@ export class CrmService {
         createdAt: true,
         tier: true,
         tierHeldUntil: true,
-        consents: { select: { purpose: true, channel: true, granted: true }, orderBy: [{ recordedAt: "asc" }, { id: "asc" }] },
       },
     });
     const byId = new Map(rows.map((m) => [m.id, m]));
-    // A merged duplicate's sales count for the record it was merged into.
-    const finalId = (id: string) => {
-      let current = id;
-      for (let hop = 0; hop < MAX_MERGE_HOPS; hop += 1) {
-        const next = byId.get(current)?.mergedIntoId;
-        if (!next) break;
-        current = next;
-      }
-      return current;
-    };
+    const finalId = mergeResolver(byId);
     return { rows, byId, finalId };
-  }
-
-  // Member → their purchases (ours only, net of returns), oldest first.
-  private async memberSales(organizationId: string, since: Date, finalId: (id: string) => string) {
-    const sales = await this.prisma.sale.findMany({
-      where: { organizationId, loyaltyMemberId: { not: null }, soldAt: { gte: since } },
-      select: {
-        id: true,
-        loyaltyMemberId: true,
-        soldAt: true,
-        totalAmount: true,
-        consignmentAmount: true,
-        returns: { select: { totalAmount: true, consignmentAmount: true } },
-      },
-      orderBy: { soldAt: "asc" },
-    });
-    const byMember = new Map<string, SaleLite[]>();
-    for (const s of sales) {
-      // A basket made only of consignment goods is not one of our sales.
-      if (ownAmount(s) <= 0) continue;
-      const id = finalId(s.loyaltyMemberId as string);
-      const list = byMember.get(id) ?? [];
-      list.push({ id: s.id, soldAt: s.soldAt, net: netOf(s) });
-      byMember.set(id, list);
-    }
-    return byMember;
-  }
-
-  private async segments(organizationId: string, now: Date): Promise<{ available: boolean; of: Map<string, LoyaltySegment> }> {
-    const result = await this.analytics.analytics(organizationId, new Date(now.getTime() - 30 * DAY), now, {}, { groupsOnly: true });
-    return { available: result.segments.available, of: new Map(result.segments.rows.map((r) => [r.memberId, r.segment as LoyaltySegment])) };
   }
 
   private async telegramReachable(memberIds: string[]): Promise<Set<string>> {
@@ -165,65 +118,39 @@ export class CrmService {
     return new Set(rows.map((r) => r.memberId as string));
   }
 
-  private channels(isDemo: boolean, consents: { purpose: string; channel: string | null; granted: boolean }[], telegram: boolean, app: boolean): CrmChannelsDto {
+  private channels(isDemo: boolean, whatsapp: boolean, telegram: boolean, app: boolean): CrmChannelsDto {
     // A sandbox customer's number is invented and may be somebody real's.
     if (isDemo) return { whatsapp: false, telegram: false, call: false, app };
-    const state = consentState(consents as never);
-    return { whatsapp: state.marketing.WHATSAPP, telegram, call: true, app };
-  }
-
-  private async usualFor(saleIdsByKey: Map<string, string[]>, withQuantity: boolean): Promise<Map<string, string[]>> {
-    const saleIds = [...saleIdsByKey.values()].flat();
-    if (saleIds.length === 0) return new Map();
-    const items = await this.prisma.saleItem.findMany({
-      where: { saleId: { in: saleIds }, ...OWN_ITEMS },
-      select: { saleId: true, quantity: true, product: { select: { name: true } } },
-    });
-    const keyOfSale = new Map<string, string>();
-    for (const [key, ids] of saleIdsByKey) for (const id of ids) keyOfSale.set(id, key);
-    const byKey = new Map<string, { saleId: string; name: string; quantity: number }[]>();
-    for (const it of items) {
-      const key = keyOfSale.get(it.saleId)!;
-      const list = byKey.get(key) ?? [];
-      list.push({ saleId: it.saleId, name: it.product.name, quantity: it.quantity.toNumber() });
-      byKey.set(key, list);
-    }
-    return new Map([...byKey].map(([key, list]) => [key, usualProducts(list, 3, withQuantity)]));
+    return { whatsapp, telegram, call: true, app };
   }
 
   // ── «Сегодня» ───────────────────────────────────────────────────────────
 
   async today(organizationId: string, now = new Date()): Promise<CrmTodayDto> {
     const today = startOfZonedDay(now).getTime();
-    const [org, universe, segments] = await Promise.all([
+    const retailSince = new Date(today - RETAIL_HISTORY_DAYS * DAY);
+    const wholesaleSince = new Date(today - WHOLESALE_HISTORY_DAYS * DAY);
+    const [org, universe, agreed, activity, contacts, family, customers, customerActivity, orders] = await Promise.all([
       this.organization(organizationId),
       this.members(organizationId),
-      this.segments(organizationId, now),
-    ]);
-    const { byId, finalId } = universe;
-    const [sales, contacts, family, customers, customerSales, orders] = await Promise.all([
-      this.memberSales(organizationId, new Date(today - RETAIL_HISTORY_DAYS * DAY), finalId),
+      marketingChannels(this.prisma, organizationId),
+      buyerActivity(this.prisma, organizationId, "member", { since: retailSince, now, recentFrom: rfmFrom(now) }),
       this.prisma.crmContact.findMany({ where: { organizationId, at: { gte: new Date(today - 60 * DAY) } }, orderBy: { at: "desc" } }),
       this.prisma.loyaltyFamilyMember.findMany({ where: { organizationId, archivedAt: null } }),
       this.prisma.customer.findMany({ where: { organizationId, isActive: true }, select: { id: true, name: true, phone: true } }),
-      this.prisma.sale.findMany({
-        where: { organizationId, customerId: { not: null }, soldAt: { gte: new Date(today - WHOLESALE_HISTORY_DAYS * DAY) } },
-        select: { id: true, customerId: true, soldAt: true, totalAmount: true, consignmentAmount: true, returns: { select: { totalAmount: true, consignmentAmount: true } } },
-        orderBy: { soldAt: "asc" },
-      }),
+      buyerActivity(this.prisma, organizationId, "customer", { since: wholesaleSince, now }),
       this.prisma.crmOrder.findMany({
         where: { organizationId, stage: { notIn: [CrmOrderStage.DONE, CrmOrderStage.CANCELLED] }, dueAt: { lt: new Date(today + 2 * DAY) } },
         orderBy: { dueAt: "asc" },
         take: 10,
       }),
     ]);
+    const { byId, finalId } = universe;
+    // Member → what they bought in the year; the groups come from the same figures.
+    const bought = foldMerged(activity, finalId);
+    const segments = purchaseGroups(bought, byId);
 
-    const contactable = (id: string) => {
-      const m = byId.get(id);
-      if (!m || m.status !== LoyaltyMemberStatus.ACTIVE) return false;
-      const state = consentState(m.consents as never);
-      return state.marketing.WHATSAPP || state.marketing.TELEGRAM || state.marketing.SMS;
-    };
+    const contactable = (id: string) => byId.get(id)?.status === LoyaltyMemberStatus.ACTIVE && agreed.has(id);
     const contactsOf = new Map<string, typeof contacts>();
     for (const c of contacts) {
       const key = c.memberId ? `m:${finalId(c.memberId)}` : c.customerId ? `c:${c.customerId}` : null;
@@ -240,16 +167,16 @@ export class CrmService {
       return { state: "open" as const };
     };
 
-    type Draft = Omit<CrmTodayCardDto, "usual" | "pointsBalance" | "suggestedText" | "channels"> & { saleIds: string[]; consentsOf?: string };
+    type Draft = Omit<CrmTodayCardDto, "usual" | "pointsBalance" | "suggestedText" | "channels">;
     const drafts: Draft[] = [];
-    const newcomerCandidates: { memberId: string; list: SaleLite[]; p: ReturnType<typeof rhythmPosition> }[] = [];
+    const newcomerCandidates: { memberId: string; lastAt: Date; p: ReturnType<typeof rhythmPosition> }[] = [];
     const doneContact = new Map<string, (typeof contacts)[number]>();
 
-    for (const [memberId, list] of sales) {
+    for (const [memberId, { days, lastAt }] of bought) {
       if (!contactable(memberId)) continue;
-      const p = rhythmPosition(list.map((s) => startOfZonedDay(s.soldAt).getTime()), today);
+      const p = rhythmPosition(days, today);
       if (isNewcomer(p)) {
-        newcomerCandidates.push({ memberId, list, p });
+        newcomerCandidates.push({ memberId, lastAt, p });
         continue;
       }
       const verdict = retailVerdict(p);
@@ -271,15 +198,13 @@ export class CrmService {
         daysSinceLastVisit: p.daysSince,
         overdueDays: p.overdueDays,
         stopped: verdict === "LAPSED",
-        lastVisitAt: list[list.length - 1].soldAt.toISOString(),
+        lastVisitAt: lastAt.toISOString(),
         visits: p.visitDays,
         segment: segments.of.get(memberId) ?? null,
         birthday: null,
         contactedAt: null,
         contactOutcome: null,
         contactedByName: null,
-        saleIds: list.slice(-40).map((s) => s.id),
-        consentsOf: memberId,
       });
     }
 
@@ -297,7 +222,7 @@ export class CrmService {
         })
       : [];
     const notNew = new Set(olderBuyers.map((s) => finalId(s.loyaltyMemberId as string)));
-    for (const { memberId, list, p } of newcomerCandidates) {
+    for (const { memberId, lastAt, p } of newcomerCandidates) {
       if (notNew.has(memberId)) continue;
       // Welcomed once: after the message the card does not come back.
       const status = contactStatus(`m:${memberId}`, CrmContactReason.NEW, NEWCOMER_COOLDOWN_DAYS);
@@ -316,15 +241,13 @@ export class CrmService {
         daysSinceLastVisit: p.daysSince,
         overdueDays: null,
         stopped: false,
-        lastVisitAt: list[list.length - 1].soldAt.toISOString(),
+        lastVisitAt: lastAt.toISOString(),
         visits: 1,
         segment: segments.of.get(memberId) ?? null,
         birthday: null,
         contactedAt: null,
         contactOutcome: null,
         contactedByName: null,
-        saleIds: list.map((s) => s.id),
-        consentsOf: memberId,
       });
     }
 
@@ -337,7 +260,7 @@ export class CrmService {
       const status = contactStatus(`m:${memberId}`, CrmContactReason.BIRTHDAY, 14);
       if (status.state === "hidden") continue;
       const m = byId.get(memberId)!;
-      const list = sales.get(memberId) ?? [];
+      const own = bought.get(memberId);
       const key = `birthday:${f.id}`;
       if (status.state === "done") doneContact.set(key, status.contact);
       drafts.push({
@@ -349,10 +272,10 @@ export class CrmService {
         phone: m.phone,
         rhythmDays: null,
         stopped: false,
-        daysSinceLastVisit: list.length ? Math.round((today - startOfZonedDay(list[list.length - 1].soldAt).getTime()) / DAY) : null,
+        daysSinceLastVisit: own ? Math.round((today - own.days[own.days.length - 1]) / DAY) : null,
         overdueDays: null,
-        lastVisitAt: list.length ? list[list.length - 1].soldAt.toISOString() : null,
-        visits: new Set(list.map((s) => dayKey.format(s.soldAt))).size,
+        lastVisitAt: own?.lastAt.toISOString() ?? null,
+        visits: own?.days.length ?? 0,
         segment: segments.of.get(memberId) ?? null,
         birthday: {
           familyId: f.id,
@@ -365,22 +288,14 @@ export class CrmService {
         contactedAt: null,
         contactOutcome: null,
         contactedByName: null,
-        saleIds: list.slice(-40).map((s) => s.id),
-        consentsOf: memberId,
       });
     }
 
-    const salesOfCustomer = new Map<string, SaleLite[]>();
-    for (const s of customerSales) {
-      if (ownAmount(s) <= 0) continue;
-      const list = salesOfCustomer.get(s.customerId as string) ?? [];
-      list.push({ id: s.id, soldAt: s.soldAt, net: netOf(s) });
-      salesOfCustomer.set(s.customerId as string, list);
-    }
     for (const c of customers) {
-      const list = salesOfCustomer.get(c.id);
-      if (!list) continue;
-      const p = rhythmPosition(list.map((s) => startOfZonedDay(s.soldAt).getTime()), today);
+      const own = customerActivity.get(c.id);
+      if (!own) continue;
+      const { lastAt } = own;
+      const p = rhythmPosition(own.days, today);
       if (!wholesaleVerdict(p)) continue;
       const status = contactStatus(`c:${c.id}`, CrmContactReason.WHOLESALE, contactCooldownDays(p.rhythmDays));
       if (status.state === "hidden") continue;
@@ -397,14 +312,13 @@ export class CrmService {
         daysSinceLastVisit: p.daysSince,
         overdueDays: p.overdueDays,
         stopped: p.daysSince! > dueLimit(p.rhythmDays!),
-        lastVisitAt: list[list.length - 1].soldAt.toISOString(),
+        lastVisitAt: lastAt.toISOString(),
         visits: p.visitDays,
         segment: null,
         birthday: null,
         contactedAt: null,
         contactOutcome: null,
         contactedByName: null,
-        saleIds: list.slice(-20).map((s) => s.id),
       });
     }
 
@@ -427,10 +341,12 @@ export class CrmService {
     const shown = [...Object.values(columns).flatMap((c) => c.shown), ...doneDrafts];
 
     const memberIds = [...new Set(shown.map((d) => d.memberId).filter((id): id is string => !!id))];
-    const [retailUsual, wholesaleUsual, positions, telegram, inApp, loyaltySettings] = await Promise.all([
-      // Keyed by person, not card: a birthday card and a «пора» card share the same purchases.
-      this.usualFor(new Map(shown.filter((d) => d.memberId).map((d) => [d.memberId as string, d.saleIds])), false),
-      this.usualFor(new Map(shown.filter((d) => d.customerId).map((d) => [d.customerId as string, d.saleIds])), true),
+    const shownMembers = new Set(memberIds);
+    const shownCustomers = shown.map((d) => d.customerId).filter((id): id is string => !!id);
+    const [retailUsual, wholesaleUsual, followUp, positions, telegram, inApp, loyaltySettings] = await Promise.all([
+      boughtProducts(this.prisma, organizationId, "member", new Map(universe.rows.map((m) => [m.id, finalId(m.id)] as const).filter(([, id]) => shownMembers.has(id))), retailSince, 40),
+      boughtProducts(this.prisma, organizationId, "customer", new Map(shownCustomers.map((id) => [id, id])), wholesaleSince, 20),
+      this.afterContact(organizationId, contacts.filter((c) => c.at.getTime() >= today - 30 * DAY), universe),
       this.points.positions(organizationId, memberIds),
       this.telegramReachable(memberIds),
       this.appReachable(memberIds),
@@ -438,8 +354,8 @@ export class CrmService {
     ]);
     const soonMs = now.getTime() + EXPIRY_MENTION_DAYS * DAY;
 
-    const toCard = ({ saleIds: _saleIds, consentsOf, ...d }: Draft): CrmTodayCardDto => {
-      const usual = (d.customerId ? wholesaleUsual.get(d.customerId) : retailUsual.get(d.memberId as string)) ?? [];
+    const toCard = (d: Draft): CrmTodayCardDto => {
+      const usual = d.customerId ? usualProducts(wholesaleUsual.get(d.customerId) ?? [], 3, true) : usualProducts(retailUsual.get(d.memberId as string) ?? []);
       const position = d.memberId ? positions.get(d.memberId) : undefined;
       const pointsBalance = position?.available ?? 0;
       // What burns first, if it is soon — the reason to write today.
@@ -451,8 +367,8 @@ export class CrmService {
         ...d,
         usual,
         pointsBalance,
-        channels: consentsOf
-          ? this.channels(org.isDemo, byId.get(consentsOf)!.consents, telegram.has(consentsOf), inApp.has(consentsOf))
+        channels: d.memberId
+          ? this.channels(org.isDemo, !!agreed.get(d.memberId)?.has(LoyaltyConsentChannel.WHATSAPP), telegram.has(d.memberId), inApp.has(d.memberId))
           : { whatsapp: !org.isDemo && !!d.phone, telegram: false, call: !org.isDemo && !!d.phone, app: false },
         contactedAt: contact?.at.toISOString() ?? null,
         contactOutcome: (contact?.outcome as CrmContactOutcome) ?? null,
@@ -471,24 +387,6 @@ export class CrmService {
         }),
       };
     };
-
-    // «Вернулись после сообщения»: a contact in the last 30 days followed by a purchase within a week.
-    const since30 = today - 30 * DAY;
-    const recent = contacts.filter((c) => c.at.getTime() >= since30);
-    const counted = new Set<string>();
-    let returned = 0;
-    let revenue = 0;
-    for (const c of recent) {
-      const list = c.memberId ? sales.get(finalId(c.memberId)) : c.customerId ? salesOfCustomer.get(c.customerId) : undefined;
-      const after = (list ?? []).filter((s) => s.soldAt > c.at && s.soldAt.getTime() <= c.at.getTime() + RETURN_WINDOW_DAYS * DAY);
-      if (after.length === 0) continue;
-      returned += 1;
-      for (const s of after) {
-        if (counted.has(s.id)) continue;
-        counted.add(s.id);
-        revenue += s.net;
-      }
-    }
 
     const done = doneDrafts.map(toCard).sort((a, b) => (b.contactedAt ?? "").localeCompare(a.contactedAt ?? ""));
     const totals = {
@@ -512,11 +410,54 @@ export class CrmService {
       stats: {
         toContact: Object.values(totals).reduce((sum, n) => sum + n, 0),
         contactedToday: done.length,
-        contacts30: recent.length,
-        returned30: returned,
-        returnedRevenue30: round2(revenue),
+        contacts30: followUp.contacts,
+        returned30: followUp.returned,
+        returnedRevenue30: round2(followUp.revenue),
       },
     };
+  }
+
+  // «Вернулись после сообщения»: a contact followed by a purchase within a week.
+  private async afterContact(
+    organizationId: string,
+    recent: { memberId: string | null; customerId: string | null; at: Date }[],
+    { rows, finalId }: { rows: { id: string }[]; finalId: (id: string) => string },
+  ): Promise<{ contacts: number; returned: number; revenue: number }> {
+    if (recent.length === 0) return { contacts: 0, returned: 0, revenue: 0 };
+    const written = new Set(recent.flatMap((c) => (c.memberId ? [finalId(c.memberId)] : [])));
+    const sales = await this.prisma.sale.findMany({
+      where: {
+        organizationId,
+        soldAt: { gt: new Date(Math.min(...recent.map((c) => c.at.getTime()))) },
+        OR: [
+          { loyaltyMemberId: { in: rows.filter((m) => written.has(finalId(m.id))).map((m) => m.id) } },
+          { customerId: { in: recent.flatMap((c) => (c.customerId ? [c.customerId] : [])) } },
+        ],
+      },
+      select: {
+        loyaltyMemberId: true,
+        customerId: true,
+        soldAt: true,
+        totalAmount: true,
+        consignmentAmount: true,
+        returns: { select: { totalAmount: true, consignmentAmount: true } },
+      },
+    });
+    // A basket made only of consignment goods is not one of our sales.
+    const own = sales.filter((s) => ownAmount(s) > 0);
+    const counted = new Set<(typeof own)[number]>();
+    let returned = 0;
+    for (const c of recent) {
+      const after = own.filter(
+        (s) =>
+          (c.memberId ? !!s.loyaltyMemberId && finalId(s.loyaltyMemberId) === finalId(c.memberId) : !!c.customerId && s.customerId === c.customerId) &&
+          s.soldAt > c.at &&
+          s.soldAt.getTime() <= c.at.getTime() + RETURN_WINDOW_DAYS * DAY,
+      );
+      if (after.length > 0) returned += 1;
+      for (const s of after) counted.add(s);
+    }
+    return { contacts: recent.length, returned, revenue: [...counted].reduce((sum, s) => sum + netOf(s), 0) };
   }
 
   // ── contacts ────────────────────────────────────────────────────────────
@@ -557,24 +498,30 @@ export class CrmService {
   async list(organizationId: string, query: { q?: string; segment?: string; sort?: string; tier?: string }, now = new Date()): Promise<CrmMemberListDto> {
     const today = startOfZonedDay(now).getTime();
     const where = memberSearchWhere(organizationId, { q: query.q });
-    const [universe, segments, members, total, settings] = await Promise.all([
+    const settings = await this.points.getSettings(organizationId);
+    const [universe, agreed, activity, members, total] = await Promise.all([
       this.members(organizationId),
-      this.segments(organizationId, now),
+      marketingChannels(this.prisma, organizationId),
+      buyerActivity(this.prisma, organizationId, "member", {
+        since: new Date(today - RETAIL_HISTORY_DAYS * DAY),
+        now,
+        recentFrom: rfmFrom(now),
+        tierFrom: new Date(now.getTime() - settings.tierWindowDays * DAY),
+      }),
       this.prisma.loyaltyMember.findMany({ where, select: { id: true }, orderBy: { createdAt: "desc" }, take: 5000 }),
       this.prisma.loyaltyMember.count({ where }),
-      this.points.getSettings(organizationId),
     ]);
-    const sales = await this.memberSales(organizationId, new Date(today - RETAIL_HISTORY_DAYS * DAY), universe.finalId);
+    const bought = foldMerged(activity, universe.finalId);
+    const segments = purchaseGroups(bought, universe.byId);
     const segment = Object.values(LoyaltySegment).includes(query.segment as LoyaltySegment) ? (query.segment as LoyaltySegment) : null;
     const tierFilter = settings.tiersEnabled && Object.values(LoyaltyTier).includes(query.tier as LoyaltyTier) ? (query.tier as LoyaltyTier) : null;
     // The same rule as the member's own card (`memberTier`): own spend over the window,
     // the level reached kept until its hold runs out — read here for the whole list at
     // once, without writing anything back (the card / the next purchase stores it).
-    const windowStart = now.getTime() - settings.tierWindowDays * DAY;
     const tierOf = (id: string): LoyaltyTier | null => {
       const m = universe.byId.get(id);
       if (!settings.tiersEnabled || !m || m.status !== LoyaltyMemberStatus.ACTIVE) return null;
-      const spend = (sales.get(id) ?? []).filter((s) => s.soldAt.getTime() >= windowStart && s.soldAt.getTime() <= now.getTime()).reduce((sum, s) => sum + s.net, 0);
+      const spend = bought.get(id)?.tierSpend ?? 0;
       return resolveLoyaltyTier({
         earned: loyaltyTierBySpend(Math.max(0, round2(spend)), settings),
         stored: m.tier as LoyaltyTier,
@@ -586,15 +533,15 @@ export class CrmService {
 
     let rows: CrmMemberRowDto[] = members.map(({ id }) => {
       const m = universe.byId.get(id)!;
-      const list = sales.get(id) ?? [];
-      const p = rhythmPosition(list.map((s) => startOfZonedDay(s.soldAt).getTime()), today);
+      const own = bought.get(id);
+      const p = rhythmPosition(own?.days ?? [], today);
       return {
         id,
         name: m.name,
         phone: m.phone,
         visits: p.visitDays,
-        spend: round2(list.reduce((s, v) => s + v.net, 0)),
-        lastVisitAt: list.length ? list[list.length - 1].soldAt.toISOString() : null,
+        spend: round2(own?.spend ?? 0),
+        lastVisitAt: own?.lastAt.toISOString() ?? null,
         daysSinceLastVisit: p.daysSince,
         rhythmDays: p.rhythmDays,
         overdueDays: p.overdueDays,
@@ -602,7 +549,7 @@ export class CrmService {
         tier: tierOf(id),
         pointsBalance: 0,
         pointsPending: 0,
-        whatsapp: consentState(m.consents as never).marketing.WHATSAPP,
+        whatsapp: !!agreed.get(id)?.has(LoyaltyConsentChannel.WHATSAPP),
         createdAt: m.createdAt.toISOString(),
       };
     });
@@ -638,7 +585,7 @@ export class CrmService {
     const ids = [member.id, ...member.mergedFrom.map((m) => m.id)];
     const [org, segments, sales, messages, contacts, orders, telegram, inApp] = await Promise.all([
       this.organization(organizationId),
-      this.segments(organizationId, now),
+      this.analytics.groups(organizationId, now),
       this.prisma.sale.findMany({
         where: { organizationId, loyaltyMemberId: { in: ids } },
         select: {
@@ -771,7 +718,7 @@ export class CrmService {
       segment: segments.of.get(member.id) ?? null,
       timeline: timeline.slice(0, 100),
       orders: orders.map(toOrderDto),
-      channels: this.channels(org.isDemo, member.history.slice().reverse().map((h) => ({ purpose: h.purpose, channel: h.channel, granted: h.granted })), telegram.has(member.id), inApp.has(member.id)),
+      channels: this.channels(org.isDemo, consentState(member.history.slice().reverse() as never).marketing.WHATSAPP, telegram.has(member.id), inApp.has(member.id)),
     };
   }
 }
