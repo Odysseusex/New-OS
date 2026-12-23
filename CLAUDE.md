@@ -105,7 +105,7 @@ originally connected to the old account. Current state:
 
 ## Кайдзен — a daily improvement round (owner, 22.12.2026)
 
-He asked to be brought improvements every day without asking for them. A scheduled task starts a fresh session each
+He asked to be brought improvements every day without asking for them. A scheduled task wakes a standing session each
 morning; rules, zones, the waiting proposals, his answers and the log are in `docs/KAIZEN.md` (read it at the start of a
 round, write to it at the end). In such a round «don't add scope beyond what's asked» gives way to its «may do without
 asking» list; its «must ask first» list and the shipping rule below stand. `tools/kaizen/sweep.js` opens every screen at
