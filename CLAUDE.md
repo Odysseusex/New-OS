@@ -1390,7 +1390,7 @@ release (it may be what halves are cut from). «Провести день» show
   additive, null on every other row; old rows read the base price) — a later price change never alters what was taken.
   Report Производство → «Под зарплату» (`components/salary-takes-tab.tsx`, `GET /baker/salary/report?from&to` Almaty
   days ≤ 366, `SALARY_REPORT_ROLES` = BAKER_DAY_ROLES + ACCOUNTANT): per person a total, a click shows what and when,
-  Excel/PDF. Accounting UNCHANGED (variant А: a write-off at cost). Offered for later, NOT built: variant Б — a sale to
+  Excel/PDF. Accounting UNCHANGED (variant А: a write-off at cost). The phone's «Списание» / «Под зарплату» list has «‹ дата ›» (owner, 23.12.2026; `GET /baker/write-offs?day=`): a baker sees their own entries of any earlier day, the day roles everyone's; read only. Offered for later, NOT built: variant Б — a sale to
   the employee on account closed against salary, once employees are entered in Персонал.
 - **«Низкие остатки» on `/baker`** (owner, 01.12.2026; `app/baker/low-stock.tsx`, `baker/baker-low-stock.service.ts`,
   `GET /baker/low-stock`, `BAKER_LOW_STOCK_ROLES`, spec `baker/baker-low-stock.spec.ts`): everything at the workshop
@@ -1959,6 +1959,12 @@ search (every word, ё = е), category chips, «Не посчитано: N», a 
   bakers), counting a day other than today (a count after midnight belongs to the new day).
 
 ## Кассовая смена (till shift, ТЗ §5.4) — built
+
+**OFF the till since 23.12.2026** (owner: two or three cashiers and the baristas ring up on one till): no «Смена» button on /pos,
+`SalesService.create` no longer calls `assertTillShiftOpen` (the guard and its spec stay), the «Продажа на кассе только в
+открытой смене» checkbox is gone from Продажи → «Смены» (history and the line-removal switch stay; the till reads that
+switch itself). To bring shifts back: put `TillShiftControl` on /pos and the guard call back. What follows describes
+the feature as built.
 
 The till's «Смена» button (`components/till-shift-control.tsx`): open with the cash counted in the drawer → («Внесение» /
 «Выемка» with a comment — their buttons were REMOVED from the till on 23.11.2026, owner: cashiers neither add nor take

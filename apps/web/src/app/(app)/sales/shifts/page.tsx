@@ -85,20 +85,6 @@ export default function TillShiftsPage() {
             <label className="flex items-center gap-2 text-sm text-foreground">
               <input
                 type="checkbox"
-                checked={required}
-                onChange={async (e) => {
-                  try {
-                    setRequired((await api.tillShifts.setRequired(e.target.checked)).required);
-                  } catch (err) {
-                    setError(err instanceof ApiError ? err.message : "Не удалось сохранить");
-                  }
-                }}
-              />
-              Продажа на кассе только в открытой смене
-            </label>
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <input
-                type="checkbox"
                 checked={lineApproval}
                 onChange={async (e) => {
                   try {

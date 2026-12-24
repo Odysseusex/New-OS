@@ -4,6 +4,7 @@ import { createIsolatedOrg, destroyOrg, IsolatedOrg } from "../../test/support/i
 import { buildServices } from "../../test/support/services";
 import { AUDIT_ACTION_GROUPS } from "../audit/audit";
 import { TillShiftsService } from "./till-shifts.service";
+import { assertTillShiftOpen } from "./till-shift-guard";
 
 // Кассовая смена, the ТЗ's own example (§5.4): open with 20 000 ₸ in the drawer,
 // 2 croissants × 900 and an eclair 1 200 paid by Kaspi QR, Z-report: cash 20 000,
@@ -52,7 +53,9 @@ describe("till shift", () => {
     expect(before.otherAccounts.map((a) => a.id)).toContain(safeId);
 
     await shifts.setRequired(org.user, true);
-    await expect(sell([{ productId: eclairId, quantity: 1, unitPrice: 1200 }], PaymentMethod.CASH)).rejects.toThrow(/Смена не открыта/);
+    // The guard still refuses (kept for when shifts return to the till); a sale no longer calls it — the till has
+    // no shift button (owner, 23.12.2026).
+    await expect(assertTillShiftOpen(prisma, cashier, org.storeId)).rejects.toThrow(/Смена не открыта/);
   });
 
   it("runs the ТЗ example: open with 20 000, Kaspi QR sale of 3 000, Z-report cash 20 000 and Kaspi 3 000", async () => {
