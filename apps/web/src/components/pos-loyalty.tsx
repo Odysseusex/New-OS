@@ -22,6 +22,7 @@ export function PosLoyaltyBlock({
   onPointsChange,
   cap,
   discount,
+  withoutPoints,
   allowRegister = false,
 }: {
   member: LoyaltyMemberDto | null;
@@ -32,6 +33,8 @@ export function PosLoyaltyBlock({
   allowRegister?: boolean;
   cap: number;
   discount: number;
+  // Names of the lines on the check that points do not pay for.
+  withoutPoints: string[];
 }) {
   const [open, setOpen] = useState(false);
   // The ten digits after «+7», typed on the till's own pad.
@@ -144,6 +147,9 @@ export function PosLoyaltyBlock({
           </div>
         )}
         {discount > 0 && <p className="mt-1.5 text-xs font-medium text-accent">Оплата баллами: −{formatMoneyPrecise(discount)}</p>}
+        {member.pointsBalance > 0 && withoutPoints.length > 0 && (
+          <p className="mt-1.5 text-xs text-muted">Без оплаты баллами: {Array.from(new Set(withoutPoints)).join(", ")}</p>
+        )}
         {pointsPad && (
           <NumberKeypadModal
             title="Списать баллов"

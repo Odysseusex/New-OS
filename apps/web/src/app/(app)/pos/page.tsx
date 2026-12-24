@@ -51,6 +51,7 @@ import {
   TILL_ROLES,
   distributePointsDiscount,
   loyaltyRedeemCap,
+  isCheckDiscountableLine,
   UNIT_LABELS_RU,
   TILL_APPROVER_ROLES,
   isPointsRedeemableLine,
@@ -544,7 +545,12 @@ export default function PosPage() {
     unitPrice: displayUnitPrice(line),
     fullUnitPrice: fullPriceOf(line),
     consignment: !!line.product.consignmentSupplierId,
+    pointsExcluded: line.product.loyaltyExcluded,
   }));
+  // Why the limit is below 30 % of the check: the lines points do not pay for.
+  const withoutPoints = cart
+    .filter((_, i) => !isPointsRedeemableLine(loyaltyLines[i]))
+    .map((line) => `${line.product.name.trim()}${line.markdown ? " (уценка)" : fullPriceOf(line) != null ? " (купон)" : ""}`);
   const loyaltyActive = !!loyaltySettings?.enabled && !!loyaltyMember;
   const pointsCap =
     loyaltyActive && loyaltySettings && loyaltyMember
@@ -555,9 +561,9 @@ export default function PosPage() {
   const pointsDiscountByIndex = new Map((pointsDiscount?.lines ?? []).map((l) => [l.index, l]));
   // The check discount: same shared spreading as the server, never with a coupon or points.
   const discountBase =
-    Math.round(loyaltyLines.filter(isPointsRedeemableLine).reduce((sum, l) => sum + l.unitPrice * l.quantity, 0) * 100) / 100;
+    Math.round(loyaltyLines.filter(isCheckDiscountableLine).reduce((sum, l) => sum + l.unitPrice * l.quantity, 0) * 100) / 100;
   const checkDiscountSpread =
-    checkDiscount && !pointsDiscount && !appliedCoupon ? distributePointsDiscount(loyaltyLines, manualDiscountTarget(discountBase, checkDiscount)) : null;
+    checkDiscount && !pointsDiscount && !appliedCoupon ? distributePointsDiscount(loyaltyLines, manualDiscountTarget(discountBase, checkDiscount), isCheckDiscountableLine) : null;
   const total = Math.round((cartTotal - (pointsDiscount?.total ?? 0) - (checkDiscountSpread?.total ?? 0)) * 100) / 100;
   const isApprover = !!user && TILL_APPROVER_ROLES.includes(user.role);
 
@@ -1650,6 +1656,7 @@ export default function PosPage() {
                 onPointsChange={setPointsToRedeem}
                 cap={pointsCap}
                 discount={pointsDiscount?.total ?? 0}
+                withoutPoints={withoutPoints}
               />
             </div>
           )}

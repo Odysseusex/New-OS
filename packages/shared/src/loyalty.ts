@@ -462,8 +462,11 @@ export interface LoyaltyCartLine {
   unitPrice: number;
   // Set on a marked-down or coupon line: such a line neither takes points nor earns them.
   fullUnitPrice?: number | null;
-  // Goods «под реализацию» are the supplier's money: never discounted by points, never earning.
+  // Goods «под реализацию» are the supplier's money: they earn no points and take no check discount. Points DO pay
+  // for them (owner, 24.12.2026): the supplier is then owed what the customer actually paid.
   consignment: boolean;
+  // «Не оплачивается баллами» (Product.loyaltyExcluded): always sold at its own price as far as points go.
+  pointsExcluded?: boolean;
 }
 
 export interface PointsDiscountLine {
@@ -478,8 +481,15 @@ const tiyn = (value: number) => Math.round(value * 100);
 const milli = (quantity: number) => Math.round(quantity * 1000);
 const lineTiyn = (quantity: number, unitPriceTiyn: number) => Math.round((milli(quantity) * unitPriceTiyn) / 1000);
 
+const atFullPrice = (line: LoyaltyCartLine) => line.fullUnitPrice === undefined || line.fullUnitPrice === null;
+
 export function isPointsRedeemableLine(line: LoyaltyCartLine): boolean {
-  return !line.consignment && (line.fullUnitPrice === undefined || line.fullUnitPrice === null);
+  return !line.pointsExcluded && atFullPrice(line);
+}
+
+// Lines a senior cashier's «Скидка на чек» may lower: our own goods at their normal price.
+export function isCheckDiscountableLine(line: LoyaltyCartLine): boolean {
+  return !line.consignment && atFullPrice(line);
 }
 
 // Lines that earn: our own goods at their normal price, including a line part-paid
@@ -509,10 +519,14 @@ export function loyaltyEarnPoints(base: number, ratePercent: number): number {
 // lower unit price on each (whole тиын). Weighed goods cannot always absorb an
 // exact amount, so the result may fall a few тиын short of what was asked —
 // `total` is what is actually discounted and what is charged in points.
-export function distributePointsDiscount(lines: LoyaltyCartLine[], points: number): { lines: PointsDiscountLine[]; total: number } {
+export function distributePointsDiscount(
+  lines: LoyaltyCartLine[],
+  points: number,
+  takes: (line: LoyaltyCartLine) => boolean = isPointsRedeemableLine,
+): { lines: PointsDiscountLine[]; total: number } {
   const eligible = lines
     .map((line, index) => ({ line, index, unit: tiyn(line.unitPrice), q: milli(line.quantity) }))
-    .filter((e) => isPointsRedeemableLine(e.line) && e.q > 0 && e.unit > 0)
+    .filter((e) => takes(e.line) && e.q > 0 && e.unit > 0)
     .map((e) => ({ ...e, sub: lineTiyn(e.line.quantity, e.unit), delta: 0 }));
   const base = eligible.reduce((sum, e) => sum + e.sub, 0);
   const target = Math.min(Math.max(0, tiyn(points)), base);

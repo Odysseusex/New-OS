@@ -37,6 +37,7 @@ import {
   FiscalReceiptStatus as FiscalReceiptStatusDto,
   distributePointsDiscount,
   loyaltyRedeemCap,
+  isCheckDiscountableLine,
   markdownPrice,
   MARKDOWN_PERCENTS,
   Role,
@@ -1432,10 +1433,10 @@ export class SalesService {
       });
       const consignment = new Map(flags.map((p) => [p.id, p.consignmentSupplierId !== null]));
       const cart = items.map((i) => ({ ...i, consignment: consignment.get(i.productId) ?? false }));
-      const base = cart.filter(isPointsRedeemableLine).reduce((sum, l) => sum + l.subtotal, 0);
+      const base = cart.filter(isCheckDiscountableLine).reduce((sum, l) => sum + l.subtotal, 0);
       const target = manualDiscountTarget(round2(base), dto.manualDiscount);
       if (target <= 0) throw new BadRequestException("В чеке нет товаров, на которые можно дать скидку");
-      const spread = distributePointsDiscount(cart, target);
+      const spread = distributePointsDiscount(cart, target, isCheckDiscountableLine);
       for (const line of spread.lines) {
         items[line.index] = { ...items[line.index], unitPrice: line.unitPrice, fullUnitPrice: line.fullUnitPrice, subtotal: line.subtotal, manualDiscount: line.discount };
       }
@@ -1447,17 +1448,18 @@ export class SalesService {
       const prepared = await this.loyaltyPoints.prepareSale(user.organizationId, dto.loyaltyMemberId);
       const flags = await this.prisma.product.findMany({
         where: { id: { in: productIds }, organizationId: user.organizationId },
-        select: { id: true, consignmentSupplierId: true },
+        select: { id: true, consignmentSupplierId: true, loyaltyExcluded: true },
       });
+      const excluded = new Set(flags.filter((p) => p.loyaltyExcluded).map((p) => p.id));
       const consignmentById = new Map(flags.map((p) => [p.id, p.consignmentSupplierId !== null]));
       loyalty = { ...prepared, redeem: 0, consignmentById };
       const requested = dto.loyaltyPointsToRedeem ?? 0;
       if (requested > 0) {
-        const cart = items.map((i) => ({ ...i, consignment: consignmentById.get(i.productId) ?? false }));
+        const cart = items.map((i) => ({ ...i, consignment: consignmentById.get(i.productId) ?? false, pointsExcluded: excluded.has(i.productId) }));
         const cap = loyaltyRedeemCap(cart, prepared.redeemPercent, prepared.available);
         if (requested > cap + 1e-9) {
           throw new BadRequestException(
-            `Баллами можно оплатить не больше ${cap} ₸: до ${prepared.redeemPercent}% стоимости товаров без скидки и не больше, чем на счёте (${prepared.available})`,
+            `Баллами можно оплатить не больше ${cap} ₸: до ${prepared.redeemPercent}% стоимости товаров, которые оплачиваются баллами, и не больше, чем на счёте (${prepared.available})`,
           );
         }
         const discount = distributePointsDiscount(cart, requested);

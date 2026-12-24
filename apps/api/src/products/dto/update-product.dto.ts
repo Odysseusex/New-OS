@@ -53,6 +53,10 @@ export class UpdateProductDto {
   countWeekly?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  loyaltyExcluded?: boolean;
+
+  @IsOptional()
   @IsNumber()
   @Min(0)
   minQuantity?: number;

@@ -1,5 +1,6 @@
 import {
   distributePointsDiscount,
+  isCheckDiscountableLine,
   LoyaltyConsentPurpose as P,
   LoyaltyConsentSource as S,
   LoyaltyPointsEntryType as T,
@@ -31,13 +32,20 @@ describe("distributePointsDiscount / loyaltyRedeemCap", () => {
     ]);
   });
 
-  it("never touches a markdown, a coupon line or goods «под реализацию»", () => {
-    const result = distributePointsDiscount(
-      [line(1000, 1, { fullUnitPrice: 1200 }), line(800, 1, { consignment: true }), line(500)],
-      100,
-    );
-    expect(result.lines.map((l) => l.index)).toEqual([2]);
-    expect(result.total).toBe(100);
+  it("points pay for goods «под реализацию» too, never for a markdown, a coupon line or an excluded product", () => {
+    const cart = [
+      line(1000, 1, { fullUnitPrice: 1200 }),
+      line(500, 1, { consignment: true }),
+      line(500),
+      line(9800, 1, { pointsExcluded: true }),
+    ];
+    expect(loyaltyRedeemCap(cart, 30, 5000)).toBe(300);
+    expect(distributePointsDiscount(cart, 100).lines.map((l) => [l.index, l.discount])).toEqual([[1, 50], [2, 50]]);
+  });
+
+  it("the senior cashier's check discount keeps its own rule: our goods at full price, excluded ones included", () => {
+    const cart = [line(500, 1, { consignment: true }), line(500), line(500, 1, { pointsExcluded: true })];
+    expect(distributePointsDiscount(cart, 100, isCheckDiscountableLine).lines.map((l) => l.index)).toEqual([1, 2]);
   });
 
   it("weighed goods: never more than asked, and a whole-тиын unit price", () => {

@@ -2387,7 +2387,14 @@ earning on consignment, markdown/coupon lines or the part paid by points — all
   special case and the general ledger follows automatically. Issued points are NOT a liability in the books;
   «Баллов у клиентов» on the loyalty card is information only. Don't add a liability/deferred revenue (МСФО 15)
   without a fresh decision with the accountant. Markdown figures skip lines with `loyaltyDiscount` set.
-- Points only discount our own goods at their normal price (never a markdown, coupon or consignment line);
+- **What points pay for (owner, 24.12.2026):** any line at its normal price — goods «под реализацию» («Деревня») too —
+  except a markdown / coupon line and a product marked «Не оплачивается баллами» (`Product.loyaltyExcluded`, checkbox in
+  the product form; migration `20261229120000` marked everything ordered from «Керемет (мясной магазин)» and «Фараби»; a
+  NEW product of theirs must be ticked by hand). His answer on the money: the supplier is owed what the customer PAID
+  (1 250 ₸ less 375 points → 875 ₸), i.e. the line's net subtotal as before — no expense of ours, no change in events or
+  the ledger. Consignment lines still earn nothing; excluded own goods do earn. «Скидка на чек» kept its old rule (our own
+  goods only, `isCheckDiscountableLine`). The till names the lines points do not pay for under the points block.
+- Points are spread by one function:
   the till and the server run the SAME shared `distributePointsDiscount`/`loyaltyRedeemCap`, so the total sent
   to the Kaspi terminal equals what the sale records. Weighed goods may absorb a few тиын less than asked;
   the realized amount is what is charged in points.

@@ -23,6 +23,7 @@ const PRODUCT_AUDIT_FIELDS = [
   "trackInventory",
   "isPosQuickItem",
   "countWeekly",
+  "loyaltyExcluded",
   "minQuantity",
   "consignmentSupplierId",
   "consignmentPrice",
@@ -460,6 +461,7 @@ export class ProductsService {
           ...(dto.trackInventory !== undefined && !(finalType === ProductType.SEMI_FINISHED && product.type !== ProductType.SEMI_FINISHED) ? { trackInventory: dto.trackInventory } : {}),
           ...(dto.isPosQuickItem !== undefined ? { isPosQuickItem: dto.isPosQuickItem } : {}),
           ...(dto.countWeekly !== undefined ? { countWeekly: dto.countWeekly } : {}),
+          ...(dto.loyaltyExcluded !== undefined ? { loyaltyExcluded: dto.loyaltyExcluded } : {}),
           ...(dto.minQuantity !== undefined ? { minQuantity: dto.minQuantity } : {}),
           ...(dto.consignmentSupplierId !== undefined
             ? { consignmentSupplierId: dto.consignmentSupplierId }
@@ -779,6 +781,7 @@ export class ProductsService {
     isCustomOrder?: boolean;
     isPosQuickItem: boolean;
     countWeekly?: boolean;
+    loyaltyExcluded?: boolean;
     consignmentSupplierId: string | null;
     consignmentSupplier: { name: string } | null;
     consignmentPrice: { toNumber: () => number } | null;
@@ -806,6 +809,7 @@ export class ProductsService {
       isCustomOrder: product.isCustomOrder === true,
       isPosQuickItem: product.isPosQuickItem,
       countWeekly: product.countWeekly === true,
+      loyaltyExcluded: product.loyaltyExcluded === true,
       photoVersion: product.photo ? product.photo.updatedAt.getTime() : null,
       consignmentSupplierId: product.consignmentSupplierId,
       consignmentSupplierName: product.consignmentSupplier?.name ?? null,

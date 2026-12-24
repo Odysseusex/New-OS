@@ -53,6 +53,7 @@ export function NewProductModal({
   const isSemiFinished = type === ProductType.SEMI_FINISHED;
   const [isPosQuickItem, setIsPosQuickItem] = useState(product?.isPosQuickItem ?? false);
   const [countWeekly, setCountWeekly] = useState(product?.countWeekly ?? false);
+  const [loyaltyExcluded, setLoyaltyExcluded] = useState(product?.loyaltyExcluded ?? false);
   // Photo for the till tile: a new picture to upload (data URL), or «remove».
   const [newPhoto, setNewPhoto] = useState<string | null>(null);
   const [photoRemoved, setPhotoRemoved] = useState(false);
@@ -143,6 +144,7 @@ export function NewProductModal({
         trackInventory,
         isPosQuickItem,
         countWeekly: trackInventory ? countWeekly : false,
+        loyaltyExcluded,
         minQuantity: Number(minQuantity),
         // Null, not undefined, so switching a product back to our own goods
         // actually clears the link rather than leaving the old one in place.
@@ -551,6 +553,17 @@ export function NewProductModal({
               </p>
             </span>
           </label>
+          {type === ProductType.FINISHED_GOOD && (
+            <label className="mt-3 flex items-start gap-2.5 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={loyaltyExcluded}
+                onChange={(e) => setLoyaltyExcluded(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-border text-accent focus:ring-accent/20"
+              />
+              <span className="font-medium">Не оплачивается баллами</span>
+            </label>
+          )}
           {trackInventory && (
             <label className="mt-3 flex items-start gap-2.5 text-sm text-foreground">
               <input

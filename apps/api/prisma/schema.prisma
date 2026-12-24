@@ -751,6 +751,9 @@ model Product {
   // «Пересчитывать раз в неделю» (owner, 10.12.2026: weighing every stick of Керемет's sausages each evening took
   // the cashiers too long): the phones' «Пересчёт» asks for it only on Organization.weeklyCountWeekday.
   countWeekly    Boolean     @default(false)
+  // «Не оплачивается баллами» (owner, 24.12.2026: Керемет's and Фараби's goods keep their price): bonus points
+  // never pay for this product. It still earns points like any own goods.
+  loyaltyExcluded Boolean    @default(false)
   // The organization's chosen low-stock threshold for this product, copied
   // onto each StockLevel row (see stockLevel.minQuantity) the first time
   // that product is stocked at a given location, and re-propagated to all
