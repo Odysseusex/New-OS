@@ -31,7 +31,7 @@ drawn from recipes alone, did not match). Waiting for his word on the 32 below; 
 | Картошка с глазурью | d8d8460a-dcba-400e-badf-936c2fec30c5 |
 | Клубника в шоколаде | 80434fed-8687-4725-9f2d-3d82015dadb4 |
 | Булочка с посыпкой | 7169e342-9fc1-495a-9710-56b53e5d5d8d |
-| Булочка со сгущенкой | 7ac9089d-74de-4024-ba64-2f9b94f85397 |
+| Булочка со сгущенкой (closed, no filling visible — owner, 25.12.2026; an edit of 7ac9089d-74de-4024-ba64-2f9b94f85397) | 1b79d8fd-54f9-469b-bd88-171ce7e44043 |
 | Ватрушка с вишней | d55fb4b6-023a-4e44-a50f-8aeec9162fa8 |
 | Булочка с орехами | e58324da-0d45-4010-bcdd-44a74e62f44a |
 | Булочка с маком | 826ab711-b156-4333-b493-3fbdb782830d |
