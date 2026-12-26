@@ -290,7 +290,7 @@ The look he is judging now is the tappable demo `ar-amir.com/app/igra` (`apps/we
 a real phone). State lives in the component only: no login, no API, nothing saved. A game, if built, takes this look,
 not the poster's. The demo also holds the mini-game «Башня торта» (tab «Игра», `tower.tsx`: one canvas, a
 time-based loop, layers speed up and from the 12th change pace; sounds in `fx.ts`; attempts shown as hearts, +2 per demo
-purchase; best score in localStorage `gd.tower.best`; the week's rating is invented names). A second game «Три в ряд» (owner's pick, 19.12.2026; `match3.tsx`, styles `.m3-`, the default of the «Игра» tab with a switch to «Башня торта»): 8×8 DOM tiles of our pastry pictures (фрамбини, банан, багет, самса, ватрушка, плюшка), 4 in a line = striped, L/T = wrapped, 5 = a rainbow «торт-бомба», cream («крем») cells as goals, 12 levels on a map, stars in localStorage `gd.m3.stars`; tied to the app: a booster per OPENED collection card (Самса / Багет / Наполеон, once a level), a burning flame (2+ weeks) = +2 moves, a lost level costs a heart (the shared attempts). No points or prizes for a score. Its sheets / end screens are portalled into `.gd-app` (`OnTop`): on an iPhone `.gd-scroll` is its own layer, so a sheet inside it lay UNDER the bottom tabs and «Играть» could not be seen (22.12.2026; Chromium does not show this — test with `.gd-scroll{isolation:isolate}`). Owner's wish (28.11.2026):
+purchase; best score in localStorage `gd.tower.best`; the week's rating is invented names). A second game «Три в ряд» (REPLACED on 26.12.2026, see «The general clean-up of the demo»; the first version was: owner's pick, 19.12.2026; `match3.tsx`, styles `.m3-`, the default of the «Игра» tab with a switch to «Башня торта»): 8×8 DOM tiles of our pastry pictures (фрамбини, банан, багет, самса, ватрушка, плюшка), 4 in a line = striped, L/T = wrapped, 5 = a rainbow «торт-бомба», cream («крем») cells as goals, 12 levels on a map, stars in localStorage `gd.m3.stars`; tied to the app: a booster per OPENED collection card (Самса / Багет / Наполеон, once a level), a burning flame (2+ weeks) = +2 moves, a lost level costs a heart (the shared attempts). No points or prizes for a score. Its sheets / end screens are portalled into `.gd-app` (`OnTop`): on an iPhone `.gd-scroll` is its own layer, so a sheet inside it lay UNDER the bottom tabs and «Играть» could not be seen (22.12.2026; Chromium does not show this — test with `.gd-scroll{isolation:isolate}`). Owner's wish (28.11.2026):
 skilled players must not win big — the agreed principle is prizes for the week's top places (a fixed number, so the cost
 is known), never per score. He leans to a SEPARATE app for the game; my advice given was a tab inside the bonus app (one
 install, the card is needed anyway) — his decision is still open. A score counted on the phone can be faked: real prizes
@@ -2679,10 +2679,24 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
 - `.aa button { font: inherit }` outranks a single class: in `demo.css` every rule is written `.nx .nx-…`.
 - Eight cards were redrawn FROM the pictures of the real goods (frambini, patyr, borodinsky, nut-bun, bun, vatrushka, samsa,
   pirozhok; style reference = the croissant job `52731b3d-…`); same file names, so `Art` adds `?v=2`.
-- «Три в ряд»: 40 levels in `igra/levels.ts`; moves and star scores come from `node tools/m3-balance.js 300` (a middling
-  player plays each level 300 times; first levels ~97 % won, every 5th ~55 %, every 10th ~45 %, a rest after it) — change a
-  goal, run it, never type moves by hand. Double cream (pink) needs two hits. Six pieces on six strong colours (four of the old
-  six were ginger). A level takes the whole screen (tabs hidden); leaving after a move costs a life, with a question.
+- **«Три в ряд» was thrown away and built anew the same day** (owner: «дешевая игра… Township, Homescapes… нам нужен шедевр… чтобы
+  вообще нигде лагов не было»). All of it is `igra/m3/`: `engine.ts` (`Board`, rules only, no drawing: 60 ticks a second, pieces fall
+  independently, a swap is allowed while others still fall; rocket = 4 in a line, plane = 2×2 square (flies to the goal), bomb = L/T,
+  rainbow donut = 5; tap or swap fires them, every pair combines; crate / chocolate that grows / ice / jam; holes in the board),
+  `view.ts` (two canvases: a still board and a live layer; every picture cut ONCE to its final pixels; no React, blur, shadow or filter
+  while the board moves; `window.__m3` with `?probe` for tests), `sound.ts` (all sounds synthesised in code), `levels.ts` (40 levels +
+  the later ones again), `level.tsx` (the level screen, helpers from the cards samsa / baguette / napoleon, «+5 ходов» for a life once),
+  `game.tsx` + `progress.ts` (localStorage `gd.m3.v3`).
+- What the stars are FOR (he asked «что выиграют? ничего?»): they rebuild the player's own bakery, 8 steps, 46 stars
+  (`TASKS`, pictures `public/site/app/igra/m3/room0…8.webp`). After the 8th step stars have no use yet — a second room is the next thing.
+- Moves and star scores are never typed by hand: change a goal, run `node tools/m3-balance.js 180` from apps/web (~1 min; a middling
+  player: first levels ~97 % won, every 10th ~45 %); it writes `BALANCE` in `m3/levels.ts`.
+- Pictures: Higgsfield `gpt_image_2_6`, ~11 credits: pieces `2fc472a2-…` (the style reference), power-ups `25a9304b-…`, obstacles
+  `28d05097-…`, room ruined `68a90e91-…` / finished `e1b9dc60-…` / without furniture `ed868820-…`; the steps between are cut from these.
+- Smoothness rules learned here: a sprite sheet takes width × height × 4 bytes once unpacked (the griffin's were 36 MB each — now ≤ 28,
+  «-s» files, 15 wake-ups a second, resting off screen; the gift clip is sheets too); no `backdrop-filter`, `mix-blend-mode` or
+  animated `filter`/`box-shadow` on the demo. The black strip under the game was the page behind it in a phone's dark mode
+  (`html:has(.aa)`); `.gd` now sets its own. Full-screen layers (`OnTop`) must find their host on the FIRST render.
 - Lives: every new day tops up to 3 and a purchase adds 2 (max 5) — changed from «+1 a day» because three goes a week keep
   nobody; lives cost the bakery nothing (no points for scores). TOLD to the owner, his word awaited. «Башня торта»: «Идеально»
   is wider (2 % of the field), drawn cakes with cream, cherry, hills.

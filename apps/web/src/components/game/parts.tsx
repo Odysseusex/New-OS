@@ -107,178 +107,133 @@ export function SetBlock({ name, gift, giftPicture, cards, tone = 0, fresh = nul
 }
 
 /**
- * The griffin, alive (Higgsfield clips with the green background keyed out).
- * «home»: it flies in once, then stands breathing and flapping — drawn frame by frame on ONE canvas from still
- * sprite sheets (6 frames a row). Animated webp was given up for it: Safari left light outlines of earlier frames
- * behind the bird while it flew in and while the idle loop lay over the arrival. The arrival's last frame is the idle
- * loop's frame 19 (wings spread, tail out) and the loop goes on from frame 20, so no part of the bird appears or vanishes at the hand-over. «gift»: one animated webp, it hops and hands
- * over the box.
+ * The griffin, alive (Higgsfield clips with the green background keyed out), drawn frame by frame on ONE canvas from
+ * still sprite sheets, 6 frames a row. Animated webp was given up: Safari left light outlines of earlier frames.
+ * «home» flies in once, then stands breathing and flapping: the arrival's last pose is the idle loop's frame 19 and
+ * the loop goes on from frame 20, so no part of the bird appears or vanishes at the hand-over. «gift» and «cake» are
+ * endless loops. The sheets are kept SMALL on purpose: a sheet takes width × height × 4 bytes of memory once unpacked,
+ * and a phone short of it throws them out and unpacks them again in the middle of the animation — that is a stutter.
  */
-const LIVE = "/site/app/igra/sova/live";
-const FRAME_W = 480;
-const FRAME_H = 444;
+const LIVE = "/site/app/igra/sova/live/sheets";
 const SHEET_COLS = 6;
-const ARRIVE_FRAMES = 21; // 90 ms each; the 21st (wings spread) = the idle loop's frame 19
-const IDLE_FRAMES = 76; // 67 ms each, in two sheets of 38, starting right after the arrival's last pose
-const IDLE_PER_SHEET = 38;
 const IDLE_MS = 67;
-const ARRIVE_STEPS = Array.from({ length: ARRIVE_FRAMES }, () => 90);
-const ARRIVE_MS = ARRIVE_STEPS.reduce((a, b) => a + b, 0);
-const SHEETS = ["arrive", "idle-1", "idle-2"].map((n) => `${LIVE}/sheets/${n}.webp?v=2`);
+interface Clip { w: number; h: number; per: number; sheets: string[]; /** Frames of the arrival (the first sheet), 90 ms each. */ arrive: number; loop: number }
+const sheet = (n: string) => `${LIVE}/${n}-s.webp?v=1`;
+const CLIPS: Record<"home" | "gift" | "cake", Clip> = {
+  home: { w: 336, h: 311, per: 38, sheets: ["arrive", "idle-1", "idle-2"].map(sheet), arrive: 21, loop: 76 },
+  gift: { w: 400, h: 427, per: 38, sheets: ["gift-1", "gift-2"].map(sheet), arrive: 0, loop: 76 },
+  cake: { w: 384, h: 369, per: 38, sheets: ["cake-1", "cake-2"].map(sheet), arrive: 0, loop: 76 },
+};
+const ARRIVE_STEP = 90;
 
-function arriveFrameAt(t: number): number {
-  let acc = 0;
-  for (let k = 0; k < ARRIVE_STEPS.length; k++) {
-    acc += ARRIVE_STEPS[k];
-    if (t < acc) return k;
-  }
-  return ARRIVE_FRAMES - 1;
+/** Plays a clip on the canvas; it rests while the bird is off the screen or covered by a level. */
+function playClip(canvas: HTMLCanvasElement, clip: Clip, pics: HTMLImageElement[]) {
+  const ctx = canvas.getContext("2d");
+  const started = performance.now();
+  const fly = clip.arrive * ARRIVE_STEP;
+  let shown = -1, timer = 0, raf = 0, seen = true;
+  const draw = () => {
+    raf = 0;
+    const t = performance.now() - started;
+    let pic: number, at: number, wait: number;
+    if (t < fly) {
+      pic = 0;
+      at = Math.floor(t / ARRIVE_STEP);
+      wait = (at + 1) * ARRIVE_STEP - t;
+    } else {
+      const k = Math.floor((t - fly) / IDLE_MS);
+      at = (k % clip.loop) % clip.per;
+      pic = (clip.arrive ? 1 : 0) + Math.floor((k % clip.loop) / clip.per);
+      wait = (k + 1) * IDLE_MS - (t - fly);
+    }
+    const key = pic * 1000 + at;
+    if (ctx && key !== shown) {
+      shown = key;
+      ctx.clearRect(0, 0, clip.w, clip.h);
+      ctx.drawImage(pics[pic], (at % SHEET_COLS) * clip.w, Math.floor(at / SHEET_COLS) * clip.h, clip.w, clip.h, 0, 0, clip.w, clip.h);
+    }
+    // 15 frames a second need 15 wake-ups, not 60
+    if (seen) timer = window.setTimeout(() => (raf = requestAnimationFrame(draw)), Math.max(0, wait - 4));
+  };
+  const watch = new IntersectionObserver(([e]) => {
+    const now = e.isIntersecting;
+    if (now && !seen) {
+      seen = true;
+      draw();
+    } else seen = now;
+  });
+  watch.observe(canvas);
+  draw();
+  return () => {
+    seen = false;
+    window.clearTimeout(timer);
+    cancelAnimationFrame(raf);
+    watch.disconnect();
+  };
 }
 
-export function LiveMascot({ kind, size }: { kind: "home" | "gift"; size: number }) {
+function useClip(kind: keyof typeof CLIPS, onReady: () => void, onFail: () => void) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [state, setState] = useState<"loading" | "fly" | "live" | "failed">("loading");
+  const cb = useRef({ onReady, onFail });
+  cb.current = { onReady, onFail };
   useEffect(() => {
-    if (kind !== "home") return;
-    let cancelled = false;
-    let raf = 0;
-    const sheets = SHEETS.map((src) => {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = src;
-      return img;
-    });
-    Promise.all(sheets.map((img) => img.decode().then(() => img)))
+    const clip = CLIPS[kind];
+    let gone = false;
+    let stop: (() => void) | undefined;
+    const pics = clip.sheets.map((src) => Object.assign(new Image(), { decoding: "async", src }));
+    Promise.all(pics.map((img) => img.decode()))
       .then(() => {
-        if (cancelled) return;
-        setState("fly");
-        // the cake screen comes after a purchase: fetch its sheets now, while the bird stands
-        for (const src of CAKE_SHEETS) new Image().src = src;
-        const started = performance.now();
-        let shown = -1;
-        const draw = (now: number) => {
-          const el = canvas.current;
-          const ctx = el?.getContext("2d");
-          if (!el || !ctx) return;
-          const t = now - started;
-          let sheet: HTMLImageElement;
-          let index: number;
-          if (t < ARRIVE_MS) {
-            sheet = sheets[0];
-            index = arriveFrameAt(t);
-          } else {
-            const k = Math.floor((t - ARRIVE_MS) / IDLE_MS) % IDLE_FRAMES;
-            sheet = sheets[1 + Math.floor(k / IDLE_PER_SHEET)];
-            index = k % IDLE_PER_SHEET;
-          }
-          const key = (sheet === sheets[0] ? 0 : sheet === sheets[1] ? 1000 : 2000) + index;
-          if (key !== shown) {
-            shown = key;
-            const x = (index % SHEET_COLS) * FRAME_W;
-            const y = Math.floor(index / SHEET_COLS) * FRAME_H;
-            ctx.clearRect(0, 0, FRAME_W, FRAME_H);
-            ctx.drawImage(sheet, x, y, FRAME_W, FRAME_H, 0, 0, FRAME_W, FRAME_H);
-          }
-          raf = requestAnimationFrame(draw);
-        };
-        raf = requestAnimationFrame(draw);
+        if (gone || !canvas.current) return;
+        cb.current.onReady();
+        stop = playClip(canvas.current, clip, pics);
       })
-      .catch(() => !cancelled && setState("failed"));
+      .catch(() => !gone && cb.current.onFail());
     return () => {
-      cancelled = true;
-      cancelAnimationFrame(raf);
+      gone = true;
+      stop?.();
     };
   }, [kind]);
+  return canvas;
+}
+
+/** A looping pose; the still picture stands in until the sheets have loaded, and stays if they do not. */
+function LoopMascot({ kind, size }: { kind: "gift" | "cake"; size: number }) {
+  const [ready, setReady] = useState(false);
+  const canvas = useClip(kind, () => setReady(true), () => undefined);
+  const { w, h } = CLIPS[kind];
+  return (
+    <div className={`gd-live${kind === "gift" ? " gd-live-gift" : ""}`} style={{ width: size, height: Math.round((size * h) / w) }}>
+      {!ready && <Mascot size={size} mood={kind} />}
+      <canvas ref={canvas} width={w} height={h} style={ready ? undefined : { display: "none" }} />
+    </div>
+  );
+}
+export const CakeMascot = ({ size }: { size: number }) => <LoopMascot kind="cake" size={size} />;
+
+export function LiveMascot({ kind, size }: { kind: "home" | "gift"; size: number }) {
+  return kind === "gift" ? <LoopMascot kind="gift" size={size} /> : <HomeMascot size={size} />;
+}
+function HomeMascot({ size }: { size: number }) {
+  const [state, setState] = useState<"loading" | "fly" | "live" | "failed">("loading");
+  const canvas = useClip("home", () => {
+    setState("fly");
+    // the gift and cake screens come after a purchase: their sheets are fetched (not unpacked) while the bird stands
+    for (const src of [...CLIPS.cake.sheets, ...CLIPS.gift.sheets]) void fetch(src).catch(() => undefined);
+  }, () => setState("failed"));
   useEffect(() => {
     if (state !== "fly") return;
     const t = setTimeout(() => setState("live"), 1700); // the CSS swoop lasts 1.6 s
     return () => clearTimeout(t);
   }, [state]);
-
-  if (kind === "gift") {
-    return (
-      <div className="gd-live gd-live-gift" style={{ width: size }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`${LIVE}/gift.webp?v=2`} alt="" draggable={false} />
-      </div>
-    );
-  }
   if (state === "failed") return <Mascot size={size} />;
+  const { w, h } = CLIPS.home;
   // The clip starts with the bird already inside its frame; the swoop in from the top of the screen is CSS.
   return (
     <div
       className={`gd-live gd-live-home${state === "fly" ? " gd-live-fly" : ""}`}
-      style={{ width: size, height: Math.round((size * FRAME_H) / FRAME_W), visibility: state === "loading" ? "hidden" : undefined }}
+      style={{ width: size, height: Math.round((size * h) / w), visibility: state === "loading" ? "hidden" : undefined }}
     >
-      <canvas ref={canvas} width={FRAME_W} height={FRAME_H} />
-    </div>
-  );
-}
-
-/**
- * The griffin with the cake (the points screen): a Higgsfield clip that starts and ends on the same pose, drawn as an
- * endless loop on a canvas from two sprite sheets (76 frames, 67 ms) — the same way as «home», not an animated webp.
- * The still picture stands in until the sheets have loaded.
- */
-const CAKE_W = 480;
-const CAKE_H = 461;
-const CAKE_FRAMES = 76;
-const CAKE_PER_SHEET = 38;
-const CAKE_SHEETS = ["cake-1", "cake-2"].map((n) => `${LIVE}/sheets/${n}.webp?v=1`);
-
-export function CakeMascot({ size }: { size: number }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    let raf = 0;
-    const sheets = CAKE_SHEETS.map((src) => {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = src;
-      return img;
-    });
-    Promise.all(sheets.map((img) => img.decode()))
-      .then(() => {
-        if (cancelled) return;
-        setReady(true);
-        const started = performance.now();
-        let shown = -1;
-        const draw = (now: number) => {
-          const ctx = canvas.current?.getContext("2d");
-          if (ctx) {
-            const k = Math.floor((now - started) / IDLE_MS) % CAKE_FRAMES;
-            if (k !== shown) {
-              shown = k;
-              const index = k % CAKE_PER_SHEET;
-              ctx.clearRect(0, 0, CAKE_W, CAKE_H);
-              ctx.drawImage(
-                sheets[Math.floor(k / CAKE_PER_SHEET)],
-                (index % SHEET_COLS) * CAKE_W,
-                Math.floor(index / SHEET_COLS) * CAKE_H,
-                CAKE_W,
-                CAKE_H,
-                0,
-                0,
-                CAKE_W,
-                CAKE_H,
-              );
-            }
-          }
-          raf = requestAnimationFrame(draw);
-        };
-        raf = requestAnimationFrame(draw);
-      })
-      .catch(() => undefined); // the still picture simply stays
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(raf);
-    };
-  }, []);
-  return (
-    <div className="gd-live" style={{ width: size, height: Math.round((size * CAKE_H) / CAKE_W) }}>
-      {!ready && <Mascot size={size} mood="cake" />}
-      <canvas ref={canvas} width={CAKE_W} height={CAKE_H} style={ready ? undefined : { display: "none" }} />
+      <canvas ref={canvas} width={w} height={h} />
     </div>
   );
 }

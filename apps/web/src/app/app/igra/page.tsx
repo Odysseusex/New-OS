@@ -6,8 +6,8 @@ import { QRCodeSVG } from "qrcode.react";
 import { almatyDayKey, gameSeason, gameStreak, GAME_STREAK_BONUS, nextStreakBonus, streakBonusPercent } from "@bakery-os/shared";
 import { useFx, type Fx } from "./fx";
 import { Tower } from "./tower";
-import { Match3 } from "./match3";
-import { LEVELS } from "./levels";
+import { Match3 } from "./m3/game";
+import { readProgress, resetProgress } from "./m3/progress";
 import { Art, CakeMascot, Flame, LiveMascot, MiniFlame, SetBlock } from "@/components/game/parts";
 import { DEMO_SETS, DEMO_TOTAL_CARDS, demoWeeks, fmt, pointsWord, useDemo, weeksWord, type DemoCard, type DemoCoupon, type DemoPurchase, type DemoSet } from "@/components/game/demo-state";
 
@@ -103,7 +103,7 @@ export default function IgraDemoPage() {
   useEffect(() => {
     scroll.current?.scrollTo({ top: 0 });
     if (tab !== "home") return;
-    try { setStars((JSON.parse(localStorage.getItem("gd.m3.stars.v2") ?? "[]") as number[]).filter((x) => x > 0).length); } catch { /* private window */ }
+    setStars(readProgress().stars.length);
   }, [tab, game]);
 
   const onScore = useCallback((score: number) => patch((s) => (score > s.best ? { ...s, best: score } : s)), [patch]);
@@ -176,7 +176,7 @@ export default function IgraDemoPage() {
               <button className="gd-gamecard" onClick={() => play("m3")}>
                 <Art name="berry" size={72} />
                 <b>Три в ряд</b>
-                <span>Уровень {Math.min(stars + 1, LEVELS.length)}</span>
+                <span>Уровень {stars + 1}</span>
                 <em>Играть</em>
               </button>
               <button className="gd-gamecard" onClick={() => play("tower")}>
@@ -189,7 +189,7 @@ export default function IgraDemoPage() {
 
             {season && <p className="gd-season">Коллекция · {season.month} · ещё {season.left} {daysWord(season.left)}</p>}
             <SetBlock {...blockOf(focus, open, fresh)} />
-            <button className="gd-link" onClick={() => { fx.tap(); reset(); scroll.current?.scrollTo({ top: 0, behavior: "smooth" }); }}>Начать демо заново</button>
+            <button className="gd-link" onClick={() => { fx.tap(); reset(); resetProgress(); setStars(0); scroll.current?.scrollTo({ top: 0, behavior: "smooth" }); }}>Начать демо заново</button>
           </>
         )}
 
@@ -200,7 +200,7 @@ export default function IgraDemoPage() {
               <button className={game === "tower" ? "on" : ""} onClick={() => { fx.tap(); setGame("tower"); }}>Башня торта</button>
             </div>
             {game === "m3"
-              ? <Match3 fx={fx} tries={lives} streak={streak} open={open} onLose={loseLife} onBuy={buy} />
+              ? <Match3 fx={fx} sound={sound} tries={lives} streak={streak} open={open} onLose={loseLife} onBuy={buy} />
               : <Tower fx={fx} tries={lives} best={best} onStart={loseLife} onScore={onScore} onBuy={buy} />}
           </>
         )}
