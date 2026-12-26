@@ -9,7 +9,8 @@ import type { Fx } from "./fx";
 // except the best score in this browser.
 
 const LAYER = 34;
-const COLORS: [string, string][] = [["#fff0cf", "#ecd3a0"], ["#8a5236", "#673a25"], ["#ff9ec4", "#ea7aa8"], ["#f2b25c", "#d68f38"]];
+/** sponge, its shade, the cream that runs down over it */
+const FLAVOURS: [string, string, string][] = [["#f6cf8e", "#dba257", "#fff6e3"], ["#8f5438", "#683722", "#ffd3e3"], ["#ffa3c6", "#e57aa5", "#ffffff"], ["#b3d863", "#86ab3c", "#fffbe6"]];
 type Layer = { x: number; w: number; c: number };
 type Piece = Layer & { y: number; vx: number; vy: number; r: number; vr: number };
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; c: string };
@@ -22,7 +23,7 @@ type Game = {
 
 /** Invented names: a picture of how the week's rating would look. */
 const RIVALS = [["Алихан", 31], ["Дана", 27], ["Мирас", 24], ["Аружан", 21], ["Тимур", 18], ["Айша", 15], ["Санжар", 12]] as const;
-const PRIZES = ["Торт", "Круассан", "Круассан"];
+const PRIZES = ["Торт", "Круассан", "Самса"];
 
 function lerpColor(a: number[], b: number[], t: number) {
   return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
@@ -34,10 +35,30 @@ function rounded(g: CanvasRenderingContext2D, x: number, y: number, w: number, h
   g.arcTo(x, y + h, x, y, k); g.arcTo(x, y, x + w, y, k); g.closePath();
 }
 function drawLayer(g: CanvasRenderingContext2D, x: number, y: number, w: number, c: number) {
-  const [main, shade] = COLORS[c % COLORS.length];
-  rounded(g, x, y, w, LAYER - 3, 9); g.fillStyle = shade; g.fill();
-  rounded(g, x, y, w, LAYER - 10, 9); g.fillStyle = main; g.fill();
-  if (w > 26) { g.fillStyle = "rgba(255,255,255,0.4)"; rounded(g, x + 9, y + 5, w - 18, 4, 2); g.fill(); }
+  const [main, shade, cream] = FLAVOURS[c % FLAVOURS.length];
+  const h = LAYER - 1;
+  rounded(g, x, y, w, h, 9); g.fillStyle = shade; g.fill();
+  rounded(g, x, y, w, h - 6, 9); g.fillStyle = main; g.fill();
+  // crumbs of the sponge, always in the same places of a layer
+  g.fillStyle = shade; g.globalAlpha *= 0.5;
+  for (let i = 0; i * 19 + 14 < w - 10; i++) { g.beginPath(); g.arc(x + 14 + i * 19, y + 19 + ((i * 7 + c * 5) % 6), 1.7, 0, 7); g.fill(); }
+  g.globalAlpha = Math.min(1, g.globalAlpha * 2);
+  // the cream: a cap with drops of different length
+  const drops = Math.max(1, Math.round(w / 21)), step = w / drops;
+  g.fillStyle = cream;
+  rounded(g, x, y, w, 10, 9); g.fill();
+  for (let i = 0; i < drops; i++) {
+    const len = 9 + ((i * 5 + c * 3) % 7), dw = step * 0.74;
+    rounded(g, x + i * step + (step - dw) / 2, y + 2, dw, len, dw / 2); g.fill();
+  }
+  if (w > 30) { g.fillStyle = "rgba(255,255,255,0.75)"; rounded(g, x + 10, y + 3, Math.min(w - 20, w * 0.34), 2.5, 1.2); g.fill(); }
+}
+/** The cherry that stands on the top layer while nothing hangs over it. */
+function drawCherry(g: CanvasRenderingContext2D, x: number, y: number) {
+  g.strokeStyle = "#5e8a2c"; g.lineWidth = 2.4; g.lineCap = "round";
+  g.beginPath(); g.moveTo(x, y - 8); g.quadraticCurveTo(x + 2, y - 19, x + 9, y - 22); g.stroke();
+  g.fillStyle = "#d3203a"; g.beginPath(); g.arc(x, y - 3, 8, 0, 7); g.fill();
+  g.fillStyle = "rgba(255,255,255,0.8)"; g.beginPath(); g.arc(x - 3, y - 6, 2.2, 0, 7); g.fill();
 }
 
 export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
@@ -82,7 +103,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
       setTimeout(() => { setRecord(isRecord); setPhase("over"); if (isRecord && n - 1 > 0) live.current.fx.big(); }, 750);
       return;
     }
-    if (Math.abs(c.x - top.x) <= Math.max(4, G.w * 0.012)) {
+    if (Math.abs(c.x - top.x) <= Math.max(6, G.w * 0.02)) {
       G.combo++;
       const w = G.combo >= 3 ? Math.min(Math.round(G.w * 0.46), top.w + 8) : top.w;
       G.stack.push({ x: top.x - (w - top.w) / 2, w, c: c.c });
@@ -90,7 +111,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
         const a = (i / 16) * Math.PI * 2, v = 90 + Math.random() * 130;
         G.sparks.push({ x: top.x + top.w / 2 + Math.cos(a) * top.w * 0.4, y: y + LAYER / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: 0.7, c: i % 2 ? "#ffe14d" : "#ffffff" });
       }
-      G.pops.push({ x: G.w / 2, y: y - 14, text: G.combo > 1 ? `Идеально ×${G.combo}` : "Идеально!", life: 1 });
+      G.pops.push({ x: G.w / 2, y: y + LAYER * 2.6, text: G.combo > 1 ? `Идеально ×${G.combo}` : "Идеально!", life: 1 });
       live.current.fx.hit(G.combo);
     } else {
       G.combo = 0;
@@ -165,14 +186,26 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
         }
       }
 
+      // the hills of the steppe and the table, left below as the tower grows
+      const ground = G.h + G.cam * 0.55;
+      if (ground < G.h + 220) {
+        g.fillStyle = lerpColor([200, 226, 160], [96, 74, 120], k);
+        g.beginPath(); g.ellipse(G.w * 0.18, ground + 30, G.w * 0.6, 128, 0, 0, 7); g.fill();
+        g.fillStyle = lerpColor([176, 211, 134], [78, 60, 106], k);
+        g.beginPath(); g.ellipse(G.w * 0.86, ground + 34, G.w * 0.55, 108, 0, 0, 7); g.fill();
+      }
+      if (G.cam < 60) { g.fillStyle = "#c98a4b"; g.fillRect(0, G.h - 8 + G.cam, G.w, 60); g.fillStyle = "#e2a865"; g.fillRect(0, G.h - 8 + G.cam, G.w, 4); }
+
       g.save();
       if (G.shake > 0) g.translate(Math.sin(G.t * 70) * G.shake * 14, 0);
       const base = G.h - 70 + G.cam;
       // plate
       const b0 = G.stack[0];
       if (base < G.h + 40 && b0) {
-        g.fillStyle = "#d9913a"; rounded(g, b0.x - 26, base + LAYER - 3, b0.w + 52, 10, 5); g.fill();
-        g.fillStyle = "#b9742c"; rounded(g, b0.x + b0.w / 2 - 34, base + LAYER + 7, 68, 12, 5); g.fill();
+        const mid = b0.x + b0.w / 2;
+        g.fillStyle = "#e9dccb"; g.beginPath(); g.moveTo(mid - 13, base + LAYER + 4); g.lineTo(mid + 13, base + LAYER + 4); g.quadraticCurveTo(mid + 12, base + LAYER + 22, mid + 40, base + LAYER + 28); g.lineTo(mid - 40, base + LAYER + 28); g.quadraticCurveTo(mid - 12, base + LAYER + 22, mid - 13, base + LAYER + 4); g.fill();
+        g.fillStyle = "#dccab4"; rounded(g, b0.x - 26, base + LAYER, b0.w + 52, 9, 4.5); g.fill();
+        g.fillStyle = "#ffffff"; rounded(g, b0.x - 26, base + LAYER - 3, b0.w + 52, 8, 4); g.fill();
       }
       for (let i = 0; i < n; i++) {
         const y = base - i * LAYER;
@@ -180,6 +213,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
         const L = G.stack[i];
         drawLayer(g, L.x, y + (i === n - 1 ? G.bump * 5 : 0), L.w, L.c);
       }
+      if (G.phase !== "play") { const T = G.stack[n - 1]; if (T) drawCherry(g, T.x + T.w / 2, base - (n - 1) * LAYER + 1); }
       if (G.cur) drawLayer(g, G.cur.x, base - n * LAYER - 12, G.cur.w, G.cur.c);
       for (const p of G.pieces) {
         g.save(); g.translate(p.x + p.w / 2, p.y + G.cam + LAYER / 2); g.rotate(p.r); drawLayer(g, -p.w / 2, -LAYER / 2, p.w, p.c); g.restore();
@@ -209,8 +243,8 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
     <>
       <div className="gd-game-hud">
         <span className="gd-hearts">
-          {Array.from({ length: Math.max(3, tries) }, (_, i) => (
-            <svg key={i} width="22" height="22" viewBox="0 0 24 24" className={i < tries ? "" : "off"}><path d="M12 21s-7.500-4.600-9.700-9.300C.700 8.200 2.700 4.500 6.300 4.500c2.100 0 3.700 1.100 4.700 2.700h2c1-1.600 2.600-2.700 4.700-2.700 3.600 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" /></svg>
+          {Array.from({ length: Math.max(5, tries) }, (_, i) => (
+            <svg key={i} width="20" height="20" viewBox="0 0 24 24" className={i < tries ? "" : "off"}><path d="M12 21s-7.500-4.600-9.700-9.300C.700 8.200 2.700 4.500 6.300 4.500c2.100 0 3.700 1.100 4.700 2.700h2c1-1.600 2.600-2.700 4.700-2.700 3.600 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" /></svg>
           ))}
         </span>
         <b className="gd-game-score" key={score}>{score}</b>
@@ -230,15 +264,15 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
             ) : (
               <>
                 <b className="gd-game-title">Башня торта</b>
-                <span className="gd-game-cap">Нажимай, когда корж над башней. Чем выше — тем быстрее.</span>
+                <span className="gd-game-cap">Нажимай, когда корж над башней</span>
               </>
             )}
             {tries > 0 ? (
-              <button className="gd-btn" onClick={start}>{phase === "over" ? "Ещё раз" : "Играть"}<small>осталось попыток: {tries}</small></button>
+              <button className="gd-btn" onClick={start}>{phase === "over" ? "Ещё раз" : "Играть"}<small>жизней: {tries}</small></button>
             ) : (
               <>
-                <span className="gd-game-cap">Попытки закончились. Новые даёт покупка, и одна в день — бесплатно.</span>
-                <button className="gd-btn orange" onClick={onBuy}>Покупка в магазине<small>демо: +2 попытки</small></button>
+                <span className="gd-game-cap">Жизни закончились. Завтра будет ещё 3, а с покупкой — прямо сейчас.</span>
+                <button className="gd-btn orange" onClick={onBuy}>Покупка в магазине<small>демо: +2 жизни</small></button>
               </>
             )}
           </div>
@@ -246,7 +280,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
       </div>
 
       <div className="gd-card" style={{ marginTop: 14 }}>
-        <div className="gd-row"><h3>Рейтинг недели</h3><span className="gd-sub">пример</span></div>
+        <div className="gd-row"><h3>Рейтинг недели</h3><span className="gd-sub">до воскресенья</span></div>
         {board.slice(0, Math.max(5, place)).map((r, i) => (
           <div key={r.name} className={`gd-rank${r.me ? " me" : ""}`}>
             <i className={i < 3 ? `p${i + 1}` : ""}>{i + 1}</i>
@@ -255,7 +289,6 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
             <b>{r.pts}</b>
           </div>
         ))}
-        <p className="gd-sub" style={{ margin: "10px 0 0" }}>Подарки получают три первых места недели — сколько бы очков ни набрали.</p>
       </div>
     </>
   );

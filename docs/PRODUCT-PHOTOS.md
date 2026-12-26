@@ -2,7 +2,8 @@
 
 Owner, 24.12.2026: pictures of every product for the app's showcase («Витрина», still only the demo `/app/demo`).
 He sent phone photos of the real shelf; the pictures are made FROM those photos, not from names (the first ten,
-drawn from recipes alone, did not match). Waiting for his word on the 32 below; nothing is in the app or the ERP yet.
+drawn from recipes alone, did not match). Waiting for his word on the 32 below; since 26.12.2026 the 30 pictures
+stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in the customers' app or the ERP yet.
 
 - Model: Higgsfield `gpt_image_2_5`, `quality: medium`, 1k, 1:1 (0.5 credit). Two `image_references`: the cropped phone
   photo of the product, then the EMPTY set (white plate, cream ground) `1ecfc1dc-926c-4b48-ad78-27ba1b769684`. Never

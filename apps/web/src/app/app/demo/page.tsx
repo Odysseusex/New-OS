@@ -1,119 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
-import { Bell, Cake, ChevronRight, CreditCard, Gift, Home, LayoutGrid, MapPin, MessageCircle, Percent, QrCode, ShoppingBag, Sparkles, User, Wallet, X } from "lucide-react";
+import { Bell, BellRing, Cake, ChevronRight, CreditCard, Gift, Home, LayoutGrid, MapPin, MessageCircle, Percent, QrCode, ScrollText, Search, Send, ShoppingBag, Sparkles, User, Wallet, X } from "lucide-react";
+import { GAME_STREAK_BONUS, nextStreakBonus, streakBonusPercent } from "@bakery-os/shared";
+import { demoWeeks, fmt, LEVEL_PERCENT, pointsWord, useDemo, weeksWord } from "@/components/game/demo-state";
+import { Sheet } from "./sheet";
+import { PRODUCTS, SECTIONS, SHOWCASE, type Product, type Section } from "./products";
 
-// A design demo: every figure below is an example. Product names and prices are the shop's real ones
-// (read 09.12.2026); the photographs are stand-ins until the owner's own are taken.
+// A design demo of the new customer app: the customer, the balance and the history are invented. Product names, prices
+// and photographs are the shop's own (prices of Тәуелсіздік read 26.12.2026; photographs: docs/PRODUCT-PHOTOS.md).
 
-type Cat = "bread" | "pastry" | "cake";
-interface Product {
-  id: string;
-  name: string;
-  price: number;
-  cat: Cat;
-  text: string;
-  /** «Сегодня привезли» — the time the bakers' note reached the shop; null = not today. */
-  at: string | null;
-  hit?: boolean;
-  extra?: string;
-}
-
-const IMG = (id: string) => `/site/app/demo/${id}.webp`;
-const money = (n: number) => `${new Intl.NumberFormat("ru-RU").format(n)} ₸`;
-
-const PRODUCTS: Product[] = [
-  { id: "samsa", name: "Самса говяжья", price: 350, cat: "pastry", at: "11:20", hit: true, text: "Слоёное тесто и сочная начинка. Лучше всего — пока тёплая." },
-  { id: "cinnabon", name: "Синнабон «Карамель-пекан»", price: 1200, cat: "pastry", at: "10:05", hit: true, text: "Мягкая булочка с корицей, карамелью и орехом пекан." },
-  { id: "honey", name: "Медовый карамельный", price: 4100, cat: "cake", at: "09:50", hit: true, extra: "половинка — 2 200 ₸", text: "Тонкие медовые коржи и карамельный крем." },
-  { id: "napoleon", name: "Воздушный наполеон", price: 6500, cat: "cake", at: "09:50", text: "Хрустящие слои и лёгкий заварной крем." },
-  { id: "baguette", name: "Багет", price: 350, cat: "bread", at: "09:15", text: "Тонкая хрустящая корочка, воздушный мякиш." },
-  { id: "croissant", name: "Круассан классический", price: 550, cat: "pastry", at: "08:30", text: "Слоёный, на сливочном масле." },
-  { id: "vatrushka", name: "Ватрушка с вишней", price: 350, cat: "pastry", at: "08:30", text: "Сдобное тесто и вишня." },
-  { id: "poppy", name: "Булочка с маком", price: 250, cat: "pastry", at: "08:30", text: "Мягкая сдоба, щедро посыпанная маком." },
-  { id: "patyr", name: "Патыр «Юбилейный»", price: 290, cat: "bread", at: "08:10", hit: true, text: "Наш главный хлеб. Румяная корочка с узором." },
-  { id: "country", name: "Хлеб «Деревенский»", price: 460, cat: "bread", at: "07:40", text: "Подовый хлеб с плотной корочкой." },
-  { id: "borodinsky", name: "Хлеб «Бородинский»", price: 400, cat: "bread", at: "07:40", text: "Ржаной, с кориандром." },
-  { id: "cheesecake", name: "Испанский чизкейк", price: 6990, cat: "cake", at: null, extra: "кусочек — 1 300 ₸", text: "Запечённый до карамельной корочки, нежный внутри." },
-];
-
-const CATS: { key: Cat | "all"; label: string }[] = [
-  { key: "all", label: "Всё" },
-  { key: "bread", label: "Хлеб" },
-  { key: "pastry", label: "Выпечка" },
-  { key: "cake", label: "Торты" },
-];
-
-// Counts are the shop's real ones (09.12.2026).
-const HOME_CATS: { label: string; count: string; img: string; cat: Cat | "all" }[] = [
-  { label: "Хлеб", count: "13 видов", img: "country", cat: "bread" },
-  { label: "Выпечка", count: "29 видов", img: "croissant", cat: "pastry" },
-  { label: "Торты", count: "36 видов", img: "honey", cat: "cake" },
-  { label: "Десерты", count: "14 видов", img: "cheesecake", cat: "all" },
-];
-
-// The home screen's showcase: only the most beautiful products, picked by the owner (in the real app — a mark
-// «на главный экран» on the product). Cakes first: the shop is a confectionery as much as a bakery.
-const SHOWCASE: { id: string; tag: string }[] = [
-  { id: "honey", tag: "Кондитерская" },
-  { id: "cinnabon", tag: "Кондитерская" },
-  { id: "napoleon", tag: "Кондитерская" },
-  { id: "croissant", tag: "Пекарня" },
-  { id: "cheesecake", tag: "Кондитерская" },
-  { id: "patyr", tag: "Пекарня" },
-];
-
-function Showcase({ onOpen }: { onOpen: (p: Product) => void }) {
-  const items = SHOWCASE.map((s) => ({ ...s, p: PRODUCTS.find((p) => p.id === s.id)! }));
-  const box = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(0);
-  const held = useRef(false);
-  const step = () => {
-    const el = box.current;
-    const first = el?.firstElementChild as HTMLElement | null;
-    return el && first ? first.offsetWidth + 36 : 1;
-  };
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      const el = box.current;
-      if (!el || held.current) return;
-      const next = (Math.round(el.scrollLeft / step()) + 1) % items.length;
-      el.scrollTo({ left: next * step(), behavior: "smooth" });
-    }, 4200);
-    return () => window.clearInterval(id);
-  }, [items.length]);
-  return (
-    <div>
-      <div
-        className="nx-show"
-        ref={box}
-        onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / step()))}
-        onPointerDown={() => (held.current = true)}
-        onPointerUp={() => window.setTimeout(() => (held.current = false), 6000)}
-      >
-        {items.map(({ p, tag }) => (
-          <button type="button" className="nx-hero nx-hero--slide" key={p.id} onClick={() => onOpen(p)}>
-            <img className="nx-hero__img" src={IMG(p.id)} alt="" />
-            <span className="nx-hero__tag">{tag}</span>
-            <div className="nx-hero__body">
-              <div className="nx-hero__row">
-                <h1 className="nx-h">{p.name}</h1>
-                <span className="nx-price">{money(p.price)}</span>
-              </div>
-              {p.extra && <small style={{ marginTop: 4, marginBottom: 0 }}>{p.extra}</small>}
-            </div>
-          </button>
-        ))}
-      </div>
-      <div className="nx-dots">
-        {items.map((s, i) => (
-          <i key={s.id} className={i === at ? "is-on" : ""} />
-        ))}
-      </div>
-    </div>
-  );
-}
+const photo = (id: string, size: "" | "-s" | "-hero" = "") => `/site/app/photo/${id}${size}.webp`;
+const money = (n: number) => `${fmt(n)}\u00a0₸`;
 
 const LEVELS = [
   { key: "bronze", name: "Бронза", percent: 2, from: 0, medal: "linear-gradient(135deg,#8a5632,#d9a074 55%,#7a4a2a)", ink: "#fff3e4" },
@@ -121,48 +21,64 @@ const LEVELS = [
   { key: "gold", name: "Золото", percent: 4, from: 75000, medal: "linear-gradient(135deg,#a8791f,#f8e39b 55%,#96690f)", ink: "#3d2a05" },
   { key: "platinum", name: "Платина", percent: 5, from: 150000, medal: "linear-gradient(135deg,#0e0d0c,#4a4541 55%,#080707)", ink: "#e2c48f" },
 ] as const;
-
+const MINE = LEVELS.findIndex((l) => l.percent === LEVEL_PERCENT);
 const SPEND = 42600; // the example customer's purchases over the last 90 days
-const BALANCE = 1240;
 const CARD_DIGITS = "7071234567 482913";
 
 type Tab = "home" | "menu" | "card" | "me";
+type Info = null | "bell" | "birthdays" | "chat" | "rules" | "shops";
+const greeting = () => {
+  const h = new Date(Date.now() + 5 * 3_600_000).getUTCHours();
+  return h < 5 ? "Доброй ночи" : h < 12 ? "Доброе утро" : h < 18 ? "Добрый день" : "Добрый вечер";
+};
+
+// The splash plays once per opening of the app, not on every return from the game.
+let splashSeen = false;
+let bellSeen = false;
 
 export default function DemoPage() {
-  const [splash, setSplash] = useState(true);
+  const { state } = useDemo();
+  const [splash, setSplash] = useState(!splashSeen);
+  const [hello, setHello] = useState("Здравствуйте");
   const [tab, setTab] = useState<Tab>("home");
-  const [cat, setCat] = useState<Cat | "all">("all");
+  const [section, setSection] = useState<Section | "all">("all");
   const [open, setOpen] = useState<Product | null>(null);
   const [qr, setQr] = useState(false);
-  const [level, setLevel] = useState(1);
-  const [lang, setLang] = useState<"kk" | "ru">("ru");
-  const [toast, setToast] = useState("");
-  const top = useRef<HTMLDivElement>(null);
+  const [info, setInfo] = useState<Info>(null);
+  const [level, setLevel] = useState<number>(MINE);
+  const [unread, setUnread] = useState(!bellSeen);
 
-  const lv = LEVELS[level];
-  const next = LEVELS[level + 1] ?? null;
-  const say = (text: string) => {
-    setToast(text);
-    window.setTimeout(() => setToast(""), 2200);
+  useEffect(() => setHello(greeting()), []);
+  const endSplash = () => {
+    splashSeen = true;
+    setSplash(false);
+  };
+  useEffect(() => {
+    if (!splash) return;
+    const t = window.setTimeout(endSplash, 3500); // never leave a black screen if the animation event is lost
+    return () => window.clearTimeout(t);
+  }, [splash]);
+
+  const openBell = () => {
+    bellSeen = true;
+    setInfo("bell");
+    setUnread(false);
   };
   const go = (t: Tab) => {
     setTab(t);
+    setLevel(MINE);
     window.scrollTo({ top: 0 });
   };
-  useEffect(() => {
-    const sheet = open || qr;
-    document.body.style.overflow = sheet ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [open, qr]);
-
-  const list = useMemo(() => PRODUCTS.filter((p) => cat === "all" || p.cat === cat), [cat]);
+  const mine = LEVELS[MINE];
+  const next = LEVELS[MINE + 1];
+  const progress = Math.round(((SPEND - mine.from) / (next.from - mine.from)) * 100);
+  const flame = streakBonusPercent(state.streak);
+  const percent = mine.percent + flame;
 
   return (
-    <div className="nx-app" ref={top}>
+    <div className="nx-app">
       {splash && (
-        <div className="nx-splash" aria-hidden="true" onClick={() => setSplash(false)} onAnimationEnd={(e) => e.target === e.currentTarget && setSplash(false)}>
+        <div className="nx-splash" aria-hidden="true" onClick={endSplash} onAnimationEnd={(e) => e.target === e.currentTarget && endSplash()}>
           <ScoreName />
         </div>
       )}
@@ -173,298 +89,413 @@ export default function DemoPage() {
             <div className="nx-brand">
               <img src="/site/app/demo/logo-red.webp" alt="Ar Amir" />
               <div>
-                <b>Доброе утро, Амир</b>
+                <b>{hello}, Амир</b>
                 <small>Кондитерская и пекарня</small>
               </div>
             </div>
-            <button type="button" className="nx-icon-btn" aria-label="Уведомления" onClick={() => say("Здесь будут уведомления")}>
+            <button type="button" className="nx-icon-btn" aria-label="Уведомления" onClick={() => openBell()}>
               <Bell size={19} strokeWidth={1.8} />
+              {unread && <i className="nx-badge" />}
             </button>
           </header>
 
           <Showcase onOpen={setOpen} />
-
-          <PlayCard />
+          <PlayCard streak={state.streak} />
 
           <section className="nx-sec">
             <div className="nx-sec__head">
               <h2 className="nx-h2">Витрина</h2>
-              <button type="button" className="nx-link" onClick={() => (setCat("all"), go("menu"))}>
-                Все 180+ товаров
+              <button type="button" className="nx-link" onClick={() => (setSection("all"), go("menu"))}>
+                Смотреть всё <ChevronRight size={15} strokeWidth={2.2} />
               </button>
             </div>
             <div className="nx-cats">
-              {HOME_CATS.map((c) => (
-                <button type="button" className="nx-cat" key={c.label} onClick={() => (setCat(c.cat), go("menu"))}>
-                  <img src={IMG(c.img)} alt="" loading="lazy" />
+              {SECTIONS.map((c) => (
+                <button type="button" className="nx-cat" key={c.key} onClick={() => (setSection(c.key), go("menu"))}>
+                  <img src={photo(c.img, "-s")} alt="" loading="lazy" width={240} height={240} />
                   <b>{c.label}</b>
-                  <small>{c.count}</small>
                 </button>
               ))}
             </div>
-            <p className="nx-more">А ещё пироги, кофе и напитки</p>
           </section>
 
-          <section className="nx-sec">
+          <section className="nx-sec nx-pad">
             <button type="button" className="nx-strip" onClick={() => go("card")}>
-              <span className="nx-medal" style={{ background: lv.medal, color: lv.ink }}>
-                {lv.percent}%
+              <span className="nx-medal" style={{ background: mine.medal, color: mine.ink }}>
+                {mine.percent}%
               </span>
               <span className="nx-strip__mid">
-                <b>{lv.name}</b>
-                <small>{next ? `До уровня «${next.name}» — ${money(Math.max(0, next.from - SPEND))}` : "Высший уровень"}</small>
+                <b>{mine.name}</b>
+                <small>
+                  До уровня «{next.name}» — {money(next.from - SPEND)}
+                </small>
                 <span className="nx-bar">
-                  <i style={{ width: `${next ? Math.min(100, Math.round(((SPEND - lv.from) / (next.from - lv.from)) * 100)) : 100}%` }} />
+                  <i style={{ width: `${progress}%` }} />
                 </span>
               </span>
               <ChevronRight size={18} color="var(--nx-muted)" />
             </button>
           </section>
-
-          <section className="nx-sec">
-            <div className="nx-shop">
-              <span className="nx-row__ic">
-                <MapPin size={18} strokeWidth={1.8} />
-              </span>
-              <span className="nx-row__mid">
-                Пекарня и магазин
-                <small>Алтын Орда, 4д · пр. Тәуелсіздік, 11</small>
-              </span>
-            </div>
-          </section>
-
-          <p className="nx-note">Демо. Баланс и история — примеры. Фотографии временные: заменим вашими.</p>
+          <p className="nx-note">Демо: баланс и покупки — пример</p>
         </div>
       )}
 
-      {tab === "menu" && (
-        <div className="nx-screen" key="menu">
-          <div className="nx-pad">
-            <span className="nx-eyebrow">Тәуелсіздік, 11</span>
-            <h1 className="nx-h" style={{ marginTop: 8 }}>
-              Витрина
-            </h1>
-          </div>
-          <div className="nx-chips">
-            {CATS.map((c) => (
-              <button type="button" key={c.key} className={`nx-chip${cat === c.key ? " is-on" : ""}`} onClick={() => setCat(c.key)}>
-                {c.label}
-              </button>
-            ))}
-          </div>
-          <div className="nx-grid">
-            {list.map((p) => (
-              <button type="button" className="nx-card" key={p.id} onClick={() => setOpen(p)}>
-                <div className="nx-card__ph">
-                  <img src={IMG(p.id)} alt="" loading="lazy" />
-                  {p.hit && <span className="nx-hit">хит</span>}
-                  {p.at && (
-                    <span className="nx-time">
-                      <i />
-                      свежее сегодня
-                    </span>
-                  )}
-                </div>
-                <b>{p.name}</b>
-                <span className="nx-price">
-                  {money(p.price)} {p.extra && <small>· {p.extra}</small>}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {tab === "menu" && <Menu section={section} onSection={setSection} onOpen={setOpen} />}
 
       {tab === "card" && (
         <div className="nx-screen nx-pad" key="card">
-          <div>
-            <span className="nx-eyebrow">Бонусная карта</span>
-            <h1 className="nx-h" style={{ marginTop: 8, marginBottom: 18 }}>
-              Ваш уровень
-            </h1>
-          </div>
+          <h1 className="nx-h nx-title">Бонусная карта</h1>
           <LevelCard level={level} onTap={() => setQr(true)} />
-          <div className="nx-lvls">
+          <div className="nx-lvls" role="group" aria-label="Уровни">
             {LEVELS.map((l, i) => (
-              <button type="button" key={l.key} className={i === level ? "is-on" : ""} onClick={() => setLevel(i)}>
+              <button type="button" key={l.key} className={i === level ? "is-on" : ""} aria-pressed={i === level} onClick={() => setLevel(i)}>
                 {l.name}
                 <small>{l.percent} %</small>
               </button>
             ))}
           </div>
+          <div className="nx-next">
+            {level === MINE ? (
+              <>
+                <b>
+                  До уровня «{next.name}» — {money(next.from - SPEND)}
+                </b>
+                <div className="nx-bar">
+                  <i style={{ width: `${progress}%` }} />
+                </div>
+              </>
+            ) : (
+              <b>{level < MINE ? "Пройден" : `Осталось ${money(LEVELS[level].from - SPEND)}`}</b>
+            )}
+            <small>{LEVELS[level].from ? `Покупки за 90 дней от ${money(LEVELS[level].from)}` : "С первой покупки"}</small>
+          </div>
           <div className="nx-bal">
             <div>
               <small>На счёте</small>
-              <b>{new Intl.NumberFormat("ru-RU").format(BALANCE)}</b>
+              <b>{fmt(state.points)}</b>
             </div>
             <span className="nx-pill">
               <Wallet size={14} /> 1 балл = 1 ₸
             </span>
           </div>
-          <div className="nx-next">
-            <b>{next ? `До уровня «${next.name}» — ${money(Math.max(0, next.from - SPEND))}` : "У вас высший уровень"}</b>
-            <div className="nx-bar">
-              <i style={{ width: `${next ? Math.min(100, Math.max(6, Math.round(((SPEND - lv.from) / (next.from - lv.from)) * 100))) : 100}%` }} />
-            </div>
-            <small>{next ? `С «${next.name}» — ${next.percent} % баллами с каждой покупки` : "5 % баллами с каждой покупки"}</small>
-          </div>
-          <div className="nx-list" style={{ marginTop: 14 }}>
-            <Row icon={<Percent size={17} />} title={`${lv.percent} % баллами`} sub="с каждой покупки" />
-            <Row icon={<ShoppingBag size={17} />} title="До 30 % чека" sub="можно оплатить баллами" />
-            <Row icon={<Gift size={17} />} title="5 000 баллов" sub="в подарок ко дню рождения" />
-          </div>
-          <h2 className="nx-h2" style={{ marginTop: 30 }}>
-            История
-          </h2>
           <div className="nx-list">
-            <Row icon={<ShoppingBag size={17} />} title="Покупка · 1 300 ₸" sub="сегодня, 13:42" end="+39" plus />
-            <Row icon={<Wallet size={17} />} title="Оплата баллами" sub="6 декабря" end="−300" />
-            <Row icon={<Gift size={17} />} title="День рождения" sub="29 ноября" end="+5 000" plus />
+            <Row icon={<Percent size={17} />} title={`${percent} % баллами с покупки`} sub={flame ? `${mine.name} ${mine.percent} % + огонёк ${flame} %` : mine.name} />
+            <Row icon={<ShoppingBag size={17} />} title="До 30 % чека баллами" />
+            <Row icon={<Gift size={17} />} title="5 000 баллов" sub="Подарок ко дню рождения" />
+          </div>
+          <h2 className="nx-h2 nx-title--sub">История</h2>
+          <div className="nx-list">
+            {state.history.map((h, i) => (
+              <Row
+                key={i}
+                icon={h.kind === "buy" ? <ShoppingBag size={17} /> : h.kind === "gift" ? <Gift size={17} /> : <Wallet size={17} />}
+                title={h.title}
+                sub={h.sub}
+                end={`${h.points > 0 ? "+" : "−"}${fmt(Math.abs(h.points))}`}
+                plus={h.points > 0}
+              />
+            ))}
           </div>
         </div>
       )}
 
       {tab === "me" && (
         <div className="nx-screen nx-pad" key="me">
-          <div>
-            <span className="nx-eyebrow">Профиль</span>
-            <h1 className="nx-h" style={{ marginTop: 8 }}>
-              Амир
-            </h1>
-            <p style={{ marginTop: 6, color: "var(--nx-muted)" }}>+7 707 123 45 67</p>
-          </div>
-          <div className="nx-list" style={{ marginTop: 20 }}>
-            <Row icon={<Cake size={17} />} title="Дни рождения" sub="Вы и близкие — до 8 дат" end="2" />
-            <Row icon={<Bell size={17} />} title="Уведомления" sub="Баллы, свежая выпечка, подарки" end="Вкл." />
-            <Row icon={<MessageCircle size={17} />} title="Чат с пекарней" sub="Ответим на вопрос" />
-            <div className="nx-row">
-              <span className="nx-row__ic">
-                <Sparkles size={17} />
-              </span>
-              <span className="nx-row__mid">Язык</span>
-              <span className="nx-seg">
-                <button type="button" className={lang === "kk" ? "is-on" : ""} onClick={() => (setLang("kk"), say("Қазақша нұсқасы — келесі қадам"))}>
-                  Қазақша
-                </button>
-                <button type="button" className={lang === "ru" ? "is-on" : ""} onClick={() => setLang("ru")}>
-                  Русский
-                </button>
-              </span>
+          <div className="nx-me">
+            <span className="nx-me__face">А</span>
+            <div>
+              <h1 className="nx-h">Амир</h1>
+              <p>+7 707 123 45 67</p>
             </div>
+          </div>
+          <div className="nx-list">
+            <Row icon={<Cake size={17} />} title="Дни рождения" end="2" onClick={() => setInfo("birthdays")} />
+            <Row icon={<Bell size={17} />} title="Уведомления" onClick={() => openBell()} />
+            <Row icon={<MessageCircle size={17} />} title="Чат с пекарней" onClick={() => setInfo("chat")} />
+          </div>
+          <div className="nx-list">
+            <Row icon={<ScrollText size={17} />} title="Правила программы" onClick={() => setInfo("rules")} />
+            <Row icon={<MapPin size={17} />} title="Где мы" onClick={() => setInfo("shops")} />
           </div>
         </div>
       )}
 
-      {tab !== "card" && (
-      <button type="button" className="nx-fab" onClick={() => setQr(true)} aria-label="Показать QR-код карты">
-        <span className="nx-fab__qr">
-          <QrCode size={21} strokeWidth={1.9} />
-        </span>
-        <span>
-          <b>{new Intl.NumberFormat("ru-RU").format(BALANCE)}</b>
-          <small>баллов</small>
-        </span>
-      </button>
-      )}
-
       <nav className="nx-tabs">
-        {(
-          [
-            ["home", "Главная", Home],
-            ["menu", "Витрина", LayoutGrid],
-            ["card", "Карта", CreditCard],
-            ["me", "Профиль", User],
-          ] as const
-        ).map(([key, label, Icon]) => (
-          <button type="button" key={key} className={tab === key ? "is-on" : ""} onClick={() => go(key)}>
-            <Icon size={22} strokeWidth={tab === key ? 2.1 : 1.7} />
-            {label}
-          </button>
-        ))}
+        <TabButton on={tab === "home"} label="Главная" Icon={Home} onClick={() => go("home")} />
+        <TabButton on={tab === "menu"} label="Витрина" Icon={LayoutGrid} onClick={() => go("menu")} />
+        <button type="button" className="nx-fab" onClick={() => setQr(true)} aria-label="Показать QR-код карты">
+          <span className="nx-fab__qr">
+            <QrCode size={27} strokeWidth={1.9} />
+          </span>
+          <b>{fmt(state.points)}</b>
+        </button>
+        <TabButton on={tab === "card"} label="Карта" Icon={CreditCard} onClick={() => go("card")} />
+        <TabButton on={tab === "me"} label="Профиль" Icon={User} onClick={() => go("me")} />
       </nav>
 
-      {open && (
-        <>
-          <div className="nx-veil" onClick={() => setOpen(null)} />
-          <div className="nx-sheet" role="dialog" aria-label={open.name}>
-            <button type="button" className="nx-x" onClick={() => setOpen(null)} aria-label="Закрыть">
-              <X size={18} />
-            </button>
-            <div className="nx-pd__ph">
-              <img src={IMG(open.id)} alt="" />
-            </div>
-            <div className="nx-pd">
-              <h2 className="nx-h">{open.name}</h2>
-              <div className="nx-pd__row">
-                <span className="nx-price">{money(open.price)}</span>
-                <span className="nx-pill">+{Math.round((open.price * lv.percent) / 100)} баллов</span>
-                {open.extra && <small style={{ color: "var(--nx-muted)" }}>{open.extra}</small>}
-              </div>
-              <p>{open.text}</p>
-              {open.at ? (
-                <div className="nx-fresh">
-                  <i className="nx-live" />
-                  Свежее — привезли сегодня
-                </div>
-              ) : (
-                <div className="nx-fresh nx-fresh--no">Сегодня ещё не привозили</div>
-              )}
-              <button type="button" className="nx-btn" onClick={() => (setOpen(null), setQr(true))}>
-                <QrCode size={19} /> Показать карту на кассе
-              </button>
-            </div>
-          </div>
-        </>
-      )}
+      {open && <ProductSheet product={open} percent={percent} onClose={() => setOpen(null)} />}
 
       {qr && (
-        <>
-          <div className="nx-veil" onClick={() => setQr(false)} />
-          <div className="nx-sheet" role="dialog" aria-label="Бонусная карта">
-            <button type="button" className="nx-x" onClick={() => setQr(false)} aria-label="Закрыть">
-              <X size={18} />
-            </button>
-            <div className="nx-qr">
-              <div className="nx-qr__mini">
-                <span className="nx-medal" style={{ background: lv.medal, color: lv.ink }}>
-                  {lv.percent}%
-                </span>
-                <div>
-                  <h2 className="nx-h2">Покажите кассиру</h2>
-                  <small style={{ color: "var(--nx-muted)" }}>
-                    {lv.name} · {new Intl.NumberFormat("ru-RU").format(BALANCE)} баллов
-                  </small>
-                </div>
-              </div>
-              <div className="nx-qr__box">
-                <QRCodeSVG value={CARD_DIGITS.replace(/\s/g, "")} size={232} level="M" marginSize={0} fgColor="#2a1c13" />
-                <code>{CARD_DIGITS}</code>
-                <small>Код обновляется сам — снимок экрана не подойдёт</small>
-              </div>
-              <div className="nx-list" style={{ marginTop: 14 }}>
-                <Row icon={<Percent size={17} />} title={`Начислим ${lv.percent} %`} sub="с этой покупки" />
-                <Row icon={<Wallet size={17} />} title="Баллами — до 30 % чека" sub={`у вас ${new Intl.NumberFormat("ru-RU").format(BALANCE)}`} />
+        <Sheet label="Бонусная карта" onClose={() => setQr(false)}>
+          <div className="nx-qr">
+            <div className="nx-qr__mini">
+              <span className="nx-medal" style={{ background: mine.medal, color: mine.ink }}>
+                {mine.percent}%
+              </span>
+              <div>
+                <h2 className="nx-h2">Покажите кассиру</h2>
+                <small>
+                  {mine.name} · {fmt(state.points)} {pointsWord(state.points)}
+                </small>
               </div>
             </div>
+            <div className="nx-qr__box">
+              <QRCodeSVG value={CARD_DIGITS.replace(/\s/g, "")} size={232} level="M" marginSize={0} fgColor="#2a1c13" />
+              <code>{CARD_DIGITS}</code>
+              <span className="nx-qr__tick" aria-hidden="true">
+                <i />
+              </span>
+            </div>
+            <div className="nx-qr__facts">
+              <span>
+                <b>+{percent} %</b>баллами с чека
+              </span>
+              <span>
+                <b>до 30 %</b>оплата баллами
+              </span>
+            </div>
           </div>
-        </>
+        </Sheet>
       )}
 
-      {toast && <div className="nx-toast">{toast}</div>}
+      {info === "bell" && (
+        <Sheet label="Уведомления" title="Уведомления" onClose={() => setInfo(null)}>
+          <div className="nx-list">
+            <Row icon={<BellRing size={17} />} title="Огонёк ждёт до воскресенья" sub={`${state.streak} ${weeksWord(state.streak)} подряд`} />
+            <Row icon={<Wallet size={17} />} title="Начислено 52 балла" sub="Покупка на 1 300 ₸" />
+            <Row icon={<Gift size={17} />} title="5 000 баллов ко дню рождения" sub="29 ноября" />
+          </div>
+        </Sheet>
+      )}
+      {info === "birthdays" && (
+        <Sheet label="Дни рождения" title="Дни рождения" onClose={() => setInfo(null)}>
+          <div className="nx-list">
+            <Row icon={<Cake size={17} />} title="Амир" sub="6 декабря" />
+            <Row icon={<Cake size={17} />} title="Мама" sub="14 марта" />
+          </div>
+          <p className="nx-sheet__p">За неделю до праздника — 5 000 баллов в подарок.</p>
+        </Sheet>
+      )}
+      {info === "chat" && <Chat onClose={() => setInfo(null)} />}
+      {info === "rules" && (
+        <Sheet label="Правила программы" title="Правила" onClose={() => setInfo(null)}>
+          <div className="nx-list">
+            {LEVELS.map((l) => (
+              <Row key={l.key} icon={<span className="nx-dot" style={{ background: l.medal }} />} title={l.name} sub={l.from ? `от ${money(l.from)} за 90 дней` : "с первой покупки"} end={`${l.percent} %`} />
+            ))}
+          </div>
+          <div className="nx-list">
+            {GAME_STREAK_BONUS.map((x) => (
+              <Row key={x.weeks} icon={<Sparkles size={17} />} title={`Огонёк: ${x.weeks} ${weeksWord(x.weeks)} подряд`} end={`+${x.percent} %`} plus />
+            ))}
+          </div>
+        </Sheet>
+      )}
+      {info === "shops" && (
+        <Sheet label="Где мы" title="Где мы" onClose={() => setInfo(null)}>
+          <div className="nx-list">
+            <Row icon={<MapPin size={17} />} title="Пекарня и магазин" sub="Актобе, мкр. Алтын Орда, 4д · пр. Тәуелсіздік, 11" />
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }
 
-function Row({ icon, title, sub, end, plus }: { icon: React.ReactNode; title: string; sub?: string; end?: string; plus?: boolean }) {
+function TabButton({ on, label, Icon, onClick }: { on: boolean; label: string; Icon: typeof Home; onClick: () => void }) {
   return (
-    <div className="nx-row">
+    <button type="button" className={`nx-tab${on ? " is-on" : ""}`} aria-current={on ? "page" : undefined} onClick={onClick}>
+      <Icon size={22} strokeWidth={on ? 2.1 : 1.7} />
+      {label}
+    </button>
+  );
+}
+
+function Row({ icon, title, sub, end, plus, onClick }: { icon: React.ReactNode; title: string; sub?: string; end?: string; plus?: boolean; onClick?: () => void }) {
+  const body = (
+    <>
       <span className="nx-row__ic">{icon}</span>
       <span className="nx-row__mid">
         {title}
         {sub && <small>{sub}</small>}
       </span>
       {end && <span className={`nx-row__end${plus ? " is-plus" : ""}`}>{end}</span>}
+      {onClick && <ChevronRight size={17} color="var(--nx-muted)" />}
+    </>
+  );
+  return onClick ? (
+    <button type="button" className="nx-row" onClick={onClick}>
+      {body}
+    </button>
+  ) : (
+    <div className="nx-row">{body}</div>
+  );
+}
+
+/* ── the showcase: one product per frame, shown whole ─────────────────── */
+function Showcase({ onOpen }: { onOpen: (p: Product) => void }) {
+  const items = SHOWCASE.map((id) => PRODUCTS.find((p) => p.id === id)!);
+  const box = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const restUntil = useRef(0);
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const el = box.current;
+      if (!el || Date.now() < restUntil.current || document.visibilityState !== "visible") return;
+      const next = (Math.round(el.scrollLeft / el.clientWidth) + 1) % items.length;
+      el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+    }, 4600);
+    return () => window.clearInterval(id);
+  }, [items.length]);
+  const rest = () => (restUntil.current = Date.now() + 8000);
+  return (
+    <div>
+      <div className="nx-show" ref={box} onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} onPointerDown={rest} onTouchMove={rest}>
+        {items.map((p, i) => (
+          <div className="nx-slide" key={p.id}>
+            <button type="button" className="nx-hero" onClick={() => onOpen(p)}>
+              <img src={photo(p.id, "-hero")} alt="" width={1080} height={1010} loading={i < 2 ? "eager" : "lazy"} />
+              <span className="nx-hero__body">
+                <b className="nx-h">{p.name}</b>
+                <span className="nx-price">{money(p.price)}</span>
+              </span>
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="nx-dots" aria-hidden="true">
+        {items.map((p, i) => (
+          <i key={p.id} className={i === at ? "is-on" : ""} />
+        ))}
+      </div>
     </div>
+  );
+}
+
+/* ── the catalogue ────────────────────────────────────────────────────── */
+const plain = (s: string) => s.toLowerCase().replace(/ё/g, "е");
+function Menu({ section, onSection, onOpen }: { section: Section | "all"; onSection: (s: Section | "all") => void; onOpen: (p: Product) => void }) {
+  const [q, setQ] = useState("");
+  const words = plain(q).split(/\s+/).filter(Boolean);
+  const list = useMemo(
+    () => PRODUCTS.filter((p) => (words.length ? words.every((w) => plain(p.name).includes(w)) : section === "all" || p.section === section)),
+    [section, q], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const chips = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = chips.current;
+    const on = row?.querySelector<HTMLElement>(".is-on");
+    if (row && on) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2 });
+  }, [section]);
+  return (
+    <div className="nx-screen" key="menu">
+      <div className="nx-pad">
+        <h1 className="nx-h nx-title">Витрина</h1>
+        <label className="nx-search">
+          <Search size={18} strokeWidth={1.9} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Найти" inputMode="search" enterKeyHint="search" aria-label="Найти товар" />
+          {q && (
+            <button type="button" onClick={() => setQ("")} aria-label="Очистить">
+              <X size={16} />
+            </button>
+          )}
+        </label>
+      </div>
+      <div className="nx-chips" ref={chips}>
+        {[{ key: "all" as const, label: "Всё" }, ...SECTIONS].map((c) => (
+          <button type="button" key={c.key} className={`nx-chip${!words.length && section === c.key ? " is-on" : ""}`} onClick={() => (setQ(""), onSection(c.key))}>
+            {c.label}
+          </button>
+        ))}
+      </div>
+      {list.length ? (
+        <div className="nx-grid">
+          {list.map((p) => (
+            <button type="button" className="nx-card" key={p.id} onClick={() => onOpen(p)}>
+              <span className="nx-card__ph">
+                <img src={photo(p.id)} alt="" loading="lazy" width={720} height={720} />
+                {p.hit && <span className="nx-hit">хит</span>}
+              </span>
+              <b>{p.name}</b>
+              <span className="nx-price">
+                {p.sizes ? "от " : ""}
+                {money(p.sizes ? Math.min(...p.sizes.map((s) => s.price)) : p.price)}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="nx-empty">Ничего не нашли</p>
+      )}
+    </div>
+  );
+}
+
+function ProductSheet({ product, percent, onClose }: { product: Product; percent: number; onClose: () => void }) {
+  const [size, setSize] = useState(0);
+  const price = product.sizes ? product.sizes[size].price : product.price;
+  const gain = Math.round((price * percent) / 100);
+  return (
+    <Sheet label={product.name} onClose={onClose} flush>
+      <div className="nx-pd__ph">
+        <img src={photo(product.id)} alt="" width={720} height={720} />
+      </div>
+      <div className="nx-pd">
+        <h2 className="nx-h">{product.name}</h2>
+        {product.sizes && (
+          <div className="nx-sizes" role="group" aria-label="Размер">
+            {product.sizes.map((s, i) => (
+              <button type="button" key={s.label} className={i === size ? "is-on" : ""} aria-pressed={i === size} onClick={() => setSize(i)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="nx-pd__row">
+          <span className="nx-price">{money(price)}</span>
+          <span className="nx-pill">+{fmt(gain)} {pointsWord(gain)}</span>
+        </div>
+        <p>{product.text}</p>
+      </div>
+    </Sheet>
+  );
+}
+
+function Chat({ onClose }: { onClose: () => void }) {
+  const [lines, setLines] = useState([{ me: false, text: "Здравствуйте! Чем помочь?" }]);
+  const [text, setText] = useState("");
+  const send = () => {
+    const t = text.trim();
+    if (!t) return;
+    setLines((l) => [...l, { me: true, text: t }]);
+    setText("");
+  };
+  return (
+    <Sheet label="Чат с пекарней" title="Чат с пекарней" onClose={onClose}>
+      <div className="nx-chat">
+        {lines.map((l, i) => (
+          <p key={i} className={l.me ? "is-me" : ""}>
+            {l.text}
+          </p>
+        ))}
+      </div>
+      <form className="nx-say" onSubmit={(e) => (e.preventDefault(), send())}>
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Сообщение" aria-label="Сообщение" enterKeyHint="send" />
+        <button type="submit" aria-label="Отправить" disabled={!text.trim()}>
+          <Send size={18} />
+        </button>
+      </form>
+    </Sheet>
   );
 }
 
@@ -661,19 +692,17 @@ function Flame() {
 }
 
 /* The game, right under the showcase: a warm window into another world — embers rise, the cards float. */
-const PLAY_CARDS = ["medovik", "patyr", "samsa"];
+const PLAY_CARDS = ["frambini", "patyr", "vatrushka"];
 const EMBERS = [
   [12, 0, 5.2], [24, 1.8, 6.1], [38, 3.1, 4.8], [52, 0.9, 5.6], [63, 2.4, 6.4],
   [72, 4.0, 5.0], [81, 1.3, 5.8], [90, 3.4, 4.6], [46, 4.6, 6.0], [30, 5.2, 5.4],
 ];
-function PlayCard() {
-  const [oven, setOven] = useState(false);
-  useEffect(() => {
-    setOven(new URLSearchParams(window.location.search).get("game") === "oven");
-  }, []);
+function PlayCard({ streak }: { streak: number }) {
+  const now = streakBonusPercent(streak);
+  const step = nextStreakBonus(streak);
   return (
     <section className="nx-sec nx-sec--play">
-      <a className={`nx-play${oven ? " nx-play--oven" : ""}`} href="/app/igra">
+      <Link className="nx-play" href="/app/igra">
         <span className="nx-play__world" aria-hidden="true">
           <span className="nx-play__rays" />
           <span className="nx-play__glow" />
@@ -683,7 +712,7 @@ function PlayCard() {
           <span className="nx-play__cards">
             {PLAY_CARDS.map((c, i) => (
               <span key={c} className={`nx-play__card nx-play__card--${i}`}>
-                <img src={`/site/app/igra/${c}.webp`} alt="" loading="lazy" />
+                <img src={`/site/app/igra/${c}.webp?v=2`} alt="" />
               </span>
             ))}
             <span className="nx-play__flame">
@@ -696,23 +725,24 @@ function PlayCard() {
             <Sparkles size={13} strokeWidth={2} /> Игра
           </span>
           <b>
-            Огонёк: <br className="nx-play__br" />
-            3&nbsp;недели подряд
+            Огонёк: {streak}&nbsp;{weeksWord(streak)} подряд
           </b>
-          <small>+1 % баллов к каждой покупке, пока горит</small>
+          <small>
+            {now ? `+${now} % баллов к каждой покупке` : "Покупай каждую неделю"}
+            {step && step.left === 1 ? ` · ещё неделя — и +${step.percent} %` : ""}
+          </small>
           <span className="nx-play__row">
             <span className="nx-play__weeks" aria-hidden="true">
-              <i className="is-lit" />
-              <i className="is-lit" />
-              <i className="is-lit" />
-              <i className="is-next" />
+              {demoWeeks(streak).slice(0, 4).map((w) => (
+                <i key={w.n} className={w.lit ? "is-lit" : "is-next"} />
+              ))}
             </span>
             <span className="nx-play__go">
               Играть <ChevronRight size={16} strokeWidth={2.4} />
             </span>
           </span>
         </span>
-      </a>
+      </Link>
     </section>
   );
 }

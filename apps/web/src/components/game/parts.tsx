@@ -25,10 +25,11 @@ const ART: Record<string, string> = {
 };
 /** Collectible pictures (one kawaii style, drawn for the demo); anything else falls back to the simple shapes above. */
 export const GAME_PICTURES = ["patyr", "village", "keremet", "baguette", "borodinsky", "pirozhok", "samsa", "vatrushka", "nut-bun", "bun", "plushka", "frambini", "banana", "napoleon", "cheesecake", "norwegian", "medovik", "croissant"] as const;
-const PICTURES = new Set<string>(GAME_PICTURES);
+/** Pieces of «Три в ряд» that are not collection cards. */
+const PICTURES = new Set<string>([...GAME_PICTURES, "berry", "pistachio"]);
 export function Art({ name, size = 56 }: { name: string; size?: number }) {
   // eslint-disable-next-line @next/next/no-img-element
-  if (PICTURES.has(name)) return <img src={`/site/app/igra/${name}.webp`} alt="" width={size} height={size} draggable={false} style={{ display: "block", objectFit: "contain" }} />;
+  if (PICTURES.has(name)) return <img src={`/site/app/igra/${name}.webp?v=2`} alt="" width={size} height={size} draggable={false} style={{ display: "block", objectFit: "contain" }} />;
   return <svg width={size} height={size} viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: ART[name] ?? "" }} />;
 }
 

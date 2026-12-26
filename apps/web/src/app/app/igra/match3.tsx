@@ -4,25 +4,21 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import type { Fx } from "./fx";
 import { Art, Mascot, MiniFlame } from "@/components/game/parts";
+import { CREAM, KINDS, KIND_NAMES, LEVELS, N, type Goal, type Level } from "./levels";
 
 // «Три в ряд» for the game demo: the pieces are our own pastry (the collection's pictures), a map of levels, goals
 // («собери 15 самс», «убери крем»), specials (4 in a line = a striped piece, an L/T = a «пирог-взрыв», 5 in a line =
 // a «торт-бомба»), and the tie to the app's progress: opened collection cards give boosters, a burning flame gives
 // extra moves. A DEMO: everything lives in the component; only the stars per level are kept in this browser.
 
-const N = 8;
-const KINDS = ["frambini", "banana", "baguette", "samsa", "vatrushka", "plushka"] as const;
-const KIND_NAMES = ["Фрамбини", "Банан в шоколаде", "Багет", "Самса", "Ватрушка", "Плюшка"];
-const PLATES = ["#ffc4d8", "#e6c9ae", "#c9e6ff", "#c8ecc4", "#e2d2ff", "#fff0a0"];
-const CREAM = -1;
+// One strong colour under every pastry: on a small screen the colour is read before the picture.
+const PLATES = ["#ff9cc2", "#ffc45e", "#8ecbff", "#c3a5f7", "#ff9a8b", "#a5dc6b"];
 const FLAME_MOVES = 2;
-const STORE_KEY = "gd.m3.stars";
+const STORE_KEY = "gd.m3.stars.v2";
 
 type Sp = null | "h" | "v" | "wrap" | "bomb";
 type Tile = { id: number; kind: number; sp: Sp; r: number; c: number; from?: number; fall?: number; pop?: number; born?: boolean; target?: number };
-type Board = { tiles: Map<number, Tile>; grid: (number | null)[][]; cream: boolean[][]; next: number };
-type Goal = { k: number; n: number };
-type Level = { moves: number; goals: Goal[]; cream?: (r: number, c: number) => boolean; stars: [number, number, number] };
+type Board = { tiles: Map<number, Tile>; grid: (number | null)[][]; cream: number[][]; next: number };
 type Run = { dir: "h" | "v"; k: number; cells: number[] };
 type FlyIn =
   | { t: "crumb"; x: number; y: number; dx: number; dy: number; color: string }
@@ -31,22 +27,6 @@ type FlyIn =
   | { t: "pts"; x: number; y: number; text: string }
   | { t: "word"; text: string };
 type Fly = FlyIn & { id: number };
-
-const K = { frambini: 0, banana: 1, baguette: 2, samsa: 3, vatrushka: 4, plushka: 5 };
-export const LEVELS: Level[] = [
-  { moves: 20, goals: [{ k: K.samsa, n: 15 }], stars: [4500, 9000, 13500] },
-  { moves: 22, goals: [{ k: K.frambini, n: 16 }, { k: K.banana, n: 16 }], stars: [7500, 12600, 18000] },
-  { moves: 22, goals: [{ k: CREAM, n: 0 }], cream: (r, c) => r >= 2 && r <= 5 && c >= 2 && c <= 5, stars: [7500, 13500, 19500] },
-  { moves: 20, goals: [{ k: K.baguette, n: 24 }], stars: [7500, 12600, 18000] },
-  { moves: 24, goals: [{ k: CREAM, n: 0 }, { k: K.vatrushka, n: 18 }], cream: (r) => r === 3 || r === 4, stars: [10500, 16500, 22500] },
-  { moves: 20, goals: [{ k: K.plushka, n: 28 }], stars: [9000, 15000, 21000] },
-  { moves: 26, goals: [{ k: CREAM, n: 0 }], cream: (r, c) => Math.abs(r - 3.5) + Math.abs(c - 3.5) <= 3, stars: [12000, 19500, 27000] },
-  { moves: 22, goals: [{ k: K.frambini, n: 26 }, { k: K.samsa, n: 26 }], stars: [12000, 19500, 27000] },
-  { moves: 28, goals: [{ k: CREAM, n: 0 }], cream: (r, c) => r === 0 || c === 0 || r === N - 1 || c === N - 1, stars: [13500, 21000, 30000] },
-  { moves: 24, goals: [{ k: K.banana, n: 34 }, { k: K.baguette, n: 22 }], stars: [15000, 24000, 33000] },
-  { moves: 28, goals: [{ k: CREAM, n: 0 }, { k: K.plushka, n: 20 }], cream: (r, c) => (r + c) % 2 === 0, stars: [16500, 25500, 36000] },
-  { moves: 32, goals: [{ k: CREAM, n: 0 }], cream: () => true, stars: [21000, 33000, 45000] },
-];
 
 /** Boosters come from the collection: the card has to be opened (bought) first. */
 const BOOSTERS = [
@@ -74,7 +54,7 @@ const colOf = (k: number) => k % N;
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const frames = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-const fallMs = (rows: number) => 140 + rows * 55;
+const fallMs = (rows: number) => 120 + rows * 42;
 const STAR = "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z";
 
 function Star({ on, size = 22 }: { on: boolean; size?: number }) {
@@ -106,7 +86,7 @@ export function Match3({ fx, tries, streak, open, onLose, onBuy }: {
     return (
       <>
       <div ref={top} />
-      <Level
+      <PlayLevel
         key={playing}
         index={playing}
         fx={fx}
@@ -128,7 +108,7 @@ export function Match3({ fx, tries, streak, open, onLose, onBuy }: {
     <>
       <div ref={top} />
       <div className="m3-head">
-        <div><h1 className="gd-h1">Три в ряд</h1><span className="gd-sub">Уровень {reached + 1} из {LEVELS.length}</span></div>
+        <h1 className="gd-h1">Уровень {reached + 1}</h1>
         <span className="m3-total"><Star on size={20} /> {total} / {LEVELS.length * 3}</span>
       </div>
 
@@ -146,7 +126,7 @@ export function Match3({ fx, tries, streak, open, onLose, onBuy }: {
             );
           })}
         </div>
-        {streak >= 2 && <div className="m3-flame"><MiniFlame size={18} /> Огонёк горит: +{FLAME_MOVES} хода в каждом уровне</div>}
+        {streak >= 2 && <div className="m3-flame"><MiniFlame size={18} /> Огонёк: +{FLAME_MOVES} хода в каждом уровне</div>}
       </div>
 
       <LevelMap stars={stars} reached={reached} onPick={(i) => { fx.tap(); setPicked(i); }} />
@@ -166,32 +146,67 @@ export function Match3({ fx, tries, streak, open, onLose, onBuy }: {
   );
 }
 
+const ROW = 92;
+/** The road through the points as one smooth line (each stretch leaves and arrives straight down). */
+function road(points: { x: number; y: number }[]) {
+  return points.map((p, i) => {
+    if (!i) return `M${p.x} ${p.y}`;
+    const a = points[i - 1], mid = (a.y + p.y) / 2;
+    return `C${a.x} ${mid} ${p.x} ${mid} ${p.x} ${p.y}`;
+  }).join("");
+}
 function LevelMap({ stars, reached, onPick }: { stars: number[]; reached: number; onPick: (i: number) => void }) {
-  const ROW = 96;
-  const xOf = (i: number) => 50 + Math.sin(i * 1.15) * 28;
-  const pts = LEVELS.map((_, i) => `${xOf(i)},${i * ROW + 50}`).join(" ");
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => setWidth(el.clientWidth);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // someone far along the road starts at their own level, not at the first one
+  useEffect(() => {
+    if (!width || reached < 3) return;
+    const scroll = box.current?.closest(".gd-scroll");
+    const now = box.current?.querySelector(".m3-node.now");
+    if (scroll && now) scroll.scrollTo({ top: scroll.scrollTop + now.getBoundingClientRect().top - scroll.clientHeight * 0.45 });
+  }, [width, reached]);
+  const height = LEVELS.length * ROW + 70;
+  const points = LEVELS.map((_, i) => ({ x: width * (0.5 + Math.sin(i * 1.05) * 0.29), y: i * ROW + 54 }));
+  const walked = road(points.slice(0, reached + 1));
   return (
-    <div className="m3-map" style={{ height: LEVELS.length * ROW + 20 }}>
-      <svg className="m3-path" viewBox={`0 0 100 ${LEVELS.length * ROW + 20}`} preserveAspectRatio="none">
-        <polyline points={pts} />
-      </svg>
-      {LEVELS.map((lv, i) => {
-        const got = stars[i] ?? 0;
-        const state = i < reached || got > 0 ? "done" : i === reached ? "now" : "lock";
-        return (
-          <button
-            key={i}
-            className={`m3-node ${state}`}
-            style={{ left: `${xOf(i)}%`, top: i * ROW + 50 }}
-            disabled={state === "lock"}
-            onClick={() => onPick(i)}
-          >
-            {state === "lock" ? <svg width="22" height="22" viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2h1v11H6V10zm2 0h6V8a3 3 0 0 0-6 0z" /></svg> : <b>{i + 1}</b>}
-            {state === "done" && <span className="m3-node-stars">{[0, 1, 2].map((s) => <Star key={s} on={s < got} size={15} />)}</span>}
-            {state === "now" && <span className={`m3-node-bird${xOf(i) > 50 ? " left" : ""}`}><Mascot size={62} /></span>}
-          </button>
-        );
-      })}
+    <div className="m3-map" ref={box} style={{ height }}>
+      {width > 0 && (
+        <>
+          <svg className="m3-path" width={width} height={height}>
+            <path className="edge" d={road(points)} />
+            <path d={road(points)} />
+            {reached > 0 && <path className="walked" d={walked} />}
+            <path className="stitch" d={road(points)} />
+          </svg>
+          {LEVELS.map((_, i) => {
+            const got = stars[i] ?? 0;
+            const state = i < reached || got > 0 ? "done" : i === reached ? "now" : "lock";
+            return (
+              <button
+                key={i}
+                className={`m3-node ${state}${(i + 1) % 10 === 0 ? " big" : ""}`}
+                style={{ left: points[i].x, top: points[i].y }}
+                disabled={state === "lock"}
+                aria-label={`Уровень ${i + 1}`}
+                onClick={() => onPick(i)}
+              >
+                <b>{i + 1}</b>
+                {got > 0 && <span className="m3-node-stars">{[0, 1, 2].map((s) => <Star key={s} on={s < got} size={17} />)}</span>}
+                {state === "now" && <span className={`m3-node-bird${points[i].x > width / 2 ? " left" : ""}`}><Mascot size={66} /></span>}
+              </button>
+            );
+          })}
+        </>
+      )}
     </div>
   );
 }
@@ -203,7 +218,7 @@ function GoalIcon({ k, size = 34 }: { k: number; size?: number }) {
 function goalTotal(lv: Level, g: Goal) {
   if (g.k !== CREAM) return g.n;
   let n = 0;
-  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (lv.cream?.(r, c)) n++;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) n += lv.cream?.(r, c) ?? 0;
   return n;
 }
 
@@ -224,6 +239,7 @@ function StartSheet({ index, flame, tries, best, onClose, onPlay, onBuy }: {
     <div className="m3-dim" onClick={onClose}>
       <div className="m3-sheet" onClick={(e) => e.stopPropagation()}>
         <b className="m3-sheet-title">Уровень {index + 1}</b>
+        {(index + 1) % 10 === 0 && <span className="m3-hard">трудный</span>}
         <div className="m3-sheet-stars">{[0, 1, 2].map((s) => <Star key={s} on={s < best} size={30} />)}</div>
         <div className="m3-sheet-goals">
           {lv.goals.map((g) => (
@@ -235,7 +251,7 @@ function StartSheet({ index, flame, tries, best, onClose, onPlay, onBuy }: {
           <button className="gd-btn" onClick={onPlay}>Играть<small>жизней: {tries}</small></button>
         ) : (
           <>
-            <p className="m3-sheet-note">Жизни закончились. Новые даёт покупка, и одна в день — бесплатно.</p>
+            <p className="m3-sheet-note">Жизни закончились. Завтра будет ещё 3, а с покупкой — прямо сейчас.</p>
             <button className="gd-btn orange" onClick={onBuy}>Покупка в магазине<small>демо: +2 жизни</small></button>
           </>
         )}
@@ -247,7 +263,7 @@ function StartSheet({ index, flame, tries, best, onClose, onPlay, onBuy }: {
 
 /* ───────────────────────── one level ───────────────────────── */
 
-function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: {
+function PlayLevel({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: {
   index: number; fx: Fx; flame: boolean; open: string[]; tries: number;
   onWin: (stars: number) => void; onLose: () => void; onBuy: () => void; onExit: (next?: number) => void;
 }) {
@@ -268,6 +284,8 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
   const [fly, setFly] = useState<Fly[]>([]);
   const [end, setEnd] = useState<null | { win: boolean; stars: number }>(null);
   const [shuffling, setShuffling] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const moved = useRef(false);
   const [flameShown, setFlameShown] = useState(flame);
   const flyId = useRef(0);
   const boardEl = useRef<HTMLDivElement>(null);
@@ -426,7 +444,7 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
       cx += c; cy += r;
       lv.goals.forEach((g, i) => { if (g.k === t.kind && t.sp !== "bomb" && left[i] > 0) left[i]--; });
       if (B().cream[r][c]) {
-        B().cream[r][c] = false;
+        B().cream[r][c]--;
         lv.goals.forEach((g, i) => { if (g.k === CREAM && left[i] > 0) left[i]--; });
       }
       if (crumbs.length < 90) {
@@ -552,7 +570,7 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
     hintTimer.current = setTimeout(() => {
       if (!alive.current || busy.current) return;
       setHint(findMove() ?? []);
-    }, 5000);
+    }, index === 0 ? 1600 : 5000);
   };
   useEffect(() => { scheduleHint(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -576,7 +594,7 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
       draw();
       await sleep(140);
     }
-    scoreRef.current += movesRef.current * 300;
+    scoreRef.current += movesRef.current * 500;
     movesRef.current = 0;
     if (picks.length) await resolve(new Set(picks), []);
   };
@@ -623,6 +641,7 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
       return;
     }
     movesRef.current--;
+    moved.current = true;
     let initial: Set<number> | null = null;
     if (special) {
       initial = new Set([a, b]);
@@ -648,6 +667,7 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
     busy.current = true;
     setMode(null); setHint([]); clearTimeout(hintTimer.current);
     setUsed((u) => [...u, id]);
+    moved.current = true;
     const r = rowOf(cell), c = colOf(cell);
     const cells = new Set<number>();
     if (id === "samsa") cells.add(cell);
@@ -703,11 +723,12 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
   const tiles = Array.from(B().tiles.values());
   const cream: number[] = [];
   B().cream.forEach((row, r) => row.forEach((on, c) => { if (on) cream.push(key(r, c)); }));
+  const thick = (k: number) => B().cream[rowOf(k)][colOf(k)] > 1;
 
   return (
     <>
       <div className="m3-hud">
-        <button className="m3-back" onClick={() => { fx.tap(); onExit(); }} aria-label="К карте">
+        <button className="m3-back" onClick={() => { fx.tap(); if (moved.current && !end) setLeaving(true); else onExit(); }} aria-label="К карте">
           <svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
         <div className="m3-moves" key={movesRef.current}><b>{movesRef.current}</b><span>ходов</span></div>
@@ -738,11 +759,11 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
       >
         <div className="m3-in">
           {Array.from({ length: N * N }, (_, k) => ((rowOf(k) + colOf(k)) % 2 ? <i key={k} className="m3-cell" style={{ left: `${colOf(k) * 12.5}%`, top: `${rowOf(k) * 12.5}%` }} /> : null))}
-          {cream.map((k) => <span key={`c${k}`} className="m3-cream" style={{ left: `${colOf(k) * 12.5}%`, top: `${rowOf(k) * 12.5}%` }} />)}
+          {cream.map((k) => <span key={`c${k}`} className={`m3-cream${thick(k) ? " two" : ""}`} style={{ left: `${colOf(k) * 12.5}%`, top: `${rowOf(k) * 12.5}%` }} />)}
           {tiles.map((t) => {
             const y = t.from ?? t.r;
             const k = key(t.r, t.c);
-            const cls = `m3-t${B().cream[t.r][t.c] ? " cr" : ""}${t.sp ? ` s-${t.sp}` : ""}${t.pop != null ? " pop" : ""}${t.born ? " born" : ""}${sel === k ? " sel" : ""}${hint.includes(k) ? " hint" : ""}`;
+            const cls = `m3-t${B().cream[t.r][t.c] ? " cr" : ""}${B().cream[t.r][t.c] > 1 ? " cr2" : ""}${t.sp ? ` s-${t.sp}` : ""}${t.pop != null ? " pop" : ""}${t.born ? " born" : ""}${sel === k ? " sel" : ""}${hint.includes(k) ? " hint" : ""}`;
             return (
               <div
                 key={t.id}
@@ -757,7 +778,7 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
                 <i className="m3-plate" />
                 {t.sp === "bomb" ? <b className="m3-bomb" /> : (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`/site/app/igra/${KINDS[t.kind]}.webp`} alt="" draggable={false} />
+                  <img src={`/site/app/igra/${KINDS[t.kind]}.webp?v=2`} alt="" draggable={false} />
                 )}
                 {(t.sp === "h" || t.sp === "v") && <em className="m3-arrow">{t.sp === "h" ? "↔" : "↕"}</em>}
               </div>
@@ -792,14 +813,27 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
           );
         })}
       </div>
-      {mode && <p className="m3-aim-note">Нажми на фишку, которую убрать</p>}
+      {mode && <p className="m3-aim-note">{mode === "baguette" ? "Выбери ряд" : mode === "napoleon" ? "Выбери, где взорвать" : "Выбери фишку"}</p>}
+
+      {leaving && (
+        <OnTop>
+          <div className="m3-dim" onClick={() => setLeaving(false)}>
+            <div className="m3-sheet" onClick={(e) => e.stopPropagation()}>
+              <b className="m3-sheet-title">Выйти из уровня?</b>
+              <p className="m3-sheet-note">Потратится 1 жизнь</p>
+              <button className="gd-btn" onClick={() => { fx.tap(); setLeaving(false); }}>Играть дальше</button>
+              <button className="gd-link" onClick={() => { onLose(); onExit(); }}>Выйти</button>
+            </div>
+          </div>
+        </OnTop>
+      )}
 
       {end && (
         <OnTop>
         <div className={`gd-over ${end.win ? "card" : "m3-lose"}`}>
           <div className="gd-over-body">
             {end.win ? <Mascot size={210} mood="joy" /> : <Mascot size={190} mood="worry" />}
-            <h2>{end.win ? `Уровень ${index + 1} пройден!` : "Ходы закончились"}</h2>
+            <h2>{end.win ? `Уровень ${index + 1} пройден!` : left.reduce((a, b) => a + Math.max(0, b), 0) <= 4 ? "Чуть-чуть не хватило!" : "Ходы закончились"}</h2>
             {end.win && <div className="m3-end-stars">{[0, 1, 2].map((s) => <Star key={s} on={s < end.stars} size={54} />)}</div>}
             <p>{end.win ? `Очки: ${score.toLocaleString("ru-RU")}` : `Осталось собрать: ${lv.goals.map((g, i) => (left[i] > 0 ? `${g.k === CREAM ? "крем" : KIND_NAMES[g.k]} — ${left[i]}` : null)).filter(Boolean).join(", ")}`}</p>
           </div>
@@ -808,7 +842,7 @@ function Level({ index, fx, flame, open, tries, onWin, onLose, onBuy, onExit }: 
           ) : tries > 0 ? (
             <button className="gd-btn white" onClick={() => onExit(index)}>Ещё раз<small>жизней: {tries}</small></button>
           ) : (
-            <button className="gd-btn white" onClick={() => { onBuy(); onExit(); }}>Покупка в магазине<small>демо: +2 жизни</small></button>
+            <button className="gd-btn white" onClick={() => { onExit(); onBuy(); }}>Покупка в магазине<small>демо: +2 жизни</small></button>
           )}
           <button className="m3-end-map" onClick={() => onExit()}>На карту</button>
         </div>
@@ -829,7 +863,7 @@ function addTile(b: Board, kind: number, r: number, c: number, sp: Sp): Tile {
 function makeBoard(lv: Level): Board {
   for (;;) {
     const b: Board = { tiles: new Map(), grid: Array.from({ length: N }, () => Array<number | null>(N).fill(null)), cream: [], next: 1 };
-    b.cream = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (_, c) => !!lv.cream?.(r, c)));
+    b.cream = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (_, c) => lv.cream?.(r, c) ?? 0));
     const kinds: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
     for (let r = 0; r < N; r++) {
       for (let c = 0; c < N; c++) {

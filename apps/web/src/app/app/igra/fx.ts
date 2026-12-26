@@ -4,7 +4,9 @@ import { useMemo, useRef } from "react";
 
 // Sounds (WebAudio, no files) and the phone's touch feedback for the game demo.
 export type Fx = { hit: (combo: number) => void; fail: () => void; tap: () => void; pop: () => void; win: () => void; big: () => void; tick: () => void; buzz: (p: number | number[]) => void };
-export function useFx(hapticRef: React.RefObject<HTMLLabelElement>): Fx {
+export function useFx(hapticRef: React.RefObject<HTMLLabelElement>, sound = true): Fx {
+  const on = useRef(sound);
+  on.current = sound;
   const ctxRef = useRef<AudioContext | null>(null);
   return useMemo(() => {
     const ctx = () => {
@@ -20,6 +22,7 @@ export function useFx(hapticRef: React.RefObject<HTMLLabelElement>): Fx {
       }
     };
     const note = (freq: number, at: number, dur: number, type: OscillatorType = "triangle", vol = 0.16, to?: number) => {
+      if (!on.current) return;
       const c = ctx();
       if (!c) return;
       const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;

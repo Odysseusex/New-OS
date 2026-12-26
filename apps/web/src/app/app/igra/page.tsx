@@ -1,13 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { QRCodeSVG } from "qrcode.react";
+import { almatyDayKey, gameSeason, gameStreak, GAME_STREAK_BONUS, nextStreakBonus, streakBonusPercent } from "@bakery-os/shared";
 import { useFx, type Fx } from "./fx";
 import { Tower } from "./tower";
 import { Match3 } from "./match3";
+import { LEVELS } from "./levels";
 import { Art, CakeMascot, Flame, LiveMascot, MiniFlame, SetBlock } from "@/components/game/parts";
+import { DEMO_SETS, DEMO_TOTAL_CARDS, demoWeeks, fmt, pointsWord, useDemo, weeksWord, type DemoCard, type DemoCoupon, type DemoPurchase, type DemoSet } from "@/components/game/demo-state";
 
-// A tappable design demo of the game idea «Своя пекарня». All state lives in this component:
-// no login, no API, nothing saved. «Покупка в магазине» only pretends a purchase happened.
+// A tappable design demo of the game. The invented customer lives in components/game/demo-state.ts and is the same one
+// the app demo shows: no login, no API. «Покупка в магазине» only pretends a purchase happened.
+
+const MONTHS = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
+const daysWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? "день" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "дня" : "дней");
 
 function Confetti({ colors }: { colors: string[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -45,155 +53,143 @@ function Confetti({ colors }: { colors: string[] }) {
   return <canvas ref={ref} />;
 }
 
-/* ── the demo's world ──────────────────────────────────────────────────── */
-type Item = { id: string; name: string };
-const SETS: { id: string; name: string; gift: string; giftArt: string; items: Item[] }[] = [
-  { id: "bake", name: "Выпечка", gift: "Булочка с маком", giftArt: "bun", items: [{ id: "bun", name: "Булочка с маком" }, { id: "samsa", name: "Самса" }, { id: "pirozhok", name: "Пирожок" }] },
-  { id: "bread", name: "Хлеб", gift: "Багет", giftArt: "baguette", items: [{ id: "patyr", name: "Патыр" }, { id: "village", name: "Деревенский" }, { id: "borodinsky", name: "Бородинский" }, { id: "baguette", name: "Багет" }] },
-  { id: "sweet", name: "Сладкое", gift: "Кусок торта", giftArt: "napoleon", items: [{ id: "croissant", name: "Круассан" }, { id: "vatrushka", name: "Ватрушка с вишней" }, { id: "napoleon", name: "Наполеон" }, { id: "cheesecake", name: "Чизкейк" }, { id: "medovik", name: "Медовик" }] },
-];
-const blockOf = (s: (typeof SETS)[number], open: string[], fresh: string | null) => ({
+const blockOf = (s: DemoSet, open: string[], fresh: string | null) => ({
   name: s.name,
   gift: s.gift,
-  giftPicture: s.giftArt,
-  tone: SETS.indexOf(s),
+  giftPicture: s.giftPicture,
+  tone: DEMO_SETS.indexOf(s),
   fresh,
-  cards: s.items.map((i) => ({ id: i.id, name: i.name, picture: i.id, opened: open.includes(i.id) })),
+  cards: s.cards.map((c) => ({ id: c.id, name: c.name, picture: c.picture, opened: open.includes(c.id) })),
 });
-const START_OPEN = ["bun", "samsa", "patyr", "village", "borodinsky", "croissant"];
-const NEXT_ORDER = ["pirozhok", "baguette", "vatrushka", "napoleon", "cheesecake", "medovik"];
-const START_POINTS = 1240;
-const POINTS_PER_BUY = 34;
-const weeksWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? "неделя" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "недели" : "недель");
-const fmt = (n: number) => n.toLocaleString("ru-RU").replace(/ |,/g, " ");
 
 type Step =
   | { kind: "streak"; from: number; to: number }
-  | { kind: "card"; item: Item; left: number; setName: string }
-  | { kind: "gift"; title: string; gift: string; art: string }
+  | { kind: "card"; item: DemoCard; left: number; setName: string }
+  | { kind: "gift"; coupon: DemoCoupon; setName: string }
   | { kind: "points"; from: number; to: number };
-type Coupon = { id: string; title: string; why: string; art: string };
+function stepsOf(p: DemoPurchase): Step[] {
+  const steps: Step[] = [{ kind: "streak", from: p.streakFrom, to: p.streakTo }];
+  if (p.card && p.set) steps.push({ kind: "card", item: p.card, left: p.left, setName: p.set.name });
+  if (p.gift && p.set) steps.push({ kind: "gift", coupon: p.gift, setName: p.set.name });
+  steps.push({ kind: "points", from: p.pointsFrom, to: p.pointsTo });
+  return steps;
+}
+
+const Heart = ({ size = 20 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.500-4.600-9.700-9.300C.700 8.200 2.700 4.500 6.300 4.500c2.100 0 3.700 1.100 4.700 2.700h2c1-1.600 2.600-2.700 4.700-2.700 3.600 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" fill="#ff4b6e" /></svg>
+);
 
 export default function IgraDemoPage() {
+  const { state, patch, buy: purchase, loseLife, reset } = useDemo();
+  const { streak, weekDone, points, open, fresh, coupons, lives, best, sound } = state;
   const hapticRef = useRef<HTMLLabelElement>(null);
-  const fx = useFx(hapticRef);
+  const fx = useFx(hapticRef, sound);
   const [tab, setTab] = useState<"home" | "game" | "album" | "gifts">("home");
-  const [streak, setStreak] = useState(6);
-  const [points, setPoints] = useState(START_POINTS);
-  const [open, setOpen] = useState<string[]>(START_OPEN);
-  const [coupons, setCoupons] = useState<Coupon[]>([]);
-  const [fresh, setFresh] = useState<string | null>(null);
-  const [safe, setSafe] = useState(false);
-  const [newGifts, setNewGifts] = useState(0);
-  const [tries, setTries] = useState(3);
   const [game, setGame] = useState<"m3" | "tower">("m3");
-  const [best, setBest] = useState(0);
   const [flow, setFlow] = useState<Step[]>([]);
   const [at, setAt] = useState(0);
+  const [help, setHelp] = useState(false);
+  const [coupon, setCoupon] = useState<DemoCoupon | null>(null);
+  const [season, setSeason] = useState<{ month: string; left: number; weekLeft: number } | null>(null);
+  const [stars, setStars] = useState(0);
+  const scroll = useRef<HTMLDivElement>(null);
   const step = flow[at];
 
   useEffect(() => {
-    try { setBest(Number(localStorage.getItem("gd.tower.best")) || 0); } catch { /* private window */ }
+    const day = almatyDayKey(new Date());
+    const s = gameSeason(day);
+    setSeason({ month: MONTHS[Number(s.key.slice(5)) - 1], left: s.daysLeft, weekLeft: gameStreak([], day).daysLeft });
   }, []);
-  const useTry = useCallback(() => setTries((t) => Math.max(0, t - 1)), []);
-  const onScore = useCallback((score: number) => {
-    setBest((b) => {
-      if (score <= b) return b;
-      try { localStorage.setItem("gd.tower.best", String(score)); } catch { /* private window */ }
-      return score;
-    });
-  }, []);
+  useEffect(() => {
+    scroll.current?.scrollTo({ top: 0 });
+    if (tab !== "home") return;
+    try { setStars((JSON.parse(localStorage.getItem("gd.m3.stars.v2") ?? "[]") as number[]).filter((x) => x > 0).length); } catch { /* private window */ }
+  }, [tab, game]);
 
-  const nextItemId = NEXT_ORDER.find((id) => !open.includes(id));
-  const focusSet = SETS.find((s) => s.items.some((i) => i.id === nextItemId)) ?? SETS[SETS.length - 1];
-
-  const buy = useCallback(() => {
+  const onScore = useCallback((score: number) => patch((s) => (score > s.best ? { ...s, best: score } : s)), [patch]);
+  const buy = () => {
     fx.tap();
-    const steps: Step[] = [{ kind: "streak", from: streak, to: streak + 1 }];
-    const gained: Coupon[] = [];
-    let nowOpen = open;
-    if (nextItemId) {
-      const set = SETS.find((s) => s.items.some((i) => i.id === nextItemId))!;
-      const item = set.items.find((i) => i.id === nextItemId)!;
-      nowOpen = [...open, nextItemId];
-      const left = set.items.filter((i) => !nowOpen.includes(i.id)).length;
-      steps.push({ kind: "card", item, left, setName: set.name });
-      if (left === 0) {
-        steps.push({ kind: "gift", title: `Набор «${set.name}» собран!`, gift: set.gift, art: set.giftArt });
-        gained.push({ id: `set-${set.id}`, title: set.gift, why: `За набор «${set.name}»`, art: set.giftArt });
-      }
-    }
-    steps.push({ kind: "points", from: points, to: points + POINTS_PER_BUY });
-    setStreak(streak + 1); setPoints(points + POINTS_PER_BUY); setOpen(nowOpen); setFresh(nextItemId ?? null); setSafe(true); setTries((t) => Math.min(t + 2, 5));
-    if (gained.length) { setCoupons((c) => [...gained, ...c]); setNewGifts((n) => n + gained.length); }
-    setAt(0); setFlow(steps);
-  }, [fx, streak, open, nextItemId, points]);
-
+    setAt(0);
+    setFlow(stepsOf(purchase()));
+  };
   const goOn = () => {
     fx.tap();
     if (at + 1 < flow.length) setAt(at + 1);
     else { setFlow([]); setAt(0); }
   };
-  const reset = () => {
+  const openTab = (id: typeof tab) => {
     fx.tap();
-    setStreak(6); setPoints(START_POINTS); setOpen(START_OPEN); setCoupons([]); setFresh(null); setSafe(false); setNewGifts(0); setTries(3); setTab("home");
+    setTab(id);
+    if (id === "gifts") patch((s) => ({ ...s, seenCoupons: s.coupons.length }));
   };
+  const play = (id: typeof game) => { fx.tap(); setGame(id); setTab("game"); };
+
+  const bonus = streakBonusPercent(streak);
+  const focus = [...DEMO_SETS].map((s) => ({ s, left: s.cards.filter((c) => !open.includes(c.id)).length })).filter((x) => x.left > 0).sort((a, b) => a.left - b.left)[0]?.s ?? DEMO_SETS[0];
+  const unseen = coupons.length - state.seenCoupons;
 
   return (
     <div className="gd-app">
-      <span className="gd-demo">демо · данные придуманы</span>
       <label className="gd-haptic" ref={hapticRef} aria-hidden>
         <input type="checkbox" {...({ switch: "" } as Record<string, string>)} tabIndex={-1} />
       </label>
 
-      <div className="gd-scroll">
+      <div className="gd-scroll" ref={scroll}>
         <div className="gd-top">
-          <span className="gd-chip fire"><MiniFlame /> {streak}</span>
-          <span className="gd-chip hearts">
-            <svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 21s-7.500-4.600-9.700-9.300C.700 8.200 2.700 4.500 6.300 4.500c2.100 0 3.700 1.100 4.700 2.700h2c1-1.600 2.600-2.700 4.700-2.700 3.600 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" fill="#ff4b6e" /></svg>
-            {tries}
-          </span>
-          <span className="gd-chip pts">{fmt(points)}<small>баллов</small></span>
+          <Link className="gd-chip gd-back" href="/app/demo" aria-label="Назад в приложение">
+            <svg width="20" height="20" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </Link>
+          <span className="gd-chip fire"><MiniFlame size={20} /> {streak}</span>
+          <span className="gd-chip hearts"><Heart /> {lives}</span>
+          <span className="gd-chip pts"><i>₸</i>{fmt(points)}</span>
+          <button className="gd-chip gd-back" aria-label={sound ? "Выключить звук" : "Включить звук"} aria-pressed={sound} onClick={() => patch((s) => ({ ...s, sound: !s.sound }))}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor" />{sound ? <path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" /> : <path d="M16 9.500l5 5M21 9.500l-5 5" />}</svg>
+          </button>
         </div>
+
         {tab === "home" && (
           <>
             <div className="gd-hero">
-              <LiveMascot kind="home" size={170} />
-              <div className="gd-bubble" key={safe ? "s" : "w"}>
-                {safe ? <><b>{streak} {weeksWord(streak)}</b> подряд. Ты в ударе!</> : <>Огонёк проголодался! Загляни до воскресенья.</>}
+              <LiveMascot kind="home" size={156} />
+              <div className="gd-bubble" key={weekDone ? "s" : "w"}>
+                {weekDone ? <><b>{streak} {weeksWord(streak)}</b> подряд. Ты в ударе!</> : <>Огонёк проголодался! Загляни до воскресенья.</>}
               </div>
             </div>
 
             <div className="gd-card gd-streak">
-              <h3>Огонёк</h3>
+              <div className="gd-streak-head">
+                <h3>Огонёк</h3>
+                {bonus > 0 && <span className="gd-pill">+{bonus} % баллов</span>}
+                <button className="gd-help" onClick={() => { fx.tap(); setHelp(true); }} aria-label="Как это работает">?</button>
+              </div>
               <div className="gd-streak-main">
                 <span className="gd-streak-num">{streak}</span>
                 <span className="gd-streak-word">{weeksWord(streak)}<br />подряд</span>
-                <Flame size={Math.min(74 + streak * 3, 104)} />
+                <Flame size={Math.min(66 + streak * 4, 100)} />
               </div>
               <div className="gd-weeks">
-                {Array.from({ length: 5 }, (_, i) => {
-                  const n = streak - 3 + i + (safe ? 0 : 1);
-                  const on = n <= streak;
-                  return <div key={n} className={`gd-week${on ? " on" : n === streak + 1 ? " now" : ""}`}>{on ? <MiniFlame size={20} /> : n}</div>;
-                })}
+                {demoWeeks(streak).map((w) => <div key={w.n} className={`gd-week${w.lit ? " on" : w.next ? " now" : ""}`}>{w.lit ? <MiniFlame size={20} /> : w.label}</div>)}
               </div>
-{!safe && <div className="gd-warn"><i />До воскресенья 2 дня — успей заглянуть</div>}
             </div>
 
-            <SetBlock {...blockOf(focusSet, open, fresh)} />
+            <div className="gd-games">
+              <button className="gd-gamecard" onClick={() => play("m3")}>
+                <Art name="berry" size={72} />
+                <b>Три в ряд</b>
+                <span>Уровень {Math.min(stars + 1, LEVELS.length)}</span>
+                <em>Играть</em>
+              </button>
+              <button className="gd-gamecard" onClick={() => play("tower")}>
+                <Art name="medovik" size={72} />
+                <b>Башня торта</b>
+                <span>Рекорд: {best}</span>
+                <em>Играть</em>
+              </button>
+            </div>
 
-            <div className="gd-card gd-play">
-              <Art name="frambini" size={64} />
-              <div><h3>Три в ряд</h3><b>Уровней: 12</b><span>Жизней: {tries}. За покупку +2, каждый день +1</span></div>
-              <button className="gd-btn small" onClick={() => { fx.tap(); setGame("m3"); setTab("game"); }}>Играть</button>
-            </div>
-            <div className="gd-card gd-play">
-              <Art name="medovik" size={64} />
-              <div><h3>Башня торта</h3><b>Рекорд: {best}</b><span>Попыток: {tries}. За покупку +2, каждый день +1</span></div>
-              <button className="gd-btn small" onClick={() => { fx.tap(); setGame("tower"); setTab("game"); }}>Играть</button>
-            </div>
-            <button className="gd-link" onClick={reset}>Начать демо заново</button>
+            {season && <p className="gd-season">Коллекция · {season.month} · ещё {season.left} {daysWord(season.left)}</p>}
+            <SetBlock {...blockOf(focus, open, fresh)} />
+            <button className="gd-link" onClick={() => { fx.tap(); reset(); scroll.current?.scrollTo({ top: 0, behavior: "smooth" }); }}>Начать демо заново</button>
           </>
         )}
 
@@ -204,26 +200,33 @@ export default function IgraDemoPage() {
               <button className={game === "tower" ? "on" : ""} onClick={() => { fx.tap(); setGame("tower"); }}>Башня торта</button>
             </div>
             {game === "m3"
-              ? <Match3 fx={fx} tries={tries} streak={streak} open={open} onLose={useTry} onBuy={buy} />
-              : <Tower fx={fx} tries={tries} best={best} onStart={useTry} onScore={onScore} onBuy={buy} />}
+              ? <Match3 fx={fx} tries={lives} streak={streak} open={open} onLose={loseLife} onBuy={buy} />
+              : <Tower fx={fx} tries={lives} best={best} onStart={loseLife} onScore={onScore} onBuy={buy} />}
           </>
         )}
 
         {tab === "album" && (
           <>
-            <h1 className="gd-h1">Коллекция</h1>
-            <p className="gd-sub" style={{ margin: 0 }}>Открыто {open.length} из {SETS.reduce((n, s) => n + s.items.length, 0)}. Купил новый товар — открылась карточка.</p>
-            {SETS.map((s) => <SetBlock key={s.id} {...blockOf(s, open, fresh)} />)}
+            <div className="m3-head">
+              <h1 className="gd-h1">Коллекция</h1>
+              <span className="m3-total">{open.length} / {DEMO_TOTAL_CARDS}</span>
+            </div>
+            {season && <p className="gd-season gd-season--top">{season.month} · ещё {season.left} {daysWord(season.left)}</p>}
+            {DEMO_SETS.map((s) => <SetBlock key={s.id} {...blockOf(s, open, fresh)} />)}
           </>
         )}
 
         {tab === "gifts" && (
           <>
             <h1 className="gd-h1">Подарки</h1>
-            <p className="gd-sub" style={{ margin: 0 }}>Покажи купон кассиру — и забирай.</p>
-            {coupons.length === 0 && <div className="gd-empty"><Art name="gift" size={84} /><br />Подарков пока нет.<br />Собери набор — и получишь подарок.</div>}
+            {coupons.length === 0 && (
+              <>
+                <div className="gd-empty"><Art name="gift" size={84} /><b>Подарков пока нет</b>Собери набор — и получишь подарок</div>
+                <SetBlock {...blockOf(focus, open, fresh)} />
+              </>
+            )}
             {coupons.map((c) => (
-              <div className="gd-coupon" key={c.id}><Art name={c.art} size={60} /><div><b>{c.title}</b><span>{c.why} · действует 14 дней</span></div><em>Показать</em></div>
+              <button className="gd-coupon" key={c.id} onClick={() => { fx.tap(); setCoupon(c); }}><Art name={c.picture} size={60} /><span><b>{c.title}</b>{c.why}</span><em>Показать</em></button>
             ))}
           </>
         )}
@@ -237,22 +240,59 @@ export default function IgraDemoPage() {
 
       <div className="gd-tabs">
         {([["home", "Пекарня"], ["game", "Игра"], ["album", "Коллекция"], ["gifts", "Подарки"]] as const).map(([id, label]) => (
-          <button key={id} className={`gd-tab${tab === id ? " on" : ""}`} onClick={() => { fx.tap(); setTab(id); if (id === "gifts") setNewGifts(0); }}>
-            {id === "home" ? <MiniFlame size={26} /> : id === "game" ? <Art name="medovik" size={28} /> : id === "album" ? <Art name="croissant" size={28} /> : <Art name="gift" size={26} />}
+          <button key={id} className={`gd-tab${tab === id ? " on" : ""}`} onClick={() => openTab(id)}>
+            <i>{id === "home" ? <MiniFlame size={24} /> : <Art name={id === "game" ? "berry" : id === "album" ? "vatrushka" : "gift"} size={28} />}</i>
             {label}
-            {id === "gifts" && newGifts > 0 && <span className="dot">{newGifts}</span>}
+            {id === "gifts" && unseen > 0 && <span className="dot">{unseen}</span>}
           </button>
         ))}
       </div>
 
-      {step && <Celebration key={at} step={step} last={at === flow.length - 1} fx={fx} onNext={goOn} />}
+      {help && <Help onClose={() => { fx.tap(); setHelp(false); }} />}
+      {coupon && (
+        <div className="gd-sheet" onClick={() => setCoupon(null)}>
+          <div className="gd-sheet-in gd-ticket" onClick={(e) => e.stopPropagation()}>
+            <Art name={coupon.picture} size={92} />
+            <h3>{coupon.title}</h3>
+            <div className="gd-ticket-qr"><QRCodeSVG value={`22000${coupon.id.length}70412`} size={176} level="M" fgColor="#3c2a1e" /></div>
+            <span className="gd-sub">Покажи кассиру · 14 дней</span>
+            <button className="gd-btn" onClick={() => { fx.tap(); setCoupon(null); }}>Готово</button>
+          </div>
+        </div>
+      )}
+      {step && <Celebration key={at} step={step} at={at} total={flow.length} fx={fx} onNext={goOn} />}
+    </div>
+  );
+}
+
+function Help({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="gd-sheet" onClick={onClose}>
+      <div className="gd-sheet-in gd-rules" onClick={(e) => e.stopPropagation()}>
+        <h3>Как это работает</h3>
+        <div className="gd-rule">
+          <Flame size={40} />
+          <div><b>Огонёк</b><span>Покупай с картой каждую неделю</span>
+            <p>{GAME_STREAK_BONUS.map((x) => <i key={x.weeks}>{x.weeks} {weeksWord(x.weeks)} <b>+{x.percent} %</b></i>)}</p>
+          </div>
+        </div>
+        <div className="gd-rule">
+          <Art name="vatrushka" size={44} />
+          <div><b>Коллекция</b><span>Купил новое — открылась карточка. Собрал набор — подарок. Каждый месяц всё новое.</span></div>
+        </div>
+        <div className="gd-rule">
+          <Art name="berry" size={44} />
+          <div><b>Игры</b><span>Каждый день 3 жизни, за покупку ещё 2</span></div>
+        </div>
+        <button className="gd-btn" onClick={onClose}>Понятно</button>
+      </div>
     </div>
   );
 }
 
 const PARTY = ["#ffffff", "#ffe14d", "#ff4b2b", "#1cb0f6", "#58cc02", "#ff9ec4"];
 
-function Celebration({ step, last, fx, onNext }: { step: Step; last: boolean; fx: Fx; onNext: () => void }) {
+function Celebration({ step, at, total, fx, onNext }: { step: Step; at: number; total: number; fx: Fx; onNext: () => void }) {
   const [n, setN] = useState(step.kind === "streak" ? step.from : 0);
   const [bump, setBump] = useState(false);
   const [pts, setPts] = useState(step.kind === "points" ? step.from : 0);
@@ -276,47 +316,50 @@ function Celebration({ step, last, fx, onNext }: { step: Step; last: boolean; fx
   }, [step, fx]);
 
   const tone = step.kind === "streak" ? "fire" : step.kind === "gift" ? "gift" : step.kind === "points" ? "points" : "card";
+  const streakStep = step.kind === "streak" ? { now: streakBonusPercent(step.to), up: streakBonusPercent(step.to) > streakBonusPercent(step.from), next: nextStreakBonus(step.to) } : null;
 
   return (
     <div className={`gd-over ${tone}`}>
       <div className="gd-rays" />
       {step.kind !== "points" && <Confetti colors={PARTY} />}
+      <div className="gd-flow" aria-hidden="true">{Array.from({ length: total }, (_, i) => <i key={i} className={i <= at ? "on" : ""} />)}</div>
       <div className="gd-over-body">
         {step.kind === "streak" && (
           <>
-            <div className="gd-big"><Flame size={170} /></div>
+            <div className="gd-big"><Flame size={150} /></div>
             <div className={`gd-count${bump ? " bump" : ""}`}>{n}</div>
             <h2>{weeksWord(n)} подряд!</h2>
-            <p>Огонёк стал больше. Приходи на следующей неделе — и он вырастет ещё.</p>
+            {streakStep && (streakStep.now > 0
+              ? <p>{streakStep.up ? "Теперь " : ""}+{streakStep.now} % баллов к каждой покупке</p>
+              : streakStep.next && <p>Ещё {streakStep.next.left} {weeksWord(streakStep.next.left)} — и +{streakStep.next.percent} % баллов</p>)}
           </>
         )}
         {step.kind === "card" && (
           <>
             <div className="gd-flip"><div className="gd-flip-in">
               <div className="gd-face back">?</div>
-              <div className="gd-face front"><Art name={step.item.id} size={120} />{step.item.name}</div>
+              <div className="gd-face front"><Art name={step.item.picture} size={120} />{step.item.name}</div>
             </div></div>
             <h2>Новая карточка!</h2>
-            <p>{step.left === 0 ? `Набор «${step.setName}» собран целиком` : step.left === 1 ? `До подарка в наборе «${step.setName}» осталась всего 1` : `В наборе «${step.setName}» осталось ${step.left}`}</p>
+            <p>{step.left === 0 ? `Набор «${step.setName}» собран` : step.left === 1 ? "До подарка осталась одна!" : `«${step.setName}»: осталось ${step.left}`}</p>
           </>
         )}
         {step.kind === "gift" && (
           <>
-            <div className="gd-big"><LiveMascot kind="gift" size={300} /></div>
-            <h2>{step.title}</h2>
-            <div className="gd-prize"><Art name={step.art} size={72} /><div><span>Твой подарок</span><b>{step.gift}</b><span>Покажи купон кассиру</span></div></div>
+            <div className="gd-big"><LiveMascot kind="gift" size={290} /></div>
+            <h2>Подарок твой!</h2>
+            <div className="gd-prize"><Art name={step.coupon.picture} size={72} /><div><span>Набор «{step.setName}»</span><b>{step.coupon.title}</b></div></div>
           </>
         )}
         {step.kind === "points" && (
           <>
             <div className="gd-big"><CakeMascot size={270} /></div>
-            <h2>+{step.to - step.from} баллов</h2>
-            <p>За эту покупку — на бонусную карту.</p>
+            <h2>+{step.to - step.from} {pointsWord(step.to - step.from)}</h2>
             <div className="gd-pts"><span>На карте</span><b>{fmt(pts)}</b></div>
           </>
         )}
       </div>
-      <button className="gd-btn white" onClick={onNext}>{last ? "Отлично" : "Дальше"}</button>
+      <button className="gd-btn white" onClick={onNext}>{at + 1 === total ? "Отлично" : "Дальше"}</button>
     </div>
   );
 }

@@ -2666,6 +2666,28 @@ now (too much work for cashiers and confectioners). The splash is NOT the logo (
 bakers' posted notes per point (a public read needs its own endpoint). A raffle like the competitor's needs a lawyer's
 word first. Kazakh language: asked for by the look of the competitor, not built (the toggle in the demo is a stub).
 
+**The general clean-up of the demo (26.12.2026, owner: «исправляй свои косяки… доведи до совершенства, только потом скинь ссылку»).**
+`/app/demo` + `/app/igra` are now one thing; what a fresh session must know:
+- One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v3`) — flame, points, lives, cards,
+  coupons, history. The two used to show different flames (3 and 6 weeks). The game has a way back («‹»), the splash plays once
+  per opening, not on every return.
+- The shelf = the owner's 30 pictures (`demo/products.ts`, `public/site/app/photo/<id>.webp`, `-s` small, `-hero` = the same
+  picture with its own background carried outwards so the frame has no seam), prices of the Тәуелсіздік point read 26.12.2026,
+  sizes (целый / половина / кусок) in the product sheet, a search. Воздушный наполеон and Норвежский wait for his photos.
+- The card's QR + balance stands in the MIDDLE of the bottom bar (was a floating pill over the page, it covered products and
+  buttons). All bottom sheets = `demo/sheet.tsx` (pull down, Escape, cross). No Kazakh switch until there is a translation.
+- `.aa button { font: inherit }` outranks a single class: in `demo.css` every rule is written `.nx .nx-…`.
+- Eight cards were redrawn FROM the pictures of the real goods (frambini, patyr, borodinsky, nut-bun, bun, vatrushka, samsa,
+  pirozhok; style reference = the croissant job `52731b3d-…`); same file names, so `Art` adds `?v=2`.
+- «Три в ряд»: 40 levels in `igra/levels.ts`; moves and star scores come from `node tools/m3-balance.js 300` (a middling
+  player plays each level 300 times; first levels ~97 % won, every 5th ~55 %, every 10th ~45 %, a rest after it) — change a
+  goal, run it, never type moves by hand. Double cream (pink) needs two hits. Six pieces on six strong colours (four of the old
+  six were ginger). A level takes the whole screen (tabs hidden); leaving after a move costs a life, with a question.
+- Lives: every new day tops up to 3 and a purchase adds 2 (max 5) — changed from «+1 a day» because three goes a week keep
+  nobody; lives cost the bakery nothing (no points for scores). TOLD to the owner, his word awaited. «Башня торта»: «Идеально»
+  is wider (2 % of the field), drawn cakes with cream, cherry, hills.
+- Still a demo: attempts, the rating and the gift coupon are not on the server, and the shelf is a list in a file.
+
 ## «Заказ торта» on the till (built 02.12.2026)
 
 Custom cakes (the customer's photo, an inscription) cannot be catalogue products. The till's «Заказ торта»
