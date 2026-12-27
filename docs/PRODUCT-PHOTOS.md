@@ -13,15 +13,18 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
   filled — in warm golden light from behind-left, big in the frame. The first round copied dents and flat light.
   Samsa and pirozhki stay CLOSED (two whole ones), Деревенский is ROUND, croissants full-bellied, Cloud cake taller,
   baguettes longer. Do not add what is not on the real thing (coriander got onto Бородинский once).
+- **Third round (27.12.2026, 17 pictures from his new photos, he confirmed every name)**: the second round's prompt on
+  `gpt_image_2_5` medium (0.5 credit) came out as good as `gpt_image_2_6` — use it for the next ones. They stand in the
+  demo too (46 goods there now); «Фрамбини порционный» is shown when that size is picked and on the gift.
 - Rules: same plate, angle and light for all; whole round cakes with one wedge removed; fillings and cake layers as in
   the техкарта; say «irregular, no round beads» for nuts and crumble, else they look generated.
 
 | Product | Job id |
 |---|---|
 | Фрамбини | 6a3fc25f-c5a9-4202-a745-6b0c1ab4a3ce |
-| Воздушный наполеон | WAITING: he sends photos of a half (the drawn inside did not match) |
+| Воздушный наполеон | d5d6e417-0d17-4408-b6ba-74265d68a956 |
 | Три шоколада | 67af56de-55fc-4828-a09c-8985b6cc0bcd |
-| Норвежский торт | WAITING: he sends photos of a half (the drawn inside did not match) |
+| Норвежский торт | 3b358508-d56e-4324-96fc-96ce750ff30c |
 | Творожно малиновый | f15a2479-5b76-4f4c-aa8e-ea6d095f9b21 |
 | Круассаны Nutella | 7713dee4-5edc-47a0-b323-49d73faff679 |
 | Круассан Баноффи Пай | 20be5ae3-f2d4-4401-8aa3-37218c637da3 |
@@ -50,3 +53,18 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
 | Хлеб «Гречневый» | c177c76c-28b5-4aed-9a3c-bbcf3758afaf |
 | Керемет | 8c1b39b0-b8c3-458e-8759-ea1f8bb3e348 |
 | Хлеб Патыр «Юбилейный» | ef2cbdae-4ff4-4c92-8d65-2a0a7f94b3cd |
+| Банан в шоколаде | 115935a7-8170-4ce4-983e-48bc63e200a8 |
+| Фрамбини порционный | e718929a-ffc9-4ebd-a4e0-4df1e442df6c |
+| Королевский торт | 74f0aace-b09e-4619-b8eb-175cf3308503 |
+| Меренговый рулет | 9b55d2e3-f34c-4b30-a3e0-009cc9618102 |
+| Круассан «Жаңа жыл» | fe445ff9-2aaf-45c4-adf4-7a9b7d723240 |
+| Слойка с бананом | 14923f83-0cbc-43e0-a196-056ae12bf31f |
+| Сочники | 4470b453-3365-4adb-8e3f-8ac894442b8c |
+| Десерт «Фисташка» | 87c173a5-324b-4dbe-bc0f-916b2024bad6 |
+| Десерт «Сан-Себастьян» | 02d87acd-5352-4805-96d9-c3a20379435b |
+| Орешки | 4505d688-5ba4-4da2-8a2f-f8f5c7ae37c9 |
+| Тирамису | 2f154742-40fe-41e9-8c11-2a01afd31449 |
+| Булочки ассорти | 5cc271db-8401-4a9f-99e9-39548c73c98e |
+| Хлеб Грехэма | a1b6c6f7-c6e4-4097-98f2-a1dcb3074a14 |
+| Хлеб «Хмельной» | 06c6e788-3d86-44ab-a031-6eb27c2b5f1b |
+| Хлеб с изюмом | 2da3be70-0639-4cac-ad6b-9d1972e816e3 |

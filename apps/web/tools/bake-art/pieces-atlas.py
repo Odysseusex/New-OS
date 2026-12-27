@@ -21,7 +21,8 @@ def nut():
     rgb=cv2.bilateralFilter(rgb,11,45,9).astype(float);l=rgb@[.3,.59,.11];L=(l-np.percentile(l[a[...,3]>200],3))/(np.percentile(l[a[...,3]>200],98)-np.percentile(l[a[...,3]>200],3));L=L.clip(0,1)
     x=[0,.3,.6,.85,1];r=np.stack([np.interp(L,x,c) for c in ([110,190,240,255,255],[44,96,154,214,244],[14,28,60,136,206])],-1)
     a[...,:3]=(rgb*.45*np.array([1.12,1.06,.9])+r*.6).clip(0,255);return fit(Image.fromarray(a),.9)
-sets={'A':[dr['straw'],dr['vat'],warm(dr['cloud']),fit(Image.open(D+'cut/trid.png')),nut()],'B':[dr['straw'],dr['vat'],warm(dr['cloud']),fit(Image.open(D+'cut/trid.png')),paint('mak')],'C':[dr['straw'],dr['vat'],warm(dr['cloud']),fit(Image.open(D+'cut/trid.png')),dr['cro']]}
+_p=Image.open(D+'gen3/pieces.png').convert('RGBA');NOR=fit(_p.crop((0,0,_p.width//2,_p.height)));CRO=fit(_p.crop((_p.width//2,0,_p.width,_p.height)))
+sets={'A':[dr['straw'],dr['vat'],warm(dr['cloud']),NOR,nut()],'B':[dr['straw'],dr['vat'],warm(dr['cloud']),NOR,paint('mak')],'C':[dr['straw'],dr['vat'],warm(dr['cloud']),NOR,CRO]}
 if __name__=='__main__':
     s=62;O=Image.new('RGB',(3*(8*s+12),8*s),'white')
     for j,(k,ps) in enumerate(sets.items()):
@@ -32,5 +33,5 @@ if __name__=='__main__':
         O.paste(b.convert('RGB'),(j*(8*s+12),0))
     O.save(D+'cut/boards.png')
     n=Image.new('RGBA',(C*6,C*4));old=Image.open(D+'atlas5.webp').convert('RGBA');n.paste(old,(0,0))
-    for i,p in {0:dr['straw'],1:dr['vat'],2:warm(dr['cloud']),3:fit(Image.open(D+'cut/trid.png')),4:dr['cro'],5:nut(),18:paint('mak')}.items():n.paste(p,((i%6)*C,i//6*C))
+    for i,p in {0:dr['straw'],1:dr['vat'],2:warm(dr['cloud']),3:NOR,4:CRO,5:nut(),18:paint('mak')}.items():n.paste(p,((i%6)*C,i//6*C))
     n.save('/home/user/New-OS/apps/web/public/site/app/igra/m3/atlas.webp',quality=90,method=6)

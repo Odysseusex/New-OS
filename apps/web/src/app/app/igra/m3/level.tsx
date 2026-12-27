@@ -48,10 +48,10 @@ type HelperId = (typeof HELPERS)[number]["id"];
 
 const LESSON: Record<NonNullable<Level["teach"]>, { pics: string[]; gives?: string; text: string }> = {
   swap: { pics: ["strawberry", "strawberry", "strawberry"], text: "Собери три в ряд" },
-  rocket: { pics: ["chocolate", "chocolate", "chocolate", "chocolate"], gives: "rocketH", text: "Четыре в ряд — ракета" },
+  rocket: { pics: ["norwegian", "norwegian", "norwegian", "norwegian"], gives: "rocketH", text: "Четыре в ряд — ракета" },
   plane: { pics: ["cloud", "cloud", "cloud", "cloud"], gives: "plane", text: "Квадрат — самолётик" },
   bomb: { pics: ["strawberry", "strawberry", "strawberry", "strawberry", "strawberry"], gives: "bomb", text: "Уголок из пяти — бомба" },
-  donut: { pics: ["chocolate", "chocolate", "chocolate", "chocolate", "chocolate"], gives: "donut", text: "Пять в ряд — радужный пончик" },
+  donut: { pics: ["norwegian", "norwegian", "norwegian", "norwegian", "norwegian"], gives: "donut", text: "Пять в ряд — радужный пончик" },
   combo: { pics: ["rocketH", "bomb"], text: "Соедини два усилителя" },
   crate: { pics: ["crate"], text: "Собирай рядом — ящик сломается" },
   jam: { pics: ["jam"], text: "Собирай прямо на варенье" },

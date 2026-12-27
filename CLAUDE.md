@@ -2671,9 +2671,9 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
 - One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v7`) — flame, points, the dessert, recipes,
   coupons, history. The two used to show different flames (3 and 6 weeks). The game has a way back («‹»), the splash plays once
   per opening, not on every return.
-- The shelf = the owner's 30 pictures (`demo/products.ts`, `public/site/app/photo/<id>.webp`, `-s` small, `-hero` = the same
+- The shelf = 46 goods with the owner's pictures (job ids: `docs/PRODUCT-PHOTOS.md`) (`demo/products.ts`, `public/site/app/photo/<id>.webp`, `-s` small, `-hero` = the same
   picture with its own background carried outwards so the frame has no seam), prices of the Тәуелсіздік point read 26.12.2026,
-  sizes (целый / половина / кусок) in the product sheet, a search. Воздушный наполеон and Норвежский wait for his photos.
+  sizes (целый / половина / кусок) in the product sheet, a search. A size may carry its own photo (`sizes[].photo`). «Жаңа жыл» leaves `SHOWCASE` once the holidays are over.
 - The card's QR + balance stands in the MIDDLE of the bottom bar (was a floating pill over the page, it covered products and
   buttons). All bottom sheets = `demo/sheet.tsx` (pull down, Escape, cross). No Kazakh switch until there is a translation.
 - `.aa button { font: inherit }` outranks a single class: in `demo.css` every rule is written `.nx .nx-…`.
@@ -2704,8 +2704,9 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   the «Фрамбини» slice was taken off the board for that (it stays a recipe). He threw out the lemonade, the samsa and «Картошка» («фигово выглядят») — don't bring them back; the last two left
   the recipe book too. Made free by scripts: goods cut from our own product pictures (`tools/bake-art/pieces-cut.py`), the chocolate slice repainted from the drawn «Фрамбини»
   (`pieces-chocolate.py`), the atlas (`pieces-atlas.py`; 6 × 4 cells). A word over the board fits itself to the screen (`View.say`: two lines, then smaller letters).
-- A recipe's picture must show what is given: «Кусочек «Фрамбини»» stood under a photo of a whole cake. `frambini-slice.webp` is the drawn slice (`tools/bake-art/slice.py`)
-  until he sends a photo of a real slice. In the app and the game a slice is called «порционный», never «кусочек» / «кусок» (owner, 27.12.2026). The gift is always the dessert the customer chose, never one for all.
+- **The «Три шоколада» slice is gone too (owner, 27.12.2026: «не нравится»)**: its place on the board is a slice of the NORWEGIAN cake, and the croissant is half dipped in chocolate
+  (both from one sheet, job `302eb436-5137-4c67-aff1-d699b766deeb`; `pieces-chocolate.py` is no longer used).
+- A recipe's picture must show what is given: «Кусочек «Фрамбини»» stood under a photo of a whole cake. `frambini-slice.webp` is made from his photo of a real slice since 27.12.2026. In the app and the game a slice is called «порционный», never «кусочек» / «кусок» (owner, 27.12.2026). The gift is always the dessert the customer chose, never one for all.
 - Smoothness rules learned here: a sprite sheet takes width × height × 4 bytes once unpacked (the griffin's were 36 MB each — now ≤ 28,
   «-s» files, 15 wake-ups a second, resting off screen; the gift clip is sheets too); no `backdrop-filter`, `mix-blend-mode` or
   animated `filter`/`box-shadow` on the demo. The black strip under the game was the page behind it in a phone's dark mode

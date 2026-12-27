@@ -465,7 +465,7 @@ function ProductSheet({ product, percent, bake, onClose }: { product: Product; p
   return (
     <Sheet label={product.name} onClose={onClose} flush>
       <div className="nx-pd__ph">
-        <img src={photo(product.id)} alt="" width={720} height={720} />
+        <img src={photo(product.sizes?.[size].photo ?? product.id)} alt="" width={720} height={720} />
       </div>
       <div className="nx-pd">
         <h2 className="nx-h">{product.name}</h2>
