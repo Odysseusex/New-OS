@@ -16,6 +16,13 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
 - **Third round (27.12.2026, 17 pictures from his new photos, he confirmed every name)**: the second round's prompt on
   `gpt_image_2_5` medium (0.5 credit) came out as good as `gpt_image_2_6` — use it for the next ones. They stand in the
   demo too (46 goods there now); «Фрамбини порционный» is shown when that size is picked and on the gift.
+- **Fourth round, a trial (owner, 27.12.2026: the cakes look «сгенерированные, фальшивые» — juicy, but REAL)**: nine models, the same
+  Norwegian cake, the same prompt and references. Best = `nano_banana_3` 1k (0.5 credit): it carries the real torn meringue, squashed
+  cherries and squeezed cream over from his photo (job `8ec5176d-09ad-4b50-9f39-57224b5db594`, juicier `0694d9a5-509d-4a22-b1cd-39aed7c446da`).
+  Half of the gain is the PROMPT, not the model: «real unretouched photograph», 85mm f/4 with the back out of focus, matte materials, uneven
+  layers, torn (not round shiny) cherries, clean plate, «no HDR, no oversharpening, no evenly repeated texture». To give a piece another's
+  size, pass that picture as the second reference «ONLY for the layout». HIS CHOICE of the model is awaited; the Norwegian in the demo is
+  still the old one, and the two desserts he asked to resize are already made this way.
 - Rules: same plate, angle and light for all; whole round cakes with one wedge removed; fillings and cake layers as in
   the техкарта; say «irregular, no round beads» for nuts and crumble, else they look generated.
 
@@ -60,8 +67,8 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
 | Круассан «Жаңа жыл» | fe445ff9-2aaf-45c4-adf4-7a9b7d723240 |
 | Слойка с бананом | 14923f83-0cbc-43e0-a196-056ae12bf31f |
 | Сочники | 4470b453-3365-4adb-8e3f-8ac894442b8c |
-| Десерт «Фисташка» | 87c173a5-324b-4dbe-bc0f-916b2024bad6 |
-| Десерт «Сан-Себастьян» | 02d87acd-5352-4805-96d9-c3a20379435b |
+| Десерт «Фисташка» (nano_banana_3, laid out on the tiramisu picture) | 2c0c9573-172b-4c2a-8958-244fbc314204 |
+| Десерт «Сан-Себастьян» (nano_banana_3, laid out on the tiramisu picture) | 7a8d649e-f785-44db-8eed-9e760686c9af |
 | Орешки | 4505d688-5ba4-4da2-8a2f-f8f5c7ae37c9 |
 | Тирамису | 2f154742-40fe-41e9-8c11-2a01afd31449 |
 | Булочки ассорти | 5cc271db-8401-4a9f-99e9-39548c73c98e |
