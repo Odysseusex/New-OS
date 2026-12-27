@@ -21,8 +21,13 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
   cherries and squeezed cream over from his photo (job `8ec5176d-09ad-4b50-9f39-57224b5db594`, juicier `0694d9a5-509d-4a22-b1cd-39aed7c446da`).
   Half of the gain is the PROMPT, not the model: «real unretouched photograph», 85mm f/4 with the back out of focus, matte materials, uneven
   layers, torn (not round shiny) cherries, clean plate, «no HDR, no oversharpening, no evenly repeated texture». To give a piece another's
-  size, pass that picture as the second reference «ONLY for the layout». HIS CHOICE of the model is awaited; the Norwegian in the demo is
-  still the old one, and the two desserts he asked to resize are already made this way.
+  size, pass that picture as the second reference «ONLY for the layout». 
+- **Fifth round (his answer the same day: «убрал свет, насыщенность… я избегал фальшивости, а не красоты»)**: the fourth round was real but
+  dull — LESSON: real ≠ ugly; the target is a real cake shot in a good studio. What works is TWO steps: (1) `nano_banana_3` from his photo
+  gives the true cake (0.5 credit); (2) an edit by `gpt_image_2_5` medium (0.5) re-shoots it: warm light from behind-left, reflector in the
+  cut, richer colour, wet halved cherries, a generous cream, a clean plate, bigger in the frame. Never give the OLD picture as a reference:
+  every model copies it, fakeness included. Step 2 can straighten layers into bricks (pistachio) — then keep step 1 and only grade it
+  (exposure, soft contrast, vibrance; free, Pillow). In the demo now: Норвежский, Сан-Себастьян, Фисташка. The rest waits for his yes.
 - Rules: same plate, angle and light for all; whole round cakes with one wedge removed; fillings and cake layers as in
   the техкарта; say «irregular, no round beads» for nuts and crumble, else they look generated.
 
@@ -31,7 +36,7 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
 | Фрамбини | 6a3fc25f-c5a9-4202-a745-6b0c1ab4a3ce |
 | Воздушный наполеон | d5d6e417-0d17-4408-b6ba-74265d68a956 |
 | Три шоколада | 67af56de-55fc-4828-a09c-8985b6cc0bcd |
-| Норвежский торт | 3b358508-d56e-4324-96fc-96ce750ff30c |
+| Норвежский торт | aa14a7cc-a8c0-47f0-9cb6-cbea489817e9 (from 0694d9a5-509d-4a22-b1cd-39aed7c446da) |
 | Творожно малиновый | f15a2479-5b76-4f4c-aa8e-ea6d095f9b21 |
 | Круассаны Nutella | 7713dee4-5edc-47a0-b323-49d73faff679 |
 | Круассан Баноффи Пай | 20be5ae3-f2d4-4401-8aa3-37218c637da3 |
@@ -67,8 +72,8 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
 | Круассан «Жаңа жыл» | fe445ff9-2aaf-45c4-adf4-7a9b7d723240 |
 | Слойка с бананом | 14923f83-0cbc-43e0-a196-056ae12bf31f |
 | Сочники | 4470b453-3365-4adb-8e3f-8ac894442b8c |
-| Десерт «Фисташка» (nano_banana_3, laid out on the tiramisu picture) | 2c0c9573-172b-4c2a-8958-244fbc314204 |
-| Десерт «Сан-Себастьян» (nano_banana_3, laid out on the tiramisu picture) | 7a8d649e-f785-44db-8eed-9e760686c9af |
+| Десерт «Фисташка» (nano_banana_3, laid out on the tiramisu picture) | 2c0c9573-172b-4c2a-8958-244fbc314204, graded |
+| Десерт «Сан-Себастьян» (nano_banana_3, laid out on the tiramisu picture) | ff125de7-db28-44fd-a8c9-7197085264c8 (from 7a8d649e-f785-44db-8eed-9e760686c9af) |
 | Орешки | 4505d688-5ba4-4da2-8a2f-f8f5c7ae37c9 |
 | Тирамису | 2f154742-40fe-41e9-8c11-2a01afd31449 |
 | Булочки ассорти | 5cc271db-8401-4a9f-99e9-39548c73c98e |
