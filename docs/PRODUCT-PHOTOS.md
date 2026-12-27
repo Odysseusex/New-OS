@@ -29,19 +29,24 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
   every model copies it, fakeness included. Step 2 can straighten layers into bricks (pistachio) — then keep step 1 and only grade it
   (exposure, soft contrast, vibrance; free, Pillow). In the demo now (his yes, 27.12.2026): all eight cakes,
   Сан-Себастьян, Фисташка. gpt_image_2_5 gives ganache tiny pores: a third edit by `nano_banana_3` («change ONLY the ganache: smooth satin»)
-  cures it. Everything else on the shelf is still of the second / third round.
+  cures it. Everything else on the shelf stays of the second / third round.
+- **Sixth round, STOPPED (27.12.2026)**: the whole shelf was started over literally from his phone photos; the croissants came out flat, angular
+  and grey-lit («уродливые… мрачно») and he stopped it. His word: the croissants, the vatrushka and the rest of the OLD pictures STAY; he
+  names what to change himself. LESSON: a phone photo tells the filling and decoration, never the shape or the light — croissants plump and
+  round, light bright and sunny. Do not redo a picture he did not name. Changed on his word: «Воздушный наполеон» (big thin puff-pastry
+  leaves instead of even crumbs, `gpt_image_2_6` high) and the banoffee croissant (an edit of the old one: only the bananas, fresh not burnt).
 - Rules: same plate, angle and light for all; whole round cakes with one wedge removed; fillings and cake layers as in
   the техкарта; say «irregular, no round beads» for nuts and crumble, else they look generated.
 
 | Product | Job id |
 |---|---|
 | Фрамбини | f6124d76-6872-47da-97d2-6c5cea182bc1 (from 5c2b37e1-d35e-4b64-801f-95a45bed4ea3; despeckled) |
-| Воздушный наполеон | 1f7ab183-c30d-47f0-aa73-f60f018ba5db (from 3784af17-1673-4d8c-b507-088659eeb006) |
+| Воздушный наполеон | 0c154663-23ed-44c6-997a-b2d27ce9b3d9 |
 | Три шоколада | 63520654-9462-4366-b80f-eebf8e0029a0 (from 25fad98b-7fdb-48ee-b8d9-6ec2cf2a1dca) |
 | Норвежский торт | aa14a7cc-a8c0-47f0-9cb6-cbea489817e9 (from 0694d9a5-509d-4a22-b1cd-39aed7c446da) |
 | Творожно малиновый | d5d9951a-8c19-4ddb-be77-d2d1da2900cf (from 75230002-a554-4209-a91f-1b25afadc416) |
 | Круассаны Nutella | 7713dee4-5edc-47a0-b323-49d73faff679 |
-| Круассан Баноффи Пай | 20be5ae3-f2d4-4401-8aa3-37218c637da3 |
+| Круассан Баноффи Пай | 2e8ca036-416b-4820-887b-1b89ad236560 (an edit of 20be5ae3-f2d4-4401-8aa3-37218c637da3) |
 | Круассан Фисташковый | cbc61013-57fe-41f6-9a5d-2e2185e176b0 |
 | Круассан с заварным кремом | 4ecb5590-3d67-442f-aaa0-be43d7a5d3ef |
 | Трайфл «Воздушный наполеон» | 90e4309c-4400-4f80-a6d7-0c3e772eedab |
