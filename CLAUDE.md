@@ -2668,7 +2668,7 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
 
 **The general clean-up of the demo (26.12.2026, owner: «исправляй свои косяки… доведи до совершенства, только потом скинь ссылку»).**
 `/app/demo` + `/app/igra` are now one thing; what a fresh session must know:
-- One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v3`) — flame, points, lives, cards,
+- One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v4`) — flame, points, energy, cards,
   coupons, history. The two used to show different flames (3 and 6 weeks). The game has a way back («‹»), the splash plays once
   per opening, not on every return.
 - The shelf = the owner's 30 pictures (`demo/products.ts`, `public/site/app/photo/<id>.webp`, `-s` small, `-hero` = the same
@@ -2703,10 +2703,22 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   «-s» files, 15 wake-ups a second, resting off screen; the gift clip is sheets too); no `backdrop-filter`, `mix-blend-mode` or
   animated `filter`/`box-shadow` on the demo. The black strip under the game was the page behind it in a phone's dark mode
   (`html:has(.aa)`); `.gd` now sets its own. Full-screen layers (`OnTop`) must find their host on the FIRST render.
-- Lives: every new day tops up to 3 and a purchase adds 2 (max 5) — changed from «+1 a day» because three goes a week keep
-  nobody; lives cost the bakery nothing (no points for scores). TOLD to the owner, his word awaited. «Башня торта»: «Идеально»
-  is wider (2 % of the field), drawn cakes with cream, cherry, hills.
-- Still a demo: attempts, the rating and the gift coupon are not on the server, and the shelf is a list in a file.
+- «Башня торта»: «Идеально» is wider (2 % of the field), drawn cakes with cream, cherry, hills.
+- **Two ways to play + one linked system (27.12.2026, owner: «игра просто так сколько угодно, и игра за призы — только за энергию, а
+  энергия только за покупки»)** — replaces the lives. A purchase → points + the week's flame + a card + ENERGY: 1 per 1 000 ₸, the
+  rest carried over (splitting a check gives nothing), at most 10 held. Energy → a game for prizes, «Кубок недели» (`m3/cup.ts`): the SAME
+  board for everybody (seed = week + number of the attempt, `cupRandom` as the Board's `rnd`), 20 moves, no helpers; points at once 5 / 10 / 20
+  (from 0 / 12 000 / 19 000) and a place by the week's best game: 1 — торт «Фрамбини», 2–3 — кусок, 4–10 — 300 баллов (≈ 14 100 ₸ a week at
+  shop price, fixed). Free levels have no limits; stars rebuild the bakery or buy «+5 ходов» (3 stars, once a level). No raffles (lottery law).
+  All figures are `CUP_REWARDS` / `cupPrize` / `ENERGY_*` in `demo-state.ts`; HIS YES TO THE PRIZES IS AWAITED. Real prizes need the server
+  to replay the moves (seed + moves = score).
+- The game's home is one painted scene (`m3/game.tsx` `Bakery`, `hub.css` prefix `hx-`): the room fills the screen, no tabs; panels in
+  `panels.tsx`, icons drawn in code in `icons.tsx`. A purchase = ONE screen (`receipt.tsx`), only a finished set gets a second one. The app's
+  play card opens over the whole screen into the same room picture (`nx-warp`). Collection cards are the real photographs. In the app and the
+  game the word is «баллы». `igra.css` keeps old classes on purpose: `/game-preview`, `/app/igra/maskot` and the films in `marketing/app-video` load it.
+- **Typefaces come from `apps/web/fonts/google`, not from Google at build time** (27.12.2026: Google began answering with font addresses Next 14
+  cannot read — «Cannot read properties of null (reading '1')» — and no build went through). A new font or weight in a layout: `node tools/fonts.js` from apps/web.
+- Still a demo: energy, the cup, the scores and the gift coupon are not on the server, and the shelf is a list in a file.
 
 ## «Заказ торта» on the till (built 02.12.2026)
 

@@ -2,10 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { Bell, BellRing, Cake, ChevronRight, CreditCard, Gift, Home, LayoutGrid, MapPin, MessageCircle, Percent, QrCode, ScrollText, Search, Send, ShoppingBag, Sparkles, User, Wallet, X } from "lucide-react";
-import { GAME_STREAK_BONUS, nextStreakBonus, streakBonusPercent } from "@bakery-os/shared";
-import { demoWeeks, fmt, LEVEL_PERCENT, pointsWord, useDemo, weeksWord } from "@/components/game/demo-state";
+import { Bell, BellRing, Cake, ChevronRight, CreditCard, Gift, Home, LayoutGrid, MapPin, MessageCircle, Percent, QrCode, ScrollText, Search, Send, ShoppingBag, Sparkles, User, Trophy as TrophyLine, Wallet, X, Zap } from "lucide-react";
+import { GAME_STREAK_BONUS, streakBonusPercent } from "@bakery-os/shared";
+import { cupStanding, ENERGY_STEP, fmt, LEVEL_PERCENT, pointsWord, useDemo, weeksWord, type DemoState } from "@/components/game/demo-state";
+import { Bolt, Fire, IconDefs, Trophy } from "../igra/icons";
+import { readProgress, room } from "../igra/m3/progress";
 import { Sheet } from "./sheet";
 import { PRODUCTS, SECTIONS, SHOWCASE, type Product, type Section } from "./products";
 
@@ -100,7 +104,7 @@ export default function DemoPage() {
           </header>
 
           <Showcase onOpen={setOpen} />
-          <PlayCard streak={state.streak} />
+          <PlayCard state={state} />
 
           <section className="nx-sec">
             <div className="nx-sec__head">
@@ -181,6 +185,7 @@ export default function DemoPage() {
           <div className="nx-list">
             <Row icon={<Percent size={17} />} title={`${percent} % баллами с покупки`} sub={flame ? `${mine.name} ${mine.percent} % + огонёк ${flame} %` : mine.name} />
             <Row icon={<ShoppingBag size={17} />} title="До 30 % чека баллами" />
+            <Row icon={<Zap size={17} />} title="Энергия для игры" sub={`Ещё ${money(ENERGY_STEP - state.rest)} — и новая`} end={String(state.energy)} />
             <Row icon={<Gift size={17} />} title="5 000 баллов" sub="Подарок ко дню рождения" />
           </div>
           <h2 className="nx-h2 nx-title--sub">История</h2>
@@ -233,7 +238,7 @@ export default function DemoPage() {
         <TabButton on={tab === "me"} label="Профиль" Icon={User} onClick={() => go("me")} />
       </nav>
 
-      {open && <ProductSheet product={open} percent={percent} onClose={() => setOpen(null)} />}
+      {open && <ProductSheet product={open} percent={percent} rest={state.rest} onClose={() => setOpen(null)} />}
 
       {qr && (
         <Sheet label="Бонусная карта" onClose={() => setQr(false)}>
@@ -263,6 +268,9 @@ export default function DemoPage() {
               <span>
                 <b>до 30 %</b>оплата баллами
               </span>
+              <span>
+                <b>{money(ENERGY_STEP - state.rest)}</b>до энергии
+              </span>
             </div>
           </div>
         </Sheet>
@@ -272,6 +280,7 @@ export default function DemoPage() {
         <Sheet label="Уведомления" title="Уведомления" onClose={() => setInfo(null)}>
           <div className="nx-list">
             <Row icon={<BellRing size={17} />} title="Огонёк ждёт до воскресенья" sub={`${state.streak} ${weeksWord(state.streak)} подряд`} />
+            <Row icon={<TrophyLine size={17} />} title="Кубок недели" sub="Итоги в воскресенье вечером" />
             <Row icon={<Wallet size={17} />} title="Начислено 52 балла" sub="Покупка на 1 300 ₸" />
             <Row icon={<Gift size={17} />} title="5 000 баллов ко дню рождения" sub="29 ноября" />
           </div>
@@ -298,6 +307,10 @@ export default function DemoPage() {
             {GAME_STREAK_BONUS.map((x) => (
               <Row key={x.weeks} icon={<Sparkles size={17} />} title={`Огонёк: ${x.weeks} ${weeksWord(x.weeks)} подряд`} end={`+${x.percent} %`} plus />
             ))}
+          </div>
+          <div className="nx-list">
+            <Row icon={<Zap size={17} />} title={`Энергия: за каждые ${money(ENERGY_STEP)}`} end="+1" plus />
+            <Row icon={<TrophyLine size={17} />} title="Кубок недели" sub="Игра за энергию, призы десяти лучшим" />
           </div>
         </Sheet>
       )}
@@ -441,10 +454,11 @@ function Menu({ section, onSection, onOpen }: { section: Section | "all"; onSect
   );
 }
 
-function ProductSheet({ product, percent, onClose }: { product: Product; percent: number; onClose: () => void }) {
+function ProductSheet({ product, percent, rest, onClose }: { product: Product; percent: number; rest: number; onClose: () => void }) {
   const [size, setSize] = useState(0);
   const price = product.sizes ? product.sizes[size].price : product.price;
   const gain = Math.round((price * percent) / 100);
+  const energy = Math.floor((rest + price) / ENERGY_STEP);
   return (
     <Sheet label={product.name} onClose={onClose} flush>
       <div className="nx-pd__ph">
@@ -463,7 +477,10 @@ function ProductSheet({ product, percent, onClose }: { product: Product; percent
         )}
         <div className="nx-pd__row">
           <span className="nx-price">{money(price)}</span>
-          <span className="nx-pill">+{fmt(gain)} {pointsWord(gain)}</span>
+          <span className="nx-gains">
+            <span className="nx-pill">+{fmt(gain)} {pointsWord(gain)}</span>
+            {energy > 0 && <span className="nx-pill nx-pill--blue"><Zap size={13} fill="currentColor" /> +{energy}</span>}
+          </span>
         </div>
         <p>{product.text}</p>
       </div>
@@ -682,67 +699,49 @@ function LevelCard({ level, onTap }: { level: number; onTap: () => void }) {
   );
 }
 
-function Flame() {
-  return (
-    <svg className="nx-flame" viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M32 4c4 10 16 15 16 31a16 16 0 0 1-32 0c0-7 4-11 7-15 1 5 3 7 5 8 0-9 1-17 4-24z" fill="#fff3d6" />
-      <path d="M32 26c3 6 8 8 8 15a8 8 0 0 1-16 0c0-4 2-6 4-8 0 3 1 4 2 5 0-5 0-8 2-12z" fill="#ffb347" />
-    </svg>
-  );
-}
-
-/* The game, right under the showcase: a warm window into another world — embers rise, the cards float. */
-const PLAY_CARDS = ["frambini", "patyr", "vatrushka"];
-const EMBERS = [
-  [12, 0, 5.2], [24, 1.8, 6.1], [38, 3.1, 4.8], [52, 0.9, 5.6], [63, 2.4, 6.4],
-  [72, 4.0, 5.0], [81, 1.3, 5.8], [90, 3.4, 4.6], [46, 4.6, 6.0], [30, 5.2, 5.4],
-];
-function PlayCard({ streak }: { streak: number }) {
-  const now = streakBonusPercent(streak);
-  const step = nextStreakBonus(streak);
+/* The game, right under the showcase: a window into the player's own bakery. A tap opens the window over the whole
+   screen, and the game starts with the very same picture — no white page in between. */
+const EMBERS = [[8, 0, 5.2], [22, 1.8, 6.1], [37, 3.1, 4.8], [55, 0.9, 5.6], [70, 2.4, 6.4], [88, 4.0, 5.0]];
+function PlayCard({ state }: { state: DemoState }) {
+  const router = useRouter();
+  const [built, setBuilt] = useState(0);
+  const [warp, setWarp] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    setBuilt(readProgress().built);
+    router.prefetch("/app/igra");
+  }, [router]);
+  const place = cupStanding(state.cup.best).place;
+  const enter = (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    if (warp) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    setWarp({ x: e.clientX || r.left + r.width / 2, y: e.clientY || r.top + r.height / 2 });
+    window.setTimeout(() => router.push("/app/igra"), 430);
+  };
   return (
     <section className="nx-sec nx-sec--play">
-      <Link className="nx-play" href="/app/igra">
+      <IconDefs />
+      <Link className="nx-play" href="/app/igra" onClick={enter}>
         <span className="nx-play__world" aria-hidden="true">
-          <span className="nx-play__rays" />
-          <span className="nx-play__glow" />
+          <img src={room(built)} alt="" />
           {EMBERS.map(([x, d, t], i) => (
             <i key={i} className="nx-ember" style={{ left: `${x}%`, animationDelay: `${d}s`, animationDuration: `${t}s` }} />
           ))}
-          <span className="nx-play__cards">
-            {PLAY_CARDS.map((c, i) => (
-              <span key={c} className={`nx-play__card nx-play__card--${i}`}>
-                <img src={`/site/app/igra/${c}.webp?v=2`} alt="" />
-              </span>
-            ))}
-            <span className="nx-play__flame">
-              <Flame />
-            </span>
-          </span>
         </span>
+        <img className="nx-play__bird" src="/site/app/igra/sova/tray.webp" alt="" />
         <span className="nx-play__text">
-          <span className="nx-play__eyebrow">
-            <Sparkles size={13} strokeWidth={2} /> Игра
+          <span className="nx-play__facts">
+            <i><Fire size={21} /> {state.streak}</i>
+            <i><Bolt size={21} /> {state.energy}</i>
+            {place && <i><Trophy size={21} /> {place}</i>}
           </span>
-          <b>
-            Огонёк: {streak}&nbsp;{weeksWord(streak)} подряд
-          </b>
-          <small>
-            {now ? `+${now} % баллов к каждой покупке` : "Покупай каждую неделю"}
-            {step && step.left === 1 ? ` · ещё неделя — и +${step.percent} %` : ""}
-          </small>
-          <span className="nx-play__row">
-            <span className="nx-play__weeks" aria-hidden="true">
-              {demoWeeks(streak).slice(0, 4).map((w) => (
-                <i key={w.n} className={w.lit ? "is-lit" : "is-next"} />
-              ))}
-            </span>
-            <span className="nx-play__go">
-              Играть <ChevronRight size={16} strokeWidth={2.4} />
-            </span>
-          </span>
+          <b>Своя пекарня</b>
+          <small>{state.energy > 0 ? "Сыграй за целый торт" : "Играй и собирай подарки"}</small>
+          <span className="nx-play__go">Играть</span>
         </span>
       </Link>
+      {warp && createPortal(<span className="nx-warp" aria-hidden="true" style={{ ["--at" as string]: `${warp.x}px ${warp.y}px` }}><img src={room(built)} alt="" /></span>, document.querySelector(".nx")!)}
     </section>
   );
 }

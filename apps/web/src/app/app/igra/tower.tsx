@@ -61,8 +61,9 @@ function drawCherry(g: CanvasRenderingContext2D, x: number, y: number) {
   g.fillStyle = "rgba(255,255,255,0.8)"; g.beginPath(); g.arc(x - 3, y - 6, 2.2, 0, 7); g.fill();
 }
 
-export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
-  fx: Fx; tries: number; best: number; onStart: () => void; onScore: (score: number) => void; onBuy: () => void;
+/** `free`: no lives and no rating — a game just for fun (the demo); the owner's preview still shows the old rules. */
+export function Tower({ fx, tries, best, onStart, onScore, onBuy, free = false }: {
+  free?: boolean; fx: Fx; tries: number; best: number; onStart: () => void; onScore: (score: number) => void; onBuy: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const game = useRef<Game>({ phase: "idle", w: 0, h: 0, stack: [], cur: null, pieces: [], sparks: [], pops: [], cam: 0, combo: 0, t: 0, bump: 0, shake: 0 });
@@ -243,7 +244,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
     <>
       <div className="gd-game-hud">
         <span className="gd-hearts">
-          {Array.from({ length: Math.max(5, tries) }, (_, i) => (
+          {!free && Array.from({ length: Math.max(5, tries) }, (_, i) => (
             <svg key={i} width="20" height="20" viewBox="0 0 24 24" className={i < tries ? "" : "off"}><path d="M12 21s-7.500-4.600-9.700-9.300C.700 8.200 2.700 4.500 6.300 4.500c2.100 0 3.700 1.100 4.700 2.700h2c1-1.600 2.600-2.700 4.700-2.700 3.600 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" /></svg>
           ))}
         </span>
@@ -259,7 +260,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
               <>
                 <span className="gd-game-cap">{record ? "Новый рекорд!" : "Башня упала"}</span>
                 <b className="gd-game-final">{score}</b>
-                <span className="gd-game-cap">{place <= 3 ? `Ты на ${place} месте недели` : `Место в рейтинге недели: ${place}`}</span>
+                {!free && <span className="gd-game-cap">{place <= 3 ? `Ты на ${place} месте недели` : `Место в рейтинге недели: ${place}`}</span>}
               </>
             ) : (
               <>
@@ -268,7 +269,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
               </>
             )}
             {tries > 0 ? (
-              <button className="gd-btn" onClick={start}>{phase === "over" ? "Ещё раз" : "Играть"}<small>жизней: {tries}</small></button>
+              <button className="gd-btn" onClick={start}>{phase === "over" ? "Ещё раз" : "Играть"}{!free && <small>жизней: {tries}</small>}</button>
             ) : (
               <>
                 <span className="gd-game-cap">Жизни закончились. Завтра будет ещё 3, а с покупкой — прямо сейчас.</span>
@@ -279,7 +280,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
         )}
       </div>
 
-      <div className="gd-card" style={{ marginTop: 14 }}>
+      {!free && <div className="gd-card" style={{ marginTop: 14 }}>
         <div className="gd-row"><h3>Рейтинг недели</h3><span className="gd-sub">до воскресенья</span></div>
         {board.slice(0, Math.max(5, place)).map((r, i) => (
           <div key={r.name} className={`gd-rank${r.me ? " me" : ""}`}>
@@ -289,7 +290,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy }: {
             <b>{r.pts}</b>
           </div>
         ))}
-      </div>
+      </div>}
     </>
   );
 }

@@ -1,3 +1,8 @@
+import { fileURLToPath } from "node:url";
+
+// next/font reads the typefaces from fonts/google instead of asking Google on every build (see that folder).
+process.env.NEXT_FONT_GOOGLE_MOCKED_RESPONSES = fileURLToPath(new URL("./fonts/google/index.cjs", import.meta.url));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,

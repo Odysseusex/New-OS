@@ -1,29 +1,37 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Mascot, MiniFlame } from "@/components/game/parts";
+import { cupStanding, daysWord, ENERGY_STEP, fmt, type CupResult, type DemoState } from "@/components/game/demo-state";
+import { LiveMascot } from "@/components/game/parts";
 import type { Fx } from "../fx";
+import { Album, Bolt, CakeIcon, Coin, Fire, GiftBox, Trophy } from "../icons";
+import { cupRandom } from "./cup";
 import { Board } from "./engine";
-import { goalSprite, loadAtlas } from "./view";
+import { goalName, OnTop, Pic, PlayLevel, type CupGame } from "./level";
 import { isHard, levelAt } from "./levels";
-import { goalName, OnTop, Pic, PlayLevel, Stars } from "./level";
-import { purse, readProgress, room, saveProgress, TASKS, type Progress } from "./progress";
+import { MORE_COST, purse, readProgress, room, saveProgress, TASKS, type Progress } from "./progress";
 import { Sound } from "./sound";
+import { goalSprite, loadAtlas } from "./view";
 import "./m3.css";
 
-// «Три в ряд»: the player's own bakery on the screen, a big «Играть», and stars that rebuild the bakery step by step.
+// The game's one home: the player's own bakery fills the screen, everything else opens from it. Two ways to play stand
+// side by side: levels (free, no limits, stars rebuild the bakery) and the week's cup (an energy a game, prizes).
 const FLAME_MOVES = 2;
+export type PanelId = "flame" | "energy" | "album" | "gifts" | "cup" | "tower";
 
-export function Match3({ fx, sound: on, tries, streak, open, onLose, onBuy }: {
-  fx: Fx; sound: boolean; tries: number; streak: number; open: string[]; onLose: () => void; onBuy: () => void;
+export function Bakery({ fx, state, unseen, weekLeft, cup, onPanel, onStartCup, onCupDone, onBuy, onReset, onSound, back }: {
+  fx: Fx; state: DemoState; unseen: number; weekLeft: number;
+  /** Bumped by the page when «За призы» is pressed inside a panel. */
+  cup: number;
+  onPanel: (id: PanelId) => void; onStartCup: () => void; onCupDone: (score: number) => CupResult; onBuy: () => void; onReset: () => void; onSound: () => void; back: React.ReactNode;
 }) {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [sheet, setSheet] = useState(false);
-  const [playing, setPlaying] = useState<{ index: number; run: number } | null>(null);
+  const [playing, setPlaying] = useState<{ index: number; run: number; cup?: () => number } | null>(null);
   const [building, setBuilding] = useState<number | null>(null);
   const sound = useRef<Sound>();
   sound.current ??= new Sound();
-  sound.current.on = on;
+  sound.current.on = state.sound;
   useEffect(() => {
     setProgress(readProgress());
     void loadAtlas().catch(() => undefined);
@@ -41,17 +49,31 @@ export function Match3({ fx, sound: on, tries, streak, open, onLose, onBuy }: {
     saveProgress(next);
     return next;
   });
+  const startCup = () => {
+    if (state.energy < 1) return onPanel("energy");
+    sound.current!.wake();
+    fx.pop();
+    onStartCup();
+    setPlaying({ index: 0, run: Date.now(), cup: cupRandom(state.cup.week, state.cup.games) });
+  };
+  const start = useRef(startCup);
+  start.current = startCup;
+  useEffect(() => {
+    if (cup > 0) start.current();
+  }, [cup]);
+
   const index = progress?.stars.length ?? 0;
   const lv = levelAt(index);
   // how many pieces of jam or crates there are is counted from the board itself
   const goals = useMemo(() => new Board(lv, 0, () => undefined).goals, [lv]);
-  if (!progress) return <div className="mx-room" />;
+  if (!progress) return <div className="hx-scene" />;
 
-  const flame = streak >= 2 ? FLAME_MOVES : 0;
+  const flame = state.streak >= 2 ? FLAME_MOVES : 0;
   const stars = purse(progress);
   const task = TASKS[built];
   const hard = isHard(index);
   const enough = !!task && stars >= task.cost;
+  const place = cupStanding(state.cup.best).place;
 
   const build = () => {
     if (!enough || building != null) return;
@@ -64,57 +86,75 @@ export function Match3({ fx, sound: on, tries, streak, open, onLose, onBuy }: {
       setBuilding(null);
     }, 1500);
   };
+  const open = (id: PanelId) => { fx.tap(); onPanel(id); };
+  const spot = building != null ? TASKS[building - 1].at : null;
 
   return (
     <>
-      <div className="mx-room">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="mx-room-pic" src={room(built)} alt="" draggable={false} />
-        {building != null && (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="mx-room-pic mx-room-new" src={room(building)} alt="" draggable={false} style={{ ["--at" as string]: `${TASKS[building - 1].at[0]}% ${TASKS[building - 1].at[1]}%` }} />
-            <span className="mx-sparks" style={{ left: `${TASKS[building - 1].at[0]}%`, top: `${TASKS[building - 1].at[1]}%` }}>
-              {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ ["--a" as string]: `${i * 30}deg`, animationDelay: `${(i % 4) * 0.12}s` }} />)}
-            </span>
-          </>
-        )}
-        <div className="mx-top">
-          <span className="mx-purse"><Pic name="star" size={26} /> {stars}</span>
-          <span className="mx-steps" aria-label={`Ремонт: ${built} из ${TASKS.length}`}>{TASKS.map((t, i) => <i key={t.name} className={i < built ? "on" : ""} />)}</span>
-        </div>
-        <span className="mx-bird"><Mascot size={112} /></span>
-        <div className="mx-foot">
-          {task ? (
-            <button className={`mx-task${enough ? " can" : ""}`} onClick={() => (enough ? build() : (fx.tap(), setSheet(true)))} disabled={building != null}>
-              <span><small>{enough ? "Можно сделать" : "Дальше"}</small><b>{task.name}</b></span>
-              <em>{enough ? "" : `${stars}/`}{task.cost} <Pic name="star" size={20} /></em>
-            </button>
-          ) : (
-            <div className="mx-task done"><span><b>Пекарня готова!</b></span></div>
+      <div className="hx-scene">
+        <div className="hx-room">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={room(built)} alt="" draggable={false} />
+          {building != null && spot && (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="mx-room-new" src={room(building)} alt="" draggable={false} style={{ ["--at" as string]: `${spot[0]}% ${spot[1]}%` }} />
+              <span className="mx-sparks" style={{ left: `${spot[0]}%`, top: `${spot[1]}%` }}>
+                {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ ["--a" as string]: `${i * 30}deg`, animationDelay: `${(i % 4) * 0.12}s` }} />)}
+              </span>
+            </>
           )}
-          <button className={`gd-btn mx-play${hard ? " orange" : ""}`} onClick={() => { sound.current!.wake(); fx.tap(); setSheet(true); }}>Уровень {index + 1}{hard && <small>трудный</small>}</button>
         </div>
+
+        <div className="hx-bird"><LiveMascot kind="home" size={168} /></div>
+
+        <header className="hx-hud">
+          {back}
+          <button className="hx-chip" onClick={() => open("flame")} aria-label="Огонёк"><Fire size={27} /><b>{state.streak}</b></button>
+          <button className="hx-chip" onClick={() => open("energy")} aria-label="Энергия">
+            <Bolt size={27} /><b>{state.energy}</b>
+            <span className="hx-chip-bar"><i style={{ transform: `scaleX(${state.rest / ENERGY_STEP})` }} /></span>
+          </button>
+          <span className="hx-chip hx-chip--end"><Coin size={26} /><b>{fmt(state.points)}</b></span>
+        </header>
+
+        <nav className="hx-side">
+          <button onClick={() => open("album")}><i><Album size={38} /></i>Коллекция</button>
+          <button onClick={() => open("gifts")}><i><GiftBox size={38} />{unseen > 0 && <em>{unseen}</em>}</i>Подарки</button>
+          <button onClick={() => open("tower")}><i><CakeIcon size={38} /></i>Башня</button>
+        </nav>
+        <nav className="hx-side hx-side--r">
+          <button onClick={() => open("cup")}><i className="gold"><Trophy size={40} /></i>{place ? `${place} место` : "Кубок"}</button>
+          <button onClick={onSound} aria-label={state.sound ? "Выключить звук" : "Включить звук"}><i className="small">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6b3d1c" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="#6b3d1c" />{state.sound ? <path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" /> : <path d="M16 9.500l5 5M21 9.500l-5 5" />}</svg>
+          </i></button>
+        </nav>
+
+        <footer className="hx-foot">
+          <button className={`hx-task${enough ? " can" : ""}`} onClick={() => (enough ? build() : (fx.tap(), setSheet(true)))} disabled={building != null}>
+            <span className="hx-task-ring" style={{ ["--p" as string]: `${(built / TASKS.length) * 360}deg` }}><b>{built}/{TASKS.length}</b></span>
+            <span className="hx-task-name"><small>{!task ? "Ремонт" : enough ? "Можно сделать" : "Моя пекарня"}</small>{task ? task.name : "Пекарня готова!"}</span>
+            <em>{task ? (enough ? task.cost : `${stars}/${task.cost}`) : stars} <Pic name="star" size={22} /></em>
+          </button>
+          <div className="hx-play">
+            <button className="hx-btn green" onClick={() => { sound.current!.wake(); fx.tap(); setSheet(true); }}><b>Играть</b><span>{hard ? "Трудный уровень" : "Уровень"} {index + 1}</span></button>
+            <button className="hx-btn gold" onClick={() => open("cup")}><b>За призы</b><span><Bolt size={17} /> {state.energy} · ещё {weekLeft} {daysWord(weekLeft)}</span></button>
+          </div>
+          <p className="hx-demo"><button onClick={onBuy}>Демо: сделать покупку</button><button onClick={() => { onReset(); setProgress(readProgress()); }}>Начать заново</button></p>
+        </footer>
       </div>
 
       {sheet && (
         <OnTop>
-          <div className="m3-dim" onClick={() => setSheet(false)}>
-            <div className="m3-sheet" onClick={(e) => e.stopPropagation()}>
-              <b className="m3-sheet-title">Уровень {index + 1}</b>
+          <div className="hx-veil" onClick={() => setSheet(false)}>
+            <div className="hx-panel" onClick={(e) => e.stopPropagation()}>
+              <h2 className="hx-title">Уровень {index + 1}</h2>
               {hard && <span className="m3-hard">трудный</span>}
-              <div className="m3-sheet-goals mx-sheet-goals">
-                {goals.map((g) => <div key={g.key}><Pic name={goalSprite(g.key)} size={58} /><b>{g.left}</b><span>{goalName(g.key)}</span></div>)}
+              <div className="hx-goals">
+                {goals.map((g) => <div key={g.key}><Pic name={goalSprite(g.key)} size={66} /><b>{g.left}</b><span>{goalName(g.key)}</span></div>)}
               </div>
-              <div className="m3-sheet-moves">Ходов: <b>{lv.moves + flame}</b>{flame > 0 && <em><MiniFlame size={16} /> +{flame}</em>}</div>
-              {tries > 0 ? (
-                <button className="gd-btn" onClick={() => { sound.current!.wake(); fx.pop(); setSheet(false); setPlaying({ index, run: Date.now() }); }}>Играть</button>
-              ) : (
-                <>
-                  <p className="m3-sheet-note">Жизни закончились. Завтра будет ещё 3, а с покупкой — прямо сейчас.</p>
-                  <button className="gd-btn orange" onClick={onBuy}>Покупка в магазине<small>демо: +2 жизни</small></button>
-                </>
-              )}
+              <p className="hx-line">Ходов: <b>{lv.moves + flame}</b>{flame > 0 && <em><Fire size={17} /> +{flame}</em>}</p>
+              <button className="gd-btn" onClick={() => { sound.current!.wake(); fx.pop(); setSheet(false); setPlaying({ index, run: Date.now() }); }}>Играть</button>
             </div>
           </div>
         </OnTop>
@@ -124,24 +164,28 @@ export function Match3({ fx, sound: on, tries, streak, open, onLose, onBuy }: {
         <PlayLevel
           key={playing.run}
           index={playing.index}
+          cup={playing.cup ? ({ rnd: playing.cup, energy: state.energy, onDone: onCupDone } satisfies CupGame) : undefined}
           fx={fx}
           sound={sound.current}
           flame={flame}
-          open={open}
-          tries={tries}
-          lesson={!progress.taught.includes(levelAt(playing.index).teach ?? "-")}
+          open={state.open}
+          purse={stars}
+          canBuild={enough}
+          lesson={!playing.cup && !progress.taught.includes(levelAt(playing.index).teach ?? "-")}
           onTaught={(id) => change((p) => (p.taught.includes(id) ? p : { ...p, taught: [...p.taught, id] }))}
           onWin={({ stars: got }) => change((p) => {
             const next = [...p.stars];
             next[playing.index] = Math.max(next[playing.index] ?? 0, got);
             return { ...p, stars: next };
           })}
-          onLose={onLose}
-          onBuy={onBuy}
-          onExit={(how) => setPlaying(how === "again" ? { index: playing.index, run: Date.now() } : null)}
+          onPay={() => change((p) => ({ ...p, paid: p.paid + MORE_COST }))}
+          onExit={(how) => {
+            if (how === "leave") setPlaying(null);
+            else if (playing.cup) startCup();
+            else setPlaying({ index: how === "next" ? playing.index + 1 : playing.index, run: Date.now() });
+          }}
         />
       )}
     </>
   );
 }
-export { Stars };
