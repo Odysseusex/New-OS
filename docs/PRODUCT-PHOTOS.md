@@ -27,17 +27,19 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
   gives the true cake (0.5 credit); (2) an edit by `gpt_image_2_5` medium (0.5) re-shoots it: warm light from behind-left, reflector in the
   cut, richer colour, wet halved cherries, a generous cream, a clean plate, bigger in the frame. Never give the OLD picture as a reference:
   every model copies it, fakeness included. Step 2 can straighten layers into bricks (pistachio) — then keep step 1 and only grade it
-  (exposure, soft contrast, vibrance; free, Pillow). In the demo now: Норвежский, Сан-Себастьян, Фисташка. The rest waits for his yes.
+  (exposure, soft contrast, vibrance; free, Pillow). In the demo now (his yes, 27.12.2026): all eight cakes,
+  Сан-Себастьян, Фисташка. gpt_image_2_5 gives ganache tiny pores: a third edit by `nano_banana_3` («change ONLY the ganache: smooth satin»)
+  cures it. Everything else on the shelf is still of the second / third round.
 - Rules: same plate, angle and light for all; whole round cakes with one wedge removed; fillings and cake layers as in
   the техкарта; say «irregular, no round beads» for nuts and crumble, else they look generated.
 
 | Product | Job id |
 |---|---|
-| Фрамбини | 6a3fc25f-c5a9-4202-a745-6b0c1ab4a3ce |
-| Воздушный наполеон | d5d6e417-0d17-4408-b6ba-74265d68a956 |
-| Три шоколада | 67af56de-55fc-4828-a09c-8985b6cc0bcd |
+| Фрамбини | f6124d76-6872-47da-97d2-6c5cea182bc1 (from 5c2b37e1-d35e-4b64-801f-95a45bed4ea3; despeckled) |
+| Воздушный наполеон | 1f7ab183-c30d-47f0-aa73-f60f018ba5db (from 3784af17-1673-4d8c-b507-088659eeb006) |
+| Три шоколада | 63520654-9462-4366-b80f-eebf8e0029a0 (from 25fad98b-7fdb-48ee-b8d9-6ec2cf2a1dca) |
 | Норвежский торт | aa14a7cc-a8c0-47f0-9cb6-cbea489817e9 (from 0694d9a5-509d-4a22-b1cd-39aed7c446da) |
-| Творожно малиновый | f15a2479-5b76-4f4c-aa8e-ea6d095f9b21 |
+| Творожно малиновый | d5d9951a-8c19-4ddb-be77-d2d1da2900cf (from 75230002-a554-4209-a91f-1b25afadc416) |
 | Круассаны Nutella | 7713dee4-5edc-47a0-b323-49d73faff679 |
 | Круассан Баноффи Пай | 20be5ae3-f2d4-4401-8aa3-37218c637da3 |
 | Круассан Фисташковый | cbc61013-57fe-41f6-9a5d-2e2185e176b0 |
@@ -65,10 +67,10 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
 | Хлеб «Гречневый» | c177c76c-28b5-4aed-9a3c-bbcf3758afaf |
 | Керемет | 8c1b39b0-b8c3-458e-8759-ea1f8bb3e348 |
 | Хлеб Патыр «Юбилейный» | ef2cbdae-4ff4-4c92-8d65-2a0a7f94b3cd |
-| Банан в шоколаде | 115935a7-8170-4ce4-983e-48bc63e200a8 |
+| Банан в шоколаде | 633a2eeb-16f4-4508-a9f9-29f57e6482aa (from af96b0a7-a736-483d-ae35-d7150cf941b8) |
 | Фрамбини порционный | e718929a-ffc9-4ebd-a4e0-4df1e442df6c |
-| Королевский торт | 74f0aace-b09e-4619-b8eb-175cf3308503 |
-| Меренговый рулет | 9b55d2e3-f34c-4b30-a3e0-009cc9618102 |
+| Королевский торт | f13f2078-4d2d-4516-864f-664327b820c2 (from ea09ce01-4d86-4540-b0e6-82bc11f76723) |
+| Меренговый рулет | a137a3e8-78ee-4768-a93c-440fd176d1bc (from 7a5f82fe-23a3-473c-aeb9-684e60579874) |
 | Круассан «Жаңа жыл» | fe445ff9-2aaf-45c4-adf4-7a9b7d723240 |
 | Слойка с бананом | 14923f83-0cbc-43e0-a196-056ae12bf31f |
 | Сочники | 4470b453-3365-4adb-8e3f-8ac894442b8c |
