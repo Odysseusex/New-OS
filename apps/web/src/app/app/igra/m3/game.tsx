@@ -217,7 +217,7 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
               <div className="hx-panel" onClick={(e) => e.stopPropagation()}>
                 <h2 className="hx-title">Уровень {index + 1}{hard && <span className="m3-hard">трудный</span>}</h2>
                 <div className="hx-goals">
-                  {goals.map((g) => <div key={g.key}><Pic name={goalSprite(g.key)} size={66} /><b>{g.left}</b><span>{goalName(g.key)}</span></div>)}
+                  {goals.map((g) => <div key={g.key}><Pic name={goalSprite(g.key, lv.goods)} size={66} /><b>{g.left}</b><span>{goalName(g.key, lv.goods)}</span></div>)}
                 </div>
                 <p className="hx-line">Ходов: <b>{lv.moves + flame + helpMoves(progress.lost)}</b>{flame > 0 && <em><Fire size={17} /> +{flame}</em>}{progress.lost > 0 && <em>+{helpMoves(progress.lost)}</em>}</p>
                 <button className="gd-btn" onClick={() => start()}>Начать</button>

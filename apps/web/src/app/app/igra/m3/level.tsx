@@ -7,9 +7,9 @@ import { fmt, ingredient, type BakeStep } from "@/components/game/demo-state";
 import type { Fx } from "../fx";
 import { Fire } from "../icons";
 import { Board } from "./engine";
-import { GOAL_NAMES, isHard, KIND_NAMES, levelAt, type Level } from "./levels";
+import { GOAL_NAMES, isHard, GOODS, levelAt, type Level } from "./levels";
 import type { Sound } from "./sound";
-import { ATLAS, goalSprite, loadAtlas, SPRITE, View } from "./view";
+import { ATLAS, ATLAS_ROWS, goalSprite, loadAtlas, SPRITE, View } from "./view";
 
 /** Full-screen layers go straight into .gd-app: on an iPhone the scrolling block is a layer of its own, and what is drawn
     inside it lies under the bottom tabs. */
@@ -26,11 +26,11 @@ export function Pic({ name, size, className = "" }: { name: string; size: number
     <i
       className={`mx-pic ${className}`}
       aria-hidden="true"
-      style={{ width: size, height: size, backgroundImage: `url(${ATLAS})`, backgroundSize: `${size * 6}px ${size * 3}px`, backgroundPosition: `${-(i % 6) * size}px ${-Math.floor(i / 6) * size}px` }}
+      style={{ width: size, height: size, backgroundImage: `url(${ATLAS})`, backgroundSize: `${size * 6}px ${size * ATLAS_ROWS}px`, backgroundPosition: `${-(i % 6) * size}px ${-Math.floor(i / 6) * size}px` }}
     />
   );
 }
-export const goalName = (key: number) => (key >= 0 ? KIND_NAMES[key] : GOAL_NAMES[key]);
+export const goalName = (key: number, goods: string[]) => (key >= 0 ? GOODS[goods[key]] : GOAL_NAMES[key]);
 export function Stars({ got, size }: { got: number; size: number }) {
   return (
     <span className="mx-stars">
@@ -48,10 +48,10 @@ type HelperId = (typeof HELPERS)[number]["id"];
 
 const LESSON: Record<NonNullable<Level["teach"]>, { pics: string[]; gives?: string; text: string }> = {
   swap: { pics: ["strawberry", "strawberry", "strawberry"], text: "Собери три в ряд" },
-  rocket: { pics: ["vatrushka", "vatrushka", "vatrushka", "vatrushka"], gives: "rocketH", text: "Четыре в ряд — ракета" },
+  rocket: { pics: ["chocolate", "chocolate", "chocolate", "chocolate"], gives: "rocketH", text: "Четыре в ряд — ракета" },
   plane: { pics: ["cloud", "cloud", "cloud", "cloud"], gives: "plane", text: "Квадрат — самолётик" },
   bomb: { pics: ["strawberry", "strawberry", "strawberry", "strawberry", "strawberry"], gives: "bomb", text: "Уголок из пяти — бомба" },
-  donut: { pics: ["frambini", "frambini", "frambini", "frambini", "frambini"], gives: "donut", text: "Пять в ряд — радужный пончик" },
+  donut: { pics: ["chocolate", "chocolate", "chocolate", "chocolate", "chocolate"], gives: "donut", text: "Пять в ряд — радужный пончик" },
   combo: { pics: ["rocketH", "bomb"], text: "Соедини два усилителя" },
   crate: { pics: ["crate"], text: "Собирай рядом — ящик сломается" },
   jam: { pics: ["jam"], text: "Собирай прямо на варенье" },
@@ -297,7 +297,7 @@ export function PlayLevel({ index, fx, sound, flame, help, step, lesson, canBuil
           <div className="mx-goals">
             {lv.goals.map((g, i) => (
               <div key={g.k} className="mx-goal" ref={(el) => { goalEls.current[i] = el; }}>
-                <Pic name={goalSprite(g.k)} size={38} />
+                <Pic name={goalSprite(g.k, lv.goods)} size={38} />
                 <b>{g.n || ""}</b>
                 <svg className="mx-ok" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#4fbf1e" /><path d="M6.500 12.500l3.500 3.500 7.500-8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </div>

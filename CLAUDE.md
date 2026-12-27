@@ -2699,9 +2699,11 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   a second dark piece beside «Картошка» (one is the most), «Фисташковый торт» (it is in the catalogue but not baked — check sales before drawing
   a product), a light-blue board («не видно ничего»). The board stays plum. The lemonade had no sales on 27.12; a strawberry milkshake is drawn
   in the same sheet if he wants it instead.
-- **Pieces since 27.12.2026, evening (owner's remarks):** strawberry, vatrushka, «Облако», «Фрамбини» slice, classic croissant — FIVE kinds, no sixth
-  (`KINDS` in `m3/levels.ts`; the atlas row is built by `tools/bake-art/atlas5.py`). He threw out the lemonade, the samsa and «Картошка» («фигово выглядят») —
-  don't bring them back; «Картошка» and the samsa left the recipe book too. «Облако» used to appear only from level 12, he took it for removed: it is in every level now.
+- **Pieces since 27.12.2026, evening (owner's remarks):** five kinds a level: strawberry in chocolate (the only red one), «Облако» with VANILLA cream (pure white stood out of the warm
+  set), a «Три шоколада» slice, and baked goods that change from level to level (`goodsOf` in `m3/levels.ts`: vatrushka, nut heart, poppy bun, croissant). Never two red pieces together —
+  the «Фрамбини» slice was taken off the board for that (it stays a recipe). He threw out the lemonade, the samsa and «Картошка» («фигово выглядят») — don't bring them back; the last two left
+  the recipe book too. Made free by scripts: goods cut from our own product pictures (`tools/bake-art/pieces-cut.py`), the chocolate slice repainted from the drawn «Фрамбини»
+  (`pieces-chocolate.py`), the atlas (`pieces-atlas.py`; 6 × 4 cells). A word over the board fits itself to the screen (`View.say`: two lines, then smaller letters).
 - A recipe's picture must show what is given: «Кусочек «Фрамбини»» stood under a photo of a whole cake. `frambini-slice.webp` is the drawn slice (`tools/bake-art/slice.py`)
   until he sends a photo of a real slice. In the app and the game a slice is called «порционный», never «кусочек» / «кусок» (owner, 27.12.2026). The gift is always the dessert the customer chose, never one for all.
 - Smoothness rules learned here: a sprite sheet takes width × height × 4 bytes once unpacked (the griffin's were 36 MB each — now ≤ 28,
