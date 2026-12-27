@@ -25,8 +25,8 @@ export const SECTIONS: { key: Section; label: string; img: string }[] = [
 export const SHOWCASE = ["frambini", "cr-pistachio", "cloud", "three-choc", "bun-nut", "strawberry", "cr-custard", "raspberry-pie", "patyr"];
 
 export const PRODUCTS: Product[] = [
-  { id: "frambini", name: "Фрамбини", price: 9800, section: "cakes", hit: true, sizes: [{ label: "Целый", price: 9800 }, { label: "Половина", price: 5000 }, { label: "Кусок", price: 1800 }], text: "Шоколадный бисквит, нежный крем и малина под молочным шоколадом." },
-  { id: "three-choc", name: "Три шоколада", price: 7990, section: "cakes", sizes: [{ label: "Целый", price: 7990 }, { label: "Половина", price: 3930 }, { label: "Кусок", price: 1500 }], text: "Тёмный, молочный и белый — слой за слоем." },
+  { id: "frambini", name: "Фрамбини", price: 9800, section: "cakes", hit: true, sizes: [{ label: "Целый", price: 9800 }, { label: "Половина", price: 5000 }, { label: "Порционный", price: 1800 }], text: "Шоколадный бисквит, нежный крем и малина под молочным шоколадом." },
+  { id: "three-choc", name: "Три шоколада", price: 7990, section: "cakes", sizes: [{ label: "Целый", price: 7990 }, { label: "Половина", price: 3930 }, { label: "Порционный", price: 1500 }], text: "Тёмный, молочный и белый — слой за слоем." },
   { id: "raspberry-pie", name: "Творожно-малиновый", price: 5590, section: "cakes", sizes: [{ label: "Целый", price: 5590 }, { label: "Половина", price: 2990 }], text: "Песочная корзинка, нежный творог и малина." },
   { id: "cr-pistachio", name: "Круассан «Фисташка»", price: 1100, section: "croissants", hit: true, text: "Хрустящий круассан с фисташковым кремом." },
   { id: "cr-nutella", name: "Круассан Nutella", price: 1190, section: "croissants", hit: true, text: "Хрустящий круассан, шоколад и орех." },

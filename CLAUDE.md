@@ -2668,7 +2668,7 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
 
 **The general clean-up of the demo (26.12.2026, owner: «исправляй свои косяки… доведи до совершенства, только потом скинь ссылку»).**
 `/app/demo` + `/app/igra` are now one thing; what a fresh session must know:
-- One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v6`) — flame, points, the dessert, recipes,
+- One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v7`) — flame, points, the dessert, recipes,
   coupons, history. The two used to show different flames (3 and 6 weeks). The game has a way back («‹»), the splash plays once
   per opening, not on every return.
 - The shelf = the owner's 30 pictures (`demo/products.ts`, `public/site/app/photo/<id>.webp`, `-s` small, `-hero` = the same
@@ -2703,7 +2703,7 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   (`KINDS` in `m3/levels.ts`; the atlas row is built by `tools/bake-art/atlas5.py`). He threw out the lemonade, the samsa and «Картошка» («фигово выглядят») —
   don't bring them back; «Картошка» and the samsa left the recipe book too. «Облако» used to appear only from level 12, he took it for removed: it is in every level now.
 - A recipe's picture must show what is given: «Кусочек «Фрамбини»» stood under a photo of a whole cake. `frambini-slice.webp` is the drawn slice (`tools/bake-art/slice.py`)
-  until he sends a photo of a real slice. The gift is always the dessert the customer chose, never one for all.
+  until he sends a photo of a real slice. In the app and the game a slice is called «порционный», never «кусочек» / «кусок» (owner, 27.12.2026). The gift is always the dessert the customer chose, never one for all.
 - Smoothness rules learned here: a sprite sheet takes width × height × 4 bytes once unpacked (the griffin's were 36 MB each — now ≤ 28,
   «-s» files, 15 wake-ups a second, resting off screen; the gift clip is sheets too); no `backdrop-filter`, `mix-blend-mode` or
   animated `filter`/`box-shadow` on the demo. The black strip under the game was the page behind it in a phone's dark mode
@@ -2721,7 +2721,7 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
 - One button on the home screen and it names the next deed («Добавить вишню»), never a mode. Both games are levels of one path: «Башня» is every 5th level and the layered
   steps (`isTower`). Each loss gives +3 moves (≤ 12): a level never stands between a customer and the dessert. Words over the board: Вкусно / Очень вкусно / Объедение / Пальчики
   оближешь — never «Божественно» (he asked: believers).
-- Files: `components/game/demo-state.ts` (recipes, `deliver`, localStorage `ar.demo.v6`), `igra/stand.tsx` + `bake.css` (the stand, shared with `/app/demo`), `m3/game.tsx` `Bakery`,
+- Files: `components/game/demo-state.ts` (recipes, `deliver`, localStorage `ar.demo.v7`), `igra/stand.tsx` + `bake.css` (the stand, shared with `/app/demo`), `m3/game.tsx` `Bakery`,
   `panels.tsx` (recipe book, coupons, flame, the three-picture intro shown once), `receipt.tsx` (`Receipt` after a purchase, `Ready` = the drawn one turns into the photograph), `hub.css` (`hx-`).
   Sheets are the app's quiet paper, the main button is a glazed orange; no red ribbons, no casino green. The card on `/app/demo` grows into the game's screen: room and stand
   travel to their exact places (`PlayCard.fly`; change `.hx-table` / `.hx-stand` and `.nx-open__stand` together).

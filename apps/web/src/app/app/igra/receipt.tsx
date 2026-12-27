@@ -61,7 +61,7 @@ export function Ready({ bake, fx, onTake, onGive }: { bake: Bake; fx: Fx; onTake
           <span className="photo"><Photo id={r.photo} big /></span>
         </div>
         <h2>Испеклось!</h2>
-        <p>{r.name} · ждёт в пекарне</p>
+        <p>{r.name}<br />ждёт в пекарне</p>
       </div>
       <div className="hx-ready-go">
         <button className="gd-btn" onClick={() => { fx.tap(); onTake(); }}>Заберу</button>

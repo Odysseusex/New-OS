@@ -328,7 +328,8 @@ body:has(.nx) {
   margin-top: 14px;
 }
 .nx .nx-sizes button {
-  flex: 1;
+  flex: 1 1 auto;
+  padding: 0 10px;
   min-height: 44px;
   border-radius: 14px;
   font-size: 14px;
