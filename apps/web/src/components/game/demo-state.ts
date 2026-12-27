@@ -32,12 +32,10 @@ const recipe = (id: string, name: string, mine: string, price: number, photo: st
 export const RECIPES: Recipe[] = [
   recipe("vatrushka", "Ватрушка с вишней", "Твоя ватрушка", 350, "vatrushka", "va", [S("flour", "Мука", "муку", "приехала"), S("curd", "Творог", "творог", "приехал"), S("cherry", "Вишня", "вишню", "приехала"), S("crumb", "Посыпка", "посыпку", "приехала")]),
   recipe("cloud", "Десерт «Облако»", "Твоё «Облако»", 1200, "cloud", "cl", [S("cocoa", "Какао", "какао", "приехало", "tower"), S("butter", "Масло", "масло", "приехало"), S("cream", "Сливки", "сливки", "приехали")]),
-  recipe("frambini", "Кусочек «Фрамбини»", "Твой «Фрамбини»", 1800, "frambini", "fr", [S("cocoa", "Какао", "какао", "приехало", "tower"), S("cream", "Сливки", "сливки", "приехали"), S("jam", "Малина", "малину", "приехала", "tower"), S("chocolate", "Шоколад", "шоколад", "приехал"), S("berry", "Ягода", "ягоду", "приехала")]),
-  recipe("kartoshka", "Картошка", "Твоя «Картошка»", 1400, "kartoshka", "ka", [S("cookie", "Печенье", "печенье", "приехало"), S("chocolate", "Шоколад", "шоколад", "приехал", "tower"), S("pistachio", "Фисташки", "фисташки", "приехали")]),
-  recipe("three-choc", "Три шоколада", "", 1500, "three-choc", null, []),
+  recipe("frambini", "Кусочек «Фрамбини»", "Твой «Фрамбини»", 1800, "frambini-slice", "fr", [S("cocoa", "Какао", "какао", "приехало", "tower"), S("cream", "Сливки", "сливки", "приехали"), S("jam", "Малина", "малину", "приехала", "tower"), S("chocolate", "Шоколад", "шоколад", "приехал"), S("berry", "Ягода", "ягоду", "приехала")]),
+  recipe("bun-nut", "Булочка с орехами", "", 350, "bun-nut", null, []),
   recipe("cr-pistachio", "Круассан «Фисташка»", "", 1100, "cr-pistachio", null, []),
   recipe("trifle-napoleon", "Трайфл «Наполеон»", "", 1300, "trifle-napoleon", null, []),
-  recipe("samsa", "Самса говяжья", "", 350, "samsa-beef", null, []),
 ];
 export const recipeOf = (id: string) => RECIPES.find((r) => r.id === id)!;
 
@@ -58,7 +56,7 @@ export interface DemoState {
 export const DEMO_START: DemoState = {
   streak: 3, weekDone: false, points: 1240,
   bake: { id: "vatrushka", done: 2, have: 1, money: 600 }, spare: 0,
-  open: ["vatrushka", "cloud", "frambini"], fresh: null, baked: {},
+  open: ["vatrushka", "cloud"], fresh: null, baked: {},
   coupons: [], seenCoupons: 0, sound: true, intro: false,
   history: [
     { title: "Покупка · 1 300 ₸", sub: "На прошлой неделе", points: 52, kind: "buy" },
@@ -81,7 +79,7 @@ export function deliver(b: Bake, sum: number) {
 export const stageArt = (r: Recipe, done: number) => (r.art && done > 0 ? `/site/app/igra/bake/${r.art}${Math.min(done, r.steps.length)}.webp` : null);
 export const ingredient = (icon: string) => `/site/app/igra/bake/${icon}.webp`;
 
-const KEY = "ar.demo.v5";
+const KEY = "ar.demo.v6";
 function read(): DemoState {
   try {
     const raw = localStorage.getItem(KEY);

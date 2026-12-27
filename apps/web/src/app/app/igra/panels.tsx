@@ -44,7 +44,7 @@ export function Recipes({ state, fx, onPick }: { state: DemoState; fx: Fx; onPic
         <div className={open ? "" : "off"}><Photo id={look.photo} big /></div>
         <h3>{look.name}</h3>
         {open && <p className="hx-mix">{look.steps.map((s, i) => <span key={i}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={ingredient(s.icon)} alt="" />{s.name}</span>)}</p>}
-        <p className="hx-line">{open ? <>С покупок на <b>{fmt(look.cost * look.steps.length)} ₸</b> — настоящий, в подарок</> : <>Рецепт откроется с первой покупкой · {fmt(look.price)} ₸</>}</p>
+        <p className="hx-line">{open ? <>Подарок за покупки на <b>{fmt(look.cost * look.steps.length)} ₸</b></> : <>Рецепт откроется с первой покупкой · {fmt(look.price)} ₸</>}</p>
         {open && !state.bake && <button className="gd-btn" onClick={() => { fx.pop(); onPick(look.id); }}>Печь</button>}
         <button className="gd-link" onClick={() => { fx.tap(); setLook(null); }}>{now ? "Сейчас печётся · к рецептам" : "К рецептам"}</button>
       </div>
