@@ -10,12 +10,12 @@ import { TICK, isBlock, type Board, type Ev, type Piece, type Power } from "./en
 import { CHOCO, CRATE, ICE, JAM, KINDS } from "./levels";
 import type { Sound } from "./sound";
 
-export const ATLAS = "/site/app/igra/m3/atlas.webp?v=1";
+export const ATLAS = "/site/app/igra/m3/atlas.webp?v=2";
 /** Cells of the atlas, 200 px each, six in a row. */
-export const SPRITE: Record<string, number> = { berry: 0, croissant: 1, macaron: 2, blueberry: 3, eclair: 4, cream: 5, rocketH: 6, bomb: 7, plane: 8, donut: 9, pin: 10, star: 11, crate: 12, crate2: 13, choco: 14, choco2: 15, ice: 16, jam: 17 };
+export const SPRITE: Record<string, number> = { strawberry: 0, samsa: 1, lemonade: 2, kartoshka: 3, frambini: 4, cloud: 5, rocketH: 6, bomb: 7, plane: 8, donut: 9, pin: 10, star: 11, crate: 12, crate2: 13, choco: 14, choco2: 15, ice: 16, jam: 17 };
 const A = 200;
 export const goalSprite = (key: number) => (key === JAM ? "jam" : key === ICE ? "ice" : key === CRATE ? "crate" : key === CHOCO ? "choco" : KINDS[key]);
-const COLORS = ["#ff3b30", "#ffb31a", "#7ed321", "#2f7bff", "#b23be0", "#f3eefc"];
+const COLORS = ["#ff3b30", "#ffb31a", "#a6e02e", "#2f7bff", "#ff4f8b", "#f3eefc"];
 const WOOD = "#e2932e", COCOA = "#8a4a26", FROST = "#cfeaff", RED = "#e3163c", GOLD = "#ffd84a";
 
 type Pic = HTMLCanvasElement;

@@ -45,11 +45,11 @@ export const HELPERS = [
 type HelperId = (typeof HELPERS)[number]["id"];
 
 const LESSON: Record<NonNullable<Level["teach"]>, { pics: string[]; gives?: string; text: string }> = {
-  swap: { pics: ["berry", "berry", "berry"], text: "Собери три в ряд" },
-  rocket: { pics: ["croissant", "croissant", "croissant", "croissant"], gives: "rocketH", text: "Четыре в ряд — ракета" },
-  plane: { pics: ["blueberry", "blueberry", "blueberry", "blueberry"], gives: "plane", text: "Квадрат — самолётик" },
-  bomb: { pics: ["berry", "berry", "berry", "berry", "berry"], gives: "bomb", text: "Уголок из пяти — бомба" },
-  donut: { pics: ["macaron", "macaron", "macaron", "macaron", "macaron"], gives: "donut", text: "Пять в ряд — радужный пончик" },
+  swap: { pics: ["strawberry", "strawberry", "strawberry"], text: "Собери три в ряд" },
+  rocket: { pics: ["samsa", "samsa", "samsa", "samsa"], gives: "rocketH", text: "Четыре в ряд — ракета" },
+  plane: { pics: ["kartoshka", "kartoshka", "kartoshka", "kartoshka"], gives: "plane", text: "Квадрат — самолётик" },
+  bomb: { pics: ["strawberry", "strawberry", "strawberry", "strawberry", "strawberry"], gives: "bomb", text: "Уголок из пяти — бомба" },
+  donut: { pics: ["lemonade", "lemonade", "lemonade", "lemonade", "lemonade"], gives: "donut", text: "Пять в ряд — радужный пончик" },
   combo: { pics: ["rocketH", "bomb"], text: "Соедини два усилителя" },
   crate: { pics: ["crate"], text: "Собирай рядом — ящик сломается" },
   jam: { pics: ["jam"], text: "Собирай прямо на варенье" },

@@ -2693,6 +2693,12 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   player: first levels ~97 % won, every 10th ~45 %); it writes `BALANCE` in `m3/levels.ts`.
 - Pictures: Higgsfield `gpt_image_2_6`, ~11 credits: pieces `2fc472a2-…` (the style reference), power-ups `25a9304b-…`, obstacles
   `28d05097-…`, room ruined `68a90e91-…` / finished `e1b9dc60-…` / without furniture `ed868820-…`; the steps between are cut from these.
+- **The pieces are OUR goods since 27.12.2026** (owner: strawberries and blueberries are «не наш вайб»): клубника в шоколаде, самса, лимонад
+  «Киви-лайм», «Картошка» in a blue cup, «Фрамбини» as a slice, «Облако» — glossy, no kawaii faces (jobs `d746a23a-…`, `f49489db-…`; ~6
+  credits with the rejected sheet). Rejected: products painted in colours they do not have (a green croissant, a violet vatrushka — «неестественно»),
+  a second dark piece beside «Картошка» (one is the most), «Фисташковый торт» (it is in the catalogue but not baked — check sales before drawing
+  a product), a light-blue board («не видно ничего»). The board stays plum. The lemonade had no sales on 27.12; a strawberry milkshake is drawn
+  in the same sheet if he wants it instead.
 - Smoothness rules learned here: a sprite sheet takes width × height × 4 bytes once unpacked (the griffin's were 36 MB each — now ≤ 28,
   «-s» files, 15 wake-ups a second, resting off screen; the gift clip is sheets too); no `backdrop-filter`, `mix-blend-mode` or
   animated `filter`/`box-shadow` on the demo. The black strip under the game was the page behind it in a phone's dark mode
