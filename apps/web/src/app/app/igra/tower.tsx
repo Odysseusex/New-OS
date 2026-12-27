@@ -61,17 +61,19 @@ function drawCherry(g: CanvasRenderingContext2D, x: number, y: number) {
   g.fillStyle = "rgba(255,255,255,0.8)"; g.beginPath(); g.arc(x - 3, y - 6, 2.2, 0, 7); g.fill();
 }
 
-/** `free`: no lives and no rating — a game just for fun (the demo); the owner's preview still shows the old rules. */
-export function Tower({ fx, tries, best, onStart, onScore, onBuy, free = false }: {
-  free?: boolean; fx: Fx; tries: number; best: number; onStart: () => void; onScore: (score: number) => void; onBuy: () => void;
+/** `goal`: the tower as one of the game's levels — it stands in the bakery, starts at once and ends at the last star.
+    Without it (the owner's preview on live data) the old rules: lives and a rating. */
+export const TOWER_STARS = [5, 9, 13] as const;
+export function Tower({ fx, tries, best, onStart, onScore, onBuy, goal }: {
+  goal?: (layers: number) => void; fx: Fx; tries: number; best: number; onStart: () => void; onScore: (score: number) => void; onBuy: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const game = useRef<Game>({ phase: "idle", w: 0, h: 0, stack: [], cur: null, pieces: [], sparks: [], pops: [], cam: 0, combo: 0, t: 0, bump: 0, shake: 0 });
   const [phase, setPhase] = useState<"idle" | "play" | "over">("idle");
   const [score, setScore] = useState(0);
   const [record, setRecord] = useState(false);
-  const live = useRef({ fx, best, onScore });
-  live.current = { fx, best, onScore };
+  const live = useRef({ fx, best, onScore, goal });
+  live.current = { fx, best, onScore, goal };
 
   const spawn = (G: Game) => {
     const top = G.stack[G.stack.length - 1];
@@ -99,6 +101,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, free = false }
       G.pieces.push({ x: c.x, w: c.w, c: c.c, y, vx: c.dir * 90, vy: 0, r: 0, vr: c.dir * 2.4 });
       G.cur = null; G.phase = "over"; G.shake = 0.35;
       live.current.fx.fail();
+      if (live.current.goal) { setTimeout(() => live.current.goal!(n - 1), 900); return; }
       const isRecord = n - 1 > live.current.best;
       live.current.onScore(n - 1);
       setTimeout(() => { setRecord(isRecord); setPhase("over"); if (isRecord && n - 1 > 0) live.current.fx.big(); }, 750);
@@ -123,14 +126,28 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, free = false }
     }
     G.bump = 1;
     setScore(n);
+    if (live.current.goal && n >= TOWER_STARS[2]) {
+      G.cur = null; G.phase = "over";
+      live.current.fx.big();
+      setTimeout(() => live.current.goal!(n), 1100);
+      return;
+    }
     spawn(G);
   }, []);
+  // a level starts by itself once the canvas has its size
+  const level = !!goal;
+  useEffect(() => {
+    if (!level) return;
+    const id = requestAnimationFrame(start);
+    return () => cancelAnimationFrame(id);
+  }, [level, start]);
 
   useEffect(() => {
     const cv = ref.current;
     const g = cv?.getContext("2d");
     if (!cv || !g) return;
     const G = game.current;
+    if (window.location.search.includes("probe")) (window as unknown as { __tw: Game }).__tw = G;
     const fit = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       G.w = cv.clientWidth; G.h = cv.clientHeight;
@@ -170,6 +187,8 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, free = false }
 
       // sky: day → evening → night as the tower grows
       const k = Math.min(1, (n - 1) / 30);
+      if (live.current.goal) g.clearRect(0, 0, G.w, G.h);
+      else {
       const sky = g.createLinearGradient(0, 0, 0, G.h);
       sky.addColorStop(0, lerpColor([150, 220, 255], [38, 30, 96], k));
       sky.addColorStop(1, lerpColor([255, 247, 234], [255, 170, 120], k));
@@ -196,6 +215,8 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, free = false }
         g.beginPath(); g.ellipse(G.w * 0.86, ground + 34, G.w * 0.55, 108, 0, 0, 7); g.fill();
       }
       if (G.cam < 60) { g.fillStyle = "#c98a4b"; g.fillRect(0, G.h - 8 + G.cam, G.w, 60); g.fillStyle = "#e2a865"; g.fillRect(0, G.h - 8 + G.cam, G.w, 4); }
+
+      }
 
       g.save();
       if (G.shake > 0) g.translate(Math.sin(G.t * 70) * G.shake * 14, 0);
@@ -240,11 +261,22 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, free = false }
     .sort((a, b) => b.pts - a.pts || (a.me ? 1 : -1));
   const place = board.findIndex((r) => r.me) + 1;
 
+  if (goal) return (
+    <>
+      <div className="mx-hud">
+        <span />
+        <div className="tw-count"><b key={score}>{score}</b><span>{TOWER_STARS.map((n) => <i key={n} className={score >= n ? "on" : ""}>{n}</i>)}</span></div>
+        <span />
+      </div>
+      <canvas className="tw-canvas" ref={ref} onPointerDown={(e) => { e.preventDefault(); drop(); }} />
+      {score === 0 && <p className="mx-say tw-say">Нажми, когда корж над башней</p>}
+    </>
+  );
   return (
     <>
       <div className="gd-game-hud">
         <span className="gd-hearts">
-          {!free && Array.from({ length: Math.max(5, tries) }, (_, i) => (
+          {Array.from({ length: Math.max(5, tries) }, (_, i) => (
             <svg key={i} width="20" height="20" viewBox="0 0 24 24" className={i < tries ? "" : "off"}><path d="M12 21s-7.500-4.600-9.700-9.300C.700 8.200 2.700 4.500 6.300 4.500c2.100 0 3.700 1.100 4.700 2.700h2c1-1.600 2.600-2.700 4.700-2.700 3.600 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" /></svg>
           ))}
         </span>
@@ -260,7 +292,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, free = false }
               <>
                 <span className="gd-game-cap">{record ? "Новый рекорд!" : "Башня упала"}</span>
                 <b className="gd-game-final">{score}</b>
-                {!free && <span className="gd-game-cap">{place <= 3 ? `Ты на ${place} месте недели` : `Место в рейтинге недели: ${place}`}</span>}
+                <span className="gd-game-cap">{place <= 3 ? `Ты на ${place} месте недели` : `Место в рейтинге недели: ${place}`}</span>
               </>
             ) : (
               <>
@@ -269,7 +301,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, free = false }
               </>
             )}
             {tries > 0 ? (
-              <button className="gd-btn" onClick={start}>{phase === "over" ? "Ещё раз" : "Играть"}{!free && <small>жизней: {tries}</small>}</button>
+              <button className="gd-btn" onClick={start}>{phase === "over" ? "Ещё раз" : "Играть"}<small>жизней: {tries}</small></button>
             ) : (
               <>
                 <span className="gd-game-cap">Жизни закончились. Завтра будет ещё 3, а с покупкой — прямо сейчас.</span>
@@ -280,7 +312,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, free = false }
         )}
       </div>
 
-      {!free && <div className="gd-card" style={{ marginTop: 14 }}>
+      <div className="gd-card" style={{ marginTop: 14 }}>
         <div className="gd-row"><h3>Рейтинг недели</h3><span className="gd-sub">до воскресенья</span></div>
         {board.slice(0, Math.max(5, place)).map((r, i) => (
           <div key={r.name} className={`gd-rank${r.me ? " me" : ""}`}>
@@ -290,7 +322,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, free = false }
             <b>{r.pts}</b>
           </div>
         ))}
-      </div>}
+      </div>
     </>
   );
 }

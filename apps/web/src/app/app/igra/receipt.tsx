@@ -2,70 +2,70 @@
 
 import { useEffect, useState } from "react";
 import { streakBonusPercent } from "@bakery-os/shared";
-import { ENERGY_STEP, fmt, weeksWord, type DemoPurchase } from "@/components/game/demo-state";
-import { CakeMascot, LiveMascot } from "@/components/game/parts";
+import { fmt, ingredient, recipeOf, stageArt, weeksWord, type Bake, type DemoPurchase } from "@/components/game/demo-state";
 import type { Fx } from "./fx";
-import { Bolt, Coin, Fire } from "./icons";
+import { Coin, Fire } from "./icons";
 import { Photo } from "./panels";
+import { Stand } from "./stand";
 
-// Everything one purchase brought, on ONE screen: the points count up, then the flame, the energy and the new card come
-// in one after another. A finished set is the only thing that gets a screen of its own.
-const FIRST = 1150, GAP = 520;
-
-export function Receipt({ p, fx, onCup, onDone }: { p: DemoPurchase; fx: Fx; onCup: () => void; onDone: () => void }) {
-  const gained = p.pointsTo - p.pointsFrom;
-  const [pts, setPts] = useState(0);
+/** What one purchase brought, on ONE screen: first the ingredient — it is what the customer waits for — then the rest. */
+export function Receipt({ p, fx, onPlay, onDone }: { p: DemoPurchase; fx: Fx; onPlay: () => void; onDone: () => void }) {
   const [shown, setShown] = useState(0);
-  const [gift, setGift] = useState(false);
-  const rows = 2 + (p.card ? 1 : 0);
-
+  const rows = 2 + (p.opened ? 1 : 0);
   useEffect(() => {
-    const timers: number[] = [];
-    fx.pop();
-    for (let i = 1; i <= 10; i++) timers.push(window.setTimeout(() => { setPts(Math.round((gained * i) / 10)); fx.tick(); }, 350 + i * 60));
-    for (let i = 1; i <= rows; i++) timers.push(window.setTimeout(() => { setShown(i); if (i === rows) fx.win(); else fx.pop(); }, FIRST + (i - 1) * GAP));
-    timers.push(window.setTimeout(() => setShown(rows + 1), FIRST + rows * GAP));
+    const timers = [window.setTimeout(() => fx.pop(), 150)];
+    for (let i = 1; i <= rows + 1; i++) timers.push(window.setTimeout(() => { setShown(i); if (i === rows) fx.win(); else if (i < rows) fx.tick(); }, 900 + (i - 1) * 380));
     return () => timers.forEach(clearTimeout);
-  }, [gained, rows, fx]);
-
-  if (gift && p.gift && p.set) return (
-    <div className="hx-receipt gift">
-      <div className="gd-rays" />
-      <div className="hx-receipt-body">
-        <LiveMascot kind="gift" size={window.innerHeight < 700 ? 200 : 280} />
-        <h2>Подарок твой!</h2>
-        <div className="hx-tile in"><span className="hx-tile-pic"><Photo id={p.gift.picture} /></span><div><b>{p.gift.title}</b><span>Набор «{p.set.name}» собран</span></div></div>
-      </div>
-      <button className="gd-btn white" onClick={onDone}>Забрать</button>
-    </div>
-  );
-
+  }, [rows, fx]);
+  const r = p.after ? recipeOf(p.after.id) : null, first = p.came[0];
   const now = streakBonusPercent(p.streakTo);
   const tile = (n: number) => `hx-tile${shown >= n ? " in" : ""}`;
   return (
     <div className="hx-receipt" onClick={() => setShown(rows + 1)}>
       <div className="gd-rays" />
       <div className="hx-receipt-body">
-        <CakeMascot size={window.innerHeight < 700 ? 116 : 210} />
-        <div className="hx-plus"><Coin size={50} />+{fmt(pts)}</div>
-        <div className={tile(1)}><span className="hx-tile-ic"><Fire size={44} /></span><div><b>{p.streakTo} {weeksWord(p.streakTo)} подряд</b><span>{now > 0 ? `+${now} % баллов с покупок` : "Огонёк горит"}</span></div></div>
-        <div className={tile(2)}>
-          <span className="hx-tile-ic"><Bolt size={44} /></span>
-          <div><b>{p.energy > 0 ? `Энергия +${p.energy}` : "Энергия"}</b><span className="hx-mini"><i style={{ transform: `scaleX(${shown >= 2 ? p.rest / ENERGY_STEP : 0})` }} /></span></div>
-          <em>{p.energyNow}</em>
-        </div>
-        {p.card && p.set && (
-          <div className={`${tile(3)} card`}>
-            <span className="hx-tile-pic"><Photo id={p.card.picture} /></span>
-            <div><b>{p.card.name}</b><span>{p.left === 0 ? `Набор «${p.set.name}» собран!` : `Новая карточка · до подарка ${p.left}`}</span></div>
+        {first ? (
+          <div className="hx-came">
+            <div>{p.came.map((s, i) => /* eslint-disable-next-line @next/next/no-img-element */ <img key={i} src={ingredient(s.icon)} alt="" style={{ animationDelay: `${0.1 + i * 0.14}s` }} />)}</div>
+            <h2>{p.came.length > 1 ? "Продукты приехали!" : `${first.came}!`}</h2>
           </div>
-        )}
+        ) : <div className="hx-came"><Stand bake={p.after} /><h2>{r && p.after ? "Уже ближе!" : "Спасибо!"}</h2></div>}
+        <div className={tile(1)}><span className="hx-tile-ic"><Coin size={42} /></span><div><b>+{p.gained} баллов</b><span>Покупка на {fmt(p.total)} ₸</span></div></div>
+        <div className={tile(2)}><span className="hx-tile-ic"><Fire size={42} /></span><div><b>{p.streakTo} {weeksWord(p.streakTo)} подряд</b>{now > 0 && <span>+{now} % баллов с покупок</span>}</div></div>
+        {p.opened && <div className={tile(3)}><span className="hx-tile-pic"><Photo id={p.opened.photo} /></span><div><b>{p.opened.name}</b><span>Новый рецепт</span></div></div>}
       </div>
       <div className={`hx-receipt-go${shown > rows ? " in" : ""}`}>
-        {p.gift
-          ? <button className="gd-btn gold" onClick={(e) => { e.stopPropagation(); fx.big(); setGift(true); }}>Открыть подарок</button>
-          : <button className="gd-btn gold" onClick={(e) => { e.stopPropagation(); onCup(); }}>Играть за призы <Bolt size={24} /></button>}
-        <button className="m3-end-map" onClick={(e) => { e.stopPropagation(); onDone(); }}>В пекарню</button>
+        <button className="gd-btn" onClick={(e) => { e.stopPropagation(); onPlay(); }}>{first && r && p.after ? r.steps[p.after.done].add : "В пекарню"}</button>
+        {first && <button className="m3-end-map" onClick={(e) => { e.stopPropagation(); onDone(); }}>Позже</button>}
+      </div>
+    </div>
+  );
+}
+
+/** The dessert is ready: the oven's light, and the painted one turns into the real photograph. */
+export function Ready({ bake, fx, onTake, onGive }: { bake: Bake; fx: Fx; onTake: () => void; onGive: () => void }) {
+  const r = recipeOf(bake.id);
+  const [real, setReal] = useState(false);
+  useEffect(() => {
+    fx.pop();
+    const t = [window.setTimeout(() => { setReal(true); fx.big(); }, 1500)];
+    return () => t.forEach(clearTimeout);
+  }, [fx]);
+  return (
+    <div className={`hx-ready${real ? " real" : ""}`}>
+      <div className="gd-rays" />
+      <div className="hx-ready-body">
+        <div className="hx-ready-pic">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="drawn" src={stageArt(r, r.steps.length)!} alt="" />
+          <span className="photo"><Photo id={r.photo} big /></span>
+        </div>
+        <h2>Испеклось!</h2>
+        <p>{r.name} · ждёт в пекарне</p>
+      </div>
+      <div className="hx-ready-go">
+        <button className="gd-btn" onClick={() => { fx.tap(); onTake(); }}>Заберу</button>
+        <button className="gd-btn white" onClick={() => { fx.tap(); onGive(); }}>Подарю близкому</button>
       </div>
     </div>
   );

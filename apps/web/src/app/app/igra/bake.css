@@ -1,0 +1,9 @@
+/* The stand with the dessert: shared by the app's home screen and the game. The size comes from font-size: 1em = 1/10 of
+   the stand's width. */
+.bk { position: relative; display: block; width: 10em; height: 9.4em; }
+.bk-stand { position: absolute; left: 0; bottom: 0; width: 10em; height: 4.33em; }
+.bk-cake { position: absolute; left: 50%; bottom: 2.75em; transform: translateX(-50%); transform-origin: 50% 100%; width: auto; filter: drop-shadow(0 0.14em 0.1em rgba(70, 28, 6, 0.35)); }
+.bk-va { width: 6.2em; }
+.bk-ka { width: 5.2em; }
+.bk-cl { width: 5.7em; }
+.bk-fr { width: 5.8em; }

@@ -3,79 +3,63 @@
 import { useCallback, useEffect, useState } from "react";
 import { GAME_STREAK_BONUS, streakBonusPercent } from "@bakery-os/shared";
 
-// ONE invented customer for the whole design demo: the app (/app/demo) and the game (/app/igra) read the same flame,
-// points, energy and cards, so a figure never differs between two screens. Kept in this browser only — no login, no API.
+// ONE invented customer for the whole design demo: the app (/app/demo) and the game (/app/igra) read the same state, so a
+// figure never differs between two screens. Kept in this browser only — no login, no API.
 //
-// How it all hangs together (owner, 27.12.2026: «игра просто так и игра за призы, энергия только за покупки»):
-//   a purchase → points + the week's flame (a higher percent) + a card of the collection + ENERGY
-//   energy     → a game for prizes: points at once by the score, and a place in the week's cup
-//   free game  → no limits, no prizes: stars rebuild the player's own bakery
+// The whole system is ONE thing (27.12.2026, the owner made me its director): the customer bakes a real dessert.
+//   buying  → part of every purchase goes into the dessert: full steps bring its next ingredient
+//   playing → puts the ingredient in (a level won), and the dessert grows on the stand
+//   baked   → the real one is collected in the bakery, or given to somebody
+// So the gift depends on purchases alone: nobody wins it by skill or by luck, everybody who comes gets it, the cost is one
+// percent (BAKE_SHARE), and a score forged on a phone is worth nothing. Levels are free without limits.
 
-/** `picture` is a real product photograph (public/site/app/photo). */
-export interface DemoCard { id: string; name: string; picture: string; price: number }
-export interface DemoSet { id: string; name: string; gift: string; giftPicture: string; cards: DemoCard[] }
-const card = (id: string, name: string, price: number, picture = id): DemoCard => ({ id, name, picture, price });
-
-/** Sets of this month. The real ones are picked in Клиенты → «Игра»; here — goods whose photographs are ready. */
-export const DEMO_SETS: DemoSet[] = [
-  { id: "bake", name: "Выпечка", gift: "Ватрушка с вишней", giftPicture: "vatrushka", cards: [card("pirozhok", "Пирожок", 200, "pie-potato"), card("samsa", "Самса", 350, "samsa-beef"), card("vatrushka", "Ватрушка", 350), card("bun-nut", "С орехами", 350), card("bun-poppy", "С маком", 350), card("bun-condensed", "Со сгущёнкой", 350)] },
-  { id: "bread", name: "Хлеб", gift: "Багет", giftPicture: "baguette", cards: [card("patyr", "Патыр", 290), card("village", "Деревенский", 460), card("keremet", "Керемет", 460), card("baguette", "Багет", 350), card("borodinsky", "Бородинский", 400), card("balance", "Баланс", 520)] },
-  { id: "cakes", name: "Десерты", gift: "Фрамбини, кусок", giftPicture: "frambini", cards: [card("frambini", "Фрамбини", 1800), card("three-choc", "Три шоколада", 1500), card("cloud", "Облако", 1200), card("kartoshka", "Картошка", 1400), card("trifle-napoleon", "Трайфл", 1300), card("cr-pistachio", "Круассан", 1100)] },
+export type StepGame = "match" | "tower";
+export interface BakeStep { icon: string; name: string; add: string; came: string; game: StepGame }
+export interface Recipe {
+  id: string; name: string; mine: string; price: number; photo: string;
+  /** Pictures <art>1…N.webp in public/site/app/igra/bake: the dessert after each step. Null = not drawn yet. */
+  art: string | null; steps: BakeStep[];
+  /** Tenge of purchases that bring one ingredient. */
+  cost: number;
+}
+/** What part of the purchases comes back as baked desserts, at the shop's price. */
+export const BAKE_SHARE = 0.04;
+const S = (icon: string, name: string, acc: string, came: string, game: StepGame = "match"): BakeStep => ({ icon, name, add: `Добавить ${acc}`, came: `${name} ${came}`, game });
+const recipe = (id: string, name: string, mine: string, price: number, photo: string, art: string | null, steps: BakeStep[]): Recipe => {
+  const raw = price / BAKE_SHARE / Math.max(1, steps.length), round = raw > 5000 ? 1000 : 500;
+  return { id, name, mine, price, photo, art, steps, cost: Math.round(raw / round) * round };
+};
+export const RECIPES: Recipe[] = [
+  recipe("vatrushka", "Ватрушка с вишней", "Твоя ватрушка", 350, "vatrushka", "va", [S("flour", "Мука", "муку", "приехала"), S("curd", "Творог", "творог", "приехал"), S("cherry", "Вишня", "вишню", "приехала"), S("crumb", "Посыпка", "посыпку", "приехала")]),
+  recipe("cloud", "Десерт «Облако»", "Твоё «Облако»", 1200, "cloud", "cl", [S("cocoa", "Какао", "какао", "приехало", "tower"), S("butter", "Масло", "масло", "приехало"), S("cream", "Сливки", "сливки", "приехали")]),
+  recipe("frambini", "Кусочек «Фрамбини»", "Твой «Фрамбини»", 1800, "frambini", "fr", [S("cocoa", "Какао", "какао", "приехало", "tower"), S("cream", "Сливки", "сливки", "приехали"), S("jam", "Малина", "малину", "приехала", "tower"), S("chocolate", "Шоколад", "шоколад", "приехал"), S("berry", "Ягода", "ягоду", "приехала")]),
+  recipe("kartoshka", "Картошка", "Твоя «Картошка»", 1400, "kartoshka", "ka", [S("cookie", "Печенье", "печенье", "приехало"), S("chocolate", "Шоколад", "шоколад", "приехал", "tower"), S("pistachio", "Фисташки", "фисташки", "приехали")]),
+  recipe("three-choc", "Три шоколада", "", 1500, "three-choc", null, []),
+  recipe("cr-pistachio", "Круассан «Фисташка»", "", 1100, "cr-pistachio", null, []),
+  recipe("trifle-napoleon", "Трайфл «Наполеон»", "", 1300, "trifle-napoleon", null, []),
+  recipe("samsa", "Самса говяжья", "", 350, "samsa-beef", null, []),
 ];
-export const DEMO_TOTAL_CARDS = DEMO_SETS.reduce((n, s) => n + s.cards.length, 0);
-/** What «Покупка в магазине» opens, one card per press. */
-const NEXT = ["pirozhok", "borodinsky", "cloud", "keremet", "kartoshka", "balance", "three-choc", "trifle-napoleon", "cr-pistachio"];
+export const recipeOf = (id: string) => RECIPES.find((r) => r.id === id)!;
 
 export const LEVEL_PERCENT = 3; // the example customer is «Серебро»
-export const BUY_TOTAL = 1300;
-/** One energy for every ENERGY_STEP tenge; the rest is carried to the next purchase, so splitting a check gives nothing. */
-export const ENERGY_STEP = 1000;
-export const ENERGY_MAX = 10;
 
-/** A game for prizes: points straight to the card, by the score. */
-export const CUP_REWARDS = [{ from: 0, points: 5 }, { from: 12000, points: 10 }, { from: 19000, points: 20 }] as const;
-export const cupReward = (score: number) => [...CUP_REWARDS].reverse().find((x) => score >= x.from)!.points;
-/** The week's cup: a fixed number of prizes, so its cost is known beforehand and a skilled player cannot win big. */
-export const cupPrize = (place: number): { name: string; picture: string | null } | null =>
-  place === 1 ? { name: "Торт Фрамбини", picture: "frambini" } : place <= 3 ? { name: "Кусок Фрамбини", picture: "frambini" } : place <= 10 ? { name: "300 баллов", picture: null } : null;
-const RIVALS: [string, number][] = [
-  ["Айгерим С.", 34200], ["Данияр К.", 31840], ["Мадина Т.", 30100], ["Ерлан А.", 28460], ["Алия Н.", 27020], ["Тимур Ж.", 25880], ["Жанна М.", 24300],
-  ["Арман Б.", 22940], ["Сауле О.", 21500], ["Нурлан Е.", 19760], ["Динара В.", 18420], ["Руслан Г.", 16900], ["Камила Д.", 15240], ["Асхат И.", 13680], ["Лаура П.", 11400], ["Олжас Р.", 8920],
-];
-export interface CupRow { name: string; score: number; me: boolean; place: number }
-export function cupTable(best: number): CupRow[] {
-  const rows = [...RIVALS.map(([name, score]) => ({ name, score, me: false })), ...(best > 0 ? [{ name: "Вы", score: best, me: true }] : [])];
-  return rows.sort((a, b) => b.score - a.score || (a.me ? 1 : -1)).map((x, i) => ({ ...x, place: i + 1 }));
-}
-/** Where the customer stands and what is missing to the next prize. */
-export function cupStanding(best: number) {
-  const rows = cupTable(best);
-  const me = rows.find((x) => x.me) ?? null;
-  const target = me && me.place <= 10 ? rows[me.place - 2] ?? null : rows[9];
-  return { rows, place: me?.place ?? null, prize: me ? cupPrize(me.place) : null, need: target ? target.score - best + 10 : 0 };
-}
-
-export interface DemoCoupon { id: string; title: string; why: string; picture: string }
+/** `done` steps are in the dessert, `have` ingredients wait to be put in, `money` is what is saved toward the next one. */
+export interface Bake { id: string; done: number; have: number; money: number }
+export interface DemoCoupon { id: string; title: string; photo: string; given: boolean }
 export interface DemoLine { title: string; sub: string; points: number; kind: "buy" | "spend" | "gift" }
 export interface DemoState {
-  streak: number; weekDone: boolean; points: number; open: string[]; fresh: string | null;
+  streak: number; weekDone: boolean; points: number;
+  bake: Bake | null; /** Tenge left over from the last dessert, waiting for the next. */ spare: number;
+  /** Recipes open: the products this customer has bought at least once. */
+  open: string[]; fresh: string | null; baked: Record<string, number>;
   coupons: DemoCoupon[]; seenCoupons: number;
-  energy: number; /** Tenge already spent toward the next energy. */ rest: number;
-  /** The best score of this week's cup, how many games were played in it, and which week it is. */
-  cup: { week: string; best: number; games: number };
-  best: number; sound: boolean; history: DemoLine[];
+  sound: boolean; intro: boolean; history: DemoLine[];
 }
-
-/** Monday of the running Almaty week: a new week = a new cup. */
-export const weekKey = () => {
-  const d = new Date(Date.now() + 5 * 3_600_000);
-  return new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
-};
-const START_CUP = { week: "", best: 0, games: 0 };
 export const DEMO_START: DemoState = {
   streak: 3, weekDone: false, points: 1240,
-  open: ["samsa", "vatrushka", "bun-nut", "bun-poppy", "bun-condensed", "patyr", "village", "baguette", "frambini"],
-  fresh: null, coupons: [], seenCoupons: 0, energy: 1, rest: 400, cup: START_CUP, best: 0, sound: true,
+  bake: { id: "vatrushka", done: 2, have: 1, money: 600 }, spare: 0,
+  open: ["vatrushka", "cloud", "frambini"], fresh: null, baked: {},
+  coupons: [], seenCoupons: 0, sound: true, intro: false,
   history: [
     { title: "Покупка · 1 300 ₸", sub: "На прошлой неделе", points: 52, kind: "buy" },
     { title: "Оплата баллами", sub: "6 декабря", points: -300, kind: "spend" },
@@ -83,27 +67,42 @@ export const DEMO_START: DemoState = {
   ],
 };
 
-const KEY = "ar.demo.v4";
+/** The step the next ingredient belongs to, or null when all of them are here. */
+export const nextStep = (b: Bake | null) => (b ? recipeOf(b.id).steps[b.done + b.have] ?? null : null);
+/** The ingredient that can be put in right now. */
+export const readyStep = (b: Bake | null) => (b && b.have > 0 ? recipeOf(b.id).steps[b.done] : null);
+/** What a purchase of `sum` would bring. */
+export function deliver(b: Bake, sum: number) {
+  const r = recipeOf(b.id), room = r.steps.length - b.done - b.have, total = b.money + sum;
+  const got = Math.min(room, Math.floor(total / r.cost));
+  const left = total - got * r.cost;
+  return { steps: r.steps.slice(b.done + b.have, b.done + b.have + got), bake: { ...b, have: b.have + got, money: got === room ? 0 : left }, spare: got === room ? left : 0 };
+}
+export const stageArt = (r: Recipe, done: number) => (r.art && done > 0 ? `/site/app/igra/bake/${r.art}${Math.min(done, r.steps.length)}.webp` : null);
+export const ingredient = (icon: string) => `/site/app/igra/bake/${icon}.webp`;
+
+const KEY = "ar.demo.v5";
 function read(): DemoState {
-  let s = DEMO_START;
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) s = { ...DEMO_START, ...(JSON.parse(raw) as Partial<DemoState>) };
+    if (raw) return { ...DEMO_START, ...(JSON.parse(raw) as Partial<DemoState>) };
   } catch { /* storage refused: the demo starts from its first state */ }
-  const week = weekKey();
-  return s.cup.week === week ? s : { ...s, cup: { ...START_CUP, week } };
+  return DEMO_START;
 }
 function write(s: DemoState) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private window */ }
 }
 
-export interface DemoPurchase {
-  streakFrom: number; streakTo: number; energy: number; energyNow: number; rest: number; card: DemoCard | null; set: DemoSet | null; left: number; gift: DemoCoupon | null; pointsFrom: number; pointsTo: number;
-}
+export interface DemoPurchase { total: number; gained: number; streakTo: number; came: BakeStep[]; before: Bake | null; after: Bake | null; opened: Recipe | null }
 
 export function useDemo() {
   const [state, setState] = useState<DemoState>(DEMO_START);
-  useEffect(() => setState(read()), []);
+  /** False until this browser's own state is read: nothing should animate from the example figures. */
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    setState(read());
+    setLoaded(true);
+  }, []);
   const patch = useCallback((change: (s: DemoState) => DemoState) => {
     setState((s) => {
       const next = change(s);
@@ -112,44 +111,39 @@ export function useDemo() {
     });
   }, []);
 
-  /** Pretends a purchase of BUY_TOTAL happened, a week after the previous one. */
+  /** Pretends a purchase happened, a week after the previous one: always enough for the next ingredient. */
   const buy = useCallback((): DemoPurchase => {
-    const id = NEXT.find((x) => !state.open.includes(x)) ?? null;
-    const set = DEMO_SETS.find((s) => s.cards.some((c) => c.id === id)) ?? null;
-    const opened = set?.cards.find((c) => c.id === id) ?? null;
-    const open = id ? [...state.open, id] : state.open;
-    const left = set ? set.cards.filter((c) => !open.includes(c.id)).length : 0;
-    const gift = set && left === 0 ? { id: `set-${set.id}`, title: set.gift, why: `За набор «${set.name}»`, picture: set.giftPicture } : null;
+    const b = state.bake, step = nextStep(b);
+    const total = b && step ? Math.max(2000, recipeOf(b.id).cost - b.money) : 2000;
     // the percent of the run the customer CAME with, like the real programme
-    const gained = Math.round((BUY_TOTAL * (LEVEL_PERCENT + streakBonusPercent(state.streak))) / 100);
-    const sum = state.rest + BUY_TOTAL;
-    const energy = Math.min(Math.floor(sum / ENERGY_STEP), ENERGY_MAX - state.energy);
-    const rest = sum % ENERGY_STEP;
-    const result: DemoPurchase = { energy, energyNow: state.energy + energy, rest, streakFrom: state.streak, streakTo: state.streak + 1, card: opened, set, left, gift, pointsFrom: state.points, pointsTo: state.points + gained };
+    const gained = Math.round((total * (LEVEL_PERCENT + streakBonusPercent(state.streak))) / 100);
+    const d = b ? deliver(b, total) : null;
+    const opened = RECIPES.find((r) => r.art && !state.open.includes(r.id)) ?? null;
+    const result: DemoPurchase = { total, gained, streakTo: state.streak + 1, came: d?.steps ?? [], before: b, after: d?.bake ?? null, opened };
     patch((s) => ({
-      ...s,
-      streak: s.streak + 1, weekDone: true, points: s.points + gained, open, fresh: id,
-      coupons: gift ? [gift, ...s.coupons] : s.coupons,
-      energy: s.energy + energy, rest,
-      history: [{ title: "Покупка · 1 300 ₸", sub: "Сегодня", points: gained, kind: "buy" as const }, ...s.history].slice(0, 6),
+      ...s, streak: s.streak + 1, weekDone: true, points: s.points + gained,
+      bake: d?.bake ?? null, spare: s.spare + (d ? d.spare : total),
+      open: opened ? [...s.open, opened.id] : s.open, fresh: opened?.id ?? s.fresh,
+      history: [{ title: `Покупка · ${fmt(total)} ₸`, sub: "Сегодня", points: gained, kind: "buy" as const }, ...s.history].slice(0, 6),
     }));
     return result;
   }, [state, patch]);
 
-  /** Starts a game for prizes. */
-  const spendEnergy = useCallback(() => patch((s) => ({ ...s, energy: Math.max(0, s.energy - 1), cup: { ...s.cup, games: s.cup.games + 1 } })), [patch]);
-  /** The game is over: its points go to the card, the better score of the week stays. */
-  const cupResult = useCallback((score: number) => {
-    const won = cupReward(score);
-    const result = { score, won, best: Math.max(state.cup.best, score), before: cupStanding(state.cup.best), after: cupStanding(Math.max(state.cup.best, score)) };
-    patch((s) => ({
-      ...s, points: s.points + won, cup: { ...s.cup, best: result.best },
-      history: [{ title: "Игра за призы", sub: "Сегодня", points: won, kind: "gift" as const }, ...s.history].slice(0, 6),
-    }));
-    return result;
-  }, [state.cup.best, patch]);
-  const reset = useCallback(() => patch((s) => ({ ...DEMO_START, cup: { ...START_CUP, week: weekKey() }, best: s.best, sound: s.sound })), [patch]);
-  return { state, patch, buy, spendEnergy, cupResult, reset };
+  /** A level is won: the waiting ingredient goes into the dessert. */
+  const addStep = useCallback(() => patch((s) => (s.bake && s.bake.have > 0 ? { ...s, bake: { ...s.bake, done: s.bake.done + 1, have: s.bake.have - 1 } } : s)), [patch]);
+  /** The dessert is baked: a coupon for the real one, and the stand is free. */
+  const collect = useCallback((given: boolean) => patch((s) => {
+    if (!s.bake) return s;
+    const r = recipeOf(s.bake.id);
+    return { ...s, bake: null, baked: { ...s.baked, [r.id]: (s.baked[r.id] ?? 0) + 1 }, coupons: [{ id: `${r.id}-${s.coupons.length + 1}`, title: r.name, photo: r.photo, given }, ...s.coupons] };
+  }), [patch]);
+  /** Chooses the next dessert; what was left over from the last one goes into it. */
+  const pick = useCallback((id: string) => patch((s) => {
+    const d = deliver({ id, done: 0, have: 0, money: 0 }, s.spare);
+    return { ...s, bake: d.bake, spare: d.spare, fresh: null };
+  }), [patch]);
+  const reset = useCallback(() => patch((s) => ({ ...DEMO_START, sound: s.sound, intro: s.intro })), [patch]);
+  return { state, loaded, patch, buy, addStep, collect, pick, reset };
 }
 
 /** Three past weeks, this one and the next, with the bonus written on the week it starts from. */
@@ -160,8 +154,9 @@ export function demoWeeks(streak: number) {
     return { n, lit: n <= streak, next: n === streak + 1, label: step ? `+${step.percent}%` : String(n) };
   });
 }
-export const weeksWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? "неделя" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "недели" : "недель");
+const plural = (n: number, one: string, few: string, many: string) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
+export const weeksWord = (n: number) => plural(n, "неделя", "недели", "недель");
+export const pointsWord = (n: number) => plural(n, "балл", "балла", "баллов");
+export const daysWord = (n: number) => plural(n, "день", "дня", "дней");
+export const stepsWord = (n: number) => plural(n, "шаг", "шага", "шагов");
 export const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
-export const pointsWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? "балл" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "балла" : "баллов");
-export type CupResult = ReturnType<ReturnType<typeof useDemo>["cupResult"]>;
-export const daysWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? "день" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "дня" : "дней");

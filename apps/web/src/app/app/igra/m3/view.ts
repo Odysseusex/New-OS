@@ -428,7 +428,7 @@ export class View {
         break;
       case "match":
         this.sound.pop(e.chain);
-        if (e.chain >= 3) this.say(e.chain >= 7 ? "Божественно!" : e.chain >= 5 ? "Невероятно!" : e.chain === 4 ? "Обалденно!" : "Вкусно!");
+        if (e.chain >= 3) this.say(e.chain >= 7 ? "Пальчики оближешь!" : e.chain >= 5 ? "Объедение!" : e.chain === 4 ? "Очень вкусно!" : "Вкусно!");
         break;
       case "swap":
         this.sound.play("swap", 0.6);

@@ -2668,7 +2668,7 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
 
 **The general clean-up of the demo (26.12.2026, owner: «исправляй свои косяки… доведи до совершенства, только потом скинь ссылку»).**
 `/app/demo` + `/app/igra` are now one thing; what a fresh session must know:
-- One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v4`) — flame, points, energy, cards,
+- One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v5`) — flame, points, the dessert, recipes,
   coupons, history. The two used to show different flames (3 and 6 weeks). The game has a way back («‹»), the splash plays once
   per opening, not on every return.
 - The shelf = the owner's 30 pictures (`demo/products.ts`, `public/site/app/photo/<id>.webp`, `-s` small, `-hero` = the same
@@ -2685,8 +2685,8 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   rainbow donut = 5; tap or swap fires them, every pair combines; crate / chocolate that grows / ice / jam; holes in the board),
   `view.ts` (two canvases: a still board and a live layer; every picture cut ONCE to its final pixels; no React, blur, shadow or filter
   while the board moves; `window.__m3` with `?probe` for tests), `sound.ts` (all sounds synthesised in code), `levels.ts` (40 levels +
-  the later ones again), `level.tsx` (the level screen, helpers from the cards samsa / baguette / napoleon, «+5 ходов» for a life once),
-  `game.tsx` + `progress.ts` (localStorage `gd.m3.v3`).
+  the later ones again), `level.tsx` (the level screen, three helpers, one of each a level),
+  `game.tsx` + `progress.ts` (localStorage `gd.m3.v5`).
 - What the stars are FOR (he asked «что выиграют? ничего?»): they rebuild the player's own bakery, 8 steps, 46 stars
   (`TASKS`, pictures `public/site/app/igra/m3/room0…8.webp`). After the 8th step stars have no use yet — a second room is the next thing.
 - Moves and star scores are never typed by hand: change a goal, run `node tools/m3-balance.js 180` from apps/web (~1 min; a middling
@@ -2704,21 +2704,27 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   animated `filter`/`box-shadow` on the demo. The black strip under the game was the page behind it in a phone's dark mode
   (`html:has(.aa)`); `.gd` now sets its own. Full-screen layers (`OnTop`) must find their host on the FIRST render.
 - «Башня торта»: «Идеально» is wider (2 % of the field), drawn cakes with cream, cherry, hills.
-- **Two ways to play + one linked system (27.12.2026, owner: «игра просто так сколько угодно, и игра за призы — только за энергию, а
-  энергия только за покупки»)** — replaces the lives. A purchase → points + the week's flame + a card + ENERGY: 1 per 1 000 ₸, the
-  rest carried over (splitting a check gives nothing), at most 10 held. Energy → a game for prizes, «Кубок недели» (`m3/cup.ts`): the SAME
-  board for everybody (seed = week + number of the attempt, `cupRandom` as the Board's `rnd`), 20 moves, no helpers; points at once 5 / 10 / 20
-  (from 0 / 12 000 / 19 000) and a place by the week's best game: 1 — торт «Фрамбини», 2–3 — кусок, 4–10 — 300 баллов (≈ 14 100 ₸ a week at
-  shop price, fixed). Free levels have no limits; stars rebuild the bakery or buy «+5 ходов» (3 stars, once a level). No raffles (lottery law).
-  All figures are `CUP_REWARDS` / `cupPrize` / `ENERGY_*` in `demo-state.ts`; HIS YES TO THE PRIZES IS AWAITED. Real prizes need the server
-  to replay the moves (seed + moves = score).
-- The game's home is one painted scene (`m3/game.tsx` `Bakery`, `hub.css` prefix `hx-`): the room fills the screen, no tabs; panels in
-  `panels.tsx`, icons drawn in code in `icons.tsx`. A purchase = ONE screen (`receipt.tsx`), only a finished set gets a second one. The app's
-  play card opens over the whole screen into the same room picture (`nx-warp`). Collection cards are the real photographs. In the app and the
-  game the word is «баллы». `igra.css` keeps old classes on purpose: `/game-preview`, `/app/igra/maskot` and the films in `marketing/app-video` load it.
+- **The system: the customer BAKES A REAL DESSERT (27.12.2026, second version of the day).** The first version did his idea word for word (energy, a «За призы»
+  button, a cup with a rating) and he was not happy: «я ведь идею сказал, а не инструкцию… режиссёр не я, а ты». **He handed the game over to me: I direct,
+  he says whether it is good. An idea of his is a hint, never a spec: research how the best do it, then make my own decision.** What decided it: Dodo Pizza's match-3 with
+  a rating and a flat by the sea as the prize — 162 000 people, 1.9 games each in four weeks (vc.ru/marketing/318304); Pinduoduo's orchard, where a tree grown
+  in the app comes home as a real box of fruit — 60 M a day. So: buying brings the dessert's next ingredient (`BAKE_SHARE` 4 % of purchases at shop price
+  = its price ÷ 0.04 split over its steps), a level won puts it in and the dessert grows on the stand, a finished one is a coupon for the real thing (or is given to somebody).
+  NO energy, lives, rating, cup or prizes for a score. Everybody gets it, no luck (no lottery question), the cost is ONE percent, and a forged
+  score is worth nothing — so the server does not have to replay moves. A recipe opens with the first purchase of that product (this is what the collection became).
+  Told to him, his yes to the 4 % and to replacing the server's sets / gifts is AWAITED; nothing of it is on the server.
+- One button on the home screen and it names the next deed («Добавить вишню»), never a mode. Both games are levels of one path: «Башня» is every 5th level and the layered
+  steps (`isTower`). Each loss gives +3 moves (≤ 12): a level never stands between a customer and the dessert. Words over the board: Вкусно / Очень вкусно / Объедение / Пальчики
+  оближешь — never «Божественно» (he asked: believers).
+- Files: `components/game/demo-state.ts` (recipes, `deliver`, localStorage `ar.demo.v5`), `igra/stand.tsx` + `bake.css` (the stand, shared with `/app/demo`), `m3/game.tsx` `Bakery`,
+  `panels.tsx` (recipe book, coupons, flame, the three-picture intro shown once), `receipt.tsx` (`Receipt` after a purchase, `Ready` = the drawn one turns into the photograph), `hub.css` (`hx-`).
+  Sheets are the app's quiet paper, the main button is a glazed orange; no red ribbons, no casino green. The card on `/app/demo` grows into the game's screen: room and stand
+  travel to their exact places (`PlayCard.fly`; change `.hx-table` / `.hx-stand` and `.nx-open__stand` together).
+- Pictures of the steps `public/site/app/igra/bake/` (va 4, cl 3, fr 5, ka 3 + twelve ingredients) were cut and repainted by scripts (`apps/web/tools/bake-art`, written against scratch files — read them as a recipe, not to run as is) from the match-3 pieces, no credits spent. A new recipe needs its steps drawn;
+  without them it stands locked in the book. `igra.css` keeps old classes on purpose: `/game-preview`, `/app/igra/maskot` and the films in `marketing/app-video` load it. In the app and the game the word is «баллы».
 - **Typefaces come from `apps/web/fonts/google`, not from Google at build time** (27.12.2026: Google began answering with font addresses Next 14
   cannot read — «Cannot read properties of null (reading '1')» — and no build went through). A new font or weight in a layout: `node tools/fonts.js` from apps/web.
-- Still a demo: energy, the cup, the scores and the gift coupon are not on the server, and the shelf is a list in a file.
+- Still a demo: the ingredients, the dessert and the gift coupon are not on the server, and the shelf is a list in a file.
 
 ## «Заказ торта» on the till (built 02.12.2026)
 
