@@ -2706,6 +2706,9 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   (`pieces-chocolate.py`), the atlas (`pieces-atlas.py`; 6 × 4 cells). A word over the board fits itself to the screen (`View.say`: two lines, then smaller letters).
 - **The «Три шоколада» slice is gone too (owner, 27.12.2026: «не нравится»)**: its place on the board is a slice of the NORWEGIAN cake, and the croissant is half dipped in chocolate
   (both from one sheet, job `302eb436-5137-4c67-aff1-d699b766deeb`; `pieces-chocolate.py` is no longer used).
+- **The nut heart and the poppy bun are gone (owner, 28.12.2026: «выглядят немного уродливо»)** — from the board and the nut bun from the recipe book too (its locked place = «Сан-Себастьян»). Instead: the
+  green PISTACHIO dessert (always the 5th kind) and the golden ORESHEK with caramel, which takes turns with the vatrushka and the croissant (`BAKED` in `m3/levels.ts`; two golden ones never meet). Sheet job
+  `62ff43ac-919f-4334-959b-7d9b769bebce` also holds a tiramisu cube and a banana-chocolate slice, unused. LESSON: a piece cut from a photo goes muddy at 44 px; draw it, and give each its own COLOUR.
 - A recipe's picture must show what is given: «Кусочек «Фрамбини»» stood under a photo of a whole cake. `frambini-slice.webp` is made from his photo of a real slice since 27.12.2026. In the app and the game a slice is called «порционный», never «кусочек» / «кусок» (owner, 27.12.2026). The gift is always the dessert the customer chose, never one for all.
 - Smoothness rules learned here: a sprite sheet takes width × height × 4 bytes once unpacked (the griffin's were 36 MB each — now ≤ 28,
   «-s» files, 15 wake-ups a second, resting off screen; the gift clip is sheets too); no `backdrop-filter`, `mix-blend-mode` or

@@ -4,10 +4,11 @@
 
 /** Our own goods, each with a colour and an outline of its own (owner, 27.12.2026). */
 export const KINDS = [0, 1, 2, 3, 4] as const;
-export const GOODS: Record<string, string> = { strawberry: "Клубника", vatrushka: "Ватрушка", cloud: "Облако", norwegian: "Норвежский", croissant: "Круассан", heart: "С орехами", poppy: "С маком" };
-/** What the five kinds look like on a level: one red, one vanilla, one sunny slice and baked goods that change from level to level. */
-const BAKED = ["vatrushka", "heart", "poppy", "croissant"];
-const goodsOf = (i: number, kinds: number) => ["strawberry", kinds < 5 ? BAKED[(i * 3) % 4] : "vatrushka", "cloud", "norwegian", BAKED[1 + (i % 3)]];
+export const GOODS: Record<string, string> = { strawberry: "Клубника", vatrushka: "Ватрушка", cloud: "Облако", norwegian: "Норвежский", croissant: "Круассан", pistachio: "Фисташка", oreshek: "Орешек" };
+/** What the five kinds look like on a level: one red, one vanilla, one sunny slice, one green and a golden one that changes
+ * from level to level (never two golden ones together). */
+const BAKED = ["vatrushka", "croissant", "oreshek", "pistachio"];
+const goodsOf = (i: number, kinds: number) => ["strawberry", BAKED[kinds < 5 ? i % 4 : i % 3], "cloud", "norwegian", "pistachio"];
 export const JAM = -1;
 export const ICE = -2;
 export const CRATE = -3;
