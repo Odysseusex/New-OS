@@ -35,6 +35,8 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
   names what to change himself. LESSON: a phone photo tells the filling and decoration, never the shape or the light — croissants plump and
   round, light bright and sunny. Do not redo a picture he did not name. Changed on his word: «Воздушный наполеон» (big thin puff-pastry
   leaves instead of even crumbs, `gpt_image_2_6` high) and the banoffee croissant (an edit of the old one: only the bananas, fresh not burnt).
+- San Sebastian and pistachio were brought to the tiramisu's exact size (28.12.2026: ~596 px wide of 720, bottom at y = 600) without a new
+  generation: the picture scaled to 0.95, the freed strip filled by carrying the plate's rim on. A warp bends the plate — don't.
 - Rules: same plate, angle and light for all; whole round cakes with one wedge removed; fillings and cake layers as in
   the техкарта; say «irregular, no round beads» for nuts and crumble, else they look generated.
 
