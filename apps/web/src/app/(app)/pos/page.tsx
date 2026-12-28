@@ -1,6 +1,6 @@
 "use client";
 
-import { coverWithCertificates, parseCertificateBarcode, type GiftCertificateDto } from "@bakery-os/shared";
+import { coverWithCertificates, GiftCertificateStatus, parseCertificateBarcode, type GiftCertificateDto } from "@bakery-os/shared";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import {
@@ -300,6 +300,8 @@ export default function PosPage() {
   const [lastSale, setLastSale] = useState<SaleDetailDto | null>(null);
   const [payMode, setPayMode] = useState<PayMode | null>(null);
   const [certificatesOpen, setCertificatesOpen] = useState(false);
+  // A prepared certificate just scanned: the window opens on selling it.
+  const [paperToSell, setPaperToSell] = useState<GiftCertificateDto | null>(null);
   // Gift certificates scanned into this check. Scanning spends nothing: the recorded sale does.
   const [certificates, setCertificates] = useState<GiftCertificateDto[]>([]);
   // A payment the terminal has ALREADY taken, whose sale did not record. The
@@ -878,8 +880,13 @@ export default function PosPage() {
       api.giftCertificates
         .lookup(certificate)
         .then((found) => {
-          setCertificates((current) => (current.some((c) => c.id === found.id) ? current : [...current, found]));
           setError(null);
+          if (found.status === GiftCertificateStatus.PREPARED) {
+            setPaperToSell(found);
+            setCertificatesOpen(true);
+            return;
+          }
+          setCertificates((current) => (current.some((c) => c.id === found.id) ? current : [...current, found]));
         })
         .catch((err) => setError(err instanceof ApiError ? err.message : "Не удалось проверить сертификат"));
       return;
@@ -1820,8 +1827,10 @@ export default function PosPage() {
     {certificatesOpen && (
       <GiftCertificatesModal
         locationId={locationId || undefined}
+        paper={paperToSell}
         onClose={() => {
           setCertificatesOpen(false);
+          setPaperToSell(null);
           focusScan();
         }}
         onNeedPin={user?.sharedTill ? () => setPinLoginOpen(true) : undefined}

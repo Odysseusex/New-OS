@@ -1,11 +1,11 @@
 import { Body, Controller, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
-import { GIFT_CERTIFICATE_VIEW_ROLES, SALE_CREATE_ROLES, SALE_RETURN_ROLES } from "@bakery-os/shared";
+import { GIFT_CERTIFICATE_GIFT_ROLES, GIFT_CERTIFICATE_VIEW_ROLES, SALE_CREATE_ROLES, SALE_RETURN_ROLES } from "@bakery-os/shared";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
-import { CancelGiftCertificateDto, IssueGiftCertificateDto } from "./gift-certificates.dto";
+import { CancelGiftCertificateDto, IssueGiftCertificateDto, PrepareGiftCertificatesDto, SellGiftCertificateDto } from "./gift-certificates.dto";
 import { GiftCertificatesService } from "./gift-certificates.service";
 
 const READ = [...new Set([...SALE_CREATE_ROLES, ...GIFT_CERTIFICATE_VIEW_ROLES])];
@@ -37,6 +37,18 @@ export class GiftCertificatesController {
   @Roles(...SALE_CREATE_ROLES)
   issue(@CurrentUser() user: AuthenticatedUser, @Body() dto: IssueGiftCertificateDto) {
     return this.service.issue(user, dto);
+  }
+
+  @Post("prepare")
+  @Roles(...GIFT_CERTIFICATE_GIFT_ROLES)
+  prepare(@CurrentUser() user: AuthenticatedUser, @Body() dto: PrepareGiftCertificatesDto) {
+    return this.service.prepare(user, dto);
+  }
+
+  @Post("sell")
+  @Roles(...SALE_CREATE_ROLES)
+  sell(@CurrentUser() user: AuthenticatedUser, @Body() dto: SellGiftCertificateDto) {
+    return this.service.sell(user, dto);
   }
 
   @Post(":id/cancel")

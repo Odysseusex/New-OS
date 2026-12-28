@@ -1,7 +1,7 @@
 import type {
   CancelGiftCertificateRequestDto,
   GiftCertificateDto,
-  IssueGiftCertificateRequestDto, BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerSalaryInfoDto, BakerSalaryReportDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
+  IssueGiftCertificateRequestDto, SellGiftCertificateRequestDto, BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerSalaryInfoDto, BakerSalaryReportDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
 import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ZeroUncountedRequestDto, ZeroUncountedResultDto, ShelfCountDto, ShelfCountStatusDto, ShelfCountSettingsDto, UpdateShelfCountSettingsRequestDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
@@ -744,6 +744,7 @@ export const api = {
     get: (id: string) => request<GiftCertificateDto>(`/gift-certificates/${id}`),
     lookup: (code: string) => request<GiftCertificateDto>(`/gift-certificates/lookup?code=${encodeURIComponent(code)}`),
     issue: (dto: IssueGiftCertificateRequestDto) => request<GiftCertificateDto>("/gift-certificates", { method: "POST", body: JSON.stringify(dto) }),
+    sell: (dto: SellGiftCertificateRequestDto) => request<GiftCertificateDto>("/gift-certificates/sell", { method: "POST", body: JSON.stringify(dto) }),
     cancel: (id: string, dto: CancelGiftCertificateRequestDto) =>
       request<GiftCertificateDto>(`/gift-certificates/${id}/cancel`, { method: "POST", body: JSON.stringify(dto) }),
   },

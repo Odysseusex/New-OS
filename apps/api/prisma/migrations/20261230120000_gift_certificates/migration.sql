@@ -1,5 +1,5 @@
 -- CreateEnum
-CREATE TYPE "GiftCertificateStatus" AS ENUM ('ACTIVE', 'USED', 'CANCELLED');
+CREATE TYPE "GiftCertificateStatus" AS ENUM ('PREPARED', 'ACTIVE', 'USED', 'CANCELLED');
 
 -- AlterEnum
 ALTER TYPE "CashAccountType" ADD VALUE 'CERTIFICATES';
@@ -27,6 +27,7 @@ CREATE TABLE "gift_certificates" (
     "locationId" TEXT,
     "locationName" TEXT,
     "issuedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "preparedAt" TIMESTAMP(3),
     "expiresAt" TIMESTAMP(3) NOT NULL,
     "issuedById" TEXT NOT NULL,
     "issuedByName" TEXT NOT NULL,

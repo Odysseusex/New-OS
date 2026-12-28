@@ -12,10 +12,13 @@ export interface CertificateFace {
   amount: number;
   recipient: string | null;
   expiresAt: string;
+  // When the paper was made: one made in December wears the New Year dress for good.
+  madeAt: string;
 }
 export type CertificateForm = "card" | "phone" | "slip";
 
 const SIZE: Record<CertificateForm, [number, number]> = { card: [2480, 1160], phone: [1080, 1420], slip: [1080, 1420] };
+const NEW_YEAR_PHONE: [number, number] = [1080, 1500];
 // Millimetres the card takes on paper.
 export const CARD_MM: [number, number] = [190, 88.9];
 
@@ -39,14 +42,25 @@ function loadFaces(): Promise<void> {
   return faces;
 }
 
-let logo: Promise<HTMLImageElement | null> | null = null;
-const loadLogo = () =>
-  (logo ??= new Promise((resolve) => {
+const pictures = new Map<string, Promise<HTMLImageElement | null>>();
+function loadPicture(name: string): Promise<HTMLImageElement | null> {
+  const known = pictures.get(name);
+  if (known) return known;
+  const loading = new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = "/site/promo/logo-wordmark.png";
-  }));
+    img.src = `/site/promo/${name}`;
+  });
+  pictures.set(name, loading);
+  return loading;
+}
+
+// December and the first half of January (Almaty).
+export function isNewYearPaper(madeAt: string): boolean {
+  const [day, month] = new Date(madeAt).toLocaleDateString("ru-RU", { timeZone: "Asia/Almaty", day: "2-digit", month: "2-digit" }).split(".").map(Number);
+  return month === 12 || (month === 1 && day <= 14);
+}
 
 const display = (px: number) => `400 ${px}px "${WAYBILL_DISPLAY_FAMILY}", Georgia, serif`;
 const sans = (px: number, weight = 400) => `${weight} ${px}px ${SANS}`;
@@ -194,9 +208,66 @@ function drawPortrait(ctx: CanvasRenderingContext2D, c: Palette, cert: Certifica
   centred(ctx, `№ ${cert.number}  ·  действителен до ${certificateDay(cert.expiresAt)}`, x, 1318, max, (px) => sans(px), 30, c.soft);
 }
 
+// The New Year pair. The ornament is a ready picture (tools/certificate-art.js); the words go on top.
+const FESTIVE = { ...COLOR, paper: "#fef9f4", ink: "#5f2908", soft: "#8a5a37", hot: "#5f2908" };
+const CREAM = "#fdf0dc";
+
+function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+}
+
+function drawNewYearCard(ctx: CanvasRenderingContext2D, cert: CertificateFace, img: HTMLImageElement | null) {
+  const c = FESTIVE;
+  const x = 930;
+  const max = 1180;
+  drawLogo(ctx, img, c, x, 64, 340);
+  centred(ctx, "Подарочный сертификат", x, 512, max, display, 92, c.ink);
+  ornament(ctx, { ...c, gold: "#d59238" }, x, 566, 280, 1.6);
+  drawSum(ctx, c, cert.amount, x, cert.recipient ? 778 : 800, 232);
+  if (cert.recipient) centred(ctx, cert.recipient, x, 876, 1000, display, 70, c.ink);
+  centred(ctx, "Жаңа жылыңызбен!  ·  С Новым годом!", x, cert.recipient ? 962 : 922, 1000, display, 56, "#a9661c");
+  centred(ctx, `Действителен до ${certificateDay(cert.expiresAt)}`, x, 1036, 700, (px) => sans(px), 34, c.soft);
+
+  const s = 2085;
+  centred(ctx, `№ ${cert.number}`, 1905, 372, 300, display, 78, CREAM);
+  panel(ctx, s - 356, 424, 712, 440, 34);
+  drawBarcode(ctx, c, cert.code, s, 464, 6, 300, 46);
+  centred(ctx, "Для одной покупки", s, 958, 640, display, 50, CREAM);
+  centred(ctx, "на любой точке Ар Амир", s, 1022, 640, display, 50, CREAM);
+}
+
+function drawNewYearPhone(ctx: CanvasRenderingContext2D, cert: CertificateFace, img: HTMLImageElement | null) {
+  const c = FESTIVE;
+  const [W] = NEW_YEAR_PHONE;
+  const x = W / 2;
+  drawLogo(ctx, img, c, x, 214, 280);
+  centred(ctx, "Подарочный сертификат", x, 594, W - 200, display, 78, c.ink);
+  ornament(ctx, { ...c, gold: "#d59238" }, x, 640, 210, 1.2);
+  drawSum(ctx, c, cert.amount, x, cert.recipient ? 806 : 826, 186);
+  if (cert.recipient) centred(ctx, cert.recipient, x, 884, W - 240, display, 58, c.ink);
+  centred(ctx, "Жаңа жылыңызбен!  ·  С Новым годом!", x, cert.recipient ? 950 : 922, W - 240, display, 44, "#a9661c");
+  panel(ctx, x - 414, 984, 828, 366, 30);
+  drawBarcode(ctx, c, cert.code, x, 1016, 7, 240, 44);
+  centred(ctx, "Для одной покупки на любой точке Ар Амир", x, 1400, 600, display, 32, c.ink);
+  centred(ctx, `№ ${cert.number}  ·  до ${certificateDay(cert.expiresAt)}`, x, 1444, 440, (px) => sans(px), 28, c.soft);
+}
+
 export async function renderCertificate(cert: CertificateFace, form: CertificateForm): Promise<HTMLCanvasElement> {
-  const [, img] = await Promise.all([loadFaces(), loadLogo()]);
-  const [w, h] = SIZE[form];
+  const festive = form !== "slip" && isNewYearPaper(cert.madeAt);
+  const [, img, art] = await Promise.all([
+    loadFaces(),
+    loadPicture(form === "slip" ? "logo-wordmark.png" : "logo-dasturli.webp"),
+    festive ? loadPicture(`certificate-newyear-${form}.webp`) : null,
+  ]);
+  const [w, h] = festive && form === "phone" ? NEW_YEAR_PHONE : SIZE[form];
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -205,6 +276,12 @@ export async function renderCertificate(cert: CertificateFace, form: Certificate
   const c = form === "slip" ? BLACK : COLOR;
   ctx.fillStyle = c.paper;
   ctx.fillRect(0, 0, w, h);
+  if (art) {
+    ctx.drawImage(art, 0, 0, w, h);
+    if (form === "card") drawNewYearCard(ctx, cert, img);
+    else drawNewYearPhone(ctx, cert, img);
+    return canvas;
+  }
   if (form === "card") drawCard(ctx, c, cert, img);
   else drawPortrait(ctx, c, cert, img);
   return canvas;
@@ -216,6 +293,11 @@ export async function certificatePng(cert: CertificateFace, form: CertificateFor
 }
 
 export const certificateFileName = (cert: CertificateFace) => `Сертификат ${cert.number} — ${cert.amount} тенге.png`;
+
+// Papers made ahead, three to an A4 sheet, to print and cut.
+export function certificateSheetsHtml(sources: string[]): string {
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Подарочные сертификаты</title><style>@page{size:A4 portrait;margin:0}body{margin:0}section{box-sizing:border-box;width:210mm;height:296.5mm;padding:9mm 10mm;break-after:page}section:last-child{break-after:auto}img{display:block;width:${CARD_MM[0]}mm;height:${CARD_MM[1]}mm;margin-bottom:5mm;outline:0.2mm dashed #a8a29e}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>${Array.from({ length: Math.ceil(sources.length / 3) }, (_, i) => `<section>${sources.slice(i * 3, i * 3 + 3).map((src) => `<img src="${src}" alt="">`).join("")}</section>`).join("")}</body></html>`;
+}
 
 // The page to print. `card`: A4 with cut lines; `slip`: the receipt printer's own narrow roll.
 export function certificatePrintHtml(src: string, form: "card" | "slip"): string {

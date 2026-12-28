@@ -1305,6 +1305,8 @@ model Sale {
 }
 
 enum GiftCertificateStatus {
+  // Printed ahead, not sold yet: worth nothing.
+  PREPARED
   ACTIVE
   USED
   CANCELLED
@@ -1330,6 +1332,8 @@ model GiftCertificate {
   locationId     String?
   locationName   String?
   issuedAt       DateTime              @default(now())
+  // Made ahead of its sale: when the paper was made (issuedAt then becomes the moment it was sold).
+  preparedAt     DateTime?
   expiresAt      DateTime
   issuedById     String
   issuedByName   String

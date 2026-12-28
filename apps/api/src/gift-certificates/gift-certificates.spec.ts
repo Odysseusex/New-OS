@@ -33,6 +33,7 @@ const reconciliation = new ReconciliationService(prisma, services.costing);
 
 let org: IsolatedOrg;
 let cashier: AuthenticatedUser;
+let seller: AuthenticatedUser;
 let cakeId: string;
 let from: Date;
 let keepId: string;
@@ -52,7 +53,10 @@ async function cleanBooks(): Promise<Sheet> {
   expect(diag.checks.filter((c) => c.status !== "PASS")).toEqual([]);
   expect(await glBalance(ledger, org, SystemAccountKey.GIFT_CERTIFICATES)).toBe(owed(sheet));
   const now = new Date(Date.now() + 1000);
-  expect((await services.finance.getCashFlow(org.organizationId, from, now)).reconciliation?.reconciles).toBe(true);
+  const flow = await services.finance.getCashFlow(org.organizationId, from, now);
+  expect(flow.reconciliation?.reconciles).toBe(true);
+  expect(flow.inflowByType.reduce((sum, l) => sum + l.amount, 0)).toBeCloseTo(flow.totalInflow, 2);
+  expect(flow.outflowByType.reduce((sum, l) => sum + l.amount, 0)).toBeCloseTo(flow.totalOutflow, 2);
   return sheet;
 }
 
@@ -65,6 +69,7 @@ beforeAll(async () => {
   org = await createIsolatedOrg(prisma, "certificate");
   const id = org.organizationId;
   cashier = { ...org.user, role: Role.CASHIER, locationId: org.storeId };
+  seller = { ...org.user, role: Role.STORE_MANAGER, locationId: org.storeId };
   cakeId = (await prisma.product.create({ data: { organizationId: id, name: "Торт", sku: "GC-1", type: ProductType.FINISHED_GOOD, price: 1000, unit: Unit.PCS, trackInventory: false } })).id;
   from = new Date(Date.now() - 60_000);
   await new FinanceSetupService(prisma, services.finance).complete(org.user);
@@ -79,8 +84,8 @@ afterAll(async () => {
 describe("подарочный сертификат", () => {
   it("bought for cash: money and an obligation, not revenue; a resent press makes no second one", async () => {
     const dto = { amount: 10_000, payment: Pay.CASH, recipient: "  Айгуль ", clientId: "press-1" };
-    const c = await certificates.issue(cashier, dto);
-    expect(await certificates.issue(cashier, dto)).toEqual(c);
+    const c = await certificates.issue(seller, dto);
+    expect(await certificates.issue(seller, dto)).toEqual(c);
     expect(c).toMatchObject({ number: 1, amount: 10_000, recipient: "Айгуль", paid: true, status: "ACTIVE" });
     expect(parseCertificateBarcode(c.code!)).toBe(c.code);
     const sheet = await cleanBooks();
@@ -94,7 +99,7 @@ describe("подарочный сертификат", () => {
   });
 
   it("the check burns it whole, once: the rest is other income, a second scan is refused", async () => {
-    const { code } = await certificates.get(cashier, keepId);
+    const { code } = await certificates.get(seller, keepId);
     const sale = await sell(7, { certificateCodes: [code] }, cashier);
     expect(sale).toMatchObject({ totalAmount: 7000, amountPaid: 7000, paymentMethod: PaymentMethod.CERTIFICATE });
     const sheet = await cleanBooks();
@@ -106,7 +111,7 @@ describe("подарочный сертификат", () => {
   });
 
   it("card: into the bank, seen in the day's card takings; paid together with cash", async () => {
-    const c = await certificates.issue(cashier, { amount: 5000, payment: Pay.CARD });
+    const c = await certificates.issue(seller, { amount: 5000, payment: Pay.CARD });
     expect(await till(org.bankAccountId)).toBe(5000);
     const day = await reconciliation.get(org.user, org.storeId, businessDateOf(new Date()));
     expect(day.money).toMatchObject({ cardSales: 5000, cashSales: 0 });
@@ -131,7 +136,7 @@ describe("подарочный сертификат", () => {
   });
 
   it("two tills, one certificate: only one sale goes through", async () => {
-    const { code } = await certificates.issue(cashier, { amount: 3000, payment: Pay.CASH });
+    const { code } = await certificates.issue(seller, { amount: 3000, payment: Pay.CASH });
     const results = await Promise.allSettled([sell(3, { certificateCodes: [code] }), sell(3, { certificateCodes: [code] }), sell(3, { certificateCodes: [code] })]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(await prisma.sale.count({ where: { organizationId: org.organizationId } })).toBe(3);
@@ -139,7 +144,8 @@ describe("подарочный сертификат", () => {
   });
 
   it("a gift of the bakery: in no book until used, then an expense of what it covered", async () => {
-    await expect(certificates.issue(cashier, { amount: 5000, payment: Pay.GIFT })).rejects.toThrow(/только владелец/);
+    await expect(certificates.issue(seller, { amount: 5000, payment: Pay.GIFT })).rejects.toThrow(/только владелец/);
+    await expect(certificates.issue(cashier, { amount: 5000, payment: Pay.CASH })).rejects.toThrow(/готовые/);
     const before = await cleanBooks();
     const profit = (await pnl()).netProfit;
     const gift = await certificates.issue(org.user, { amount: 5000, payment: Pay.GIFT });
@@ -177,6 +183,43 @@ describe("подарочный сертификат", () => {
     const c = await certificates.issue(org.user, { amount: 3000, payment: Pay.CASH, locationId: org.storeId });
     expect((await sell(4, { certificateCodes: [b.code, c.code] })).paymentMethod).toBe(PaymentMethod.CERTIFICATE);
     expect(owed(await cleanBooks())).toBe(0);
+  });
+
+  it("prepared ahead: worth nothing until a till sells it, sold once, then an ordinary certificate", async () => {
+    const before = await cleanBooks();
+    const batch = { amount: 5000, count: 3, clientId: "batch-1" };
+    const papers = await certificates.prepare(org.user, batch);
+    expect(await certificates.prepare(org.user, batch)).toEqual(papers);
+    expect(papers.map((c) => [c.status, c.amount, c.paid])).toEqual(Array(3).fill(["PREPARED", 5000, false]));
+    expect(new Set(papers.map((c) => c.code)).size).toBe(3);
+    // The printed date is the last day of a month.
+    expect(new Date(new Date(papers[0].expiresAt).getTime() + 1000).toLocaleDateString("ru-RU", { timeZone: "Asia/Almaty", day: "numeric" })).toBe("1");
+    expect([money(await cleanBooks()), owed(await cleanBooks())]).toEqual([money(before), owed(before)]);
+    const [a, b, c] = papers.map((p) => p.code!);
+    await expect(sell(5, { certificateCodes: [a] }, cashier)).rejects.toThrow(/ещё не продан/);
+    expect(await certificates.lookup(cashier, a)).toMatchObject({ status: "PREPARED", amount: 5000 });
+
+    // Two presses at once and a resent one: the money comes in once.
+    const cashBefore = await till(org.cashAccountId);
+    const sold = await Promise.all([certificates.sell(cashier, { code: a, payment: Pay.CASH }), certificates.sell(cashier, { code: a, payment: Pay.CASH })]);
+    expect(sold[0]).toMatchObject({ status: "ACTIVE", paid: true, payment: "CASH", code: null });
+    expect(await till(org.cashAccountId)).toBe(cashBefore + 5000);
+    await expect(certificates.sell(seller, { code: a, payment: Pay.CARD })).rejects.toThrow(/уже продан/);
+    expect(owed(await cleanBooks())).toBe(owed(before) + 5000);
+    // The cashier cannot print a second copy of what was sold.
+    expect((await certificates.get(cashier, papers[0].id)).code).toBeNull();
+    expect((await sell(5, { certificateCodes: [a] }, cashier)).paymentMethod).toBe(PaymentMethod.CERTIFICATE);
+    await expect(certificates.sell(cashier, { code: a, payment: Pay.CASH })).rejects.toThrow(/уже использован/);
+
+    // By card: in the day's card takings on the day it is sold. Given away: only by the owner.
+    await certificates.sell(cashier, { code: b, payment: Pay.CARD });
+    await expect(certificates.sell(cashier, { code: c, payment: Pay.GIFT })).rejects.toThrow(/только владелец/);
+    expect(await certificates.sell(org.user, { code: c, payment: Pay.GIFT })).toMatchObject({ status: "ACTIVE", paid: false });
+    expect(owed(await cleanBooks())).toBe(owed(before) + 5000);
+    const [spare] = await certificates.prepare(org.user, { amount: 10_000, count: 1, clientId: "batch-2" });
+    await certificates.cancel(org.user, spare.id, { reason: "Испорчен при печати", refund: true });
+    await expect(certificates.sell(cashier, { code: spare.code!, payment: Pay.CASH })).rejects.toThrow(/аннулирован/);
+    expect(owed(await cleanBooks())).toBe(owed(before) + 5000);
   });
 
   it("lists never carry the barcode; a cashier sees only today's of their point; nobody moves the account by hand", async () => {

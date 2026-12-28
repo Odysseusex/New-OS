@@ -14,7 +14,7 @@ import { PeriodGuard } from "./periods/period-guard";
 import { AccountingPolicyService } from "./accounting-policy.service";
 import { isExplicitlyNotDepreciated, resolveDepreciableTerms } from "../fixed-assets/depreciation-calculators";
 import { monthRange } from "../common/reporting-period";
-import { signedCashAmount } from "./events/cash-events";
+import { CERTIFICATE_SALES_LABEL, signedCashAmount } from "./events/cash-events";
 import { expenseAccrualEffect, isCategoryFullyClassified, pnlLineOfTreatment } from "./events/rules";
 import { buildCashFlowFromEvents } from "./events/cash-flow-statement";
 import { buildCashFlowMonthly, cashFlowOperations } from "./events/cash-flow-monthly";
@@ -1521,7 +1521,11 @@ export class FinanceService {
           occurredAt: { gte: from, lte: to },
           // Internal transfers and opening balances are not money entering or
           // leaving the business; they have their own place in the statement.
-          type: { notIn: [CashMovementType.TRANSFER_IN, CashMovementType.TRANSFER_OUT, CashMovementType.OPENING_BALANCE] },
+          // Only a gift certificate bought (or paid back) is a transfer that is the buyer's money.
+          OR: [
+            { type: { notIn: [CashMovementType.TRANSFER_IN, CashMovementType.TRANSFER_OUT, CashMovementType.OPENING_BALANCE] } },
+            { type: { in: [CashMovementType.TRANSFER_IN, CashMovementType.TRANSFER_OUT] }, giftCertificateId: { not: null } },
+          ],
           // A check paid with a gift certificate moves no money.
           account: { type: { not: CashAccountType.CERTIFICATES } },
         },
@@ -1587,7 +1591,12 @@ export class FinanceService {
       Array.from(map.entries())
         .map(([type, v]) => ({
           type,
-          label: CASH_MOVEMENT_TYPE_LABELS_RU[type],
+          label:
+            type === CashMovementType.TRANSFER_IN
+              ? CERTIFICATE_SALES_LABEL
+              : type === CashMovementType.TRANSFER_OUT
+                ? "Возврат денег за сертификат"
+                : CASH_MOVEMENT_TYPE_LABELS_RU[type],
           amount: roundMoney(v.amount),
           count: v.count,
         }))

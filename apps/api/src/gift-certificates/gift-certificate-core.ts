@@ -75,6 +75,16 @@ export interface NewCertificate {
   clientId?: string | null;
   terminal?: { method: string; transactionId: string } | null;
   saleReturnId?: string | null;
+  // Paper made ahead of its sale.
+  prepared?: boolean;
+}
+
+// The date is printed before anybody knows the day of the sale: the end of the month a year ahead.
+function preparedUntil(from: Date): Date {
+  const almaty = 5 * 3600_000;
+  const local = new Date(from.getTime() + almaty);
+  // The first of the month after that one, less a second.
+  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + GIFT_CERTIFICATE_MONTHS + 1, 1) - almaty - 1000);
 }
 
 // Takes the next number (which locks the organization's row until commit) and a code nobody can guess.
@@ -89,8 +99,8 @@ export async function createCertificate(tx: Tx, user: AuthenticatedUser, input: 
     code = buildCertificateBarcode(String(randomInt(0, 10_000_000_000)).padStart(10, "0"));
   } while (await tx.giftCertificate.count({ where: { organizationId: user.organizationId, code } }));
   const issuedAt = new Date();
-  const expiresAt = new Date(issuedAt);
-  expiresAt.setUTCMonth(expiresAt.getUTCMonth() + GIFT_CERTIFICATE_MONTHS);
+  const expiresAt = input.prepared ? preparedUntil(issuedAt) : new Date(issuedAt);
+  if (!input.prepared) expiresAt.setUTCMonth(expiresAt.getUTCMonth() + GIFT_CERTIFICATE_MONTHS);
   return tx.giftCertificate.create({
     data: {
       organizationId: user.organizationId,
@@ -103,6 +113,8 @@ export async function createCertificate(tx: Tx, user: AuthenticatedUser, input: 
       locationId: input.location?.id ?? null,
       locationName: input.location?.name ?? null,
       issuedAt,
+      status: input.prepared ? "PREPARED" : "ACTIVE",
+      preparedAt: input.prepared ? issuedAt : null,
       expiresAt,
       issuedById: user.id,
       issuedByName: user.fullName,
@@ -125,6 +137,7 @@ export function certificateRefusal(c: GiftCertificate, now = new Date()): string
   }
   if (c.status === "CANCELLED") return `Сертификат № ${c.number} аннулирован`;
   if (c.expiresAt <= now) return `Срок сертификата № ${c.number} истёк ${day(c.expiresAt)}`;
+  if (c.status === "PREPARED") return `Сертификат № ${c.number} ещё не продан — сначала продайте его: кнопка «Сертификат»`;
   return null;
 }
 

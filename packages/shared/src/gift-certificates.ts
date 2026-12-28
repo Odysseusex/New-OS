@@ -5,7 +5,10 @@ import { ean13CheckDigit } from "./weighed";
 // scanner layout reads it and a number cannot be guessed. A purchase it pays for burns it whole: what
 // the check did not use is not kept.
 
+// PREPARED: printed ahead and worth nothing yet. It becomes money the moment a till scans it and takes the
+// payment for it, so a stack of unsold paper (or its pictures) can lie anywhere.
 export enum GiftCertificateStatus {
+  PREPARED = "PREPARED",
   ACTIVE = "ACTIVE",
   USED = "USED",
   CANCELLED = "CANCELLED",
@@ -32,6 +35,8 @@ export const GIFT_CERTIFICATE_MAX = 500_000;
 export const GIFT_CERTIFICATE_MONTHS = 12;
 // How many certificates one check may take.
 export const GIFT_CERTIFICATES_PER_SALE = 10;
+// How many papers one request prepares.
+export const GIFT_CERTIFICATES_PER_BATCH = 100;
 
 // Ten digits → the 13 of the barcode.
 export function buildCertificateBarcode(ten: string): string {
@@ -62,7 +67,10 @@ export interface GiftCertificateDto {
   // False: a gift of the bakery (nothing was paid for it).
   paid: boolean;
   recipient: string | null;
+  // When it was sold or given; for a prepared one — when it was made.
   issuedAt: string;
+  // When the paper was made, if that was before the sale.
+  preparedAt: string | null;
   expiresAt: string;
   issuedByName: string;
   locationName: string | null;
@@ -84,6 +92,22 @@ export interface IssueGiftCertificateRequestDto {
   recipient?: string;
   // Made by the screen once per certificate: a resent request returns the same certificate.
   clientId?: string;
+  terminalPayment?: { method: string; transactionId: string; cardMask?: string };
+}
+
+// Papers made ahead, to be sold later at a till.
+export interface PrepareGiftCertificatesRequestDto {
+  amount: number;
+  count: number;
+  // A resent request returns the same papers.
+  clientId: string;
+}
+
+// A till sells a prepared one: the code read off the paper itself.
+export interface SellGiftCertificateRequestDto {
+  code: string;
+  payment: GiftCertificatePayment;
+  locationId?: string;
   terminalPayment?: { method: string; transactionId: string; cardMask?: string };
 }
 

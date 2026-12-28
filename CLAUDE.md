@@ -2754,7 +2754,16 @@ paper notes, later perhaps one average техкарта per kg) — needs the ow
 
 ## «Подарочный сертификат» (built 28.12.2026)
 
-A sum on paper or in a messenger, spent ONCE at any till. `apps/api/src/gift-certificates/` (`gift-certificate-core.ts` = every
+A sum on paper or in a messenger, spent ONCE at any till. **How the owner sells them (28.12.2026):** he asks in chat for a batch
+(5 000 / 10 000 / 15 000 ₸), the files go to his SMM person, who prints one when a cashier asks for it; the till only SELLS ready paper.
+- **`PREPARED`** = printed ahead, worth nothing, in no book. `POST /gift-certificates/prepare {amount, count ≤ 100, clientId}` (OWNER / ADMIN /
+  ASSISTANT; date = end of the month a year ahead). The till scans it (scan box, or «Сертификат» → «Продать») → «№ N · 5 000 ₸» → cash / card →
+  `POST …/sell {code, payment}`: one conditional UPDATE PREPARED → ACTIVE + the money, `issuedAt` = the sale, `preparedAt` = the paper. A resent press is
+  recognised, a second sale refused; an unsold one does not pay a check. No three products in the catalogue: the paper itself carries its sum.
+- `TILL_ROLES` never MAKE a certificate (`issue` refuses them) and never see the code of a sold one again (only one a return has just made).
+- Look: `isNewYearPaper` (made 1 Dec – 14 Jan) = the owner's new logo «Ар Амир дәстүрлі наубайхана» (`promo/logo-dasturli.webp`), fir, ears of
+  wheat, a chocolate stub; the ornament is drawn by `tools/certificate-art.js` (no credits). Other months = the plain look with the same logo.
+- Code: `apps/api/src/gift-certificates/` (`gift-certificate-core.ts` = every
 effect on the books, called inside the caller's transaction), shared `gift-certificates.ts`, migration
 `20261230120000_gift_certificates` (additive), spec `gift-certificates.spec.ts` (ledger on, books clean after every step).
 - **Barcode** = EAN-13 `23` + ten random digits + check digit (21 = weight label, 22 = piece label). Whoever holds the digits can
@@ -2774,7 +2783,7 @@ effect on the books, called inside the caller's transaction), shared `gift-certi
   money. «Исправить чек» refuses such a check. Cancel (SALE_RETURN_ROLES, reason): with the money back or without.
 - Card certificates count in «Сверка дня» / shift card takings (`till-takings.ts`) and the bank settlement comparison; cash ones are
   the till's «other movements».
-- Screens: the till's check → «Сертификат» (`components/gift-certificates.tsx`: new / issued, print on A4 or the receipt roll, WhatsApp
+- Screens: the till's check → «Сертификат» (`components/gift-certificates.tsx`: sell / new for managers / issued, print on A4 or the receipt roll, WhatsApp
   picture), Продажи → «Сертификаты» (list, gift). ONE drawing `lib/gift-certificate-image.ts` (canvas; card / phone / slip). Resent requests
   carry `clientId`, so money taken twice never makes two. From chat: `tools/gift-certificate.js` (see `docs/ASSISTANT.md`).
 
