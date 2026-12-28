@@ -2673,7 +2673,7 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   per opening, not on every return.
 - The shelf = 48 goods with the owner's pictures (job ids: `docs/PRODUCT-PHOTOS.md`) (`demo/products.ts`, `public/site/app/photo/<id>.webp`, `-s` small, `-hero` = the same
   picture with its own background carried outwards so the frame has no seam), prices of the Тәуелсіздік point read 28.12.2026,
-  sizes (целый / половина / кусок) in the product sheet, a search. A size may carry its own photo (`sizes[].photo`): every «Половина» has one since 28.12.2026. «Три шоколада» wears a New Year tree — change after the holidays. «Жаңа жыл» leaves `SHOWCASE` once the holidays are over.
+  sizes (целый / половина / кусок) in the product sheet, a search. A size may carry its own photo (`sizes[].photo`): every «Половина» (turned ~30°, never straight from the front) and «Порционный» (a wedge) has one since 28.12.2026. «Три шоколада» wears a New Year tree — change after the holidays. «Жаңа жыл» leaves `SHOWCASE` once the holidays are over.
 - The card's QR + balance stands in the MIDDLE of the bottom bar (was a floating pill over the page, it covered products and
   buttons). All bottom sheets = `demo/sheet.tsx` (pull down, Escape, cross). No Kazakh switch until there is a translation.
 - `.aa button { font: inherit }` outranks a single class: in `demo.css` every rule is written `.nx .nx-…`.
@@ -2709,7 +2709,7 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
 - **The nut heart and the poppy bun are gone (owner, 28.12.2026: «выглядят немного уродливо»)** — from the board and the nut bun from the recipe book too (its locked place = «Сан-Себастьян»). Instead: the
   green PISTACHIO dessert (always the 5th kind) and the golden ORESHEK with caramel, which takes turns with the vatrushka and the croissant (`BAKED` in `m3/levels.ts`; two golden ones never meet). Sheet job
   `62ff43ac-919f-4334-959b-7d9b769bebce` also holds a tiramisu cube and a banana-chocolate slice, unused. LESSON: a piece cut from a photo goes muddy at 44 px; draw it, and give each its own COLOUR.
-- A recipe's picture must show what is given: «Кусочек «Фрамбини»» stood under a photo of a whole cake. `frambini-slice.webp` is made from his photo of a real slice since 27.12.2026. In the app and the game a slice is called «порционный», never «кусочек» / «кусок» (owner, 27.12.2026). The gift is always the dessert the customer chose, never one for all.
+- A recipe's picture must show what is given: «Кусочек «Фрамбини»» stood under a photo of a whole cake. `frambini-slice.webp` is made from his photo of a real slice (a triangular wedge since 28.12.2026). In the app and the game a slice is called «порционный», never «кусочек» / «кусок» (owner, 27.12.2026). The gift is always the dessert the customer chose, never one for all.
 - Smoothness rules learned here: a sprite sheet takes width × height × 4 bytes once unpacked (the griffin's were 36 MB each — now ≤ 28,
   «-s» files, 15 wake-ups a second, resting off screen; the gift clip is sheets too); no `backdrop-filter`, `mix-blend-mode` or
   animated `filter`/`box-shadow` on the demo. The black strip under the game was the page behind it in a phone's dark mode
