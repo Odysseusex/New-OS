@@ -443,10 +443,7 @@ function Menu({ section, onSection, onOpen }: { section: Section | "all"; onSect
                 {p.hit && <span className="nx-hit">хит</span>}
               </span>
               <b>{p.name}</b>
-              <span className="nx-price">
-                {p.sizes ? "от " : ""}
-                {money(p.sizes ? Math.min(...p.sizes.map((s) => s.price)) : p.price)}
-              </span>
+              <span className="nx-price">{money(p.price)}</span>
             </button>
           ))}
         </div>
