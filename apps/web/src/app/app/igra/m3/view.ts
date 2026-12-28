@@ -10,15 +10,15 @@ import { TICK, isBlock, type Board, type Ev, type Piece, type Power } from "./en
 import { CHOCO, CRATE, ICE, JAM } from "./levels";
 import type { Sound } from "./sound";
 
-export const ATLAS = "/site/app/igra/m3/atlas.webp?v=7";
+export const ATLAS = "/site/app/igra/m3/atlas.webp?v=8";
 /** Cells of the atlas, 200 px each, six in a row. */
-export const SPRITE: Record<string, number> = { strawberry: 0, vatrushka: 1, cloud: 2, norwegian: 3, croissant: 4, pistachio: 5, oreshek: 18, tiramisu: 19, banana: 20, roll: 21, honey: 22, cinnabon: 23, mango: 24, rocketH: 6, bomb: 7, plane: 8, donut: 9, pin: 10, star: 11, crate: 12, crate2: 13, choco: 14, choco2: 15, ice: 16, jam: 17 };
+export const SPRITE: Record<string, number> = { strawberry: 0, vatrushka: 1, cloud: 2, norwegian: 3, croissant: 4, pistachio: 5, oreshek: 18, tiramisu: 19, banana: 20, roll: 21, honey: 22, cinnabon: 23, rocketH: 6, bomb: 7, plane: 8, donut: 9, pin: 10, star: 11, crate: 12, crate2: 13, choco: 14, choco2: 15, ice: 16, jam: 17 };
 const A = 200;
 /** The atlas: six pictures in a row, this many rows. */
-export const ATLAS_ROWS = 5;
+export const ATLAS_ROWS = 4;
 export const goalSprite = (key: number, goods: string[]) => (key === JAM ? "jam" : key === ICE ? "ice" : key === CRATE ? "crate" : key === CHOCO ? "choco" : goods[key]);
 /** The crumbs a piece breaks into. */
-const COLORS: Record<string, string> = { strawberry: "#ff3b30", roll: "#ff7f9e", vatrushka: "#ffb84d", croissant: "#ffb84d", oreshek: "#ffc45a", mango: "#ff9a1f", tiramisu: "#b9743f", cloud: "#f3eefc", norwegian: "#ffd34d", banana: "#ffe27a", honey: "#f29a2e", pistachio: "#a6d84a", cinnabon: "#a6d84a" };
+const COLORS: Record<string, string> = { strawberry: "#ff3b30", roll: "#ff7f9e", vatrushka: "#ffb84d", croissant: "#ffb84d", oreshek: "#ffc45a", tiramisu: "#b9743f", cloud: "#f3eefc", norwegian: "#ffd34d", banana: "#ffe27a", honey: "#f29a2e", pistachio: "#a6d84a", cinnabon: "#a6d84a" };
 const WOOD = "#e2932e", COCOA = "#8a4a26", FROST = "#cfeaff", RED = "#e3163c", GOLD = "#ffd84a";
 
 type Pic = HTMLCanvasElement;

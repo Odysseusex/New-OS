@@ -1,17 +1,21 @@
-# How far apart two pieces of «Три в ряд» look on the board at phone size (Lab, 7×7 cells). Reads the atlas itself.
-import numpy as np, random, itertools
+# «Три в ряд»: checks every set of goods in m3/levels.ts — never two of one colour or of one shape on a board, and the two most
+# alike must differ by 24+ at phone size (mean Lab distance over 7×7 cells of the piece on the board's ground).
+# Run from apps/web: python3 tools/bake-art/pieces-pairs.py
+import itertools, os, re, sys
+import numpy as np
 from PIL import Image
 from skimage.color import rgb2lab
-C=200;A=Image.open('/home/user/New-OS/apps/web/public/site/app/igra/m3/atlas.webp').convert('RGBA')
-S=dict(strawberry=0,vatrushka=1,cloud=2,norwegian=3,croissant=4,pistachio=5,oreshek=18,tiramisu=19,banana=20,roll=21,honey=22,cinnabon=23,mango=24)
-P={k:A.crop((i%6*C,i//6*C,i%6*C+C,i//6*C+C)) for k,i in S.items()}
-def v(p,n=7):
-    b=Image.new('RGBA',(C,C),(103,60,80,255));b.alpha_composite(p);return rgb2lab(np.asarray(b.convert('RGB').resize((n,n),Image.BOX))/255)
-V={k:v(p) for k,p in P.items()};N=list(S)
-d=lambda a,b:np.sqrt(((V[a]-V[b])**2).sum(-1)).mean()
-if __name__=='__main__':
-    print(' '*11+' '.join(k[:5].rjust(5) for k in N))
-    for a in N: print(a.ljust(11)+' '.join(f'{d(a,b):5.0f}' for b in N))
-    r=[(min(d(a,b) for a,b in itertools.combinations(s,2)),s) for s in itertools.combinations(N,5)]
-    r.sort(reverse=True)
-    for m,s in r[:14]: print(round(m,1),s)
+W=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..');M=W+'/src/app/app/igra/m3/';C=200
+A=Image.open(W+'/public/site/app/igra/m3/atlas.webp').convert('RGBA')
+at=dict((k,int(i)) for k,i in re.findall(r'(\w+): (\d+)',re.search(r'SPRITE[^{]*\{(.*?)\}',open(M+'view.ts').read()).group(1)))
+src=open(M+'levels.ts').read()
+sets=[re.findall(r'"(\w+)"',l) for l in re.findall(r'^  (\["\w+".*\]),$',src,re.M)]
+SAME={'red':'strawberry roll','green':'pistachio cinnabon','golden':'vatrushka croissant oreshek honey','chocolate':'tiramisu banana','wedge':'norwegian banana honey','cube':'pistachio tiramisu','round bun':'vatrushka oreshek cinnabon','spiral':'roll cinnabon'}
+def v(k):
+    i=at[k];b=Image.new('RGBA',(C,C),(103,60,80,255));b.alpha_composite(A.crop((i%6*C,i//6*C,i%6*C+C,i//6*C+C)));return rgb2lab(np.asarray(b.convert('RGB').resize((7,7),Image.BOX))/255)
+bad=0
+for s in sets:
+    V={k:v(k) for k in s};m,p=min((float(np.sqrt(((V[a]-V[b])**2).sum(-1)).mean()),(a,b)) for a,b in itertools.combinations(s,2))
+    twin=[n for n,g in SAME.items() if len(set(g.split())&set(s))>1];ok=m>=24 and not twin;bad+=not ok
+    print('ok ' if ok else 'BAD',round(m,1),'-'.join(p),s,twin or '')
+print(len(sets),'sets,',len({k for s in sets for k in s}),'goods');sys.exit(bad)

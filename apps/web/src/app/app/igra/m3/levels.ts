@@ -6,28 +6,33 @@
 export const KINDS = [0, 1, 2, 3, 4] as const;
 export const GOODS: Record<string, string> = {
   strawberry: "Клубника", roll: "Рулет",
-  vatrushka: "Ватрушка", croissant: "Круассан", oreshek: "Орешек", mango: "Манго", tiramisu: "Тирамису",
+  vatrushka: "Ватрушка", croissant: "Круассан", oreshek: "Орешек", tiramisu: "Тирамису",
   cloud: "Облако", norwegian: "Норвежский", banana: "Банановый", honey: "Медовик",
   pistachio: "Фисташка", cinnabon: "Синнабон",
 };
-/** Which goods stand on a board together: never more than five (Royal Match has four), always a red-pink one first and a green
- * one last. The thirteen goods come in one by one and the sets go round. A new set is measured, not guessed:
- * tools/bake-art/pieces-pairs.py — at phone size its two most alike goods must differ by 24 or more. */
+/** Which goods stand on a board together (owner, 28.12.2026: only those that differ). At most five, and among them never two of
+ * one COLOUR — red (strawberry, roll), green (pistachio, cinnabon), golden (vatrushka, croissant, oreshek, honey), chocolate
+ * (tiramisu, banana) — and never two of one SHAPE: wedge (norwegian, banana, honey), cube (pistachio, tiramisu), round bun
+ * (vatrushka, oreshek, cinnabon), spiral (roll, cinnabon). tools/bake-art/pieces-pairs.py checks it and that the two most
+ * alike differ by 24 or more at phone size. */
 const SETS = [
   ["strawberry", "vatrushka", "cloud", "norwegian", "pistachio"],
-  ["strawberry", "croissant", "cloud", "norwegian", "pistachio"],
+  ["strawberry", "croissant", "cloud", "tiramisu", "cinnabon"],
   ["strawberry", "oreshek", "cloud", "banana", "pistachio"],
+  ["roll", "croissant", "cloud", "norwegian", "pistachio"],
+  ["strawberry", "croissant", "cloud", "norwegian", "cinnabon"],
   ["roll", "oreshek", "cloud", "banana", "pistachio"],
-  ["strawberry", "vatrushka", "cloud", "norwegian", "cinnabon"],
   ["strawberry", "tiramisu", "cloud", "norwegian", "cinnabon"],
-  ["strawberry", "oreshek", "cloud", "honey", "pistachio"],
-  ["strawberry", "mango", "cloud", "banana", "pistachio"],
-  ["roll", "vatrushka", "cloud", "banana", "cinnabon"],
-  ["strawberry", "oreshek", "norwegian", "banana", "pistachio"],
-  ["roll", "croissant", "cloud", "norwegian", "cinnabon"],
-  ["strawberry", "vatrushka", "norwegian", "banana", "cinnabon"],
-  ["roll", "mango", "cloud", "norwegian", "pistachio"],
+  ["roll", "vatrushka", "cloud", "banana", "pistachio"],
+  ["strawberry", "oreshek", "cloud", "norwegian", "pistachio"],
 ];
+/** The honey cake is both golden and a wedge, so it fits only the boards of four. */
+const FOURS = [
+  ["strawberry", "vatrushka", "cloud", "pistachio"],
+  ["strawberry", "honey", "cloud", "cinnabon"],
+  ["strawberry", "honey", "cloud", "pistachio"],
+];
+let fours = 0;
 export const JAM = -1;
 export const ICE = -2;
 export const CRATE = -3;
@@ -149,7 +154,7 @@ const BALANCE: [number, [number, number, number]][] = [
   [18, [4500, 17500, 24500]],
   [22, [10000, 28000, 36500]],
 ];
-export const LEVELS: Level[] = DRAFTS.map((d, i) => ({ ...d, goods: SETS[i % SETS.length], moves: BALANCE[i]?.[0] ?? 25, stars: BALANCE[i]?.[1] ?? [2000, 9000, 15000] }));
+export const LEVELS: Level[] = DRAFTS.map((d, i) => ({ ...d, goods: d.kinds < 5 ? FOURS[fours++ % FOURS.length] : SETS[i % SETS.length], moves: BALANCE[i]?.[0] ?? 25, stars: BALANCE[i]?.[1] ?? [2000, 9000, 15000] }));
 export const isHard = (i: number) => (i + 1) % 5 === 0 && i > 5;
 /** After the last level the road goes on: the later levels come round again, on fresh boards. */
 export const levelAt = (i: number): Level => (i < LEVELS.length ? LEVELS[i] : LEVELS[15 + ((i - LEVELS.length) % (LEVELS.length - 15))]);
