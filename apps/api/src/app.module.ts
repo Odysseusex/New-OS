@@ -11,6 +11,7 @@ import { LocationsModule } from "./locations/locations.module";
 import { DirectionsModule } from "./directions/directions.module";
 import { DistributionModule } from "./distribution/distribution.module";
 import { BakerModule } from "./baker/baker.module";
+import { GiftCertificatesModule } from "./gift-certificates/gift-certificates.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 import { ProductsModule } from "./products/products.module";
 import { CategoriesModule } from "./categories/categories.module";
@@ -65,6 +66,7 @@ import { DemoCompanyModule } from "./demo/demo-company.module";
     DirectionsModule,
     DistributionModule,
     BakerModule,
+    GiftCertificatesModule,
     DashboardModule,
     ProductsModule,
     CategoriesModule,

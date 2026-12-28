@@ -19,6 +19,7 @@ import {
   ORG_WIDE_ROLES,
   REVENUE_VIEW_ROLES,
   PAYMENT_METHOD_LABELS_RU,
+  PICKABLE_PAYMENT_METHODS,
   PAYMENT_RECORD_ROLES,
   PaymentMethod,
   PRODUCTION_BATCH_STATUS_LABELS_RU,
@@ -1924,7 +1925,7 @@ export class TelegramBotService implements OnModuleInit {
       await this.ackCallback(ctx);
       return;
     }
-    const rows = Object.values(PaymentMethod).map((m) => [
+    const rows = PICKABLE_PAYMENT_METHODS.map((m) => [
       Markup.button.callback(PAYMENT_METHOD_LABELS_RU[m], `l:n:pm:${m}`),
     ]);
     await this.reply(ctx, "Способ оплаты:", Markup.inlineKeyboard(rows));

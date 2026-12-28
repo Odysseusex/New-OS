@@ -19,7 +19,7 @@ export interface TillTakings {
 // What a point's till took in [start, end), by tender — «Сверка дня» and the
 // till shift's X/Z-report read it the same way.
 export async function tillTakings(prisma: PrismaService, organizationId: string, locationId: string, start: Date, end: Date): Promise<TillTakings> {
-  const [sales, returns] = await Promise.all([
+  const [sales, returns, bought, handedBack] = await Promise.all([
     prisma.sale.findMany({
       where: { organizationId, locationId, soldAt: { gte: start, lt: end } },
       select: { totalAmount: true, amountPaid: true, paymentMethod: true, terminalMethod: true, payments: { select: { method: true, amount: true } } },
@@ -34,10 +34,24 @@ export async function tillTakings(prisma: PrismaService, organizationId: string,
         cashMovements: { select: { amount: true, account: { select: { type: true } } } },
       },
     }),
+    // Gift certificates bought here: not sales, but card and Kaspi money the terminal took all the same.
+    // (Cash for one is an ordinary movement of the till's account, counted with the others there.)
+    prisma.giftCertificate.findMany({
+      where: { organizationId, locationId, paid: true, payment: { in: [PaymentMethod.CARD, PaymentMethod.TRANSFER] }, issuedAt: { gte: start, lt: end } },
+      select: { amount: true, payment: true, terminalMethod: true },
+    }),
+    prisma.giftCertificate.findMany({
+      where: { organizationId, locationId, cancelRefunded: true, payment: { in: [PaymentMethod.CARD, PaymentMethod.TRANSFER] }, cancelledAt: { gte: start, lt: end } },
+      select: { amount: true, payment: true, terminalMethod: true },
+    }),
   ]);
 
   const taken = new Map<string, number>();
   let qrTaken = 0;
+  for (const c of bought) {
+    taken.set(c.payment!, (taken.get(c.payment!) ?? 0) + c.amount.toNumber());
+    if (c.terminalMethod === "qr") qrTaken += c.amount.toNumber();
+  }
   let onCredit = 0;
   let revenue = 0;
   // Same rule as the Sales summary: a split sale is its payment rows, anything
@@ -64,6 +78,10 @@ export async function tillTakings(prisma: PrismaService, organizationId: string,
     refunded.set(method, (refunded.get(method) ?? 0) + amount);
     if (method === PaymentMethod.CARD && viaQr) qrRefunded += amount;
   };
+  for (const c of handedBack) {
+    viaQr = c.terminalMethod === "qr";
+    addRefund(c.payment!, c.amount.toNumber());
+  }
   for (const ret of returns) {
     viaQr = ret.sale.terminalMethod === "qr";
     // Only money that went back; a return against an unpaid debt moved none.

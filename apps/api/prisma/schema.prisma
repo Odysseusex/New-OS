@@ -202,6 +202,8 @@ enum CashAccountType {
   CASH
   // A participant's own pocket: below zero = the business owes them. Never the business's money.
   PERSONAL
+  // The hidden clearing account of gift certificates: below zero = sold and not used yet.
+  CERTIFICATES
 }
 
 enum FinanceCategoryKind {
@@ -278,6 +280,8 @@ enum PaymentMethod {
   CASH
   CARD
   TRANSFER
+  // Paid with a gift certificate (its money came in when it was bought).
+  CERTIFICATE
   // Split across more than one method in a single sale — the buyer put part
   // on a card and paid the rest in cash. Never appears on a SalePayment row
   // itself (each of those is one real method); only on Sale.paymentMethod,
@@ -338,6 +342,8 @@ model Organization {
   gameStartsAt DateTime?
   // «Накладные пекарей»: the last number given.
   bakerNoteSequence Int @default(0)
+  // Gift certificates: the last number given.
+  giftCertificateSequence Int @default(0)
   // «Приход от поставщика»: the last number given.
   supplierIntakeSequence Int @default(0)
 
@@ -1296,6 +1302,63 @@ model Sale {
   @@index([crmOrderId])
     @@map("sales")
   @@unique([organizationId, number])
+}
+
+enum GiftCertificateStatus {
+  ACTIVE
+  USED
+  CANCELLED
+}
+
+// «Подарочный сертификат»: one barcode, one use. A bought one is money received for goods not given
+// yet (the CERTIFICATES clearing account goes below zero by its sum); the check it pays for burns it
+// whole. `paid` = false: the bakery gave it for nothing — it is in no book until it is used, and then
+// what it covered is an expense.
+model GiftCertificate {
+  id             String                @id @default(cuid())
+  organizationId String
+  number         Int
+  // The EAN-13 of the barcode. Whoever holds these digits can spend the certificate.
+  code           String
+  amount         Decimal               @db.Decimal(12, 2)
+  status         GiftCertificateStatus @default(ACTIVE)
+  paid           Boolean
+  // CASH / CARD / TRANSFER / GIFT; null on one made by a return of a purchase paid with a certificate.
+  payment        String?
+  recipient      String?
+  // Where it was bought. Plain column, like the names below: the paper outlives the point.
+  locationId     String?
+  locationName   String?
+  issuedAt       DateTime              @default(now())
+  expiresAt      DateTime
+  issuedById     String
+  issuedByName   String
+  // One per press of «Выпустить»: a resent request finds the certificate it already made.
+  clientId       String?
+  terminalMethod        String?
+  terminalTransactionId String?
+  usedAt           DateTime?
+  usedSaleId       String?
+  usedSaleNumber   Int?
+  // What the check took of it; the rest burned.
+  usedAmount       Decimal?  @db.Decimal(12, 2)
+  usedByName       String?
+  usedLocationName String?
+  // The return that turned a certificate payment back into this certificate.
+  saleReturnId     String?
+  cancelledAt      DateTime?
+  cancelledByName  String?
+  cancelReason     String?
+  // On cancelling a bought one: the money went back to the buyer.
+  cancelRefunded   Boolean?
+  cashMovements    CashMovement[]
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, number])
+  @@unique([organizationId, clientId])
+  @@index([organizationId, issuedAt])
+  @@index([usedSaleId])
+  @@map("gift_certificates")
 }
 
 // One tender of a split sale: «2 000 ₸ картой, остальное наличными».
@@ -2678,6 +2741,9 @@ model CashMovement {
   // Set on the receipt of a fixed asset's disposal proceeds.
   fixedAssetId           String?
   fixedAsset             FixedAsset?           @relation(fields: [fixedAssetId], references: [id])
+  // Buying, using, burning or cancelling a gift certificate.
+  giftCertificateId      String?
+  giftCertificate        GiftCertificate?      @relation(fields: [giftCertificateId], references: [id])
   // Pairs a transfer's two legs (TRANSFER_OUT on the source account,
   // TRANSFER_IN on the destination) — not a separate Transfer entity.
   transferGroupId String?

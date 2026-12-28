@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import clsx from "clsx";
 import { Trash2 } from "lucide-react";
 import type { CustomerDto, LocationDto, ProductDto } from "@bakery-os/shared";
-import { PAYMENT_METHOD_LABELS_RU, PaymentMethod } from "@bakery-os/shared";
+import { PAYMENT_METHOD_LABELS_RU, PICKABLE_PAYMENT_METHODS, PaymentMethod } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { Modal } from "@/components/modal";
 import { ProductSelect } from "@/components/product-select";
@@ -186,9 +186,7 @@ export function NewSaleModal({
                 which needs the split itself, not just the label). Offering it
                 would produce a sale marked mixed with no breakdown behind
                 it. */}
-            {(Object.values(PaymentMethod) as PaymentMethod[])
-              .filter((m) => m !== PaymentMethod.MIXED)
-              .map((m) => (
+            {PICKABLE_PAYMENT_METHODS.map((m) => (
                 <button
                   key={m}
                   type="button"

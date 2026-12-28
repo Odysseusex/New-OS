@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { ProductDto, SaleDetailDto, SaleReturnDto } from "@bakery-os/shared";
-import { PAYMENT_METHOD_LABELS_RU, PaymentMethod, ProductType } from "@bakery-os/shared";
+import { PAYMENT_METHOD_LABELS_RU, PICKABLE_PAYMENT_METHODS, PaymentMethod, ProductType } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { Modal } from "@/components/modal";
 import { ProductSelect } from "@/components/product-select";
@@ -125,6 +125,17 @@ export function SaleCorrectionModal({
     }
   }
 
+  // The old check's certificate is spent; its return makes a new certificate, which only the till can take.
+  if (sale.paymentMethod === PaymentMethod.CERTIFICATE || (sale.payments ?? []).some((p) => p.method === PaymentMethod.CERTIFICATE)) {
+    return (
+      <Modal title="Исправить чек" onClose={onClose}>
+        <p className="py-8 text-center text-sm text-muted">
+          Чек оплачен подарочным сертификатом. Оформите возврат — выйдет новый сертификат, и пробейте правильный чек на кассе.
+        </p>
+      </Modal>
+    );
+  }
+
   if (remaining.length === 0) {
     return (
       <Modal title="Исправить чек" onClose={onClose}>
@@ -177,9 +188,7 @@ export function SaleCorrectionModal({
           <div>
             <label className="mb-1 block text-xs font-medium text-muted">Оплата нового чека</label>
             <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className={`${inputClass} px-3`}>
-              {Object.values(PaymentMethod)
-                .filter((m) => m !== PaymentMethod.MIXED)
-                .map((m) => (
+              {PICKABLE_PAYMENT_METHODS.map((m) => (
                   <option key={m} value={m}>
                     {PAYMENT_METHOD_LABELS_RU[m]}
                   </option>

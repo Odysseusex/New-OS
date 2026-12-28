@@ -48,6 +48,7 @@ export const AUDIT_ACTION_GROUPS = {
   directions: ["direction.create", "direction.update", "direction.delete"],
   tillShifts: ["tillShift.open", "tillShift.close", "tillShift.setRequired"],
   tillApprovals: ["user.pin", "till.lineRemoval", "sale.manualDiscount", "tillShift.setLineRemovalApproval"],
+  giftCertificates: ["giftCertificate.issue", "giftCertificate.cancel", "giftCertificate.reissue"],
   bankStatements: ["bankStatement.upload", "bankStatement.delete", "bankStatementLine.post"],
   bankRules: ["bankRule.keyword", "bankRule.keywordDelete"],
   materialRequisitions: ["materialRequisition.create", "materialRequisition.update", "materialRequisition.post", "materialRequisition.delete"],

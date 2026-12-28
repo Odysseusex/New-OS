@@ -123,3 +123,17 @@ A closed month refuses writes dated in it: tell the owner, do not try another da
 - Negative stock may be allowed at some points before the first count: a minus is not by itself an error.
 - If the API answers 502/timeout: the server may be waking up — wait and read back before repeating a write.
 - Speak to the owner in simple Russian, no technical words; keep accounting terms as they are.
+
+## Подарочный сертификат по просьбе в чате
+
+Владелец пишет сумму («сделай сертификат на 20 000, для Айгуль»). Если не сказано — спросить одно: **куплен** (наличные / Kaspi и на какой
+точке) или **подарок от пекарни**. Это разные деньги: купленный — деньги в кассе и обязательство, подарок — расход, когда им расплатятся.
+Дальше как любая запись: показать → «да» → сделать → отчитаться.
+
+1. `POST /gift-certificates` `{amount, payment: "CASH"|"CARD"|"TRANSFER"|"GIFT", locationId?, recipient?, clientId}` (`locationId`
+   обязателен для купленного; `clientId` — своя строка на каждый сертификат, при обрыве связи повторить с той же).
+2. Ответ сохранить в файл в scratchpad и из `apps/web` запустить
+   `NODE_PATH=/opt/node22/lib/node_modules node tools/gift-certificate.js <папка> < ответ.json` — получатся PDF на А4 и картинка для WhatsApp.
+3. Отправить оба файла владельцу (`SendUserFile`). Цифры штрихкода в чат не писать, файлы в репозиторий не класть: у кого цифры, тот и потратит.
+
+Потерялся файл — `GET /gift-certificates/:id` и шаг 2 ещё раз. Аннулирует только человек (Продажи → «Сертификаты»).

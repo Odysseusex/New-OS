@@ -7,10 +7,9 @@ import {
   LocationNonCashAccountDto,
   PartnerDebtDto,
   partnerShortName,
-  SYSTEM_ACCOUNT_DEFS,
   SystemAccountKey,
 } from "@bakery-os/shared";
-import { Prisma } from "@prisma/client";
+import { ensureSystemLedgerAccount } from "../ledger/ensure-system-account";
 import { round2 } from "../common/money";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { CreateCashAccountDto } from "./dto/create-cash-account.dto";
@@ -29,7 +28,8 @@ export class CashAccountsService {
 
   async findAll(organizationId: string, includeArchived = false): Promise<CashAccountDto[]> {
     const accounts = await this.prisma.cashAccount.findMany({
-      where: { organizationId, ...(includeArchived ? {} : { isActive: true }) },
+      // The clearing account of gift certificates is the system's own: nobody picks or edits it.
+      where: { organizationId, type: { not: CashAccountType.CERTIFICATES }, ...(includeArchived ? {} : { isActive: true }) },
       include: ACCOUNT_INCLUDE,
       orderBy: [{ type: "asc" }, { name: "asc" }],
     });
@@ -37,6 +37,9 @@ export class CashAccountsService {
   }
 
   async create(user: AuthenticatedUser, dto: CreateCashAccountDto): Promise<CashAccountDto> {
+    if (dto.type === CashAccountType.CERTIFICATES) {
+      throw new BadRequestException("Счёт сертификатов создаёт сама система");
+    }
     if (dto.type === CashAccountType.CASH && !dto.locationId) {
       throw new BadRequestException("Для кассы нужно указать точку");
     }
@@ -95,7 +98,7 @@ export class CashAccountsService {
         },
         include: ACCOUNT_INCLUDE,
       });
-      if (dto.type === CashAccountType.PERSONAL) await ensurePartnerLedgerAccount(tx, user.organizationId);
+      if (dto.type === CashAccountType.PERSONAL) await ensureSystemLedgerAccount(tx, user.organizationId, SystemAccountKey.PARTNER_PAYABLES);
 
       await recordAudit(tx, {
         organizationId: user.organizationId,
@@ -131,7 +134,7 @@ export class CashAccountsService {
     dto: UpdateCashAccountDto,
     actorId: string | null,
   ): Promise<CashAccountDto> {
-    const account = await this.prisma.cashAccount.findFirst({ where: { id: accountId, organizationId } });
+    const account = await this.prisma.cashAccount.findFirst({ where: { id: accountId, organizationId, type: { not: CashAccountType.CERTIFICATES } } });
     if (!account) {
       throw new NotFoundException("Счёт не найден");
     }
@@ -239,7 +242,7 @@ export class CashAccountsService {
     isActive: boolean,
     actorId: string | null,
   ): Promise<CashAccountDto> {
-    const account = await this.prisma.cashAccount.findFirst({ where: { id: accountId, organizationId } });
+    const account = await this.prisma.cashAccount.findFirst({ where: { id: accountId, organizationId, type: { not: CashAccountType.CERTIFICATES } } });
     if (!account) {
       throw new NotFoundException("Счёт не найден");
     }
@@ -292,18 +295,4 @@ export class CashAccountsService {
     currentBalance: account.currentBalance.toNumber(),
     isActive: account.isActive,
   });
-}
-
-// An organization whose chart of accounts already exists gets the account the personal accounts post
-// to, so the first payment out of a participant's pocket is journalised like any other. An
-// organization that has not created its system accounts yet gets it with the rest, on request.
-async function ensurePartnerLedgerAccount(tx: Prisma.TransactionClient, organizationId: string): Promise<void> {
-  const existing = await tx.ledgerAccount.findMany({ where: { organizationId }, select: { code: true, systemAccountKey: true } });
-  const key = SystemAccountKey.PARTNER_PAYABLES;
-  if (!existing.some((a) => a.systemAccountKey) || existing.some((a) => a.systemAccountKey === key)) return;
-  const codes = new Set(existing.map((a) => a.code));
-  let code: string = key;
-  for (let n = 2; codes.has(code); n += 1) code = `${key}_${n}`;
-  const def = SYSTEM_ACCOUNT_DEFS[key];
-  await tx.ledgerAccount.create({ data: { organizationId, code, name: def.name, type: def.type, normalBalance: def.normalBalance, systemAccountKey: key } });
 }

@@ -85,10 +85,12 @@ export class BalanceService implements OnModuleInit {
         const cashDelta = e.balance.filter((l) => l.line === BalanceLine.CASH_AND_BANK).reduce((s, l) => s + l.delta, 0);
         // What was owed to a participant at the launch is part of the opening position the same way.
         const partnerDelta = e.balance.filter((l) => l.line === BalanceLine.PARTNER_PAYABLES).reduce((s, l) => s + l.delta, 0);
-        if (cashDelta === 0 && partnerDelta === 0) continue;
+        const certificateDelta = e.balance.filter((l) => l.line === BalanceLine.GIFT_CERTIFICATES).reduce((s, l) => s + l.delta, 0);
+        if (cashDelta === 0 && partnerDelta === 0 && certificateDelta === 0) continue;
         projected.set(BalanceLine.CASH_AND_BANK, (projected.get(BalanceLine.CASH_AND_BANK) ?? 0) + cashDelta);
         projected.set(BalanceLine.PARTNER_PAYABLES, (projected.get(BalanceLine.PARTNER_PAYABLES) ?? 0) + partnerDelta);
-        projected.set(BalanceLine.OPENING_EQUITY, (projected.get(BalanceLine.OPENING_EQUITY) ?? 0) + cashDelta - partnerDelta);
+        projected.set(BalanceLine.OPENING_EQUITY, (projected.get(BalanceLine.OPENING_EQUITY) ?? 0) + cashDelta - partnerDelta - certificateDelta);
+        projected.set(BalanceLine.GIFT_CERTIFICATES, (projected.get(BalanceLine.GIFT_CERTIFICATES) ?? 0) + certificateDelta);
       }
     }
     const proj = (line: BalanceLine) => round2(projected.get(line) ?? 0);
@@ -142,6 +144,8 @@ export class BalanceService implements OnModuleInit {
       ...(cashParts.hasPartners || proj(BalanceLine.PARTNER_PAYABLES) !== 0
         ? [{ ...line(BalanceLine.PARTNER_PAYABLES, cashParts.partnersOwed, "LEDGER"), breakdown: cashParts.partners }]
         : []),
+      // Certificates bought and not used yet.
+      ...(cashParts.certificatesOwed !== 0 || proj(BalanceLine.GIFT_CERTIFICATES) !== 0 ? [line(BalanceLine.GIFT_CERTIFICATES, cashParts.certificatesOwed, "LEDGER")] : []),
       ...(advances.received > 0 ? [line(BalanceLine.ADVANCES_RECEIVED, advances.received, "DOCUMENTS")] : []),
     ];
     const equityLines = [
@@ -171,6 +175,7 @@ export class BalanceService implements OnModuleInit {
     if (goLive) {
       compare("Денежные средства: журнал и события", cash, proj(BalanceLine.CASH_AND_BANK), 1);
       compare("Задолженность перед участниками: личные счета и события", cashParts.partnersOwed, proj(BalanceLine.PARTNER_PAYABLES), -1);
+      compare("Подарочные сертификаты: журнал и события", cashParts.certificatesOwed, proj(BalanceLine.GIFT_CERTIFICATES), -1);
       compare("Запасы: оценка складских остатков и события", inventory, proj(BalanceLine.INVENTORY), 1);
       // Advances are inside receivables / payables in the events (net).
       compare("Дебиторская задолженность: документы и события", assetLines[2].amount - advances.received, proj(BalanceLine.RECEIVABLES), 1);
@@ -365,7 +370,7 @@ export class BalanceService implements OnModuleInit {
   async cashByAccountAt(
     organizationId: string,
     asOf: Date,
-  ): Promise<{ total: number; breakdown: { label: string; amount: number }[]; partnersOwed: number; partners: { label: string; amount: number }[]; hasPartners: boolean }> {
+  ): Promise<{ total: number; breakdown: { label: string; amount: number }[]; partnersOwed: number; partners: { label: string; amount: number }[]; hasPartners: boolean; certificatesOwed: number }> {
     const [rows, personalAccounts] = await Promise.all([
       this.prisma.cashMovement.findMany({
         where: { organizationId, occurredAt: { lte: asOf } },
@@ -377,8 +382,13 @@ export class BalanceService implements OnModuleInit {
     const byPartner = new Map<string, number>();
     let total = 0;
     let owed = 0;
+    let certificates = 0;
     for (const m of rows) {
       const v = cashEffectOf({ type: m.type, amount: m.amount.toNumber() });
+      if (m.account.type === CashAccountType.CERTIFICATES) {
+        certificates -= v;
+        continue;
+      }
       if (m.account.type === CashAccountType.PERSONAL) {
         owed -= v;
         const name = partnerShortName(m.account.name);
@@ -390,7 +400,7 @@ export class BalanceService implements OnModuleInit {
     }
     const lines = (map: Map<string, number>) =>
       [...map].map(([label, amount]) => ({ label, amount: round2(amount) })).filter((l) => l.amount !== 0).sort((a, b) => b.amount - a.amount);
-    return { total: round2(total), breakdown: lines(byAccount), partnersOwed: round2(owed), partners: lines(byPartner), hasPartners: personalAccounts > 0 };
+    return { total: round2(total), breakdown: lines(byAccount), partnersOwed: round2(owed), partners: lines(byPartner), hasPartners: personalAccounts > 0, certificatesOwed: round2(certificates) };
   }
 
   // Stock on hand at a moment × the costing service's cost. Anchored at today's

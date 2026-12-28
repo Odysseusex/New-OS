@@ -2752,6 +2752,32 @@ NOT built yet — the raw materials: the cake has no cost in the P&L. A plain «
 as the cake's cost; the agreed way is to post them as a production of «Торт на заказ» (first from the confectioners'
 paper notes, later perhaps one average техкарта per kg) — needs the owner's word before building.
 
+## «Подарочный сертификат» (built 28.12.2026)
+
+A sum on paper or in a messenger, spent ONCE at any till. `apps/api/src/gift-certificates/` (`gift-certificate-core.ts` = every
+effect on the books, called inside the caller's transaction), shared `gift-certificates.ts`, migration
+`20261230120000_gift_certificates` (additive), spec `gift-certificates.spec.ts` (ledger on, books clean after every step).
+- **Barcode** = EAN-13 `23` + ten random digits + check digit (21 = weight label, 22 = piece label). Whoever holds the digits can
+  spend it: lists never carry them (`code: null`, `codeTail`), only `GET /gift-certificates/:id` / issue / lookup do; a cashier
+  opens only today's of their point. 500…500 000 ₸, 12 months.
+- **A scan does not burn it, the recorded sale does** (one conditional UPDATE ACTIVE → USED in the sale's transaction; two tills at
+  once = one sale). It burns WHOLE: the part the check did not use is lost, the till warns first.
+- **Money:** buying one is not revenue. Everything runs through one hidden `CashAccountType.CERTIFICATES` account (made on first
+  use, in no list or picker, never the business's money: `NOT_BUSINESS_MONEY`; a new reader of account balances must leave it out).
+  Bought = transfer clearing → till / bank (event `GIFT_CERTIFICATE`, ДДС «Продажа подарочных сертификатов», liability
+  `BalanceLine.GIFT_CERTIFICATES`). Used = SALE_RECEIPT on the clearing account, `PaymentMethod.CERTIFICATE`, no cash leg
+  (`viaCertificateAccount`). Unused rest / expired and kept = other income «Неиспользованный остаток сертификатов». A GIFT from the bakery
+  (OWNER / ADMIN / ASSISTANT) is in no book until used, then an expense «Подарки клиентам (сертификаты)» of what it covered.
+- `CreateSaleDto.certificateCodes` (≤ 10): the server works out what they cover; `paymentMethod` / `payments` describe only the REST.
+  Retail only; refused with fiscalisation on. `PICKABLE_PAYMENT_METHODS` is what a person may choose — never offer CERTIFICATE.
+- **A return** of the part paid by certificate = a NEW certificate for that sum (`SaleReturnDto.certificates`, printed at once), never
+  money. «Исправить чек» refuses such a check. Cancel (SALE_RETURN_ROLES, reason): with the money back or without.
+- Card certificates count in «Сверка дня» / shift card takings (`till-takings.ts`) and the bank settlement comparison; cash ones are
+  the till's «other movements».
+- Screens: the till's check → «Сертификат» (`components/gift-certificates.tsx`: new / issued, print on A4 or the receipt roll, WhatsApp
+  picture), Продажи → «Сертификаты» (list, gift). ONE drawing `lib/gift-certificate-image.ts` (canvas; card / phone / slip). Resent requests
+  carry `clientId`, so money taken twice never makes two. From chat: `tools/gift-certificate.js` (see `docs/ASSISTANT.md`).
+
 ## CRM — `/crm` (built, stage 1)
 
 A separate-looking app inside the same Next.js project and the same API/database: `apps/web/src/app/crm/`

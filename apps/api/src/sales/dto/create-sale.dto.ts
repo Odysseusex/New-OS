@@ -1,5 +1,6 @@
 import { Type } from "class-transformer";
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsEnum,
@@ -14,7 +15,7 @@ import {
   ValidateNested,
 } from "class-validator";
 import { PROMOTION_COUPON_CODE_MAX_LENGTH } from "../../promotions/promotions.constants";
-import { PaymentMethod } from "@bakery-os/shared";
+import { GIFT_CERTIFICATES_PER_SALE, PaymentMethod } from "@bakery-os/shared";
 
 export class CreateSaleItemDto {
   @IsString()
@@ -137,6 +138,14 @@ export class CreateSaleDto {
   @IsOptional()
   @IsEnum(PaymentMethod)
   paymentMethod?: PaymentMethod;
+
+  // Gift certificates scanned at the till; what they do not cover is paid by `paymentMethod` / `payments`.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(GIFT_CERTIFICATES_PER_SALE)
+  @IsString({ each: true })
+  @MaxLength(32, { each: true })
+  certificateCodes?: string[];
 
   // Two or more tenders adding up to the sale total. Absent for an ordinary
   // single-method sale.

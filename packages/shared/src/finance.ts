@@ -12,15 +12,22 @@ export enum PaymentMethod {
   CASH = "CASH",
   CARD = "CARD",
   TRANSFER = "TRANSFER",
+  // Paid with a gift certificate: no money comes in now, it came in when the certificate was bought.
+  CERTIFICATE = "CERTIFICATE",
   // Only ever on a Sale as a whole, never on an individual payment: the sale
   // was split across methods, and SaleDto.payments carries the breakdown.
   MIXED = "MIXED",
 }
 
+// What a person may pick as the way a sale was paid. MIXED describes a split; CERTIFICATE needs the
+// certificate itself, scanned at the till.
+export const PICKABLE_PAYMENT_METHODS: PaymentMethod[] = [PaymentMethod.CASH, PaymentMethod.CARD, PaymentMethod.TRANSFER];
+
 export const PAYMENT_METHOD_LABELS_RU: Record<PaymentMethod, string> = {
   [PaymentMethod.CASH]: "Наличные",
   [PaymentMethod.CARD]: "Карта",
   [PaymentMethod.TRANSFER]: "Перевод",
+  [PaymentMethod.CERTIFICATE]: "Подарочный сертификат",
   [PaymentMethod.MIXED]: "Смешанная",
 };
 
@@ -34,15 +41,22 @@ export enum CashAccountType {
   // out of their own pocket (the balance goes below zero = the business owes them) and is paid back by
   // an ordinary transfer from a bank account or a till. Never part of «Денежные средства».
   PERSONAL = "PERSONAL",
+  // The one clearing account behind gift certificates, made by the system and shown nowhere: below zero
+  // = certificates sold and not yet used. Not the business's money and not chosen by anyone.
+  CERTIFICATES = "CERTIFICATES",
 }
 
 export const CASH_ACCOUNT_TYPE_LABELS_RU: Record<CashAccountType, string> = {
   [CashAccountType.BANK]: "Банковский счёт",
   [CashAccountType.CASH]: "Касса",
   [CashAccountType.PERSONAL]: "Личные средства участника",
+  [CashAccountType.CERTIFICATES]: "Подарочные сертификаты",
 };
 
 export const isPersonalAccount = (account: { type: string }): boolean => account.type === CashAccountType.PERSONAL;
+
+// Accounts that hold none of the business's money: left out of every sum of balances.
+export const NOT_BUSINESS_MONEY: CashAccountType[] = [CashAccountType.PERSONAL, CashAccountType.CERTIFICATES];
 
 // What the business owes a participant (and, below zero, what the participant holds of the business's
 // money), read off the personal account: the account's balance with the sign turned.

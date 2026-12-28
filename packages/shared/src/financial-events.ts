@@ -38,6 +38,8 @@ export enum BalanceLine {
   // own pocket (the personal accounts, sign turned). Below zero for a participant who holds more of
   // the business's money than they spent.
   PARTNER_PAYABLES = "PARTNER_PAYABLES",
+  // Gift certificates sold and not used yet: the buyer has paid, the goods are still owed.
+  GIFT_CERTIFICATES = "GIFT_CERTIFICATES",
   // Unpaid expenses on articles marked «Оплата труда». Presentation only: the events
   // keep them inside EXPENSE_PAYABLES; the balance sheet shows them on their own line.
   PAYROLL_PAYABLES = "PAYROLL_PAYABLES",
@@ -63,6 +65,7 @@ export const BALANCE_LINE_SIDE: Record<BalanceLine, BalanceSide> = {
   [BalanceLine.CONSIGNMENT_PAYABLES]: "LIABILITY",
   [BalanceLine.LOANS]: "LIABILITY",
   [BalanceLine.PARTNER_PAYABLES]: "LIABILITY",
+  [BalanceLine.GIFT_CERTIFICATES]: "LIABILITY",
   [BalanceLine.PAYROLL_PAYABLES]: "LIABILITY",
   [BalanceLine.ADVANCES_RECEIVED]: "LIABILITY",
   [BalanceLine.OPENING_EQUITY]: "EQUITY",
@@ -81,6 +84,7 @@ export const BALANCE_LINE_LABELS_RU: Record<BalanceLine, string> = {
   [BalanceLine.CONSIGNMENT_PAYABLES]: "Кредиторская задолженность — консигнация",
   [BalanceLine.LOANS]: "Займы и кредиты",
   [BalanceLine.PARTNER_PAYABLES]: "Задолженность перед участниками",
+  [BalanceLine.GIFT_CERTIFICATES]: "Обязательства по подарочным сертификатам",
   [BalanceLine.PAYROLL_PAYABLES]: "Задолженность по оплате труда",
   [BalanceLine.ADVANCES_RECEIVED]: "Авансы полученные",
   [BalanceLine.OPENING_EQUITY]: "Начальный капитал",
@@ -122,6 +126,8 @@ export enum FinancialEventType {
   LOAN_REPAYMENT = "LOAN_REPAYMENT",
   // A transfer between a business account and a participant's personal account.
   PARTNER_SETTLEMENT = "PARTNER_SETTLEMENT",
+  // A gift certificate bought (or its money handed back).
+  GIFT_CERTIFICATE = "GIFT_CERTIFICATE",
   CASH_RESULT = "CASH_RESULT",
   CASH_UNCLASSIFIED = "CASH_UNCLASSIFIED",
   // Accrual-side events (added with the full catalogue)

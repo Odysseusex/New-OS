@@ -23,6 +23,8 @@ export const CLEAN_START_DELETES: string[] = [
      WHERE "organizationId" = $1 AND ("saleId" IS NOT NULL OR "saleReturnId" IS NOT NULL)`,
   byOrg("customer_advance_applications"),
   byOrg("cash_movements"),
+  // A certificate is worth the money behind it, and that money is gone with the movements.
+  byOrg("gift_certificates"),
   byParent("bank_statement_lines", "statementId", "bank_statements"),
   byOrg("bank_statements"),
   byOrg("purchase_order_payments"),
@@ -81,13 +83,13 @@ export const CLEAN_START_RESETS: string[] = [
   // The moving average came from purchases that are gone; the card price stands in until the first priced receipt.
   `UPDATE "products" SET "averageUnitCost" = NULL WHERE "organizationId" = $1`,
   `UPDATE "organizations" SET "financeInitializedAt" = NULL, "openingInventoryValue" = NULL, "openingReceivablesValue" = NULL,
-     "openingPayablesValue" = NULL, "ledgerStartsAt" = NULL, "journalEntrySequence" = 0, "saleSequence" = 0, "bakerNoteSequence" = 0, "supplierIntakeSequence" = 0 WHERE "id" = $1`,
+     "openingPayablesValue" = NULL, "ledgerStartsAt" = NULL, "journalEntrySequence" = 0, "saleSequence" = 0, "bakerNoteSequence" = 0, "giftCertificateSequence" = 0, "supplierIntakeSequence" = 0 WHERE "id" = $1`,
 ];
 
 // Tables with an organizationId that are deleted (above) …
 export const CLEAN_START_REMOVED_TABLES = [
   "stock_void_lines", "stock_voids", "stock_movements", "stocktakes", "bank_statement_lines", "stock_levels", "fiscal_receipts",
-  "customer_advance_applications", "cash_movements", "bank_statements", "purchase_order_payments", "supplier_returns",
+  "customer_advance_applications", "cash_movements", "gift_certificates", "bank_statements", "purchase_order_payments", "supplier_returns",
   "purchase_order_revisions", "purchase_orders", "invoices", "consignment_payments", "sale_payments", "sale_returns", "sales",
   "depreciation_entries", "fixed_assets", "expenses", "production_batches", "material_requisitions", "daily_reconciliations", "shelf_counts",
   "till_shifts", "delivery_routes", "shifts", "time_entries", "journal_lines", "journal_entries", "accounting_events",
@@ -118,6 +120,7 @@ export const CLEAN_START_REMOVE_GROUPS: { label: string; table: string }[] = [
   { label: "Заказы поставщикам", table: "purchase_orders" },
   { label: "Накладные поставщиков", table: "invoices" },
   { label: "Движения денег по счетам", table: "cash_movements" },
+  { label: "Подарочные сертификаты", table: "gift_certificates" },
   { label: "Расходы", table: "expenses" },
   { label: "Банковские выписки", table: "bank_statements" },
   { label: "Кассовые смены", table: "till_shifts" },

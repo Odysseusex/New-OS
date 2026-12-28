@@ -1,4 +1,7 @@
-import type { BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerSalaryInfoDto, BakerSalaryReportDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
+import type {
+  CancelGiftCertificateRequestDto,
+  GiftCertificateDto,
+  IssueGiftCertificateRequestDto, BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerSalaryInfoDto, BakerSalaryReportDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
 import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ZeroUncountedRequestDto, ZeroUncountedResultDto, ShelfCountDto, ShelfCountStatusDto, ShelfCountSettingsDto, UpdateShelfCountSettingsRequestDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
@@ -734,6 +737,15 @@ export const api = {
     dismiss: (key: string) =>
       request<{ dismissed: true }>(`/notifications/${encodeURIComponent(key)}/dismiss`, { method: "POST" }),
     dismissAll: () => request<{ dismissed: true }>("/notifications/dismiss-all", { method: "POST" }),
+  },
+
+  giftCertificates: {
+    list: (today = false) => request<GiftCertificateDto[]>(`/gift-certificates${today ? "?today=true" : ""}`),
+    get: (id: string) => request<GiftCertificateDto>(`/gift-certificates/${id}`),
+    lookup: (code: string) => request<GiftCertificateDto>(`/gift-certificates/lookup?code=${encodeURIComponent(code)}`),
+    issue: (dto: IssueGiftCertificateRequestDto) => request<GiftCertificateDto>("/gift-certificates", { method: "POST", body: JSON.stringify(dto) }),
+    cancel: (id: string, dto: CancelGiftCertificateRequestDto) =>
+      request<GiftCertificateDto>(`/gift-certificates/${id}/cancel`, { method: "POST", body: JSON.stringify(dto) }),
   },
 
   sales: {

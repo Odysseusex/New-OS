@@ -84,7 +84,8 @@ export const ASSISTANT_REFUSALS = {
     "/vehicles",
     "/logistics",
   ],
-  refusedActions: [/^\/stocktakes\/[^/]+\/approve$/],
+  // · a gift certificate: it issues one, cancelling (money back) is a person's.
+  refusedActions: [/^\/stocktakes\/[^/]+\/approve$/, /^\/gift-certificates\/[^/]+\/cancel$/],
 };
 
 const under = (clean: string, prefixes: string[]) => prefixes.some((prefix) => clean === prefix || clean.startsWith(`${prefix}/`));

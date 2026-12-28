@@ -86,6 +86,7 @@ export class FinancialEventProjector {
         saleId: row.saleId,
         transferGroupId: row.transferGroupId,
         personal: row.account.type === CashAccountType.PERSONAL,
+        certificate: row.account.type === CashAccountType.CERTIFICATES,
       };
       if (row.type === CashMovementType.TRANSFER_IN || row.type === CashMovementType.TRANSFER_OUT) {
         if (row.transferGroupId) {

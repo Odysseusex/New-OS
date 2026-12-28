@@ -172,6 +172,9 @@ export interface CreateSaleRequestDto {
   // matching lines itself (see fullUnitPrice on CreateSaleItemRequestDto),
   // and claims the coupon atomically in the same transaction as the sale.
   couponCode?: string;
+  // Gift certificates scanned at the till (their barcodes). The server works out what they cover;
+  // `paymentMethod` / `payments` then describe only what is left to pay.
+  certificateCodes?: string[];
   // Loyalty member found by phone at the till, and how many points to pay
   // with (a discount on the check; the server re-checks balance and limit).
   loyaltyMemberId?: string;
@@ -423,6 +426,9 @@ export interface SaleReturnDto {
   createdByName: string;
   items: SaleReturnItemDto[];
   fiscalReceipt: SaleFiscalReceiptDto | null;
+  // The part paid with a gift certificate comes back as a new one, not as money. Only in the answer to
+  // making the return: the till prints it right then.
+  certificates?: import("./gift-certificates").GiftCertificateDto[];
 }
 
 export interface CreateSaleReturnItemRequestDto {

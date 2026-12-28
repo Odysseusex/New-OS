@@ -65,6 +65,7 @@ import { CreateSaleDto } from "./dto/create-sale.dto";
 import { RecordPaymentDto } from "./dto/record-payment.dto";
 import { postLedgerSources } from "../ledger/event-posting";
 import { recordAudit } from "../audit/audit";
+import { planCertificates, spendCertificates } from "../gift-certificates/gift-certificate-core";
 import { applyCustomerAdvance, customerAdvanceBalance, lockCustomer } from "./customer-advances";
 import { applyCustomerPayment } from "./customer-payment";
 import { LoyaltyPointsService, PreparedSaleLoyalty } from "../loyalty/loyalty-points.service";
@@ -386,10 +387,10 @@ export class SalesService {
     // Fixed order, and cash/card always present even at zero: the till's
     // summary is read at a glance, and a line that appears and disappears
     // with the day's trade is harder to read than one that stays put.
-    const methodOrder = [PaymentMethod.CASH, PaymentMethod.CARD, PaymentMethod.TRANSFER];
+    const methodOrder = [PaymentMethod.CASH, PaymentMethod.CARD, PaymentMethod.TRANSFER, PaymentMethod.CERTIFICATE];
     const todayTakings = methodOrder
       .map((method) => ({ method, amount: takenByMethod.get(method) ?? 0 }))
-      .filter((row) => row.method !== PaymentMethod.TRANSFER || row.amount > 0);
+      .filter((row) => row.method === PaymentMethod.CASH || row.method === PaymentMethod.CARD || row.amount > 0);
 
     return {
       todayRevenue,
@@ -1488,25 +1489,49 @@ export class SalesService {
       ? await dueDateFor(this.prisma, user.organizationId, { customerId: dto.customerId }, dto.paymentDueDate)
       : null;
 
+    // Gift certificates pay first; what is left is paid like any other check. Read here, spent only
+    // inside the sale's own transaction.
+    const certificates = dto.certificateCodes?.length
+      ? await planCertificates(this.prisma, user.organizationId, dto.certificateCodes, totalAmount)
+      : null;
+    if (certificates && dto.customerId) {
+      throw new BadRequestException("Сертификатом оплачивают розничный чек, а не продажу оптовому клиенту");
+    }
+    if ([dto.paymentMethod, ...(dto.payments ?? []).map((p) => p.method)].includes(PaymentMethod.CERTIFICATE)) {
+      throw new BadRequestException("Чтобы оплатить сертификатом, отсканируйте его");
+    }
+    const leftToPay = certificates ? round2(amountPaid - certificates.covered) : amountPaid;
+    if (certificates && leftToPay <= 0 && (dto.payments || dto.terminalPayment)) {
+      throw new BadRequestException("Сертификат покрывает весь чек — доплата не нужна");
+    }
+
     // A split payment ("2 000 картой, остальное наличными"). Validated here,
     // before anything is written or any receipt is punched.
-    const split = dto.payments ?? null;
-    if (split) {
-      if (split.some((p) => p.method === PaymentMethod.MIXED)) {
+    const rest = dto.payments ?? null;
+    if (rest) {
+      if (rest.some((p) => p.method === PaymentMethod.MIXED)) {
         throw new BadRequestException("«Смешанная» не может быть способом отдельного платежа");
       }
-      const paidBySplit = split.reduce((sum, p) => sum + p.amount, 0);
+      const paidBySplit = rest.reduce((sum, p) => sum + p.amount, 0);
       // Compared in whole тиын to keep floating-point noise (0.1 + 0.2) from
       // rejecting a split that is in fact exact.
-      if (Math.round(paidBySplit * 100) !== Math.round(amountPaid * 100)) {
+      if (Math.round(paidBySplit * 100) !== Math.round(leftToPay * 100)) {
         throw new BadRequestException(
-          `Сумма частей оплаты (${paidBySplit}) не совпадает с суммой к оплате (${amountPaid})`,
+          `Сумма частей оплаты (${paidBySplit}) не совпадает с суммой к оплате (${leftToPay})`,
         );
       }
     }
 
     // MIXED describes the sale as a whole; the parts live in SalePayment.
-    const paymentMethod = split ? PaymentMethod.MIXED : dto.paymentMethod ?? PaymentMethod.CASH;
+    const single = dto.paymentMethod ?? PaymentMethod.CASH;
+    if (certificates && !rest && leftToPay > 0 && single === PaymentMethod.MIXED) {
+      throw new BadRequestException("Укажите, чем доплатили остаток чека");
+    }
+    const split =
+      certificates && leftToPay > 0
+        ? [{ method: PaymentMethod.CERTIFICATE, amount: certificates.covered }, ...(rest ?? [{ method: single, amount: leftToPay }])]
+        : rest;
+    const paymentMethod = split ? PaymentMethod.MIXED : certificates ? PaymentMethod.CERTIFICATE : single;
 
     // --- Fiscalisation, when switched on ---------------------------------
     //
@@ -1520,6 +1545,9 @@ export class SalesService {
     // then fails to record. That leaves a registered receipt with no saleId,
     // which needsAttention() surfaces on purpose rather than hiding.
     const soldAt = new Date();
+    if (certificates && this.fiscalSettings.isEnabled()) {
+      throw new BadRequestException("Оплата сертификатом через фискальную кассу ещё не настроена");
+    }
     // The sandbox («Песочница») never reaches the real cash register.
     const receipt = this.fiscalSettings.isEnabled() && !(await isDemoOrganization(this.prisma, user.organizationId))
       ? await this.fiscalizeBeforeSale(user, locationId, items, totalAmount, paymentMethod, soldAt, split)
@@ -1760,8 +1788,11 @@ export class SalesService {
       // put the whole amount wherever one method happened to route, and every
       // figure in Финансы downstream of that would be wrong.
       const tenders = split ?? [{ method: paymentMethod, amount: amountPaid }];
+      if (certificates) {
+        await spendCertificates(tx, this.cashMovementsService, user, certificates, { id: sale.id, number, locationName: sale.location.name });
+      }
       for (const tender of tenders) {
-        if (tender.amount <= 0) continue;
+        if (tender.amount <= 0 || tender.method === PaymentMethod.CERTIFICATE) continue;
         const accountId = await this.resolveSaleAccountId(
           tx,
           user.organizationId,
