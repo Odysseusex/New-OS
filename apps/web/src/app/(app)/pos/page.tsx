@@ -94,7 +94,7 @@ import { keepTillSessionAlive } from "@/lib/till-session";
 import { LoyaltyLookupPanel } from "@/components/loyalty-lookup-panel";
 import { PosLoyaltyBlock } from "@/components/pos-loyalty";
 import { PosOrderBlock } from "@/components/pos-order";
-import { CertificateReady, GiftCertificatesModal } from "@/components/gift-certificates";
+import { GiftCertificatesModal } from "@/components/gift-certificates";
 import { PosCardShare } from "@/components/pos-card-share";
 import { CustomOrderModal, formatDue, PosCustomOrderButtons, TillOrdersModal } from "@/components/pos-custom-order";
 import { formatMoney, formatPoints, formatQuantity } from "@/lib/format";
