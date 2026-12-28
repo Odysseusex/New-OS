@@ -37,6 +37,13 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
   leaves instead of even crumbs, `gpt_image_2_6` high) and the banoffee croissant (an edit of the old one: only the bananas, fresh not burnt).
 - San Sebastian and pistachio were brought to the tiramisu's exact size (28.12.2026: ~596 px wide of 720, bottom at y = 600) without a new
   generation: the picture scaled to 0.95, the freed strip filled by carrying the plate's rim on. A warp bends the plate — don't.
+- **Halves and honey cakes (owner, 28.12.2026)**: every cake sold as a half has a picture of the half (`<id>-half.webp`, shown when «Половина» is
+  picked). `gpt_image_2_6` high (1.25 credits), three references: our whole cake (its look and inside), the first finished half (the Norwegian
+  one) «ONLY for the shape, position, plate and light», the owner's phone photo (true construction). All eight came out right the first time.
+  «Три шоколада» wears the New Year tree from his photo and is shown UNCUT (a wedge cut the tree in two; the side shows the layers anyway) —
+  change both of its pictures after the holidays, together with the snowflakes on the honey cakes. Its ivory came out butter-yellow and was
+  taken down by a script (Pillow: the light yellowish pixels inside the top's ellipse mixed 55 % towards ivory). An edit asking for «flat,
+  clean» honey layers gave drawn-looking stripes — the first, slightly uneven ones stayed.
 - Rules: same plate, angle and light for all; whole round cakes with one wedge removed; fillings and cake layers as in
   the техкарта; say «irregular, no round beads» for nuts and crumble, else they look generated.
 
@@ -44,7 +51,17 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
 |---|---|
 | Фрамбини | f6124d76-6872-47da-97d2-6c5cea182bc1 (from 5c2b37e1-d35e-4b64-801f-95a45bed4ea3; despeckled) |
 | Воздушный наполеон | 0c154663-23ed-44c6-997a-b2d27ce9b3d9 |
-| Три шоколада | 63520654-9462-4366-b80f-eebf8e0029a0 (from 25fad98b-7fdb-48ee-b8d9-6ec2cf2a1dca) |
+| Три шоколада (New Year tree) | 485ebab8-38ae-4c9b-be86-09ba3f355a21 (from 6c2996d4-7240-4575-b890-607dc11f0afc), ivory graded; before the holidays 63520654-9462-4366-b80f-eebf8e0029a0 |
+| Карамельный медовик | d61e5d1c-a272-49ec-9e66-9a88e5a83b33 |
+| Сливочный медовик | aeb52477-cd80-4010-a932-4cc74185ff86 |
+| Половины: Фрамбини | af3f8dc5-c6ee-4c1a-9325-93a48aaafc4a |
+| — Норвежский | e804e92f-1428-44cf-82a4-afcb93cea5ae |
+| — Банан в шоколаде | 80c330b6-ed14-49a1-aa1e-119656f50502 |
+| — Три шоколада (graded) | 6f9d8354-a271-418c-b6fa-cbb9f6ba6913 |
+| — Творожно-малиновый | 07052145-4635-461e-a952-9abd690f50b2 |
+| — Королевский | 0d723790-125f-454d-9399-0059b6d2832c |
+| — Карамельный медовик | f28a0596-2fe8-4963-8a6b-4b531331c473 |
+| — Сливочный медовик | 29d762bb-8b70-4017-84a2-266e73db15d4 |
 | Норвежский торт | aa14a7cc-a8c0-47f0-9cb6-cbea489817e9 (from 0694d9a5-509d-4a22-b1cd-39aed7c446da) |
 | Творожно малиновый | d5d9951a-8c19-4ddb-be77-d2d1da2900cf (from 75230002-a554-4209-a91f-1b25afadc416) |
 | Круассаны Nutella | 7713dee4-5edc-47a0-b323-49d73faff679 |
