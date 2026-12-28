@@ -2671,9 +2671,9 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
 - One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v7`) — flame, points, the dessert, recipes,
   coupons, history. The two used to show different flames (3 and 6 weeks). The game has a way back («‹»), the splash plays once
   per opening, not on every return.
-- The shelf = 46 goods with the owner's pictures (job ids: `docs/PRODUCT-PHOTOS.md`) (`demo/products.ts`, `public/site/app/photo/<id>.webp`, `-s` small, `-hero` = the same
-  picture with its own background carried outwards so the frame has no seam), prices of the Тәуелсіздік point read 26.12.2026,
-  sizes (целый / половина / кусок) in the product sheet, a search. A size may carry its own photo (`sizes[].photo`). «Жаңа жыл» leaves `SHOWCASE` once the holidays are over.
+- The shelf = 48 goods with the owner's pictures (job ids: `docs/PRODUCT-PHOTOS.md`) (`demo/products.ts`, `public/site/app/photo/<id>.webp`, `-s` small, `-hero` = the same
+  picture with its own background carried outwards so the frame has no seam), prices of the Тәуелсіздік point read 28.12.2026,
+  sizes (целый / половина / кусок) in the product sheet, a search. A size may carry its own photo (`sizes[].photo`): every «Половина» has one since 28.12.2026. «Три шоколада» wears a New Year tree — change after the holidays. «Жаңа жыл» leaves `SHOWCASE` once the holidays are over.
 - The card's QR + balance stands in the MIDDLE of the bottom bar (was a floating pill over the page, it covered products and
   buttons). All bottom sheets = `demo/sheet.tsx` (pull down, Escape, cross). No Kazakh switch until there is a translation.
 - `.aa button { font: inherit }` outranks a single class: in `demo.css` every rule is written `.nx .nx-…`.

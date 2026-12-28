@@ -459,6 +459,8 @@ function Menu({ section, onSection, onOpen }: { section: Section | "all"; onSect
 
 function ProductSheet({ product, percent, bake, onClose }: { product: Product; percent: number; bake: Bake | null; onClose: () => void }) {
   const [size, setSize] = useState(0);
+  // the other sizes' pictures are fetched at once, so «Половина» changes the picture without a wait
+  useEffect(() => product.sizes?.forEach((s) => s.photo && (new Image().src = photo(s.photo))), [product]);
   const price = product.sizes ? product.sizes[size].price : product.price;
   const gain = Math.round((price * percent) / 100);
   const came = bake ? deliver(bake, price).steps : [];

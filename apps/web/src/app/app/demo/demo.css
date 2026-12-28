@@ -775,7 +775,8 @@ button.nx-row:active {
 @media (max-height: 700px) {
   .nx .nx-open__stand { bottom: calc(252px + env(safe-area-inset-bottom)); margin-left: -70px; font-size: 20px; }
 }
-.nx .nx-gains { display: inline-flex; gap: 6px; }
+.nx .nx-gains { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.nx .nx-gains .nx-pill { white-space: nowrap; }
 .nx .nx-pill.nx-pill--mix { gap: 4px; padding: 3px 11px 3px 6px; background: #ffe7bd; color: #8a4a10; }
 .nx .nx-pill--mix img { width: 24px; height: 24px; }
 
