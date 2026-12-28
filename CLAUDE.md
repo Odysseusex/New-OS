@@ -2707,8 +2707,12 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
 - **The «Три шоколада» slice is gone too (owner, 27.12.2026: «не нравится»)**: its place on the board is a slice of the NORWEGIAN cake, and the croissant is half dipped in chocolate
   (both from one sheet, job `302eb436-5137-4c67-aff1-d699b766deeb`; `pieces-chocolate.py` is no longer used).
 - **The nut heart and the poppy bun are gone (owner, 28.12.2026: «выглядят немного уродливо»)** — from the board and the nut bun from the recipe book too (its locked place = «Сан-Себастьян»). Instead: the
-  green PISTACHIO dessert (always the 5th kind) and the golden ORESHEK with caramel, which takes turns with the vatrushka and the croissant (`BAKED` in `m3/levels.ts`; two golden ones never meet). Sheet job
+  green PISTACHIO dessert and the golden ORESHEK with caramel (two golden ones never meet). Sheet job
   `62ff43ac-919f-4334-959b-7d9b769bebce` also holds a tiramisu cube and a banana-chocolate slice, unused. LESSON: a piece cut from a photo goes muddy at 44 px; draw it, and give each its own COLOUR.
+- **THIRTEEN goods, never more than five on a board (owner, 28.12.2026: «ещё больше фигур… что думаешь сам?»)**: the best games keep few kinds (Royal Match: four) and get their variety from
+  obstacles, so the board stays at 4–5 and the ASSORTMENT grew from 7 to 13: + tiramisu, banana in chocolate (were drawn), strawberry roll, honey cake, pistachio cinnabon, mango (sheet job
+  `9a2afbe2-cd6b-415e-b903-69f039cab21b`, 1.25 credits; all of them really sell). `SETS` in `m3/levels.ts` = which stand together, one set a level; a new set is measured with
+  `tools/bake-art/pieces-pairs.py` (its two most alike ≥ 24). Goods are only skins: goals name a PLACE in the set (FIRST … FIFTH), so moves / BALANCE do not change. Atlas 6 × 5 cells (`?v=7`).
 - A recipe's picture must show what is given: «Кусочек «Фрамбини»» stood under a photo of a whole cake. `frambini-slice.webp` is made from his photo of a real slice (a triangular wedge since 28.12.2026). In the app and the game a slice is called «порционный», never «кусочек» / «кусок» (owner, 27.12.2026). The gift is always the dessert the customer chose, never one for all.
 - Smoothness rules learned here: a sprite sheet takes width × height × 4 bytes once unpacked (the griffin's were 36 MB each — now ≤ 28,
   «-s» files, 15 wake-ups a second, resting off screen; the gift clip is sheets too); no `backdrop-filter`, `mix-blend-mode` or

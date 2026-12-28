@@ -4,11 +4,30 @@
 
 /** Our own goods, each with a colour and an outline of its own (owner, 27.12.2026). */
 export const KINDS = [0, 1, 2, 3, 4] as const;
-export const GOODS: Record<string, string> = { strawberry: "Клубника", vatrushka: "Ватрушка", cloud: "Облако", norwegian: "Норвежский", croissant: "Круассан", pistachio: "Фисташка", oreshek: "Орешек" };
-/** What the five kinds look like on a level: one red, one vanilla, one sunny slice, one green and a golden one that changes
- * from level to level (never two golden ones together). */
-const BAKED = ["vatrushka", "croissant", "oreshek", "pistachio"];
-const goodsOf = (i: number, kinds: number) => ["strawberry", BAKED[kinds < 5 ? i % 4 : i % 3], "cloud", "norwegian", "pistachio"];
+export const GOODS: Record<string, string> = {
+  strawberry: "Клубника", roll: "Рулет",
+  vatrushka: "Ватрушка", croissant: "Круассан", oreshek: "Орешек", mango: "Манго", tiramisu: "Тирамису",
+  cloud: "Облако", norwegian: "Норвежский", banana: "Банановый", honey: "Медовик",
+  pistachio: "Фисташка", cinnabon: "Синнабон",
+};
+/** Which goods stand on a board together: never more than five (Royal Match has four), always a red-pink one first and a green
+ * one last. The thirteen goods come in one by one and the sets go round. A new set is measured, not guessed:
+ * tools/bake-art/pieces-pairs.py — at phone size its two most alike goods must differ by 24 or more. */
+const SETS = [
+  ["strawberry", "vatrushka", "cloud", "norwegian", "pistachio"],
+  ["strawberry", "croissant", "cloud", "norwegian", "pistachio"],
+  ["strawberry", "oreshek", "cloud", "banana", "pistachio"],
+  ["roll", "oreshek", "cloud", "banana", "pistachio"],
+  ["strawberry", "vatrushka", "cloud", "norwegian", "cinnabon"],
+  ["strawberry", "tiramisu", "cloud", "norwegian", "cinnabon"],
+  ["strawberry", "oreshek", "cloud", "honey", "pistachio"],
+  ["strawberry", "mango", "cloud", "banana", "pistachio"],
+  ["roll", "vatrushka", "cloud", "banana", "cinnabon"],
+  ["strawberry", "oreshek", "norwegian", "banana", "pistachio"],
+  ["roll", "croissant", "cloud", "norwegian", "cinnabon"],
+  ["strawberry", "vatrushka", "norwegian", "banana", "cinnabon"],
+  ["roll", "mango", "cloud", "norwegian", "pistachio"],
+];
 export const JAM = -1;
 export const ICE = -2;
 export const CRATE = -3;
@@ -32,7 +51,7 @@ export interface Level {
 type Draft = Omit<Level, "goods" | "moves" | "stars">;
 const all = (k: number) => ({ k, n: 0 });
 const n = (k: number, count: number) => ({ k, n: count });
-const [STRAWBERRY, BAKED_1, CLOUD, NORWEGIAN, BAKED_5] = [0, 1, 2, 3, 4];
+const [FIRST, SECOND, THIRD, FOURTH, FIFTH] = [0, 1, 2, 3, 4];
 const box = (rows: number, cols: number) => Array.from({ length: rows }, () => ".".repeat(cols));
 const jam = (map: string[], d = 1) => map.map((row) => Array.from(row, (ch) => (ch === " " ? "." : String(d))).join(""));
 
@@ -42,43 +61,43 @@ const HEART = [" ..  .. ", "........", "........", "........", "........", " ...
 const TOWER = ["  ....  ", " ...... ", " ...... ", "........", "........", "........", "........", "........"];
 
 export const DRAFTS: Draft[] = [
-  { teach: "swap", kinds: 4, map: box(6, 6), goals: [n(STRAWBERRY, 12)] },
-  { teach: "rocket", kinds: 4, map: box(7, 7), goals: [n(BAKED_1, 18), n(CLOUD, 18)] },
+  { teach: "swap", kinds: 4, map: box(6, 6), goals: [n(FIRST, 12)] },
+  { teach: "rocket", kinds: 4, map: box(7, 7), goals: [n(SECOND, 18), n(THIRD, 18)] },
   { teach: "crate", kinds: 5, map: ["........", "........", "........", "........", "..xxxx..", "..xxxx..", "........", "........"], goals: [all(CRATE)] },
-  { teach: "plane", kinds: 5, map: ROUND, goals: [n(NORWEGIAN, 24), n(STRAWBERRY, 24)] },
+  { teach: "plane", kinds: 5, map: ROUND, goals: [n(FOURTH, 24), n(FIRST, 24)] },
   { teach: "jam", kinds: 5, map: box(8, 8), jam: ["........", "........", "........", "..1111..", "..1111..", "..1111..", "........", "........"], goals: [all(JAM)] },
   { teach: "bomb", kinds: 5, map: ["........", "........", "........", "xxx..xxx", "xxx..xxx", "........", "........", "........"], goals: [all(CRATE)] },
-  { kinds: 5, map: CROSS, goals: [n(BAKED_5, 26), n(BAKED_1, 26)] },
-  { teach: "donut", kinds: 4, map: box(8, 8), goals: [n(CLOUD, 45), n(STRAWBERRY, 45)] },
+  { kinds: 5, map: CROSS, goals: [n(FIFTH, 26), n(SECOND, 26)] },
+  { teach: "donut", kinds: 4, map: box(8, 8), goals: [n(THIRD, 45), n(FIRST, 45)] },
   { teach: "ice", kinds: 5, map: ["........", "........", "........", "........", "..iiii..", "..iiii..", "........", "........"], goals: [all(ICE)] },
   { kinds: 5, map: HEART, jam: jam(HEART), goals: [all(JAM)] },
   { teach: "combo", kinds: 5, map: ["........", "........", "........", "........", "XXXXXXXX", "........", "........", "........"], goals: [all(CRATE)] },
-  { kinds: 5, map: ROUND, goals: [n(CLOUD, 24), n(NORWEGIAN, 24), n(BAKED_1, 24)] },
+  { kinds: 5, map: ROUND, goals: [n(THIRD, 24), n(FOURTH, 24), n(SECOND, 24)] },
   { teach: "choco", kinds: 5, grows: true, map: ["........", "........", "........", "........", "........", "...oo...", "...oo...", "........"], goals: [all(CHOCO)] },
-  { kinds: 5, map: TOWER, jam: TOWER.map((_, r) => (r > 4 ? "11111111" : "........")), goals: [all(JAM), n(STRAWBERRY, 25)] },
-  { kinds: 5, map: ["........", "........", ".xx..xx.", ".xx..xx.", "........", ".xx..xx.", ".xx..xx.", "........"], goals: [all(CRATE), n(CLOUD, 25)] },
+  { kinds: 5, map: TOWER, jam: TOWER.map((_, r) => (r > 4 ? "11111111" : "........")), goals: [all(JAM), n(FIRST, 25)] },
+  { kinds: 5, map: ["........", "........", ".xx..xx.", ".xx..xx.", "........", ".xx..xx.", ".xx..xx.", "........"], goals: [all(CRATE), n(THIRD, 25)] },
   { kinds: 5, map: ["........", "........", ".i.i.i.i", "i.i.i.i.", ".i.i.i.i", "i.i.i.i.", "........", "........"], goals: [all(ICE)] },
-  { kinds: 5, map: ["...  ...", "...  ...", "........", "........", "........", "........", "...  ...", "...  ..."], goals: [n(BAKED_5, 35), n(NORWEGIAN, 35)] },
+  { kinds: 5, map: ["...  ...", "...  ...", "........", "........", "........", "........", "...  ...", "...  ..."], goals: [n(FIFTH, 35), n(FOURTH, 35)] },
   { kinds: 5, map: ["........", "........", "........", "..XXXX..", "..XxxX..", "..XxxX..", "..XXXX..", "........"], goals: [all(CRATE)] },
   { kinds: 5, map: box(8, 8), jam: ["........", ".222222.", ".2....2.", ".2....2.", ".2....2.", ".2....2.", ".222222.", "........"], goals: [all(JAM)] },
   { kinds: 5, grows: true, map: ["........", "........", "........", "........", "........", "oooooooo", "........", "........"], goals: [all(CHOCO)] },
-  { kinds: 4, map: ROUND, goals: [n(STRAWBERRY, 60), n(CLOUD, 60)] },
+  { kinds: 4, map: ROUND, goals: [n(FIRST, 60), n(THIRD, 60)] },
   { kinds: 5, map: ["........", "........", "........", "IIIIIIII", "IIIIIIII", "........", "........", "........"], goals: [all(ICE)] },
-  { kinds: 5, map: ["   ..   ", "  ....  ", " ...... ", "........", "........", " ...... ", "  ....  ", "   ..   "], jam: ["........", "........", "...11...", "..1111..", "..1111..", "...11...", "........", "........"], goals: [all(JAM), n(NORWEGIAN, 24)] },
+  { kinds: 5, map: ["   ..   ", "  ....  ", " ...... ", "........", "........", " ...... ", "  ....  ", "   ..   "], jam: ["........", "........", "...11...", "..1111..", "..1111..", "...11...", "........", "........"], goals: [all(JAM), n(FOURTH, 24)] },
   { kinds: 5, map: ["........", "........", "x......x", "xx....xx", "xxx..xxx", "xx....xx", "x......x", "........"], jam: ["........", "........", "........", "...11...", "...11...", "...11...", "........", "........"], goals: [all(CRATE), all(JAM)] },
-  { kinds: 5, map: box(8, 8), goals: [n(CLOUD, 32), n(BAKED_5, 32)] },
+  { kinds: 5, map: box(8, 8), goals: [n(THIRD, 32), n(FIFTH, 32)] },
   { kinds: 5, grows: true, map: ["........", "........", "........", "...oo...", "..oooo..", "...oo...", "........", "........"], jam: ["........", "........", "........", "...11...", "..1111..", "...11...", "........", "........"], goals: [all(CHOCO), all(JAM)] },
   { kinds: 5, map: ["........", "........", "..i..i..", ".ixiixi.", "..i..i..", ".ixiixi.", "..i..i..", "........"], goals: [all(ICE), all(CRATE)] },
   { kinds: 5, map: CROSS, jam: jam(CROSS), goals: [all(JAM)] },
-  { kinds: 5, map: ["........", "........", "........", "XX....XX", "XX....XX", "XX....XX", "........", "........"], goals: [all(CRATE), n(BAKED_1, 30)] },
+  { kinds: 5, map: ["........", "........", "........", "XX....XX", "XX....XX", "XX....XX", "........", "........"], goals: [all(CRATE), n(SECOND, 30)] },
   { kinds: 5, map: HEART, jam: jam(HEART, 2), goals: [all(JAM)] },
-  { kinds: 4, map: box(8, 8), goals: [n(BAKED_1, 55), n(NORWEGIAN, 55)] },
+  { kinds: 4, map: box(8, 8), goals: [n(SECOND, 55), n(FOURTH, 55)] },
   { kinds: 5, grows: true, map: ["........", "........", "........", "........", "ii....ii", "io....oi", "oo....oo", "oo....oo"], goals: [all(CHOCO), all(ICE)] },
-  { kinds: 5, map: ["...  ...", "...  ...", "...  ...", "........", "........", "xxx..xxx", "xxx..xxx", "xxx..xxx"], goals: [all(CRATE), n(STRAWBERRY, 28)] },
+  { kinds: 5, map: ["...  ...", "...  ...", "...  ...", "........", "........", "xxx..xxx", "xxx..xxx", "xxx..xxx"], goals: [all(CRATE), n(FIRST, 28)] },
   { kinds: 5, map: ["........", "........", ".iIIIIi.", ".i....i.", ".i....i.", ".iIIIIi.", "........", "........"], goals: [all(ICE)] },
-  { kinds: 5, map: ROUND, jam: ROUND.map((_, r) => (r > 1 && r < 6 ? "..1111.." : "........")), goals: [all(JAM), n(CLOUD, 30)] },
-  { kinds: 5, map: ["........", "........", "X.X..X.X", "........", "X.X..X.X", "........", "X.X..X.X", "........"], goals: [all(CRATE), n(BAKED_5, 30)] },
-  { kinds: 5, grows: true, map: TOWER.map((row, r) => (r === 5 || r === 6 ? "..oOOo.." : row)), goals: [all(CHOCO), n(CLOUD, 30)] },
+  { kinds: 5, map: ROUND, jam: ROUND.map((_, r) => (r > 1 && r < 6 ? "..1111.." : "........")), goals: [all(JAM), n(THIRD, 30)] },
+  { kinds: 5, map: ["........", "........", "X.X..X.X", "........", "X.X..X.X", "........", "X.X..X.X", "........"], goals: [all(CRATE), n(FIFTH, 30)] },
+  { kinds: 5, grows: true, map: TOWER.map((row, r) => (r === 5 || r === 6 ? "..oOOo.." : row)), goals: [all(CHOCO), n(THIRD, 30)] },
   { kinds: 5, map: box(8, 8), jam: jam(box(8, 8)), goals: [all(JAM)] },
   { kinds: 5, map: ["........", "........", "..iiii..", "XX.XX.XX", "..iiii..", "........", "........", "........"], goals: [all(CRATE), all(ICE)] },
   { kinds: 5, map: ["........", "........", ".XX..XX.", ".XX..XX.", "...OO...", ".XX..XX.", ".XX..XX.", "........"], jam: ["........", "........", "...22...", "...22...", ".22..22.", "...22...", "...22...", "........"], goals: [all(CRATE), all(JAM), all(CHOCO)] },
@@ -130,7 +149,7 @@ const BALANCE: [number, [number, number, number]][] = [
   [18, [4500, 17500, 24500]],
   [22, [10000, 28000, 36500]],
 ];
-export const LEVELS: Level[] = DRAFTS.map((d, i) => ({ ...d, goods: goodsOf(i, d.kinds), moves: BALANCE[i]?.[0] ?? 25, stars: BALANCE[i]?.[1] ?? [2000, 9000, 15000] }));
+export const LEVELS: Level[] = DRAFTS.map((d, i) => ({ ...d, goods: SETS[i % SETS.length], moves: BALANCE[i]?.[0] ?? 25, stars: BALANCE[i]?.[1] ?? [2000, 9000, 15000] }));
 export const isHard = (i: number) => (i + 1) % 5 === 0 && i > 5;
 /** After the last level the road goes on: the later levels come round again, on fresh boards. */
 export const levelAt = (i: number): Level => (i < LEVELS.length ? LEVELS[i] : LEVELS[15 + ((i - LEVELS.length) % (LEVELS.length - 15))]);
