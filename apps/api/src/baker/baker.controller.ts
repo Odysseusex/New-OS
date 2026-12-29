@@ -20,6 +20,7 @@ import { NeighborSalesService } from "./neighbor-sales.service";
 import { BakerStorageService } from "./baker-storage.service";
 import { BakerWriteOffsService } from "./baker-write-offs.service";
 import { BakerLowStockService } from "./baker-low-stock.service";
+import { BakerHistoryService } from "./baker-history.service";
 import { PriceListService } from "./price-list.service";
 
 // «Накладные пекарей»: the phone screen (/baker) and the operator's «Накладные за день».
@@ -39,7 +40,14 @@ export class BakerController {
     private lowStock: BakerLowStockService,
     private priceList: PriceListService,
     private storage: BakerStorageService,
+    private histories: BakerHistoryService,
   ) {}
+
+  // ── «История»: what was recorded at the workshop on earlier days, whoever recorded it ──
+  @Get("history")
+  history(@CurrentUser() user: AuthenticatedUser, @Query("from") from?: string, @Query("to") to?: string, @Query("sourceLocationId") sourceLocationId?: string) {
+    return this.histories.list(user, from, to, sourceLocationId);
+  }
 
   // ── «Продажа соседу»: a retail sale at the workshop, paid on the spot ──
   @Get("neighbor-sales")

@@ -44,6 +44,10 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
   change both of its pictures after the holidays, together with the snowflakes on the honey cakes. Its ivory came out butter-yellow and was
   taken down by a script (Pillow: the light yellowish pixels inside the top's ellipse mixed 55 % towards ivory). An edit asking for «flat,
   clean» honey layers gave drawn-looking stripes — the first, slightly uneven ones stayed.
+- **Halves TURNED, portions as wedges (owner, the same day: «с неправильного ракурса… повернуть в сторону»)**: halves shot straight from the
+  front looked flat. Now every half stands at ~30° (cut + top + round side); the first turned one («Фрамбини», angle taken from his honey-cake
+  photo) was the reference «ONLY for the angle and position» for the rest. «Порционный» = a triangular wedge, tip to the camera, made from his
+  photo of a real slice; that picture is the angle reference for every other slice (`<id>-slice.webp`).
 - Rules: same plate, angle and light for all; whole round cakes with one wedge removed; fillings and cake layers as in
   the техкарта; say «irregular, no round beads» for nuts and crumble, else they look generated.
 
@@ -54,14 +58,14 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
 | Три шоколада (New Year tree) | 485ebab8-38ae-4c9b-be86-09ba3f355a21 (from 6c2996d4-7240-4575-b890-607dc11f0afc), ivory graded; before the holidays 63520654-9462-4366-b80f-eebf8e0029a0 |
 | Карамельный медовик | d61e5d1c-a272-49ec-9e66-9a88e5a83b33 |
 | Сливочный медовик | aeb52477-cd80-4010-a932-4cc74185ff86 |
-| Половины: Фрамбини | af3f8dc5-c6ee-4c1a-9325-93a48aaafc4a |
-| — Норвежский | e804e92f-1428-44cf-82a4-afcb93cea5ae |
-| — Банан в шоколаде | 80c330b6-ed14-49a1-aa1e-119656f50502 |
-| — Три шоколада (graded) | 6f9d8354-a271-418c-b6fa-cbb9f6ba6913 |
-| — Творожно-малиновый | 07052145-4635-461e-a952-9abd690f50b2 |
-| — Королевский | 0d723790-125f-454d-9399-0059b6d2832c |
-| — Карамельный медовик | f28a0596-2fe8-4963-8a6b-4b531331c473 |
-| — Сливочный медовик | 29d762bb-8b70-4017-84a2-266e73db15d4 |
+| Половины: Фрамбини | 02e4db7c-c1a8-4619-9bb9-d57ad15f4bc2 (from the front view af3f8dc5-c6ee-4c1a-9325-93a48aaafc4a) |
+| — Норвежский | b6bcc146-5f14-40b1-8c8b-130ef92347a6 (from the front view e804e92f-1428-44cf-82a4-afcb93cea5ae) |
+| — Банан в шоколаде | 30574d3c-eba0-49b3-a3c3-3dfe5c5ecaf8 (from the front view 80c330b6-ed14-49a1-aa1e-119656f50502) |
+| — Три шоколада | 085f1264-a778-4db0-b41b-48908d24b025 (from the front view 6f9d8354-a271-418c-b6fa-cbb9f6ba6913) |
+| — Творожно-малиновый | f339f075-e921-4205-ada7-e5e0192a4f2d (from the front view 07052145-4635-461e-a952-9abd690f50b2) |
+| — Королевский | d8b113df-4743-42bd-b8cd-03e628f6320b (from the front view 0d723790-125f-454d-9399-0059b6d2832c) |
+| — Карамельный медовик | 23de11a0-e370-44bd-9867-db0d00d25444 (from the front view f28a0596-2fe8-4963-8a6b-4b531331c473) |
+| — Сливочный медовик | a219c85b-70ca-4c09-a536-7772fe0ceb28 (from the front view 29d762bb-8b70-4017-84a2-266e73db15d4) |
 | Норвежский торт | aa14a7cc-a8c0-47f0-9cb6-cbea489817e9 (from 0694d9a5-509d-4a22-b1cd-39aed7c446da) |
 | Творожно малиновый | d5d9951a-8c19-4ddb-be77-d2d1da2900cf (from 75230002-a554-4209-a91f-1b25afadc416) |
 | Круассаны Nutella | 7713dee4-5edc-47a0-b323-49d73faff679 |
@@ -92,7 +96,12 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
 | Керемет | 8c1b39b0-b8c3-458e-8759-ea1f8bb3e348 |
 | Хлеб Патыр «Юбилейный» | ef2cbdae-4ff4-4c92-8d65-2a0a7f94b3cd |
 | Банан в шоколаде | 633a2eeb-16f4-4508-a9f9-29f57e6482aa (from af96b0a7-a736-483d-ae35-d7150cf941b8) |
-| Фрамбини порционный | e718929a-ffc9-4ebd-a4e0-4df1e442df6c |
+| Порционные: Фрамбини | 1176ed32-a5bc-457e-888e-f493fdc00478 |
+| — Норвежский | aa06ca98-5961-4efc-9d20-55a927427293 |
+| — Банан в шоколаде | e2b2e306-79eb-4d0d-b6f8-500265339bd9 |
+| — Три шоколада (graded) | 6a54b369-2166-433b-aa97-28b5f72beaaa |
+| — Карамельный медовик | bf8823c9-4b3a-4ca5-9b4d-7e69ffd2a9bf |
+| — Сливочный медовик | 8dd0e990-f46f-4c89-85d6-d931ebc3ceaf |
 | Королевский торт | f13f2078-4d2d-4516-864f-664327b820c2 (from ea09ce01-4d86-4540-b0e6-82bc11f76723) |
 | Меренговый рулет | a137a3e8-78ee-4768-a93c-440fd176d1bc (from 7a5f82fe-23a3-473c-aeb9-684e60579874) |
 | Круассан «Жаңа жыл» | fe445ff9-2aaf-45c4-adf4-7a9b7d723240 |

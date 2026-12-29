@@ -1,7 +1,7 @@
 import type {
   CancelGiftCertificateRequestDto,
   GiftCertificateDto,
-  IssueGiftCertificateRequestDto, SellGiftCertificateRequestDto, BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerSalaryInfoDto, BakerSalaryReportDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
+  IssueGiftCertificateRequestDto, SellGiftCertificateRequestDto, BakerHistoryDto, BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerSalaryInfoDto, BakerSalaryReportDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
 import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ZeroUncountedRequestDto, ZeroUncountedResultDto, ShelfCountDto, ShelfCountStatusDto, ShelfCountSettingsDto, UpdateShelfCountSettingsRequestDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
@@ -414,6 +414,8 @@ export const api = {
     saveSettings: (dto: BakerAutoPostSettingsDto) => request<BakerAutoPostSettingsDto>("/baker/settings", { method: "PUT", body: JSON.stringify(dto) }),
     // «Рейс»: bakers press «Рейс готов»; when all have, the new notes print on the door laptop.
     neighborSales: (day?: string, sourceLocationId?: string) => request<NeighborSalesDayDto>(withQuery("/baker/neighbor-sales", { day, sourceLocationId })),
+    history: (from: string | undefined, to: string | undefined, sourceLocationId?: string) => request<BakerHistoryDto>(withQuery("/baker/history", { from, to, sourceLocationId })),
+    intake: (id: string) => request<SupplierIntakeDto>(`/baker/intakes/${id}`),
     lowStock: (sourceLocationId?: string) => request<BakerLowStockDto>(withQuery("/baker/low-stock", { sourceLocationId })),
     stock: (sourceLocationId?: string, locationId?: string) => request<BakerStockDto>(withQuery("/baker/stock", { sourceLocationId, locationId })),
     storageTake: (dto: BakerStorageTakeRequestDto) => request<BakerStorageTakeDto>("/baker/storage-take", { method: "POST", body: JSON.stringify(dto) }),
