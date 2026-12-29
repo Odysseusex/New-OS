@@ -52,8 +52,8 @@ export class BakerController {
   // ── «Продажа соседу»: a retail sale at the workshop, paid on the spot ──
   @Get("neighbor-sales")
   @Roles(...NEIGHBOR_SALE_ROLES)
-  neighborSales(@CurrentUser() user: AuthenticatedUser, @Query("day") day?: string, @Query("sourceLocationId") sourceLocationId?: string) {
-    return this.neighbors.day(user, day, sourceLocationId);
+  neighborSales(@CurrentUser() user: AuthenticatedUser, @Query("day") day?: string, @Query("sourceLocationId") sourceLocationId?: string, @Query("defect") defect?: string) {
+    return this.neighbors.day(user, day, sourceLocationId, defect === "true");
   }
 
   @Post("neighbor-sales")

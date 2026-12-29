@@ -1369,6 +1369,12 @@ release (it may be what halves are cut from). «Провести день» show
   price or a STORE point's list (`priceLocationId`, through `priceListLocationId`; points sharing one list are one
   button «Цена точки»); a baker never types one. A resent request with the same `clientId` returns the same sale
   (in-memory, 30 min). The day's list = the workshop's sales without a customer (everyone's).
+- **«Продажа брака −50%»** (owner, 29.12.2026: the bakers spoil bread and buy it themselves at half price): a `/baker`
+  tile = the neighbours' screen with `defect` (`neighbor.tsx`), the same `POST /baker/neighbor-sales {defect: true}`. One
+  price, half of the SHOP's (`baker/shop-prices.ts` `shopPrices`, shared with «Под зарплату»; `DEFECT_SALE_PERCENT`, the
+  till's `markdownPrice`), nobody chooses it. No new tables: an ordinary retail sale at the workshop with `fullUnitPrice`
+  on every line, so the P&L shows the half as a discount and Отчёты count it as a markdown; that is also how it is
+  told from a neighbour's sale (`NeighborSaleDto.defect`, its own day list and `BakerHistoryKind.DEFECT`).
 - **«Списание» from `/baker`** (owner, 30.11.2026; `app/baker/write-off.tsx`, `baker/baker-write-offs.service.ts`,
   `GET|POST /baker/write-offs`, `BAKER_WRITE_OFF_ROLES` = NEIGHBOR_SALE_ROLES, spec `baker/baker-write-offs.spec.ts`): the
   baker picks catalog finished goods + a reason (`BAKER_WRITE_OFF_REASONS`: Брак / Просрочка / Повреждено / Дегустация /

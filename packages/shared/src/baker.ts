@@ -476,10 +476,16 @@ export const NEIGHBOR_SALE_ROLES: Role[] = [...new Set([...BAKER_PHONE_ROLES, Ro
 
 export const NEIGHBOR_SALE_MAX_LINES = 60;
 
+// «Продажа брака» (owner, 29.12.2026): the bakers buy what they have spoiled at half the shop's price. The
+// same retail sale as a neighbour's, with the till's own 50 % markdown on every line.
+export const DEFECT_SALE_PERCENT = 50;
+
 export interface CreateNeighborSaleRequestDto {
   sourceLocationId?: string;
   // A STORE point whose price list to charge; null / absent = the product's base price.
   priceLocationId?: string | null;
+  // «Продажа брака»: spoiled goods at DEFECT_SALE_PERCENT off the shop's price; priceLocationId is not read.
+  defect?: boolean;
   payment: NeighborSalePayment;
   // Same id sent again after a lost answer = the same sale, never a second one.
   clientId: string;
@@ -491,6 +497,8 @@ export interface NeighborSaleDto {
   number: number | null;
   at: string;
   payment: NeighborSalePayment;
+  // Every line marked down = «Продажа брака».
+  defect: boolean;
   total: number;
   createdByName: string;
   lines: { productId: string; productName: string; unit: Unit; quantity: number; unitPrice: number; subtotal: number }[];
@@ -701,6 +709,7 @@ export interface PriceListDto {
 export enum BakerHistoryKind {
   NOTE = "NOTE",
   NEIGHBOR = "NEIGHBOR",
+  DEFECT = "DEFECT",
   SALARY = "SALARY",
   WRITE_OFF = "WRITE_OFF",
   INTAKE = "INTAKE",
@@ -711,6 +720,7 @@ export enum BakerHistoryKind {
 export const BAKER_HISTORY_KIND_LABELS_RU: Record<BakerHistoryKind, string> = {
   [BakerHistoryKind.NOTE]: "Накладные",
   [BakerHistoryKind.NEIGHBOR]: "Соседям",
+  [BakerHistoryKind.DEFECT]: "Продажа брака",
   [BakerHistoryKind.SALARY]: "Под зарплату",
   [BakerHistoryKind.WRITE_OFF]: "Списание",
   [BakerHistoryKind.INTAKE]: "Приходы",

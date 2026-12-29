@@ -203,10 +203,10 @@ export function BakerHistory({ catalog, kind: initialKind = null, onBack, onExpi
           </div>
         ) : (
           <>
-            {(kind === BakerHistoryKind.NEIGHBOR || kind === BakerHistoryKind.SALARY) && (
+            {(kind === BakerHistoryKind.NEIGHBOR || kind === BakerHistoryKind.DEFECT || kind === BakerHistoryKind.SALARY) && (
               <div className="mb-4 flex items-baseline justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-card">
                 <span className="text-base text-muted">
-                  {kind === BakerHistoryKind.NEIGHBOR
+                  {kind !== BakerHistoryKind.SALARY
                     ? `Наличные ${formatMoney(sum(shown.filter((e) => e.payment === "CASH")))} · Kaspi ${formatMoney(sum(shown.filter((e) => e.payment !== "CASH")))}`
                     : "Итого"}
                 </span>

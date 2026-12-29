@@ -25,8 +25,8 @@ import { addDays, startOfZonedDate } from "../common/day-ranges";
 import { InventoryService } from "../inventory/inventory.service";
 import { BakerNotesService, NOTE_PRODUCT } from "./baker-notes.service";
 import { BakerAutoPostService } from "./baker-auto-post.service";
+import { shopPrices } from "./shop-prices";
 import { expandRecipe, loadRecipeIndex } from "../recipes/recipe-tree";
-import { priceListLocationId } from "../common/price-source";
 
 const SEEN_TTL_MS = 30 * 60_000;
 // Movements of one write-off are written in one transaction: same author and reason, within seconds.
@@ -128,7 +128,7 @@ export class BakerWriteOffsService {
         reason: text ? `${BAKER_WRITE_OFF_NOTE}: ${text}` : BAKER_WRITE_OFF_NOTE,
         lines: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
         // The shop's price at this moment, kept on the row: a later price change never alters what was taken.
-        salaryPrices: salary ? (await this.salaryPrices(user.organizationId, items.map((i) => i.productId))).prices : undefined,
+        salaryPrices: salary ? (await shopPrices(this.prisma, user.organizationId, items.map((i) => i.productId))).prices : undefined,
       });
     }
     this.seen.set(key, Date.now());
@@ -155,34 +155,10 @@ export class BakerWriteOffsService {
     return out;
   }
 
-  // Goods taken against the salary are counted at the shop's price (owner, 20.12.2026: «по цене на точках»):
-  // the first active shop's list (its «Цены: как на точке …» followed), the base price where it has none.
-  private async salaryPrices(organizationId: string, productIds?: string[]) {
-    const store = await this.prisma.location.findFirst({
-      where: { organizationId, type: "STORE", isActive: true },
-      orderBy: { createdAt: "asc" },
-      select: { id: true, name: true },
-    });
-    const products = await this.prisma.product.findMany({
-      where: { organizationId, ...(productIds ? { id: { in: productIds } } : NOTE_PRODUCT) },
-      select: { id: true, price: true },
-    });
-    const prices = new Map(products.map((p) => [p.id, p.price.toNumber()]));
-    if (store) {
-      const listId = await priceListLocationId(this.prisma, organizationId, store.id);
-      const own = await this.prisma.productLocationPrice.findMany({
-        where: { locationId: listId, productId: { in: products.map((p) => p.id) } },
-        select: { productId: true, price: true },
-      });
-      for (const row of own) prices.set(row.productId, row.price.toNumber());
-    }
-    return { store, prices };
-  }
-
   async salaryInfo(user: AuthenticatedUser): Promise<BakerSalaryInfoDto> {
     this.assertRole(user);
     const [{ store, prices }, rows] = await Promise.all([
-      this.salaryPrices(user.organizationId),
+      shopPrices(this.prisma, user.organizationId),
       this.prisma.stockMovement.findMany({
         where: {
           organizationId: user.organizationId,

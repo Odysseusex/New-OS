@@ -410,7 +410,7 @@ export const api = {
     // «Проводить накладные сразу».
     saveSettings: (dto: BakerAutoPostSettingsDto) => request<BakerAutoPostSettingsDto>("/baker/settings", { method: "PUT", body: JSON.stringify(dto) }),
     // «Рейс»: bakers press «Рейс готов»; when all have, the new notes print on the door laptop.
-    neighborSales: (day?: string, sourceLocationId?: string) => request<NeighborSalesDayDto>(withQuery("/baker/neighbor-sales", { day, sourceLocationId })),
+    neighborSales: (day?: string, sourceLocationId?: string, defect?: boolean) => request<NeighborSalesDayDto>(withQuery("/baker/neighbor-sales", { day, sourceLocationId, defect: defect ? "true" : undefined })),
     history: (from: string | undefined, to: string | undefined, sourceLocationId?: string) => request<BakerHistoryDto>(withQuery("/baker/history", { from, to, sourceLocationId })),
     intake: (id: string) => request<SupplierIntakeDto>(`/baker/intakes/${id}`),
     lowStock: (sourceLocationId?: string) => request<BakerLowStockDto>(withQuery("/baker/low-stock", { sourceLocationId })),
