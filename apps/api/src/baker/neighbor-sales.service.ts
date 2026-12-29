@@ -8,14 +8,13 @@ import {
   NeighborSalePayment,
   NeighborSalesDayDto,
   PaymentMethod,
-  Role,
   Unit,
   debtDateKey,
 } from "@bakery-os/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { round2, round3 } from "../common/money";
-import { startOfZonedDate } from "../common/day-ranges";
+import { addDays, startOfZonedDate } from "../common/day-ranges";
 import { priceListLocationId } from "../common/price-source";
 import { SalesService } from "../sales/sales.service";
 import { CreateSaleDto } from "../sales/dto/create-sale.dto";
@@ -98,38 +97,31 @@ export class NeighborSalesService {
     return this.one(user.organizationId, sale.id);
   }
 
-  // The day's sales at the workshop with no customer: a baker sees their own, the day roles everyone's.
+  // The day's sales at the workshop with no customer, everyone's (owner, 29.12.2026: a baker has to see whether a
+  // colleague has already rung the sale up).
   async day(user: AuthenticatedUser, dayKey?: string, requestedSource?: string): Promise<NeighborSalesDayDto> {
     this.assertRole(user);
     const { source } = await this.notes.resolveSource(user, requestedSource);
     const key = dayKey && /^\d{4}-\d{2}-\d{2}$/.test(dayKey) ? dayKey : debtDateKey(new Date());
-    const own = user.role === Role.PRODUCTION_STAFF;
-    const rows = await this.prisma.sale.findMany({
-      where: {
-        organizationId: user.organizationId,
-        locationId: source.id,
-        customerId: null,
-        soldAt: { gte: startOfZonedDate(key), lt: startOfZonedDate(nextDay(key)) },
-        ...(own ? { createdById: user.id } : {}),
-      },
-      include: SALE_INCLUDE,
-      orderBy: { soldAt: "desc" },
-    });
-    const sales = rows.map(toDto);
+    const sales = (await this.between(user.organizationId, source.id, key, key)).map(({ sale }) => sale);
     const sum = (p?: NeighborSalePayment) => round2(sales.filter((s) => !p || s.payment === p).reduce((a, s) => a + s.total, 0));
     return { day: key, sales, cash: sum("CASH"), kaspi: sum("KASPI"), total: sum() };
+  }
+
+  // Almaty days from … to, both included, newest first; with who rang it up and what was returned since.
+  async between(organizationId: string, locationId: string, fromKey: string, toKey: string): Promise<{ sale: NeighborSaleDto; createdById: string; returned: number }[]> {
+    const rows = await this.prisma.sale.findMany({
+      where: { organizationId, locationId, customerId: null, soldAt: { gte: startOfZonedDate(fromKey), lt: startOfZonedDate(addDays(toKey, 1)) } },
+      include: { ...SALE_INCLUDE, returns: { select: { totalAmount: true } } },
+      orderBy: { soldAt: "desc" },
+    });
+    return rows.map((r) => ({ sale: toDto(r), createdById: r.createdById, returned: round2(r.returns.reduce((s, x) => s + x.totalAmount.toNumber(), 0)) }));
   }
 
   private async one(organizationId: string, id: string): Promise<NeighborSaleDto> {
     const row = await this.prisma.sale.findFirstOrThrow({ where: { id, organizationId }, include: SALE_INCLUDE });
     return toDto(row);
   }
-}
-
-function nextDay(key: string): string {
-  const d = new Date(`${key}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
 }
 
 const SALE_INCLUDE = {

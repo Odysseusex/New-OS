@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft, Banknote, CheckCircle2, Search, Smartphone, X } from "lucide-react";
+import { ArrowLeft, Banknote, CheckCircle2, History, Search, Smartphone, X } from "lucide-react";
 import type { BakerCatalogDto, NeighborSalePayment, NeighborSalesDayDto } from "@bakery-os/shared";
-import { NEIGHBOR_SALE_PAYMENT_LABELS_RU, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
+import { BakerHistoryKind, NEIGHBOR_SALE_PAYMENT_LABELS_RU, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatQuantity } from "@/lib/format";
+import { BakerHistory } from "./history";
 
 type Line = { productId: string; qty: string };
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" });
@@ -41,6 +42,8 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [day, setDay] = useState<NeighborSalesDayDto | null>(null);
+  // Earlier days, laid over this screen: what is typed here stays.
+  const [history, setHistory] = useState(false);
   // One id per sale being made: pressing again after a lost answer makes no second sale.
   const clientId = useRef(newId());
   const qtyRefs = useRef(new Map<string, HTMLInputElement>());
@@ -91,6 +94,8 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
     }
   }
 
+  if (history) return <BakerHistory catalog={catalog} kind={BakerHistoryKind.NEIGHBOR} onBack={() => setHistory(false)} onExpired={onExpired} />;
+
   const chip = (active: boolean) =>
     clsx("flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl border px-3 text-base font-semibold", active ? "border-accent bg-accent text-accent-foreground" : "border-border bg-surface text-foreground");
 
@@ -104,6 +109,10 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
           <h1 className="truncate text-xl font-semibold text-foreground">Продажа соседу</h1>
           <p className="truncate text-base text-muted">{catalog.sourceLocationName} · оплата сразу</p>
         </div>
+        <button type="button" onClick={() => setHistory(true)} className="ml-auto flex h-12 shrink-0 items-center gap-2 rounded-2xl border border-border bg-surface px-3 text-base font-medium text-foreground active:bg-surface-muted">
+          <History className="h-5 w-5" strokeWidth={1.75} />
+          История
+        </button>
       </header>
 
       <div className="flex-1 px-4 pb-44 pt-4">
@@ -228,7 +237,7 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
                   </div>
                   <p className="text-sm text-muted">
                     {s.lines.map((l) => `${l.productName} ${formatQuantity(l.quantity)}`).join(", ")}
-                    {catalog.seesAll ? ` · ${s.createdByName}` : ""}
+                    {` · ${s.createdByName}`}
                   </p>
                 </li>
               ))}

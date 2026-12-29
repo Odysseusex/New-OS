@@ -17,6 +17,8 @@ import { BakerAutoPostService } from "./baker-auto-post.service";
 
 // A clientId seen recently → the transfer it made. The API is one process; a phone resends within seconds.
 const SEEN_TTL_MS = 30 * 60_000;
+// How the transfer's note begins — «История» finds these documents by it.
+export const STORAGE_TAKE_NOTE = "Достали из «";
 
 // «Достать из морозильника» (owner, 16.12.2026): the confectioners freeze cakes ahead of New Year in a storage point
 // (a WAREHOUSE). Taking them out is an ordinary transfer storage → workshop, so a note to a shop afterwards finds the
@@ -79,7 +81,7 @@ export class BakerStorageService {
     const doc = await this.requisitions.transfer(actor, {
       fromLocationId: storage.id,
       toLocationId: source.id,
-      note: `Достали из «${storage.name}» · ${user.fullName}`,
+      note: `${STORAGE_TAKE_NOTE}${storage.name}» · ${user.fullName}`,
       lines,
     });
     await this.prisma.$transaction(async (tx) => {

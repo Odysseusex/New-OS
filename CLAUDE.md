@@ -1359,7 +1359,7 @@ release (it may be what halves are cut from). «Провести день» show
   account, created on first use; Kaspi → `PaymentMethod.TRANSFER` → `nonCashAccountFor`). Price = the product's base
   price or a STORE point's list (`priceLocationId`, through `priceListLocationId`; points sharing one list are one
   button «Цена точки»); a baker never types one. A resent request with the same `clientId` returns the same sale
-  (in-memory, 30 min). The day's list = the workshop's sales without a customer (a baker sees their own).
+  (in-memory, 30 min). The day's list = the workshop's sales without a customer (everyone's).
 - **«Списание» from `/baker`** (owner, 30.11.2026; `app/baker/write-off.tsx`, `baker/baker-write-offs.service.ts`,
   `GET|POST /baker/write-offs`, `BAKER_WRITE_OFF_ROLES` = NEIGHBOR_SALE_ROLES, spec `baker/baker-write-offs.spec.ts`): the
   baker picks catalog finished goods + a reason (`BAKER_WRITE_OFF_REASONS`: Брак / Просрочка / Повреждено / Дегустация /
@@ -1376,6 +1376,16 @@ release (it may be what halves are cut from). «Провести день» show
   Крем 3 кг[ · comment]». Those raw materials WERE used, so like production consumption they may go below zero while
   «Уход в минус» is on (`applyBatch(…, {allowNegative: true})` → `allowsNegativeStock`; every other write-off stays
   strict). Mixed with other goods = two documents, each deduped by `clientId` on its own. Spec in `baker-write-offs.spec.ts`.
+- **«История» on `/baker`** (owner, 29.12.2026: the bakers kept asking HIM to look up yesterday — «пробивали ли соседям,
+  под зарплату»): a bar on the home screen and a button on «Продажа соседу» (`app/baker/history.tsx`, laid over the sale, so
+  what is typed stays). `GET /baker/history?from&to&sourceLocationId` (`baker/baker-history.service.ts`, BAKER_NOTE_ROLES, ≤ 31
+  days, spec `baker-history.spec.ts`), read-only: notes, neighbours' sales, «Под зарплату», write-offs, intakes, «Достать в
+  цех», the fridge sheet. Сегодня / Вчера / Неделя + ‹ date ›, search by product / name / recipient, chips by kind.
+  **Everyone's entries of the workshop with their author** (a baker's own alone cannot answer «did anybody enter it?») — so
+  «Сегодня продано соседям», the write-off and «Под зарплату» lists on the phone show everyone's too; a note is still shared
+  and an intake's photos opened only by its author and the day roles; an operator gets no neighbours' takings / salary /
+  write-offs. Home tiles say «Сегодня: N». The per-person «Под зарплату» report stays closed to bakers. His words the same day:
+  he expects me to PROPOSE ideas for efficiency myself, not only do what he names.
 - **«Под зарплату»** (owner, 30.11.2026: bakers take goods against their salary): `WriteOffReason.SALARY` (migration
   `20261220120000_write_off_salary`, enum value only; also in `MANUAL_WRITE_OFF_REASONS`), a `/baker` button «Под
   зарплату» = the same write-off screen with `salary` (no reason chips; «Кто взял» = the employee's name typed into the
@@ -1390,7 +1400,7 @@ release (it may be what halves are cut from). «Провести день» show
   additive, null on every other row; old rows read the base price) — a later price change never alters what was taken.
   Report Производство → «Под зарплату» (`components/salary-takes-tab.tsx`, `GET /baker/salary/report?from&to` Almaty
   days ≤ 366, `SALARY_REPORT_ROLES` = BAKER_DAY_ROLES + ACCOUNTANT): per person a total, a click shows what and when,
-  Excel/PDF. Accounting UNCHANGED (variant А: a write-off at cost). The phone's «Списание» / «Под зарплату» list has «‹ дата ›» (owner, 23.12.2026; `GET /baker/write-offs?day=`): a baker sees their own entries of any earlier day, the day roles everyone's; read only. Offered for later, NOT built: variant Б — a sale to
+  Excel/PDF. Accounting UNCHANGED (variant А: a write-off at cost). The phone's «Списание» / «Под зарплату» list has «‹ дата ›» (owner, 23.12.2026; `GET /baker/write-offs?day=`): everyone's entries with their author since 29.12.2026; read only. Offered for later, NOT built: variant Б — a sale to
   the employee on account closed against salary, once employees are entered in Персонал.
 - **«Низкие остатки» on `/baker`** (owner, 01.12.2026; `app/baker/low-stock.tsx`, `baker/baker-low-stock.service.ts`,
   `GET /baker/low-stock`, `BAKER_LOW_STOCK_ROLES`, spec `baker/baker-low-stock.spec.ts`): everything at the workshop

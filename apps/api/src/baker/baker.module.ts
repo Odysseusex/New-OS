@@ -13,12 +13,13 @@ import { NeighborSalesService } from "./neighbor-sales.service";
 import { BakerStorageService } from "./baker-storage.service";
 import { BakerWriteOffsService } from "./baker-write-offs.service";
 import { BakerLowStockService } from "./baker-low-stock.service";
+import { BakerHistoryService } from "./baker-history.service";
 import { PriceListService } from "./price-list.service";
 import { InventoryModule } from "../inventory/inventory.module";
 
 @Module({
   imports: [InventoryModule, ProductionModule, SalesModule, TelegramModule],
   controllers: [BakerController],
-  providers: [BakerNotesService, BakerDayService, SupplierIntakesService, PrintJobsService, StaffPushService, BakerAutoPostService, NeighborSalesService, BakerWriteOffsService, BakerLowStockService, PriceListService, BakerStorageService],
+  providers: [BakerNotesService, BakerDayService, SupplierIntakesService, PrintJobsService, StaffPushService, BakerAutoPostService, NeighborSalesService, BakerWriteOffsService, BakerLowStockService, PriceListService, BakerStorageService, BakerHistoryService],
 })
 export class BakerModule {}
