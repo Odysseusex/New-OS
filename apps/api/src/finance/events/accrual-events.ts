@@ -6,6 +6,7 @@ import {
 } from "@bakery-os/shared";
 import { CostingService } from "../../costing/costing.service";
 import { round2 } from "../../common/money";
+import { inPages } from "../../common/in-pages";
 import { expenseAccrualEffect } from "./rules";
 import { scoped, type DbClient } from "./scope";
 import type { ProjectionOptions } from "./projector";
@@ -48,7 +49,31 @@ export async function accrualEvents(
   const only = (ids: string[] | undefined) => (ids ? { id: { in: ids } } : {});
   const none = (ids: string[] | undefined) => ids !== undefined && ids.length === 0;
 
-  const [org, sales, returns, expenses, movements, openingAssets] = await Promise.all([
+  const readSales = (at: object) =>
+    prisma.sale.findMany({
+      where: { organizationId, ...only(saleIds), ...before("soldAt") },
+      select: {
+        id: true,
+        soldAt: true,
+        totalAmount: true,
+        items: {
+          select: {
+            productId: true,
+            quantity: true,
+            unitPrice: true,
+            fullUnitPrice: true,
+            subtotal: true,
+            unitCost: true,
+            consignmentSupplierId: true,
+            consignmentUnitCost: true,
+            product: { select: { trackInventory: true } },
+          },
+        },
+      },
+      ...at,
+    });
+  // One document's checks are read here; a report's — every check there is — a page at a time below.
+  const [org, scopedSales, returns, expenses, movements, openingAssets] = await Promise.all([
     isScoped ? Promise.resolve(null) : prisma.organization.findUnique({
       where: { id: organizationId },
       select: {
@@ -58,10 +83,7 @@ export async function accrualEvents(
         openingPayablesValue: true,
       },
     }),
-    none(saleIds) ? Promise.resolve([]) : prisma.sale.findMany({
-      where: { organizationId, ...only(saleIds), ...before("soldAt") },
-      include: { items: { include: { product: { select: { trackInventory: true } } } } },
-    }),
+    !isScoped || none(saleIds) ? Promise.resolve([]) : readSales({}),
     none(returnIds) ? Promise.resolve([]) : prisma.saleReturn.findMany({
       where: { organizationId, ...only(returnIds), ...before("returnedAt") },
       include: { items: { include: { product: { select: { trackInventory: true } } } } },
@@ -93,7 +115,7 @@ export async function accrualEvents(
   // scoped projection asks for just the products it touches.
   const neededProducts = isScoped
     ? [...new Set([
-        ...sales.flatMap((x) => x.items.map((i) => i.productId)),
+        ...scopedSales.flatMap((x) => x.items.map((i) => i.productId)),
         ...returns.flatMap((x) => x.items.map((i) => i.productId)),
         ...movements.map((m) => m.productId),
       ])]
@@ -139,7 +161,7 @@ export async function accrualEvents(
   }
 
   // ── sales ──────────────────────────────────────────────────────────────
-  for (const sale of sales) {
+  for await (const page of isScoped ? [scopedSales] : inPages(readSales)) for (const sale of page) {
     let discounts = 0;
     let consignment = 0;
     for (const item of sale.items) {

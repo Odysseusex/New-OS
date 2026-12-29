@@ -34,8 +34,8 @@ originally connected to the old account. Current state:
   pg_restore into an EMPTY target in one transaction, row counts compared; it was run by a one-off GitHub
   workflow with two repository secrets, since removed — see commit d392910). The old Neon project `BakeryOS`
   was DELETED by the owner on 13.12.2026. Neon is on the paid «Launch» plan since 13.12.2026 (bought by the owner;
-  the 100 compute-hour stop no longer applies; advised to cap autoscaling at 1 CU). Render is still FREE: it sleeps
-  after 15 idle minutes (the first sale of the morning is slow).
+  the 100 compute-hour stop no longer applies; advised to cap autoscaling at 1 CU). Render is still FREE (512 MB, 0.1 CPU): it sleeps
+  after 15 idle minutes (~1 min to wake; advised: the $7 plan, no sleep) and dies when a report needs more memory (see «Known bug classes»).
 - Two env vars are the most common source of "it's live but doesn't work":
   - Render's `WEB_ORIGIN` must exactly equal the frontend's production
     domain (CORS) — a mismatch surfaces as a generic "Не удалось войти"
@@ -3079,6 +3079,20 @@ such a prompt is a hard stop — follow it literally and ask afterwards.
   code Render was actually running (a stale/failed auto-deploy), not a code
   bug. When a route that should exist behaves like a sibling `:id` route
   instead, suspect a stale backend deploy before suspecting the new code.
+
+- **A report that reads every check takes the live server down** (29.12.2026; owner: «заходишь — данные не грузятся, обновил — выкинуло, 10 минут не
+  войти»). Render free = 512 MB, 0.1 CPU. `getProfitAndLoss` loaded every check of the month with each line's WHOLE product; «Дашборд» ran it three
+  times side by side → out of memory → the process died, tills included; by the end of a 9 000-check month every opening did it (502 after 25 s, then
+  503). P&L, break-even, «Отчёт», demand and ABC crashed alike. Now: the P&L groups identical lines in the database (`groupBy`, rounding still per line × count);
+  everything else walks `common/in-pages.ts` (`for await (const page of inPages(…))`) with a narrow `select`. **Never `findMany` sales / sale items / stock or cash
+  movements of a period with `include: { product: true }`; never build `Intl.DateTimeFormat` inside a loop** (it alone cost hundreds of MB).
+  Check a new report on ~11 000 checks with `node --max-old-space-size=256`: figures compared before / after, peak RSS ≤ ~350 MB. The events
+  (`FinancialEventProjector`) still hold every event since the start in memory — fine for tens of thousands, to be rethought within a year.
+- **While the server is down a burst of requests makes it worse**: Render's edge answers an address that keeps asking with «429» + a Cloudflare
+  challenge (no CORS headers → the browser's bare TypeError). So `lib/server-wait.ts`: ONE quiet `/health` question every 5 s, all READS and the sign-in wait
+  for it (≤ 2 min) and are asked again; writes are never repeated. `ServerWaitNotice` tells the person. `AuthProvider` ends a login ONLY on
+  401 / 403 — it used to drop it on any failure, which threw people out exactly when signing in could not work.
+- **Don't probe production with heavy GETs** — `/dashboard/finance` called from here (29.12.2026) crashed the live server. Reproduce locally.
 
 ## Module status
 

@@ -8,6 +8,7 @@ import { fixedAssetEvents } from "./fixed-asset-events";
 import { accrualEvents } from "./accrual-events";
 import { costCorrectionEvents } from "./cost-correction-events";
 import { CostingService } from "../../costing/costing.service";
+import { inPages } from "../../common/in-pages";
 import { DbClient, ProjectionScope, scoped } from "./scope";
 export type { DbClient, ProjectionScope } from "./scope";
 export { scoped } from "./scope";
@@ -17,6 +18,26 @@ export interface ProjectionOptions {
   upTo?: Date;
   scope?: ProjectionScope;
 }
+
+const MOVEMENT_SELECT = {
+  id: true,
+  accountId: true,
+  type: true,
+  amount: true,
+  occurredAt: true,
+  categoryId: true,
+  expenseId: true,
+  invoiceId: true,
+  consignmentPaymentId: true,
+  purchaseOrderPaymentId: true,
+  supplierReturnId: true,
+  fixedAssetId: true,
+  saleId: true,
+  transferGroupId: true,
+  categoryRef: true,
+  expense: { select: { categoryRef: true } },
+  account: { select: { type: true } },
+} as const;
 
 // Rebuilds the organization's financial events from its source ledgers and
 // documents. Nothing here writes: the result is a pure function of what is
@@ -49,11 +70,15 @@ export class FinancialEventProjector {
   private async cashEvents(organizationId: string, opts: ProjectionOptions): Promise<FinancialEvent[]> {
     const ids = scoped(opts.scope, "cashMovementIds");
     if (ids && ids.length === 0) return [];
-    let rows = await this.prisma.cashMovement.findMany({
-      where: { organizationId, ...(ids ? { id: { in: ids } } : {}), ...(opts.upTo ? { occurredAt: { lte: opts.upTo } } : {}) },
-      include: { categoryRef: true, expense: { include: { categoryRef: true } }, account: { select: { type: true } } },
-      orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
-    });
+    const read = (at: { orderBy: [{ occurredAt: "asc" }, { id: "asc" }] }) =>
+      this.prisma.cashMovement.findMany({
+        where: { organizationId, ...(ids ? { id: { in: ids } } : {}), ...(opts.upTo ? { occurredAt: { lte: opts.upTo } } : {}) },
+        select: MOVEMENT_SELECT,
+        ...at,
+      });
+    const orderBy: [{ occurredAt: "asc" }, { id: "asc" }] = [{ occurredAt: "asc" }, { id: "asc" }];
+    // One document's movements at once; a report's — every movement there is — a page at a time.
+    let rows = ids ? await read({ orderBy }) : [];
     if (ids) {
       // A transfer is one event over two movements: bring the other leg in.
       const groups = [...new Set(rows.map((r) => r.transferGroupId).filter((g): g is string => !!g))];
@@ -61,7 +86,7 @@ export class FinancialEventProjector {
         const known = new Set(rows.map((r) => r.id));
         const legs = await this.prisma.cashMovement.findMany({
           where: { organizationId, transferGroupId: { in: groups }, id: { notIn: [...known] } },
-          include: { categoryRef: true, expense: { include: { categoryRef: true } }, account: { select: { type: true } } },
+          select: MOVEMENT_SELECT,
         });
         rows = [...rows, ...legs];
       }
@@ -69,7 +94,7 @@ export class FinancialEventProjector {
 
     const events: FinancialEvent[] = [];
     const transferGroups = new Map<string, CashMovementSource[]>();
-    for (const row of rows) {
+    for await (const page of ids ? [rows] : inPages(read, { size: 3000, orderBy })) for (const row of page) {
       const source: CashMovementSource = {
         id: row.id,
         accountId: row.accountId,

@@ -19,6 +19,8 @@ async function bootstrap() {
     // The web app reads the server's clock from it (a device with a wrong clock
     // otherwise asks for a «Сегодня» that has not started yet).
     exposedHeaders: ["Date"],
+    // The browser asks permission once a day, not before every single request (half of all requests were these).
+    maxAge: 86_400,
   });
   // Behind Render's proxy: the caller's address (sign-in attempt limits) is in X-Forwarded-For.
   app.set("trust proxy", true);
