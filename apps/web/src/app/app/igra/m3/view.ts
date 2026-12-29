@@ -7,15 +7,18 @@
 //  - when nothing moves nothing is drawn; when the phone is slow the live canvas drops its resolution by itself.
 
 import { TICK, isBlock, type Board, type Ev, type Piece, type Power } from "./engine";
-import { CHOCO, CRATE, ICE, JAM, KINDS } from "./levels";
+import { CHOCO, CRATE, ICE, JAM } from "./levels";
 import type { Sound } from "./sound";
 
-export const ATLAS = "/site/app/igra/m3/atlas.webp?v=2";
+export const ATLAS = "/site/app/igra/m3/atlas.webp?v=8";
 /** Cells of the atlas, 200 px each, six in a row. */
-export const SPRITE: Record<string, number> = { strawberry: 0, samsa: 1, lemonade: 2, kartoshka: 3, frambini: 4, cloud: 5, rocketH: 6, bomb: 7, plane: 8, donut: 9, pin: 10, star: 11, crate: 12, crate2: 13, choco: 14, choco2: 15, ice: 16, jam: 17 };
+export const SPRITE: Record<string, number> = { strawberry: 0, vatrushka: 1, cloud: 2, norwegian: 3, croissant: 4, pistachio: 5, oreshek: 18, tiramisu: 19, banana: 20, roll: 21, honey: 22, cinnabon: 23, rocketH: 6, bomb: 7, plane: 8, donut: 9, pin: 10, star: 11, crate: 12, crate2: 13, choco: 14, choco2: 15, ice: 16, jam: 17 };
 const A = 200;
-export const goalSprite = (key: number) => (key === JAM ? "jam" : key === ICE ? "ice" : key === CRATE ? "crate" : key === CHOCO ? "choco" : KINDS[key]);
-const COLORS = ["#ff3b30", "#ffb31a", "#a6e02e", "#2f7bff", "#ff4f8b", "#f3eefc"];
+/** The atlas: six pictures in a row, this many rows. */
+export const ATLAS_ROWS = 4;
+export const goalSprite = (key: number, goods: string[]) => (key === JAM ? "jam" : key === ICE ? "ice" : key === CRATE ? "crate" : key === CHOCO ? "choco" : goods[key]);
+/** The crumbs a piece breaks into. */
+const COLORS: Record<string, string> = { strawberry: "#ff3b30", roll: "#ff7f9e", vatrushka: "#ffb84d", croissant: "#ffb84d", oreshek: "#ffc45a", tiramisu: "#b9743f", cloud: "#f3eefc", norwegian: "#ffd34d", banana: "#ffe27a", honey: "#f29a2e", pistachio: "#a6d84a", cinnabon: "#a6d84a" };
 const WOOD = "#e2932e", COCOA = "#8a4a26", FROST = "#cfeaff", RED = "#e3163c", GOLD = "#ffd84a";
 
 type Pic = HTMLCanvasElement;
@@ -155,7 +158,7 @@ export class View {
       return out;
     };
     const p = s * 0.95;
-    KINDS.forEach((k, i) => {
+    this.board.level.goods.forEach((k, i) => {
       this.pics[`k${i}`] = cut(k, p);
       this.pics[`f${i}`] = cut(k, s * 0.8);
     });
@@ -201,7 +204,7 @@ export class View {
       g.fill();
       this.pics[name] = out;
     };
-    COLORS.forEach((c, i) => chip(`c${i}`, c));
+    this.board.level.goods.forEach((k, i) => chip(`c${i}`, COLORS[k]));
     chip("wood", WOOD);
     chip("cocoa", COCOA);
     chip("frost", FROST);
@@ -314,12 +317,16 @@ export class View {
     }
   }
   private say(text: string, size = 38) {
-    const px = size * this.dpr;
-    const probe = newCanvas(4, 4).getContext("2d")!;
-    const font = `900 ${px}px ${getComputedStyle(this.live).fontFamily}`;
-    probe.font = font;
-    const w = probe.measureText(text).width + px;
-    const pic = newCanvas(w, px * 1.7);
+    const face = getComputedStyle(this.live).fontFamily, probe = newCanvas(4, 4).getContext("2d")!;
+    let px = size * this.dpr;
+    const wide = (lines: string[]) => ((probe.font = `900 ${px}px ${face}`), Math.max(...lines.map((l) => probe.measureText(l).width)) + px);
+    // never wider than the screen, the jump of the first moment included: two lines first, smaller letters after that
+    const room = (this.w * this.dpr - 16 * this.dpr) / 1.12;
+    let lines = [text];
+    if (wide(lines) > room && text.includes(" ")) lines = [text.slice(0, text.lastIndexOf(" ")), text.slice(text.lastIndexOf(" ") + 1)];
+    px = Math.min(px, (px * room) / wide(lines));
+    const w = wide(lines), step = px * 1.08, font = `900 ${px}px ${face}`;
+    const pic = newCanvas(w, px * 1.7 + step * (lines.length - 1));
     const g = pic.getContext("2d")!;
     g.font = font;
     g.textAlign = "center";
@@ -327,15 +334,17 @@ export class View {
     g.lineJoin = "round";
     g.lineWidth = px * 0.3;
     g.strokeStyle = "#b3261a";
-    g.strokeText(text, w / 2, px * 0.92);
+    lines.forEach((l, i) => g.strokeText(l, w / 2, px * 0.92 + i * step));
     g.lineWidth = px * 0.14;
     g.strokeStyle = "#ffffff";
-    g.strokeText(text, w / 2, px * 0.85);
-    const f = g.createLinearGradient(0, px * 0.4, 0, px * 1.3);
-    f.addColorStop(0, "#ffe14d");
-    f.addColorStop(1, "#ff8a00");
-    g.fillStyle = f;
-    g.fillText(text, w / 2, px * 0.85);
+    lines.forEach((l, i) => g.strokeText(l, w / 2, px * 0.85 + i * step));
+    lines.forEach((l, i) => {
+      const f = g.createLinearGradient(0, px * 0.4 + i * step, 0, px * 1.3 + i * step);
+      f.addColorStop(0, "#ffe14d");
+      f.addColorStop(1, "#ff8a00");
+      g.fillStyle = f;
+      g.fillText(l, w / 2, px * 0.85 + i * step);
+    });
     this.words = [{ pic, x: this.bx + (this.board.cols * this.s) / 2, y: this.by + this.board.rows * this.s * 0.4, t: 0 }];
   }
   praise(text: string) {
@@ -352,7 +361,7 @@ export class View {
         break;
       }
       case "goal": {
-        const pic = e.key >= 0 ? this.pics[`f${e.key}`] : this.pics[`f${goalSprite(e.key)}`];
+        const pic = e.key >= 0 ? this.pics[`f${e.key}`] : this.pics[`f${goalSprite(e.key, this.board.level.goods)}`];
         const x = this.cx(e.c), y = this.cy(e.r), to = this.hooks.goalAt(e.index);
         if (e.key >= 0) this.ghosts = this.ghosts.filter((q) => !(q.t === 0 && q.r === e.r && q.c === e.c));
         const far = Math.hypot(to.x - x, to.y - y);
@@ -428,7 +437,7 @@ export class View {
         break;
       case "match":
         this.sound.pop(e.chain);
-        if (e.chain >= 3) this.say(e.chain >= 7 ? "Божественно!" : e.chain >= 5 ? "Невероятно!" : e.chain === 4 ? "Обалденно!" : "Вкусно!");
+        if (e.chain >= 3) this.say(e.chain >= 7 ? "Пальчики оближешь!" : e.chain >= 5 ? "Объедение!" : e.chain === 4 ? "Очень вкусно!" : "Вкусно!");
         break;
       case "swap":
         this.sound.play("swap", 0.6);

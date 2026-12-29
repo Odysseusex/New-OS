@@ -692,3 +692,67 @@ export interface PriceListDto {
   points: { id: string; name: string }[];
   groups: PriceListGroupDto[];
 }
+
+// ── «История» on the bakers' phone (owner, 29.12.2026: «чтобы они сами смотрели») ──
+// Everything recorded at the workshop on any earlier day, in one list: whether the neighbours' sale was rung
+// up, who took what against the salary, which накладные went out. Every baker sees the whole workshop's
+// entries with their author — «did anybody enter it yesterday?» cannot be answered from one's own alone.
+// Read-only: nothing of a past day is changed from here.
+export enum BakerHistoryKind {
+  NOTE = "NOTE",
+  NEIGHBOR = "NEIGHBOR",
+  SALARY = "SALARY",
+  WRITE_OFF = "WRITE_OFF",
+  INTAKE = "INTAKE",
+  STORAGE = "STORAGE",
+  FRIDGE = "FRIDGE",
+}
+
+export const BAKER_HISTORY_KIND_LABELS_RU: Record<BakerHistoryKind, string> = {
+  [BakerHistoryKind.NOTE]: "Накладные",
+  [BakerHistoryKind.NEIGHBOR]: "Соседям",
+  [BakerHistoryKind.SALARY]: "Под зарплату",
+  [BakerHistoryKind.WRITE_OFF]: "Списание",
+  [BakerHistoryKind.INTAKE]: "Приходы",
+  [BakerHistoryKind.STORAGE]: "Достали в цех",
+  [BakerHistoryKind.FRIDGE]: "Холодильник",
+};
+
+export const BAKER_HISTORY_MAX_DAYS = 31;
+
+export interface BakerHistoryLineDto {
+  productName: string;
+  unit: Unit;
+  quantity: number;
+  unitPrice: number | null;
+}
+
+export interface BakerHistoryEntryDto {
+  key: string;
+  kind: BakerHistoryKind;
+  // The document behind it, for a note and an intake (opened by its author and the day roles).
+  documentId: string | null;
+  // The Almaty day it belongs to, YYYY-MM-DD.
+  day: string;
+  at: string;
+  // Who it is about: the recipient, the person who took the goods, the reason, the supplier…
+  title: string;
+  byName: string;
+  mine: boolean;
+  // Money of the entry; null where there is none (a write-off, the fridge, an intake without a total).
+  total: number | null;
+  // How a neighbour paid / a supplier was paid, in words.
+  payment: string | null;
+  comment: string | null;
+  status: { text: string; tone: "good" | "wait" | "bad" } | null;
+  lines: BakerHistoryLineDto[];
+}
+
+export interface BakerHistoryDto {
+  from: string;
+  to: string;
+  today: string;
+  sourceLocationId: string;
+  // Newest first.
+  entries: BakerHistoryEntryDto[];
+}

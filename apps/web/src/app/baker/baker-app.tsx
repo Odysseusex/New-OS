@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, ShoppingBag, Trash2, Wallet, TriangleAlert, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
-import type { BakerCatalogDto, BakerDayDto, BakerLowStockDto, BakerStockDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
-import { BAKER_NOTE_STATUS_LABELS_RU, BakerNoteKind, BakerNoteStatus, SUPPLIER_INTAKE_MINE_PAGE, UNIT_LABELS_RU, Unit, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
+import { ArrowLeft, CalendarDays, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, ShoppingBag, Trash2, Wallet, TriangleAlert, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
+import type { BakerCatalogDto, BakerDayDto, BakerHistoryEntryDto, BakerLowStockDto, BakerStockDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
+import { BAKER_NOTE_STATUS_LABELS_RU, BakerHistoryKind, BakerNoteKind, BakerNoteStatus, SUPPLIER_INTAKE_MINE_PAGE, UNIT_LABELS_RU, Unit, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { AllIntakes, IntakeForm, IntakeView, MyIntakes } from "./intake";
+import { BakerHistory } from "./history";
 import { NeighborSale } from "./neighbor";
 import { BakerWriteOff } from "./write-off";
 import { LowStock } from "./low-stock";
@@ -26,6 +27,7 @@ type View =
   | { name: "writeOff" }
   | { name: "salary" }
   | { name: "low" }
+  | { name: "history" }
   | { name: "stock"; stock: BakerStockDto; title: string }
   | { name: "storageTake"; stock: BakerStockDto }
   | { name: "counts" }
@@ -52,6 +54,8 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   const [stocks, setStocks] = useState<BakerStockDto[]>([]);
   // How many of the baker's own intakes still wait to be entered (null = not read).
   const [waiting, setWaiting] = useState<number | null>(null);
+  // Today's entries of the whole workshop: a tile says when somebody has already recorded something.
+  const [recorded, setRecorded] = useState<BakerHistoryEntryDto[]>([]);
   const [sourceId, setSourceId] = useState<string | undefined>(undefined);
   const [view, setView] = useState<View>({ name: "home" });
   // An earlier day's notes, to look at (owner, 28.11.2026: the bakers could not open yesterday's). null = today.
@@ -86,6 +90,10 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
       api.baker
         .myIntakes(undefined, "waiting")
         .then((list) => setWaiting(list.length))
+        .catch(() => undefined);
+      api.baker
+        .history(undefined, undefined, c.sourceLocationId)
+        .then((h) => setRecorded(h.entries))
         .catch(() => undefined);
       api.baker.lowStock(c.sourceLocationId).then(setLow).catch(() => undefined);
       Promise.all([undefined, ...c.recipients.filter((r) => r.storage).map((r) => r.id)].map((id) => api.baker.stock(c.sourceLocationId, id)))
@@ -164,6 +172,9 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   if (view.name === "intake") {
     return <IntakeForm catalog={catalog} onBack={() => home()} onDone={home} onExpired={onLock} />;
   }
+  if (view.name === "history") {
+    return <BakerHistory catalog={catalog} onBack={() => setView({ name: "home" })} onExpired={onLock} />;
+  }
   if (view.name === "neighbor") {
     return <NeighborSale catalog={catalog} onBack={() => home()} onDone={(text) => home(text)} onExpired={onLock} />;
   }
@@ -209,6 +220,10 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   }
 
   const fridge = day.fridge;
+  const todayNote = (kind: BakerHistoryKind) => {
+    const n = recorded.filter((e) => e.kind === kind).length;
+    return n > 0 ? `Сегодня: ${n}` : undefined;
+  };
   return (
     <main className="mx-auto w-full max-w-xl px-4 pb-10 pt-4">
       <header className="mb-4 flex items-start justify-between gap-3">
@@ -258,10 +273,10 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
         Новая накладная
       </button>
       <div className="mb-6 grid grid-cols-2 gap-3">
-        <Tile icon={ShoppingBag} title="Продажа соседу" onClick={() => setView({ name: "neighbor" })} />
+        <Tile icon={ShoppingBag} title="Продажа соседу" note={todayNote(BakerHistoryKind.NEIGHBOR)} onClick={() => setView({ name: "neighbor" })} />
         <Tile icon={Camera} title="Приход от поставщика" onClick={() => setView({ name: "intake" })} />
-        <Tile icon={Trash2} title="Списание" onClick={() => setView({ name: "writeOff" })} />
-        <Tile icon={Wallet} title="Под зарплату" onClick={() => setView({ name: "salary" })} />
+        <Tile icon={Trash2} title="Списание" note={todayNote(BakerHistoryKind.WRITE_OFF)} onClick={() => setView({ name: "writeOff" })} />
+        <Tile icon={Wallet} title="Под зарплату" note={todayNote(BakerHistoryKind.SALARY)} onClick={() => setView({ name: "salary" })} />
         <Tile
           icon={Snowflake}
           title="Холодильник на завтра"
@@ -270,6 +285,19 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
           onClick={() => setView({ name: "edit", kind: BakerNoteKind.FRIDGE, recipient: null, note: fridge })}
         />
         <Tile icon={ClipboardList} title="Остатки на точках" onClick={() => setView({ name: "counts" })} />
+        {/* Owner, 29.12.2026: the bakers kept asking him to look up yesterday. */}
+        <button
+          type="button"
+          onClick={() => setView({ name: "history" })}
+          className="col-span-2 flex min-h-[3.75rem] items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left shadow-card active:bg-surface-muted"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-accent">
+            <CalendarDays className="h-5 w-5" strokeWidth={1.75} />
+          </span>
+          <span className="min-w-0 flex-1 text-base font-semibold text-foreground">История</span>
+          <span className="text-base text-muted">вчера, неделя</span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
+        </button>
         {/* Owner, 16.12.2026: the fridge sheet belongs to its evening; what is left is on the books, any day. */}
         {stocks.map((s) => {
           const title = s.storage ? s.locationName : "Сейчас в холодильнике";

@@ -1368,7 +1368,7 @@ release (it may be what halves are cut from). «Провести день» show
   account, created on first use; Kaspi → `PaymentMethod.TRANSFER` → `nonCashAccountFor`). Price = the product's base
   price or a STORE point's list (`priceLocationId`, through `priceListLocationId`; points sharing one list are one
   button «Цена точки»); a baker never types one. A resent request with the same `clientId` returns the same sale
-  (in-memory, 30 min). The day's list = the workshop's sales without a customer (a baker sees their own).
+  (in-memory, 30 min). The day's list = the workshop's sales without a customer (everyone's).
 - **«Списание» from `/baker`** (owner, 30.11.2026; `app/baker/write-off.tsx`, `baker/baker-write-offs.service.ts`,
   `GET|POST /baker/write-offs`, `BAKER_WRITE_OFF_ROLES` = NEIGHBOR_SALE_ROLES, spec `baker/baker-write-offs.spec.ts`): the
   baker picks catalog finished goods + a reason (`BAKER_WRITE_OFF_REASONS`: Брак / Просрочка / Повреждено / Дегустация /
@@ -1385,6 +1385,16 @@ release (it may be what halves are cut from). «Провести день» show
   Крем 3 кг[ · comment]». Those raw materials WERE used, so like production consumption they may go below zero while
   «Уход в минус» is on (`applyBatch(…, {allowNegative: true})` → `allowsNegativeStock`; every other write-off stays
   strict). Mixed with other goods = two documents, each deduped by `clientId` on its own. Spec in `baker-write-offs.spec.ts`.
+- **«История» on `/baker`** (owner, 29.12.2026: the bakers kept asking HIM to look up yesterday — «пробивали ли соседям,
+  под зарплату»): a bar on the home screen and a button on «Продажа соседу» (`app/baker/history.tsx`, laid over the sale, so
+  what is typed stays). `GET /baker/history?from&to&sourceLocationId` (`baker/baker-history.service.ts`, BAKER_NOTE_ROLES, ≤ 31
+  days, spec `baker-history.spec.ts`), read-only: notes, neighbours' sales, «Под зарплату», write-offs, intakes, «Достать в
+  цех», the fridge sheet. Сегодня / Вчера / Неделя + ‹ date ›, search by product / name / recipient, chips by kind.
+  **Everyone's entries of the workshop with their author** (a baker's own alone cannot answer «did anybody enter it?») — so
+  «Сегодня продано соседям», the write-off and «Под зарплату» lists on the phone show everyone's too; a note is still shared
+  and an intake's photos opened only by its author and the day roles; an operator gets no neighbours' takings / salary /
+  write-offs. Home tiles say «Сегодня: N». The per-person «Под зарплату» report stays closed to bakers. His words the same day:
+  he expects me to PROPOSE ideas for efficiency myself, not only do what he names.
 - **«Под зарплату»** (owner, 30.11.2026: bakers take goods against their salary): `WriteOffReason.SALARY` (migration
   `20261220120000_write_off_salary`, enum value only; also in `MANUAL_WRITE_OFF_REASONS`), a `/baker` button «Под
   зарплату» = the same write-off screen with `salary` (no reason chips; «Кто взял» = the employee's name typed into the
@@ -1399,7 +1409,7 @@ release (it may be what halves are cut from). «Провести день» show
   additive, null on every other row; old rows read the base price) — a later price change never alters what was taken.
   Report Производство → «Под зарплату» (`components/salary-takes-tab.tsx`, `GET /baker/salary/report?from&to` Almaty
   days ≤ 366, `SALARY_REPORT_ROLES` = BAKER_DAY_ROLES + ACCOUNTANT): per person a total, a click shows what and when,
-  Excel/PDF. Accounting UNCHANGED (variant А: a write-off at cost). The phone's «Списание» / «Под зарплату» list has «‹ дата ›» (owner, 23.12.2026; `GET /baker/write-offs?day=`): a baker sees their own entries of any earlier day, the day roles everyone's; read only. Offered for later, NOT built: variant Б — a sale to
+  Excel/PDF. Accounting UNCHANGED (variant А: a write-off at cost). The phone's «Списание» / «Под зарплату» list has «‹ дата ›» (owner, 23.12.2026; `GET /baker/write-offs?day=`): everyone's entries with their author since 29.12.2026; read only. Offered for later, NOT built: variant Б — a sale to
   the employee on account closed against salary, once employees are entered in Персонал.
 - **«Низкие остатки» on `/baker`** (owner, 01.12.2026; `app/baker/low-stock.tsx`, `baker/baker-low-stock.service.ts`,
   `GET /baker/low-stock`, `BAKER_LOW_STOCK_ROLES`, spec `baker/baker-low-stock.spec.ts`): everything at the workshop
@@ -2677,12 +2687,12 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
 
 **The general clean-up of the demo (26.12.2026, owner: «исправляй свои косяки… доведи до совершенства, только потом скинь ссылку»).**
 `/app/demo` + `/app/igra` are now one thing; what a fresh session must know:
-- One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v3`) — flame, points, lives, cards,
+- One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v7`) — flame, points, the dessert, recipes,
   coupons, history. The two used to show different flames (3 and 6 weeks). The game has a way back («‹»), the splash plays once
   per opening, not on every return.
-- The shelf = the owner's 30 pictures (`demo/products.ts`, `public/site/app/photo/<id>.webp`, `-s` small, `-hero` = the same
-  picture with its own background carried outwards so the frame has no seam), prices of the Тәуелсіздік point read 26.12.2026,
-  sizes (целый / половина / кусок) in the product sheet, a search. Воздушный наполеон and Норвежский wait for his photos.
+- The shelf = 48 goods with the owner's pictures (job ids: `docs/PRODUCT-PHOTOS.md`) (`demo/products.ts`, `public/site/app/photo/<id>.webp`, `-s` small, `-hero` = the same
+  picture with its own background carried outwards so the frame has no seam), prices of the Тәуелсіздік point read 28.12.2026,
+  sizes (целый / половина / кусок) in the product sheet, a search. A size may carry its own photo (`sizes[].photo`): every «Половина» (turned ~30°, never straight from the front) and «Порционный» (a wedge) has one since 28.12.2026. «Три шоколада» wears a New Year tree — change after the holidays. «Жаңа жыл» leaves `SHOWCASE` once the holidays are over.
 - The card's QR + balance stands in the MIDDLE of the bottom bar (was a floating pill over the page, it covered products and
   buttons). All bottom sheets = `demo/sheet.tsx` (pull down, Escape, cross). No Kazakh switch until there is a translation.
 - `.aa button { font: inherit }` outranks a single class: in `demo.css` every rule is written `.nx .nx-…`.
@@ -2694,8 +2704,8 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   rainbow donut = 5; tap or swap fires them, every pair combines; crate / chocolate that grows / ice / jam; holes in the board),
   `view.ts` (two canvases: a still board and a live layer; every picture cut ONCE to its final pixels; no React, blur, shadow or filter
   while the board moves; `window.__m3` with `?probe` for tests), `sound.ts` (all sounds synthesised in code), `levels.ts` (40 levels +
-  the later ones again), `level.tsx` (the level screen, helpers from the cards samsa / baguette / napoleon, «+5 ходов» for a life once),
-  `game.tsx` + `progress.ts` (localStorage `gd.m3.v3`).
+  the later ones again), `level.tsx` (the level screen, three helpers, one of each a level),
+  `game.tsx` + `progress.ts` (localStorage `gd.m3.v5`).
 - What the stars are FOR (he asked «что выиграют? ничего?»): they rebuild the player's own bakery, 8 steps, 46 stars
   (`TASKS`, pictures `public/site/app/igra/m3/room0…8.webp`). After the 8th step stars have no use yet — a second room is the next thing.
 - Moves and star scores are never typed by hand: change a goal, run `node tools/m3-balance.js 180` from apps/web (~1 min; a middling
@@ -2708,14 +2718,49 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   a second dark piece beside «Картошка» (one is the most), «Фисташковый торт» (it is in the catalogue but not baked — check sales before drawing
   a product), a light-blue board («не видно ничего»). The board stays plum. The lemonade had no sales on 27.12; a strawberry milkshake is drawn
   in the same sheet if he wants it instead.
+- **Pieces since 27.12.2026, evening (owner's remarks):** five kinds a level: strawberry in chocolate (the only red one), «Облако» with VANILLA cream (pure white stood out of the warm
+  set), a «Три шоколада» slice, and baked goods that change from level to level (`goodsOf` in `m3/levels.ts`: vatrushka, nut heart, poppy bun, croissant). Never two red pieces together —
+  the «Фрамбини» slice was taken off the board for that (it stays a recipe). He threw out the lemonade, the samsa and «Картошка» («фигово выглядят») — don't bring them back; the last two left
+  the recipe book too. Made free by scripts: goods cut from our own product pictures (`tools/bake-art/pieces-cut.py`), the chocolate slice repainted from the drawn «Фрамбини»
+  (`pieces-chocolate.py`), the atlas (`pieces-atlas.py`; 6 × 4 cells). A word over the board fits itself to the screen (`View.say`: two lines, then smaller letters).
+- **The «Три шоколада» slice is gone too (owner, 27.12.2026: «не нравится»)**: its place on the board is a slice of the NORWEGIAN cake, and the croissant is half dipped in chocolate
+  (both from one sheet, job `302eb436-5137-4c67-aff1-d699b766deeb`; `pieces-chocolate.py` is no longer used).
+- **The nut heart and the poppy bun are gone (owner, 28.12.2026: «выглядят немного уродливо»)** — from the board and the nut bun from the recipe book too (its locked place = «Сан-Себастьян»). Instead: the
+  green PISTACHIO dessert and the golden ORESHEK with caramel (two golden ones never meet). Sheet job
+  `62ff43ac-919f-4334-959b-7d9b769bebce` also holds a tiramisu cube and a banana-chocolate slice, unused. LESSON: a piece cut from a photo goes muddy at 44 px; draw it, and give each its own COLOUR.
+- **TWELVE goods, never more than five on a board (owner, 28.12.2026: «ещё больше фигур… что думаешь сам?»)**: the best games keep few kinds (Royal Match: four) and get their variety from
+  obstacles, so the board stays at 4–5 and the ASSORTMENT grew: + tiramisu, banana in chocolate, strawberry roll, honey cake, pistachio cinnabon (sheet job `9a2afbe2-cd6b-415e-b903-69f039cab21b`). The mango of
+  that sheet is OUT («у нас нету никакого манго»). **His rule the same day: «за один заход только те, что отличаются»** — so in `SETS` / `FOURS` (`m3/levels.ts`) no two of one COLOUR (red, green, golden, chocolate)
+  and no two of one SHAPE (wedge, cube, round bun, spiral) stand together; `tools/bake-art/pieces-pairs.py` checks every set (also: the two most alike ≥ 24) — run it after any change. Goods are only skins:
+  goals name a PLACE in the set (FIRST … FIFTH), so moves / BALANCE do not change. Atlas 6 × 4 cells (`?v=8`). Missing colours (blue, violet) were OFFERED through packaging of real goods — cappuccino in a blue
+  cup, berry lemonade, trifle in a turquoise cup, a violet gift box (sample sheet job `c374d883-bac7-4046-9929-34f8a6de25a6`); NOT in the game, his word is awaited.
+- A recipe's picture must show what is given: «Кусочек «Фрамбини»» stood under a photo of a whole cake. `frambini-slice.webp` is made from his photo of a real slice (a triangular wedge since 28.12.2026). In the app and the game a slice is called «порционный», never «кусочек» / «кусок» (owner, 27.12.2026). The gift is always the dessert the customer chose, never one for all.
 - Smoothness rules learned here: a sprite sheet takes width × height × 4 bytes once unpacked (the griffin's were 36 MB each — now ≤ 28,
   «-s» files, 15 wake-ups a second, resting off screen; the gift clip is sheets too); no `backdrop-filter`, `mix-blend-mode` or
   animated `filter`/`box-shadow` on the demo. The black strip under the game was the page behind it in a phone's dark mode
   (`html:has(.aa)`); `.gd` now sets its own. Full-screen layers (`OnTop`) must find their host on the FIRST render.
-- Lives: every new day tops up to 3 and a purchase adds 2 (max 5) — changed from «+1 a day» because three goes a week keep
-  nobody; lives cost the bakery nothing (no points for scores). TOLD to the owner, his word awaited. «Башня торта»: «Идеально»
-  is wider (2 % of the field), drawn cakes with cream, cherry, hills.
-- Still a demo: attempts, the rating and the gift coupon are not on the server, and the shelf is a list in a file.
+- «Башня торта»: «Идеально» is wider (2 % of the field), drawn cakes with cream, cherry, hills.
+- **The system: the customer BAKES A REAL DESSERT (27.12.2026, second version of the day).** The first version did his idea word for word (energy, a «За призы»
+  button, a cup with a rating) and he was not happy: «я ведь идею сказал, а не инструкцию… режиссёр не я, а ты». **He handed the game over to me: I direct,
+  he says whether it is good. An idea of his is a hint, never a spec: research how the best do it, then make my own decision.** What decided it: Dodo Pizza's match-3 with
+  a rating and a flat by the sea as the prize — 162 000 people, 1.9 games each in four weeks (vc.ru/marketing/318304); Pinduoduo's orchard, where a tree grown
+  in the app comes home as a real box of fruit — 60 M a day. So: buying brings the dessert's next ingredient (`BAKE_SHARE` 4 % of purchases at shop price
+  = its price ÷ 0.04 split over its steps), a level won puts it in and the dessert grows on the stand, a finished one is a coupon for the real thing (or is given to somebody).
+  NO energy, lives, rating, cup or prizes for a score. Everybody gets it, no luck (no lottery question), the cost is ONE percent, and a forged
+  score is worth nothing — so the server does not have to replay moves. A recipe opens with the first purchase of that product (this is what the collection became).
+  Told to him, his yes to the 4 % and to replacing the server's sets / gifts is AWAITED; nothing of it is on the server.
+- One button on the home screen and it names the next deed («Добавить вишню»), never a mode. Both games are levels of one path: «Башня» is every 5th level and the layered
+  steps (`isTower`). Each loss gives +3 moves (≤ 12): a level never stands between a customer and the dessert. Words over the board: Вкусно / Очень вкусно / Объедение / Пальчики
+  оближешь — never «Божественно» (he asked: believers).
+- Files: `components/game/demo-state.ts` (recipes, `deliver`, localStorage `ar.demo.v7`), `igra/stand.tsx` + `bake.css` (the stand, shared with `/app/demo`), `m3/game.tsx` `Bakery`,
+  `panels.tsx` (recipe book, coupons, flame, the three-picture intro shown once), `receipt.tsx` (`Receipt` after a purchase, `Ready` = the drawn one turns into the photograph), `hub.css` (`hx-`).
+  Sheets are the app's quiet paper, the main button is a glazed orange; no red ribbons, no casino green. The card on `/app/demo` grows into the game's screen: room and stand
+  travel to their exact places (`PlayCard.fly`; change `.hx-table` / `.hx-stand` and `.nx-open__stand` together).
+- Pictures of the steps `public/site/app/igra/bake/` (va 4, cl 3, fr 5 + ten ingredients) were cut and repainted by scripts (`apps/web/tools/bake-art`, written against scratch files — read them as a recipe, not to run as is) from the match-3 pieces, no credits spent. A new recipe needs its steps drawn;
+  without them it stands locked in the book. `igra.css` keeps old classes on purpose: `/game-preview`, `/app/igra/maskot` and the films in `marketing/app-video` load it. In the app and the game the word is «баллы».
+- **Typefaces come from `apps/web/fonts/google`, not from Google at build time** (27.12.2026: Google began answering with font addresses Next 14
+  cannot read — «Cannot read properties of null (reading '1')» — and no build went through). A new font or weight in a layout: `node tools/fonts.js` from apps/web.
+- Still a demo: the ingredients, the dessert and the gift coupon are not on the server, and the shelf is a list in a file.
 
 ## «Заказ торта» on the till (built 02.12.2026)
 

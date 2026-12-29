@@ -7,6 +7,8 @@ export interface Progress {
   stars: number[];
   /** Steps of the renovation already done. */
   built: number;
+  /** Losses in a row on the current level: each one brings three moves more, so everybody gets through. */
+  lost: number;
   /** Lessons already shown. */
   taught: string[];
 }
@@ -29,20 +31,23 @@ export const TASKS: Task[] = [
 ];
 export const room = (step: number) => `/site/app/igra/m3/room${step}.webp?v=1`;
 
-const KEY = "gd.m3.v3";
-const EMPTY: Progress = { stars: [], built: 0, taught: [] };
+const KEY = "gd.m3.v5";
+/** The invented customer has played before: seven levels behind, and the stars for the next step are in hand. */
+const START: Progress = { stars: [3, 3, 3, 3, 2, 3, 3], built: 4, lost: 0, taught: [] };
 export function readProgress(): Progress {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Progress> | null;
-    return v && Array.isArray(v.stars) ? { stars: v.stars.map((x) => Number(x) || 0), built: Math.min(TASKS.length, Number(v.built) || 0), taught: v.taught ?? [] } : EMPTY;
+    return v && Array.isArray(v.stars) ? { stars: v.stars.map((x) => Number(x) || 0), built: Math.min(TASKS.length, Number(v.built) || 0), lost: Number(v.lost) || 0, taught: v.taught ?? [] } : START;
   } catch {
-    return EMPTY;
+    return START;
   }
 }
 export function saveProgress(p: Progress) {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private window */ }
 }
-export const resetProgress = () => saveProgress(EMPTY);
+export const resetProgress = () => saveProgress(START);
 export const spent = (built: number) => TASKS.slice(0, built).reduce((a, t) => a + t.cost, 0);
 /** Stars in hand. */
 export const purse = (p: Progress) => p.stars.reduce((a, b) => a + b, 0) - spent(p.built);
+/** Moves added after losses: a level may be hard, but it never stands between a customer and the dessert. */
+export const helpMoves = (lost: number) => Math.min(lost, 4) * 3;
