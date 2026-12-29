@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft, CalendarDays, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, ShoppingBag, Trash2, Wallet, TriangleAlert, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
+import { ArrowLeft, BadgePercent, CalendarDays, Camera, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, ShoppingBag, Trash2, Wallet, TriangleAlert, History, LogOut, Plus, RefreshCw, Search, Send, Snowflake, Store, Truck, X } from "lucide-react";
 import type { BakerCatalogDto, BakerDayDto, BakerHistoryEntryDto, BakerLowStockDto, BakerStockDto, BakerNoteDto, BakerRecipientDto, CurrentUserDto, SupplierIntakeDto } from "@bakery-os/shared";
 import { BAKER_NOTE_STATUS_LABELS_RU, BakerHistoryKind, BakerNoteKind, BakerNoteStatus, SUPPLIER_INTAKE_MINE_PAGE, UNIT_LABELS_RU, Unit, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
@@ -24,6 +24,7 @@ type View =
   | { name: "allIntakes" }
   | { name: "recipient" }
   | { name: "neighbor" }
+  | { name: "defect" }
   | { name: "writeOff" }
   | { name: "salary" }
   | { name: "low" }
@@ -178,6 +179,9 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
   if (view.name === "neighbor") {
     return <NeighborSale catalog={catalog} onBack={() => home()} onDone={(text) => home(text)} onExpired={onLock} />;
   }
+  if (view.name === "defect") {
+    return <NeighborSale key="defect" catalog={catalog} defect onBack={() => home()} onDone={(text) => home(text)} onExpired={onLock} />;
+  }
   if (view.name === "writeOff") {
     return <BakerWriteOff catalog={catalog} onBack={() => home()} onDone={(text) => home(text)} onExpired={onLock} />;
   }
@@ -274,9 +278,9 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
       </button>
       <div className="mb-6 grid grid-cols-2 gap-3">
         <Tile icon={ShoppingBag} title="Продажа соседу" note={todayNote(BakerHistoryKind.NEIGHBOR)} onClick={() => setView({ name: "neighbor" })} />
+        <Tile icon={BadgePercent} title="Продажа брака −50%" note={todayNote(BakerHistoryKind.DEFECT)} onClick={() => setView({ name: "defect" })} />
         <Tile icon={Camera} title="Приход от поставщика" onClick={() => setView({ name: "intake" })} />
         <Tile icon={Trash2} title="Списание" note={todayNote(BakerHistoryKind.WRITE_OFF)} onClick={() => setView({ name: "writeOff" })} />
-        <Tile icon={Wallet} title="Под зарплату" note={todayNote(BakerHistoryKind.SALARY)} onClick={() => setView({ name: "salary" })} />
         <Tile
           icon={Snowflake}
           title="Холодильник на завтра"
@@ -284,7 +288,18 @@ export function BakerApp({ user, onLock }: { user: CurrentUserDto; onLock: () =>
           done={Boolean(fridge)}
           onClick={() => setView({ name: "edit", kind: BakerNoteKind.FRIDGE, recipient: null, note: fridge })}
         />
-        <Tile icon={ClipboardList} title="Остатки на точках" onClick={() => setView({ name: "counts" })} />
+        <Tile icon={Wallet} title="Под зарплату" note={todayNote(BakerHistoryKind.SALARY)} onClick={() => setView({ name: "salary" })} />
+        <button
+          type="button"
+          onClick={() => setView({ name: "counts" })}
+          className="col-span-2 flex min-h-[3.75rem] items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left shadow-card active:bg-surface-muted"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-accent">
+            <ClipboardList className="h-5 w-5" strokeWidth={1.75} />
+          </span>
+          <span className="min-w-0 flex-1 text-base font-semibold text-foreground">Остатки на точках</span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
+        </button>
         {/* Owner, 29.12.2026: the bakers kept asking him to look up yesterday. */}
         <button
           type="button"

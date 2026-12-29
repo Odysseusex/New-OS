@@ -101,3 +101,30 @@ it("refuses a product that is not the workshop's own goods", async () => {
   const flour = await prisma.product.findFirstOrThrow({ where: { organizationId: org.organizationId, sku: "NS-1" } });
   await expect(neighbors.create(baker, { payment: "CASH", clientId: "c1", lines: [{ productId: flour.id, quantity: 1 }] })).rejects.toThrow("нет в программе");
 });
+
+it("sells spoiled goods at half the shop's price, apart from the neighbours' sales", async () => {
+  // A price list sent along changes nothing: spoiled goods have one price.
+  const dto = { defect: true, payment: "CASH" as const, clientId: "d1", lines: [{ productId: breadId, quantity: 2 }, { productId: bunId, quantity: 3 }] };
+  const sale = await neighbors.create(baker, dto);
+  expect((await neighbors.create(baker, dto)).id).toBe(sale.id);
+  // Bread 320 in the shop → 160; the bun has only its base price 150 → 75.
+  expect(sale.lines.map((l) => [l.productName, l.unitPrice]).sort()).toEqual([["Булочка", 75], ["Хлеб", 160]]);
+  expect(sale.total).toBe(2 * 160 + 3 * 75);
+  expect(sale.defect).toBe(true);
+  expect(await stock(breadId, workshopId)).toBe(0);
+
+  const row = await prisma.sale.findUniqueOrThrow({ where: { id: sale.id }, include: { items: true } });
+  expect(row.items.map((i) => i.fullUnitPrice?.toNumber()).sort()).toEqual([150, 320]);
+  expect(row.amountPaid.toNumber()).toBe(545);
+
+  expect((await neighbors.day(baker)).total).toBe(2020);
+  const spoiled = await neighbors.day(baker, undefined, undefined, true);
+  expect(spoiled.sales.map((s) => s.id)).toEqual([sale.id]);
+  expect(spoiled.cash).toBe(545);
+
+  // The books: full price as revenue, the half taken off as a discount.
+  const pnl = await services.finance.getProfitAndLoss(org.organizationId, new Date(Date.now() - 86_400_000), new Date(Date.now() + 60_000));
+  expect(pnl.discountsTotal).toBe(545);
+  expect(pnl.grossRevenue).toBe(2020 + 2 * 545);
+  expect(pnl.netRevenue).toBe(2020 + 545);
+});

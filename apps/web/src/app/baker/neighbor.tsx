@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ArrowLeft, Banknote, CheckCircle2, History, Search, Smartphone, X } from "lucide-react";
 import type { BakerCatalogDto, NeighborSalePayment, NeighborSalesDayDto } from "@bakery-os/shared";
-import { BakerHistoryKind, NEIGHBOR_SALE_PAYMENT_LABELS_RU, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, parseBakerQuantity } from "@bakery-os/shared";
+import { BakerHistoryKind, DEFECT_SALE_PERCENT, NEIGHBOR_SALE_PAYMENT_LABELS_RU, UNIT_LABELS_RU, bakerRecipientKey, bakerSearchMatches, markdownPrice, parseBakerQuantity } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { BakerHistory } from "./history";
+
+const NO_PRICES = "Цены не загрузились. Проверьте интернет.";
 
 type Line = { productId: string; qty: string };
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" });
@@ -32,7 +34,8 @@ function priceChoices(catalog: BakerCatalogDto) {
 
 // «Продажа соседу»: the workshop sells to the people around it, paid on the spot. The price is the
 // program's; the sale is recorded at once (what the workshop lacks is baked on paper first).
-export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: BakerCatalogDto; onBack: () => void; onDone: (text: string) => void; onExpired: () => void }) {
+// `defect` = «Продажа брака»: the same screen with one price, half of the shop's.
+export function NeighborSale({ catalog, defect = false, onBack, onDone, onExpired }: { catalog: BakerCatalogDto; defect?: boolean; onBack: () => void; onDone: (text: string) => void; onExpired: () => void }) {
   const productById = useMemo(() => new Map(catalog.products.map((p) => [p.id, p])), [catalog]);
   const choices = useMemo(() => priceChoices(catalog), [catalog]);
   const [priceId, setPriceId] = useState<string | null>(null);
@@ -42,6 +45,8 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [day, setDay] = useState<NeighborSalesDayDto | null>(null);
+  // The shop's full prices, for «Продажа брака» only.
+  const [shopPrices, setShopPrices] = useState<Record<string, number> | null>(null);
   // Earlier days, laid over this screen: what is typed here stays.
   const [history, setHistory] = useState(false);
   // One id per sale being made: pressing again after a lost answer makes no second sale.
@@ -50,13 +55,24 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
 
   useEffect(() => {
     api.baker
-      .neighborSales(undefined, catalog.sourceLocationId)
+      .neighborSales(undefined, catalog.sourceLocationId, defect)
       .then(setDay)
       .catch(() => undefined);
-  }, [catalog.sourceLocationId]);
+  }, [catalog.sourceLocationId, defect]);
+
+  const loadPrices = useCallback(() => {
+    if (!defect) return;
+    setError(null);
+    api.baker
+      .salaryInfo()
+      .then((info) => setShopPrices(info.prices))
+      .catch(() => setError(NO_PRICES));
+  }, [defect]);
+  useEffect(loadPrices, [loadPrices]);
 
   const special = priceId ? catalog.prices[bakerRecipientKey("location", priceId)] : undefined;
-  const priceOf = (productId: string) => special?.[productId] ?? productById.get(productId)?.price ?? 0;
+  const fullPriceOf = (productId: string) => (defect ? shopPrices : special)?.[productId] ?? productById.get(productId)?.price ?? 0;
+  const priceOf = (productId: string) => (defect ? markdownPrice(fullPriceOf(productId), DEFECT_SALE_PERCENT) : fullPriceOf(productId));
   const matches = useMemo(() => (query.trim() ? catalog.products.filter((p) => bakerSearchMatches(query, p.name, p.sku)).slice(0, 30) : []), [query, catalog]);
   const filled = lines.filter((l) => parseBakerQuantity(l.qty) > 0);
   const total = filled.reduce((s, l) => s + Math.round(parseBakerQuantity(l.qty) * priceOf(l.productId) * 100) / 100, 0);
@@ -76,12 +92,13 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
       const sale = await api.baker.sellToNeighbor({
         sourceLocationId: catalog.sourceLocationId,
         priceLocationId: priceId,
+        defect,
         payment,
         clientId: clientId.current,
         lines: filled.map((l) => ({ productId: l.productId, quantity: parseBakerQuantity(l.qty) })),
       });
       clientId.current = newId();
-      onDone(`Продажа соседу записана: ${formatMoney(sale.total)}, ${sale.payment === "CASH" ? "наличные" : "Kaspi"}`);
+      onDone(`${defect ? "Продажа брака" : "Продажа соседу"} записана: ${formatMoney(sale.total)}, ${sale.payment === "CASH" ? "наличные" : "Kaspi"}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) onExpired();
       // A refusal is final for this content; anything else may be resent with the same id.
@@ -94,8 +111,22 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
     }
   }
 
-  if (history) return <BakerHistory catalog={catalog} kind={BakerHistoryKind.NEIGHBOR} onBack={() => setHistory(false)} onExpired={onExpired} />;
+  if (history) return <BakerHistory catalog={catalog} kind={defect ? BakerHistoryKind.DEFECT : BakerHistoryKind.NEIGHBOR} onBack={() => setHistory(false)} onExpired={onExpired} />;
 
+  // A spoiled loaf shows what it cost and what is paid for it.
+  const priceText = (productId: string) =>
+    defect ? (
+      shopPrices ? (
+        <>
+          <s className="mr-1.5 opacity-70">{formatMoney(fullPriceOf(productId))}</s>
+          <span className="font-semibold text-foreground">{formatMoney(priceOf(productId))}</span>
+        </>
+      ) : (
+        "…"
+      )
+    ) : (
+      formatMoney(priceOf(productId))
+    );
   const chip = (active: boolean) =>
     clsx("flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl border px-3 text-base font-semibold", active ? "border-accent bg-accent text-accent-foreground" : "border-border bg-surface text-foreground");
 
@@ -106,8 +137,8 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
           <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
         </button>
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold text-foreground">Продажа соседу</h1>
-          <p className="truncate text-base text-muted">{catalog.sourceLocationName} · оплата сразу</p>
+          <h1 className="truncate text-xl font-semibold text-foreground">{defect ? "Продажа брака" : "Продажа соседу"}</h1>
+          <p className="truncate text-base text-muted">{defect ? `−${DEFECT_SALE_PERCENT}% · оплата сразу` : `${catalog.sourceLocationName} · оплата сразу`}</p>
         </div>
         <button type="button" onClick={() => setHistory(true)} className="ml-auto flex h-12 shrink-0 items-center gap-2 rounded-2xl border border-border bg-surface px-3 text-base font-medium text-foreground active:bg-surface-muted">
           <History className="h-5 w-5" strokeWidth={1.75} />
@@ -116,17 +147,21 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
       </header>
 
       <div className="flex-1 px-4 pb-44 pt-4">
-        <p className="mb-2 text-base font-medium text-foreground">Цена</p>
-        <div className="mb-4 flex flex-wrap gap-2">
-          <button type="button" onClick={() => setPriceId(null)} className={chip(priceId === null)}>
-            Базовая
-          </button>
-          {choices.map((c) => (
-            <button key={c.id} type="button" onClick={() => setPriceId(c.id)} className={chip(priceId === c.id)}>
-              {c.label}
-            </button>
-          ))}
-        </div>
+        {!defect && (
+          <>
+            <p className="mb-2 text-base font-medium text-foreground">Цена</p>
+            <div className="mb-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setPriceId(null)} className={chip(priceId === null)}>
+                Базовая
+              </button>
+              {choices.map((c) => (
+                <button key={c.id} type="button" onClick={() => setPriceId(c.id)} className={chip(priceId === c.id)}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
 
         <div className="relative mb-3">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-muted" strokeWidth={1.75} />
@@ -152,7 +187,7 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
               matches.map((p) => (
                 <button key={p.id} type="button" onClick={() => add(p.id)} className="flex min-h-[3.5rem] w-full items-center gap-3 border-b border-border px-4 py-2 text-left last:border-b-0 active:bg-surface-muted">
                   <span className="flex-1 text-lg text-foreground">{p.name}</span>
-                  <span className="shrink-0 text-base text-muted">{formatMoney(priceOf(p.id))}</span>
+                  <span className="shrink-0 text-base text-muted">{priceText(p.id)}</span>
                   {lines.some((l) => l.productId === p.id) && <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" strokeWidth={1.75} />}
                 </button>
               ))
@@ -161,6 +196,11 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
         )}
 
         {error && <p className="mb-3 rounded-2xl bg-red-50 px-4 py-3 text-base text-red-700">{error}</p>}
+        {error === NO_PRICES && (
+          <button type="button" onClick={loadPrices} className="mb-3 h-12 w-full rounded-2xl border border-accent text-base font-semibold text-accent">
+            Повторить
+          </button>
+        )}
 
         {lines.length === 0 && !query.trim() ? (
           <p className="py-6 text-center text-base text-muted">Найдите товар по названию и укажите количество</p>
@@ -198,7 +238,7 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
                     />
                     <span className="text-base text-muted">{p ? UNIT_LABELS_RU[p.unit] : ""}</span>
                     <span className="ml-auto text-right">
-                      <span className="block text-base text-muted">× {formatMoney(price)}</span>
+                      <span className="block text-base text-muted">× {priceText(l.productId)}</span>
                       <span className="block text-lg font-semibold text-foreground">{formatMoney(Math.round(q * price * 100) / 100)}</span>
                     </span>
                   </div>
@@ -222,7 +262,7 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
 
         {day && day.sales.length > 0 && (
           <section className="rounded-2xl border border-border bg-surface px-4 py-3">
-            <h2 className="mb-1 text-lg font-semibold text-foreground">Сегодня продано соседям</h2>
+            <h2 className="mb-1 text-lg font-semibold text-foreground">{defect ? "Сегодня продано брака" : "Сегодня продано соседям"}</h2>
             <p className="mb-2 text-base text-muted">
               {formatMoney(day.total)} · наличные {formatMoney(day.cash)} · Kaspi {formatMoney(day.kaspi)}
             </p>
@@ -252,7 +292,7 @@ export function NeighborSale({ catalog, onBack, onDone, onExpired }: { catalog: 
             <p className="text-base text-muted">Позиций: {filled.length}</p>
             <p className="truncate text-2xl font-semibold text-foreground">{formatMoney(total)}</p>
           </div>
-          <button type="button" onClick={sell} disabled={busy} className="h-16 shrink-0 rounded-2xl bg-accent px-8 text-xl font-semibold text-accent-foreground disabled:opacity-40">
+          <button type="button" onClick={sell} disabled={busy || (defect && !shopPrices)} className="h-16 shrink-0 rounded-2xl bg-accent px-8 text-xl font-semibold text-accent-foreground disabled:opacity-40">
             {busy ? "Записываем…" : "Продать"}
           </button>
         </div>

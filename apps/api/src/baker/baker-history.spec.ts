@@ -55,6 +55,7 @@ beforeAll(async () => {
 
   await neighbors.create(aigul, { payment: "CASH", clientId: "h1", lines: [{ productId: breadId, quantity: 2 }] });
   await neighbors.create(marat, { payment: "KASPI", clientId: "h2", lines: [{ productId: breadId, quantity: 1 }] });
+  await neighbors.create(marat, { defect: true, payment: "CASH", clientId: "h2d", lines: [{ productId: breadId, quantity: 2 }] });
   await writeOffs.create(aigul, { reason: WriteOffReason.SALARY, comment: "Ерлан Сапаров", clientId: "h3", lines: [{ productId: breadId, quantity: 3 }] });
   await writeOffs.create(marat, { reason: WriteOffReason.PRODUCTION_DEFECT, comment: "подгорел", clientId: "h4", lines: [{ productId: breadId, quantity: 4 }] });
   await notes.create(marat, { kind: BakerNoteKind.DELIVERY, locationId: org.storeId, lines: [{ productId: breadId, quantity: 10 }] });
@@ -83,6 +84,7 @@ it("shows a baker everybody's entries of the day, each with its author", async (
     ["Айгуль Б", true, "CASH", 500],
     ["Марат Каримов", false, "KASPI", 250],
   ]);
+  expect(of(BakerHistoryKind.DEFECT)).toEqual([expect.objectContaining({ byName: "Марат Каримов", payment: "CASH", total: 250 })]);
   expect(of(BakerHistoryKind.SALARY)).toEqual([expect.objectContaining({ title: "Ерлан Сапаров", byName: "Айгуль Б", total: 750 })]);
   expect(of(BakerHistoryKind.WRITE_OFF)).toEqual([expect.objectContaining({ comment: "подгорел", byName: "Марат Каримов", total: null, lines: [expect.objectContaining({ productName: "Хлеб", quantity: 4 })] })]);
   // The cancelled note is not there.
@@ -90,17 +92,17 @@ it("shows a baker everybody's entries of the day, each with its author", async (
   expect(of(BakerHistoryKind.FRIDGE)).toHaveLength(1);
   expect(of(BakerHistoryKind.STORAGE)).toEqual([expect.objectContaining({ title: "Из «Морозильник»", byName: "Айгуль Б", mine: true })]);
   expect(of(BakerHistoryKind.INTAKE)).toEqual([expect.objectContaining({ byName: "Марат Каримов", total: 12000, status: { text: "Ждёт проведения", tone: "wait" } })]);
-  expect(entries).toHaveLength(8);
+  expect(entries).toHaveLength(9);
 });
 
 it("reads an earlier day and a week, and refuses a stretch that is too long", async () => {
   expect((await history.list(aigul, yesterday, yesterday)).entries).toEqual([]);
-  const sale = await prisma.sale.findFirstOrThrow({ where: { organizationId: org.organizationId, createdById: marat.id } });
+  const sale = await prisma.sale.findFirstOrThrow({ where: { organizationId: org.organizationId, createdById: marat.id, paymentMethod: "TRANSFER" } });
   await prisma.sale.update({ where: { id: sale.id }, data: { soldAt: new Date(sale.soldAt.getTime() - 86_400_000) } });
   expect((await history.list(aigul, yesterday, yesterday)).entries).toEqual([expect.objectContaining({ kind: BakerHistoryKind.NEIGHBOR, day: yesterday, byName: "Марат Каримов" })]);
   const week = await history.list(aigul, addDays(today, -6), today);
-  expect(week.entries).toHaveLength(8);
-  expect(week.entries[7].day).toBe(yesterday);
+  expect(week.entries).toHaveLength(9);
+  expect(week.entries[8].day).toBe(yesterday);
   await expect(history.list(aigul, addDays(today, -31), today)).rejects.toThrow("31");
   await expect(history.list(aigul, today, yesterday)).rejects.toThrow("позже");
 });

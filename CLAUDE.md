@@ -245,6 +245,15 @@ brings it back; a check being rung up meanwhile is parked in its place (swap). K
 list) + the bonus card (its balance read again); a coupon, points, a check discount, a CRM order go and are applied again at
 payment; a «Заказ торта» check cannot be parked. Nothing reaches the server — no stock is reserved. Deleting a parked check
 («×») asks, and needs the senior cashier's PIN when «удаление позиции с подтверждением» is on (`LINE_REMOVAL`).
+**«Чек на весь экран» — a second look of the till** (owner, 29.12.2026: cashiers never use the product grid, they press the search and
+type; «корзину на весь экран, чтобы не прокручивали»): `lib/pos-layout.ts` `useWideCheck` (localStorage `pos_wide_check`, per
+monoblock, ≥ 1024 px only, OFF by default — two till restyles were rolled back, so the usual look stays one press away): the
+«На весь экран» button beside «Чек» switches it on, «Ещё» → «Обычный вид кассы» switches it back. In `pos/page.tsx` the pieces
+(`checkHeader`, `checkLines`, `checkExtras`, `loyaltyBlock`, `payBlock`, `catalogue`…) are ONE set of consts laid out two ways — change a
+piece once, look at both. Wide: the lines are cards across, then down (3 columns on 1366×768; more lines than fit →
+`denseLines`, «Уценка» folds behind «%»), the line just added is outlined and scrolled to; on the right the bonus card, coupon, orders, discount
+and the pay buttons, always whole. The goods come up in place of the lines on «Все товары» or a name typed / left by the
+search's «Готово» (never for a scanner's code); quick items (Пакет) are chips in the header; rare buttons live under «Ещё».
 **Colour palettes per device** (owner, 10.12.2026, «попробовать»): `lib/ui-palette.ts` + `components/ui-palette-control.tsx`
 (a palette button beside «− 100% +» on the till) — Терракота (default) / Графит / Тёмно-синий / Зелёный, set as
 `data-palette` on <html> before first paint (localStorage `ui-palette`); globals.css redefines only the colour tokens.
@@ -1360,6 +1369,12 @@ release (it may be what halves are cut from). «Провести день» show
   price or a STORE point's list (`priceLocationId`, through `priceListLocationId`; points sharing one list are one
   button «Цена точки»); a baker never types one. A resent request with the same `clientId` returns the same sale
   (in-memory, 30 min). The day's list = the workshop's sales without a customer (everyone's).
+- **«Продажа брака −50%»** (owner, 29.12.2026: the bakers spoil bread and buy it themselves at half price): a `/baker`
+  tile = the neighbours' screen with `defect` (`neighbor.tsx`), the same `POST /baker/neighbor-sales {defect: true}`. One
+  price, half of the SHOP's (`baker/shop-prices.ts` `shopPrices`, shared with «Под зарплату»; `DEFECT_SALE_PERCENT`, the
+  till's `markdownPrice`), nobody chooses it. No new tables: an ordinary retail sale at the workshop with `fullUnitPrice`
+  on every line, so the P&L shows the half as a discount and Отчёты count it as a markdown; that is also how it is
+  told from a neighbour's sale (`NeighborSaleDto.defect`, its own day list and `BakerHistoryKind.DEFECT`).
 - **«Списание» from `/baker`** (owner, 30.11.2026; `app/baker/write-off.tsx`, `baker/baker-write-offs.service.ts`,
   `GET|POST /baker/write-offs`, `BAKER_WRITE_OFF_ROLES` = NEIGHBOR_SALE_ROLES, spec `baker/baker-write-offs.spec.ts`): the
   baker picks catalog finished goods + a reason (`BAKER_WRITE_OFF_REASONS`: Брак / Просрочка / Повреждено / Дегустация /

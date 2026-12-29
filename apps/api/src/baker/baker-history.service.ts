@@ -64,7 +64,7 @@ export class BakerHistoryService {
       ...takes,
       ...sales.map(({ sale, createdById, returned }) => ({
         key: `sale:${sale.id}`,
-        kind: BakerHistoryKind.NEIGHBOR,
+        kind: sale.defect ? BakerHistoryKind.DEFECT : BakerHistoryKind.NEIGHBOR,
         documentId: null,
         day: debtDateKey(new Date(sale.at)),
         at: sale.at,
