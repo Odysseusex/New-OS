@@ -357,6 +357,8 @@ export interface CrmComebackPersonDto {
   points: number;
 }
 
+export type CrmComebackReach = "READ" | "UNREAD" | "TELEGRAM" | "NONE";
+
 export interface CrmComebackSentDto {
   id: string;
   memberId: string;
@@ -365,6 +367,9 @@ export interface CrmComebackSentDto {
   kind: LoyaltyComebackKind;
   sentAt: string;
   returnedAt: string | null;
+  // What became of the message: opened in the app / still unopened there / handed over by
+  // Telegram, which never says whether it was read / reached nobody.
+  reach: CrmComebackReach;
 }
 
 export interface CrmComebackDto {
@@ -377,5 +382,7 @@ export interface CrmComebackDto {
   samples: Record<LoyaltyComebackKind, string>;
   sentToday: number;
   stats: { sent: number; giftPoints: number; returned: number; revenue: number };
+  // Every message ever sent, by what became of it (adds up to stats.sent).
+  reach: Record<CrmComebackReach, number>;
   sent: CrmComebackSentDto[];
 }

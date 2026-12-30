@@ -409,14 +409,19 @@ export class FinanceService {
     // them); «ОПиУ по точкам» asks for the point's own only, so the columns add up.
     options: { ownExpensesOnly?: boolean } = {},
   ): Promise<ProfitAndLossDto> {
-    const [sales, returns, movements, currentCosts, expenses] = await Promise.all([
-      this.prisma.sale.findMany({
-        where: {
-          organizationId,
-          soldAt: { gte: from, lte: to },
-          ...(locationId ? { locationId } : {}),
-        },
-        include: { items: { include: { product: true } } },
+    const saleWhere = { organizationId, soldAt: { gte: from, lte: to }, ...(locationId ? { locationId } : {}) };
+    const [saleTotals, soldLines, returns, movements, expenses] = await Promise.all([
+      this.prisma.sale.aggregate({ where: saleWhere, _sum: { totalAmount: true, consignmentAmount: true } }),
+      // Lines that are the same in everything a figure is computed from come as ONE row with their count: the
+      // rounding is still done per line (round2 × count), so the result is the same to the тиын, while a month
+      // of checks no longer has to fit in the server's memory (it did not: 29.12.2026).
+      this.prisma.saleItem.groupBy({
+        by: ["productId", "quantity", "unitPrice", "fullUnitPrice", "unitCost", "consignmentUnitCost"],
+        // Somebody else's goods sold «под реализацию»: collected for their owner,
+        // not our revenue, cost or margin.
+        where: { consignmentSupplierId: null, sale: saleWhere },
+        _sum: { subtotal: true },
+        _count: { _all: true },
       }),
       // Returns belong to the period they were handed back in, not the period
       // of the sale they reverse.
@@ -426,7 +431,12 @@ export class FinanceService {
           returnedAt: { gte: from, lte: to },
           ...(locationId ? { locationId } : {}),
         },
-        include: { items: { include: { product: true } } },
+        select: {
+          restocked: true,
+          totalAmount: true,
+          consignmentAmount: true,
+          items: { select: { productId: true, quantity: true, subtotal: true, unitCost: true, consignmentUnitCost: true, consignmentSupplierId: true } },
+        },
       }),
       // Stock that left or was corrected without a sale. A return-linked
       // WRITE_OFF is only the marker of a scrapped return (zero stock effect,
@@ -445,7 +455,6 @@ export class FinanceService {
         },
         select: { productId: true, type: true, quantity: true, unitCost: true, stocktakeId: true },
       }),
-      this.costing.currentUnitCosts(organizationId),
       // Only confirmed obligations count toward P&L — a draft expense isn't
       // a real cost yet, a cancelled one never was.
       this.prisma.expense.findMany({
@@ -459,25 +468,48 @@ export class FinanceService {
       }),
     ]);
 
+    const ownReturnItems = returns.flatMap((r) => r.items.filter((i) => !i.consignmentSupplierId));
+    const names = new Map(
+      (
+        await this.prisma.product.findMany({
+          where: { id: { in: [...new Set([...soldLines, ...ownReturnItems].map((i) => i.productId))] } },
+          select: { id: true, name: true },
+        })
+      ).map((p) => [p.id, p.name]),
+    );
+    // Today's cost is asked for only where a line has no cost of its own.
+    const unstamped = [
+      ...new Set([
+        ...[...soldLines, ...ownReturnItems].filter((i) => !i.unitCost && !i.consignmentUnitCost).map((i) => i.productId),
+        ...movements.filter((m) => !m.unitCost).map((m) => m.productId),
+      ]),
+    ];
+    const currentCosts = unstamped.length > 0 ? await this.costing.currentUnitCosts(organizationId, this.prisma, unstamped) : new Map<string, { unitCost: number }>();
+
     // Unit cost for a line: the snapshot taken when it happened; consignment
     // terms for older consignment lines; only then TODAY's cost. The source is
     // counted so a report can say how much of its cost can still move.
     const coverage: CostCoverageDto = { snapshotLines: 0, fallbackLines: 0, unknownLines: 0 };
-    const costOf = (snapshot: { toNumber: () => number } | null, consignment: { toNumber: () => number } | null, productId: string): number | null => {
+    const costOf = (
+      snapshot: { toNumber: () => number } | null,
+      consignment: { toNumber: () => number } | null,
+      productId: string,
+      lines = 1,
+    ): number | null => {
       if (snapshot) {
-        coverage.snapshotLines += 1;
+        coverage.snapshotLines += lines;
         return snapshot.toNumber();
       }
       if (consignment) {
-        coverage.snapshotLines += 1;
+        coverage.snapshotLines += lines;
         return consignment.toNumber();
       }
       const current = currentCosts.get(productId);
       if (current) {
-        coverage.fallbackLines += 1;
+        coverage.fallbackLines += lines;
         return current.unitCost;
       }
-      coverage.unknownLines += 1;
+      coverage.unknownLines += lines;
       return null;
     };
 
@@ -503,23 +535,19 @@ export class FinanceService {
 
     let unknownCostLineItems = 0;
     let discountsTotal = 0;
-    for (const sale of sales) {
-      for (const item of sale.items) {
-        // Somebody else's goods sold «под реализацию»: collected for their owner,
-        // not our revenue, cost or margin.
-        if (item.consignmentSupplierId) continue;
-        const quantity = item.quantity.toNumber();
-        const unitCost = costOf(item.unitCost, item.consignmentUnitCost, item.productId);
-        const hasCost = unitCost !== null;
-        if (!hasCost) unknownCostLineItems += 1;
-        const row = productRow(item.productId, item.product.name);
-        row.quantitySold += quantity;
-        row.revenue += item.subtotal.toNumber();
-        row.cogs += hasCost ? round2(unitCost * quantity) : 0;
-        row.hasCostData = row.hasCostData && hasCost;
-        if (item.fullUnitPrice) {
-          discountsTotal += round2((item.fullUnitPrice.toNumber() - item.unitPrice.toNumber()) * quantity);
-        }
+    for (const line of soldLines) {
+      const count = line._count._all;
+      const quantity = line.quantity.toNumber();
+      const unitCost = costOf(line.unitCost, line.consignmentUnitCost, line.productId, count);
+      const hasCost = unitCost !== null;
+      if (!hasCost) unknownCostLineItems += count;
+      const row = productRow(line.productId, names.get(line.productId) ?? "");
+      row.quantitySold += quantity * count;
+      row.revenue += line._sum.subtotal?.toNumber() ?? 0;
+      row.cogs += hasCost ? round2(unitCost * quantity) * count : 0;
+      row.hasCostData = row.hasCostData && hasCost;
+      if (line.fullUnitPrice) {
+        discountsTotal += round2((line.fullUnitPrice.toNumber() - line.unitPrice.toNumber()) * quantity) * count;
       }
     }
 
@@ -531,7 +559,7 @@ export class FinanceService {
       for (const item of ret.items) {
         if (item.consignmentSupplierId) continue;
         const quantity = item.quantity.toNumber();
-        const row = productRow(item.productId, item.product.name);
+        const row = productRow(item.productId, names.get(item.productId) ?? "");
         row.quantitySold -= quantity;
         row.revenue -= item.subtotal.toNumber();
         if (ret.restocked) {
@@ -574,10 +602,11 @@ export class FinanceService {
       .sort((a, b) => b.revenue - a.revenue);
 
     // Own sales only: what was collected for consignment goods is not revenue.
-    const salesTotal = round2(sales.reduce((sum, s) => sum + s.totalAmount.toNumber() - s.consignmentAmount.toNumber(), 0));
+    const soldConsignment = saleTotals._sum.consignmentAmount?.toNumber() ?? 0;
+    const salesTotal = round2((saleTotals._sum.totalAmount?.toNumber() ?? 0) - soldConsignment);
     const returnsTotal = round2(returns.reduce((sum, r) => sum + r.totalAmount.toNumber() - r.consignmentAmount.toNumber(), 0));
     const consignmentTurnover = round2(
-      sales.reduce((sum, s) => sum + s.consignmentAmount.toNumber(), 0) -
+      soldConsignment -
         returns.reduce((sum, r) => sum + r.consignmentAmount.toNumber(), 0),
     );
     discountsTotal = round2(discountsTotal);
@@ -1529,7 +1558,7 @@ export class FinanceService {
           // A check paid with a gift certificate moves no money.
           account: { type: { not: CashAccountType.CERTIFICATES } },
         },
-        include: { categoryRef: true },
+        select: { id: true, type: true, amount: true, categoryId: true, categoryRef: { select: { name: true } } },
       }),
       // The statement closes on the business's own money: the participants' personal accounts are not it.
       this.prisma.cashAccount.findMany({ where: { organizationId, type: { notIn: NOT_BUSINESS_MONEY } }, select: { id: true, currentBalance: true } }),

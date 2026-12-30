@@ -1,3 +1,4 @@
+import { inPages } from "../../common/in-pages";
 import { CostBasis } from "@bakery-os/shared";
 import { PrismaService } from "../../prisma/prisma.service";
 import { round2 } from "../../common/money";
@@ -53,28 +54,10 @@ export interface CostHistory {
 // price) — without it the walk would think the shelf was empty and get every
 // average wrong.
 export async function loadCostHistory(client: HistoryClient, organizationId: string, upTo: Date): Promise<CostHistory> {
-  const [products, movements, orderLines, batchCosts, levels, ledgerSums] = await Promise.all([
+  const [products, orderLines, batchCosts, levels, ledgerSums] = await Promise.all([
     client.product.findMany({
       where: { organizationId },
       select: { id: true, name: true, unit: true, type: true, categoryId: true, price: true, trackInventory: true, consignmentSupplierId: true },
-    }),
-    client.stockMovement.findMany({
-      where: { organizationId, createdAt: { lte: upTo }, voidLine: null },
-      select: {
-        id: true,
-        type: true,
-        productId: true,
-        locationId: true,
-        quantity: true,
-        unitCost: true,
-        costBasis: true,
-        createdAt: true,
-        batchId: true,
-        purchaseOrderId: true,
-        invoiceId: true,
-        saleReturnId: true,
-      },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     }),
     client.purchaseOrderItem.findMany({
       where: { purchaseOrder: { organizationId, status: "RECEIVED", receivedAt: { lte: upTo } } },
@@ -127,7 +110,35 @@ export async function loadCostHistory(client: HistoryClient, organizationId: str
     );
   }
 
-  for (const m of movements) {
+  // Every stock movement there ever was: read a page at a time.
+  const movementPages = inPages(
+    (at) =>
+      client.stockMovement.findMany({
+        where: { organizationId, createdAt: { lte: upTo }, voidLine: null },
+        select: {
+          id: true,
+          type: true,
+          productId: true,
+          locationId: true,
+          quantity: true,
+          unitCost: true,
+          costBasis: true,
+          createdAt: true,
+          batchId: true,
+          purchaseOrderId: true,
+          invoiceId: true,
+          saleReturnId: true,
+        },
+        ...at,
+      }),
+    { size: 5000, orderBy: [{ createdAt: "asc" }, { id: "asc" }] as [{ createdAt: "asc" }, { id: "asc" }] },
+  );
+  // The first cost stamped at the AVERAGE of its moment (a priced receipt
+  // carries its own price, not the average of what was already there).
+  const firstStamp = new Map<string, number>();
+  for await (const page of movementPages) for (const m of page) {
+    const pricedReceipt = m.type === "RECEIPT" && (m.purchaseOrderId || m.invoiceId || m.costBasis === CostBasis.PURCHASE_ACTUAL);
+    if (m.unitCost !== null && !pricedReceipt && !firstStamp.has(m.productId)) firstStamp.set(m.productId, m.unitCost.toNumber());
     if (!walked.has(m.productId)) continue;
     const at = m.createdAt.getTime();
     const quantity = m.quantity.toNumber();
@@ -198,13 +209,6 @@ export async function loadCostHistory(client: HistoryClient, organizationId: str
     const q = g._sum.quantity?.toNumber() ?? 0;
     const key = `${g.productId}|${g.locationId}`;
     explained.set(key, (explained.get(key) ?? 0) + (sign === "SIGNED" ? q : sign * q));
-  }
-  // The first cost stamped at the AVERAGE of its moment (a priced receipt
-  // carries its own price, not the average of what was already there).
-  const firstStamp = new Map<string, number>();
-  for (const m of movements) {
-    const pricedReceipt = m.type === "RECEIPT" && (m.purchaseOrderId || m.invoiceId || m.costBasis === CostBasis.PURCHASE_ACTUAL);
-    if (m.unitCost !== null && !pricedReceipt && !firstStamp.has(m.productId)) firstStamp.set(m.productId, m.unitCost.toNumber());
   }
   const startingAverage = new Map(products.map((p) => [p.id, firstStamp.get(p.id) ?? p.price.toNumber()]));
   let openingOrder = -1;

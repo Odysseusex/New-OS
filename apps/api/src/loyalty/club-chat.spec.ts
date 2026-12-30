@@ -87,6 +87,20 @@ describe("customer app chat (database)", () => {
     expect(await chat.unreadForMember(memberId)).toBe(0);
   });
 
+  it("a customer waiting for an answer stays listed however many notices were written since", async () => {
+    const waiting = await register("+77071000409");
+    await chat.sendFromMember(org.organizationId, waiting, "Вы сегодня до скольки?");
+    const later = new Date(Date.now() + 60_000);
+    const crowd = Array.from({ length: 300 }, (_, i) => ({ id: `${org.organizationId}-c${i}`, organizationId: org.organizationId, phone: `+7707200${String(i).padStart(4, "0")}` }));
+    await prisma.loyaltyMember.createMany({ data: crowd });
+    await prisma.clubChatMessage.createMany({ data: crowd.map((m) => ({ organizationId: org.organizationId, memberId: m.id, direction: "OUT" as const, kind: "NOTICE" as const, text: "Спасибо за покупку", createdAt: later })) });
+    const list = await chat.list(org.organizationId);
+    expect(list.items[0]).toMatchObject({ memberId: waiting, unread: 1, lastText: "Вы сегодня до скольки?" });
+    expect(list.items.reduce((s, i) => s + i.unread, 0)).toBe(list.unread);
+    await chat.thread(org.organizationId, waiting);
+    await prisma.loyaltyMember.deleteMany({ where: { id: { in: crowd.map((m) => m.id) } } });
+  });
+
   it("automatic notices are written into the chat once, and ring the phone", async () => {
     const memberId = await register("+77071000402");
     await signIn(memberId, "+77071000402");

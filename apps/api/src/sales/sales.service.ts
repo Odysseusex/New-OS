@@ -53,6 +53,7 @@ import { AuthenticatedUser } from "../auth/auth.types";
 import { requireLocationScope, resolveLocationScope } from "../common/location-scope";
 import { deltaPct, previousRangeOf } from "../common/period-range";
 import { resolveProductUnitCosts } from "../common/product-costs";
+import { inPages } from "../common/in-pages";
 import { OWN_ITEMS, ownAmount } from "../common/own-sales";
 import { allowsNegativeStock, decrementStock } from "../common/stock-guard";
 import { CashMovementsService } from "../finance/cash-movements.service";
@@ -131,6 +132,10 @@ const SALE_DETAIL_INCLUDE = {
   loyaltyPointsEntries: { select: { type: true, points: true } },
   crmOrder: CRM_ORDER_SELECT,
 };
+
+// Made once: a formatter built anew for every check cost a report over a month hundreds of megabytes.
+const zonedHourFormat = new Intl.DateTimeFormat("en-GB", { timeZone: REPORTING_TIME_ZONE, hour: "2-digit", hourCycle: "h23" });
+const zonedDayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: REPORTING_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 
 @Injectable()
 export class SalesService {
@@ -415,14 +420,40 @@ export class SalesService {
   ): Promise<SalesReportDto> {
     const locationId = resolveLocationScope(user, requestedLocationId);
 
-    const sales = await this.prisma.sale.findMany({
-      where: {
-        organizationId: user.organizationId,
-        soldAt: { gte: from, lte: to },
-        ...(locationId ? { locationId } : {}),
-      },
-      include: { location: true, items: { include: { product: true } } },
-    });
+    const salePages = inPages((at) =>
+      this.prisma.sale.findMany({
+        where: {
+          organizationId: user.organizationId,
+          soldAt: { gte: from, lte: to },
+          ...(locationId ? { locationId } : {}),
+        },
+        select: {
+          id: true,
+          locationId: true,
+          totalAmount: true,
+          consignmentAmount: true,
+          location: { select: { name: true } },
+          items: {
+            select: {
+              productId: true,
+              quantity: true,
+              unitPrice: true,
+              fullUnitPrice: true,
+              subtotal: true,
+              promotionId: true,
+              loyaltyDiscount: true,
+              manualDiscount: true,
+              consignmentSupplierId: true,
+              product: { select: { name: true } },
+            },
+          },
+        },
+        ...at,
+      }),
+    );
+    let ownCount = 0;
+    let turnoverCount = 0;
+    let consignmentTotal = 0;
 
     const byLocationMap = new Map<string, { locationName: string; revenue: number; count: number }>();
     const byProductMap = new Map<
@@ -436,9 +467,11 @@ export class SalesService {
     const markdownMap = new Map<string, { productName: string; quantity: number; revenue: number; markdownLoss: number }>();
     const consignmentMap = new Map<string, { productName: string; supplierId: string; quantity: number; revenue: number }>();
 
-    // Goods «под реализацию», from every sale — a basket made only of them is
-    // skipped below as not ours, but it still sold the supplier's goods.
-    for (const sale of sales) {
+    for await (const page of salePages) for (const sale of page) {
+      turnoverCount += 1;
+      consignmentTotal += sale.consignmentAmount.toNumber();
+      // Goods «под реализацию», from every sale — a basket made only of them is
+      // skipped below as not ours, but it still sold the supplier's goods.
       for (const item of sale.items) {
         if (!item.consignmentSupplierId) continue;
         const entry = consignmentMap.get(item.productId) ?? {
@@ -451,12 +484,11 @@ export class SalesService {
         entry.revenue += item.subtotal.toNumber();
         consignmentMap.set(item.productId, entry);
       }
-    }
 
-    for (const sale of sales) {
       // Consignment goods are the owner's money, not our revenue.
       const revenue = ownAmount(sale);
       if (revenue <= 0) continue;
+      ownCount += 1;
       totalRevenue += revenue;
 
       const locationEntry = byLocationMap.get(sale.locationId) ?? {
@@ -512,7 +544,7 @@ export class SalesService {
       }
     }
 
-    const consignmentRevenue = round2(sales.reduce((sum, s) => sum + s.consignmentAmount.toNumber(), 0));
+    const consignmentRevenue = round2(consignmentTotal);
 
     const byLocation = Array.from(byLocationMap.entries())
       .map(([locationId, v]) => ({ locationId, locationName: v.locationName, revenue: v.revenue, count: v.count }))
@@ -565,10 +597,10 @@ export class SalesService {
       from: from.toISOString(),
       to: to.toISOString(),
       totalRevenue,
-      totalCount: sales.filter((s) => ownAmount(s) > 0).length,
+      totalCount: ownCount,
       consignmentRevenue,
       turnover: round2(totalRevenue + consignmentRevenue),
-      turnoverCount: sales.length,
+      turnoverCount,
       markdownLoss: Number(markdownLoss.toFixed(2)),
       markdownQuantity,
       markdownRevenue: round2(markdownRevenue),
@@ -602,22 +634,41 @@ export class SalesService {
     // itself, by the same rule as «Прибыль по направлениям».
     const directionCtx = directionId ? await loadDirectionContext(this.prisma, user.organizationId) : null;
 
-    const [allItems, unitCosts, categories] = await Promise.all([
-      this.prisma.saleItem.findMany({
-        where: {
-          ...OWN_ITEMS,
-          sale: {
-            organizationId: user.organizationId,
-            soldAt: { gte: from, lte: to },
-            ...(locationId ? { locationId } : {}),
+    const itemPages = inPages(
+      (at) =>
+        this.prisma.saleItem.findMany({
+          where: {
+            ...OWN_ITEMS,
+            sale: {
+              organizationId: user.organizationId,
+              soldAt: { gte: from, lte: to },
+              ...(locationId ? { locationId } : {}),
+            },
           },
-        },
-        include: { product: true, sale: { select: { crmOrderId: true, customerId: true, locationId: true } } },
-      }),
+          select: {
+            id: true,
+            productId: true,
+            quantity: true,
+            unitPrice: true,
+            fullUnitPrice: true,
+            subtotal: true,
+            unitCost: true,
+            consignmentUnitCost: true,
+            categoryIdSnapshot: true,
+            promotionId: true,
+            loyaltyDiscount: true,
+            manualDiscount: true,
+            product: { select: { name: true, categoryId: true } },
+            sale: { select: { crmOrderId: true, customerId: true, locationId: true } },
+          },
+          ...at,
+        }),
+      { size: 3000 },
+    );
+    const [unitCosts, categories] = await Promise.all([
       resolveProductUnitCosts(this.prisma, user.organizationId),
       this.prisma.category.findMany({ where: { organizationId: user.organizationId }, select: { id: true, name: true, parentId: true } }),
     ]);
-    const items = directionCtx ? allItems.filter((item) => directionIdOfSale(item.sale, directionCtx) === directionId) : allItems;
     // The product's group (top-level category) at the time of sale, for «по группам».
     const categoryById = new Map(categories.map((c) => [c.id, c]));
     const groupOf = (categoryId: string | null): string | null => {
@@ -640,7 +691,8 @@ export class SalesService {
       }
     >();
 
-    for (const item of items) {
+    for await (const page of itemPages) for (const item of page) {
+      if (directionCtx && directionIdOfSale(item.sale, directionCtx) !== directionId) continue;
       // Same source order as the P&L: the cost stamped at the sale, then
       // consignment terms, then today's cost only for lines that predate stamps.
       const unitCost = item.unitCost?.toNumber() ?? item.consignmentUnitCost?.toNumber() ?? unitCosts.get(item.productId);
@@ -792,15 +844,32 @@ export class SalesService {
       categoryIds = new Set([category.id, ...children.map((c) => c.id)]);
     }
 
-    const sales = await this.prisma.sale.findMany({
-      where: {
-        organizationId: user.organizationId,
-        soldAt: { gte: from, lte: to },
-        ...(locationId ? { locationId } : {}),
-        ...(opts.customerId ? { customerId: opts.customerId } : {}),
-      },
-      include: { customer: true, items: { include: { product: true } } },
-    });
+    const salePages = inPages((at) =>
+      this.prisma.sale.findMany({
+        where: {
+          organizationId: user.organizationId,
+          soldAt: { gte: from, lte: to },
+          ...(locationId ? { locationId } : {}),
+          ...(opts.customerId ? { customerId: opts.customerId } : {}),
+        },
+        select: {
+          id: true,
+          customerId: true,
+          customer: { select: { name: true } },
+          items: {
+            select: {
+              productId: true,
+              quantity: true,
+              subtotal: true,
+              categoryIdSnapshot: true,
+              consignmentSupplierId: true,
+              product: { select: { name: true, categoryId: true } },
+            },
+          },
+        },
+        ...at,
+      }),
+    );
 
     type Agg = { quantity: number; revenue: number; saleIds: Set<string> };
     const byProductAgg = new Map<string, Agg & { productName: string }>();
@@ -816,7 +885,7 @@ export class SalesService {
     // multi-item order more than once.
     const overallSaleIds = new Set<string>();
 
-    for (const sale of sales) {
+    for await (const page of salePages) for (const sale of page) {
       const customerKey = sale.customerId ?? RETAIL_KEY;
       const customerName = sale.customer?.name ?? "Розница";
 
@@ -1196,25 +1265,14 @@ export class SalesService {
   // midnight is 0 and not 24 — the default for ru/en-CA formats it as "24",
   // which would land outside the 0–23 buckets entirely.
   private zonedHour(date: Date): number {
-    return Number(
-      new Intl.DateTimeFormat("en-GB", {
-        timeZone: REPORTING_TIME_ZONE,
-        hour: "2-digit",
-        hourCycle: "h23",
-      }).format(date),
-    );
+    return Number(zonedHourFormat.format(date));
   }
 
   // "YYYY-MM-DD" as it reads on a wall clock in REPORTING_TIME_ZONE. en-CA
   // formats as ISO, and Intl resolves the zone's real offset rather than
   // hardcoding +5, so this stays correct if the rules ever change.
   private zonedDateKey(date: Date): string {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: REPORTING_TIME_ZONE,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(date);
+    return zonedDayFormat.format(date);
   }
 
   // Inclusive list of calendar dates between two instants. Stepping happens in

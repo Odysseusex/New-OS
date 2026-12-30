@@ -138,18 +138,24 @@ export class ClubChatService {
   }
 
   async list(organizationId: string): Promise<CrmChatListDto> {
-    const [latest, unread] = await Promise.all([
+    const latestOf = (where: { memberId?: { in: string[] } }, take?: number) =>
       this.prisma.clubChatMessage.findMany({
-        where: { organizationId },
+        where: { organizationId, ...where },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         distinct: ["memberId"],
-        take: LIST_LIMIT,
+        take,
         select: { memberId: true, text: true, title: true, createdAt: true, direction: true, member: { select: { name: true, phone: true } } },
-      }),
+      });
+    const [latest, unread] = await Promise.all([
+      latestOf({}, LIST_LIMIT),
       this.prisma.clubChatMessage.groupBy({ by: ["memberId"], where: { organizationId, direction: ClubChatDirection.IN, readAt: null }, _count: { _all: true } }),
     ]);
     const unreadBy = new Map(unread.map((u) => [u.memberId, u._count._all]));
-    const items = latest
+    // A customer waiting for an answer is always listed: a few hundred automatic notices
+    // written after their message used to push them out of the list unseen.
+    const listed = new Set(latest.map((m) => m.memberId));
+    const pushedOut = [...unreadBy.keys()].filter((id) => !listed.has(id));
+    const items = [...latest, ...(pushedOut.length ? await latestOf({ memberId: { in: pushedOut } }) : [])]
       .map((m) => ({
         memberId: m.memberId,
         name: m.member.name,

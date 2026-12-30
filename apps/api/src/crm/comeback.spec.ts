@@ -161,6 +161,14 @@ describe("ComebackService (database)", () => {
     const o = await comeback.overview(org.organizationId, new Date(noon.getTime() + 2 * DAY));
     expect(o.stats).toEqual({ sent: 3, giftPoints: 500, returned: 1, revenue: 1000 });
     expect(o.sent.find((s) => s.memberId === id["Гулим"])?.returnedAt).not.toBeNull();
+    // Opened in the app / not opened / handed over by Telegram, which never says whether it was read.
+    expect(o.reach).toEqual({ READ: 0, UNREAD: 3, TELEGRAM: 0, NONE: 0 });
+    await chat.threadForMember(id["Гулим"]);
+    const own = await prisma.loyaltyComeback.findFirstOrThrow({ where: { memberId: id["Ерлан"] } });
+    await prisma.loyaltyMessageLog.create({ data: { organizationId: org.organizationId, memberId: id["Ерлан"], key: `comeback:${own.id}`, text: "x" } });
+    const seen = await comeback.overview(org.organizationId, noon);
+    expect(seen.reach).toEqual({ READ: 1, UNREAD: 1, TELEGRAM: 1, NONE: 0 });
+    expect(Object.fromEntries(seen.sent.map((s) => [s.name, s.reach]))).toEqual({ Гулим: "READ", Самал: "UNREAD", Ерлан: "TELEGRAM" });
     // Gone again 30 days later: within three months nothing more; after them — once.
     const later = (n: number) => new Date(noon.getTime() + n * DAY);
     const due = async (n: number) => (await comeback.overview(org.organizationId, later(n))).waiting.map((w) => w.name);

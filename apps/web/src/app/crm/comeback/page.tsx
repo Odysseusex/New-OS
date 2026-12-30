@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Undo2 } from "lucide-react";
-import { COMEBACK_RULES, LOYALTY_ADMIN_ROLES, LOYALTY_COMEBACK_KIND_LABELS_RU, LOYALTY_COMEBACK_KINDS, LoyaltyComebackKind, type CrmComebackDto } from "@bakery-os/shared";
+import { COMEBACK_RULES, LOYALTY_ADMIN_ROLES, LOYALTY_COMEBACK_KIND_LABELS_RU, LOYALTY_COMEBACK_KINDS, LoyaltyComebackKind, type CrmComebackDto, type CrmComebackReach } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { serverNow } from "@/lib/server-clock";
 import { useAuth } from "@/lib/auth-context";
@@ -13,6 +13,12 @@ const TONES: Record<LoyaltyComebackKind, Tone> = {
   [LoyaltyComebackKind.GIFT]: "green",
   [LoyaltyComebackKind.POINTS]: "blue",
   [LoyaltyComebackKind.ONCE]: "orange",
+};
+const REACH: Record<CrmComebackReach, { label: string; tone: Tone }> = {
+  READ: { label: "Прочитал", tone: "blue" },
+  UNREAD: { label: "Не прочитал", tone: "gray" },
+  TELEGRAM: { label: "В Telegram", tone: "gray" },
+  NONE: { label: "Не доставлено", tone: "red" },
 };
 const SHOWN = 50;
 const POLL_MS = 20_000;
@@ -75,9 +81,11 @@ export default function CrmComebackPage() {
       </PageHeader>
       {error && <ErrorBox message={error} onRetry={load} />}
 
-      <section className="crm-metrics" aria-label="Показатели">
+      <section className="crm-metrics cb-metrics" aria-label="Показатели">
         {[
           { label: "Ждут сообщения", value: data ? num.format(data.waiting.length) : null },
+          { label: "Прочитали в приложении", value: data?.reach ? `${data.reach.READ} из ${data.reach.READ + data.reach.UNREAD}` : null },
+          { label: "Ушло в Telegram", value: data?.reach ? num.format(data.reach.TELEGRAM) : null },
           { label: `Вернулись за ${COMEBACK_RULES.returnDays} дн.`, value: data ? `${data.stats.returned} из ${data.stats.sent}` : null },
           { label: "Выручка от вернувшихся", value: data ? fmtMoney(data.stats.revenue) : null },
           { label: "Подарено бонусов", value: data ? num.format(data.stats.giftPoints) : null },
@@ -136,8 +144,9 @@ export default function CrmComebackPage() {
           sent.map((s) => (
             <Link key={s.id} href={`/crm/clients/${s.memberId}`} className="crm-row clickable">
               <Person name={s.name} phone={s.phone} kind={s.kind} />
-              <span className="tx2" style={{ width: 120, textAlign: "right", fontSize: 13.5 }}>{fmtWhen(s.sentAt)}</span>
-              <span style={{ width: 96, textAlign: "right" }}>{s.returnedAt && <Tag tone="green">Вернулся</Tag>}</span>
+              <span className="tx2 cb-wide" style={{ width: 120, textAlign: "right", fontSize: 13.5 }}>{fmtWhen(s.sentAt)}</span>
+              <span className={s.returnedAt ? "cb-wide" : undefined} style={{ width: 128, textAlign: "right" }}>{s.reach && <Tag tone={REACH[s.reach].tone}>{REACH[s.reach].label}</Tag>}</span>
+              <span className={s.returnedAt ? undefined : "cb-wide"} style={{ width: 96, textAlign: "right" }}>{s.returnedAt && <Tag tone="green">Вернулся</Tag>}</span>
             </Link>
           ))}
       </section>
@@ -148,7 +157,7 @@ export default function CrmComebackPage() {
       )}
 
       {asking && data && <SwitchDialog data={data} onClose={() => setAsking(false)} onDone={() => { setAsking(false); load(); }} />}
-      <style>{`@media (max-width: 700px) { .crm .cb-wide { display: none; } }`}</style>
+      <style>{`@media (min-width: 701px) { .crm .cb-metrics { grid-template-columns: repeat(3, 1fr); } } @media (max-width: 700px) { .crm .cb-wide { display: none; } }`}</style>
     </div>
   );
 }
