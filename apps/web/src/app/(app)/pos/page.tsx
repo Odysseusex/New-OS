@@ -19,7 +19,6 @@ import {
   Plus,
   Printer,
   RefreshCw,
-  RotateCcw,
   ScanLine,
   Search,
   Split,
@@ -84,7 +83,6 @@ import { NumberKeypadModal } from "@/components/numeric-keypad";
 import { LabelPrintPicker } from "@/components/label-print-modal";
 import { CustomerScreenPickerModal } from "@/components/customer-screen-picker";
 import {
-  forgetRememberedCustomerScreen,
   openCustomerDisplay,
   useCustomerDisplayPublisher,
   type CustomerState,
@@ -338,9 +336,7 @@ export default function PosPage() {
       .then((st) => setLineRemovalApproval(st.lineRemovalApproval))
       .catch(() => undefined);
   }, [locationId, lastSale]);
-  // Set only when openCustomerDisplay() cannot tell which physical monitor is
-  // the customer's — no remembered choice yet, or Windows' own displays
-  // changed since. See customer-screen-picker.tsx for why this exists at all.
+  // The two-screen till's monitors, while the cashier is choosing the customer's.
   const [screenPicker, setScreenPicker] = useState<{ screens: ScreenPlacement[]; hostIndex: number | null } | null>(
     null,
   );
@@ -1155,11 +1151,7 @@ export default function PosPage() {
     <>
         {/* Opens the buyer's screen on the monoblock's second display. Once
             per boot — the window then just sits there and follows the cart.
-            Which physical monitor that is gets picked once and remembered
-            (see customer-display.ts); it does not re-derive it from Windows'
-            own "primary display" setting on every open, because that setting
-            is exactly what moved on its own and sent the window to the wrong
-            screen. */}
+            With two screens it asks which one, every time. */}
         <button
           onClick={async () => {
             const result = await openCustomerDisplay();
@@ -1187,29 +1179,6 @@ export default function PosPage() {
         >
           <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
           Обновить
-        </button>
-    </>
-  );
-  const screenPickButton = (
-    <>
-        {/* Escape hatch for exactly what the owner hit: Windows decided a
-            different physical monitor is now "главный", or a cable got
-            swapped. Forgetting the remembered screen makes the next open show
-            the picker again instead of guessing. */}
-        <button
-          onClick={async () => {
-            forgetRememberedCustomerScreen();
-            const result = await openCustomerDisplay();
-            if (result.kind === "needs-pick") {
-              setScreenPicker({ screens: result.screens, hostIndex: result.hostIndex });
-            } else if (result.kind === "blocked") {
-              setError("Браузер заблокировал новое окно. Разрешите всплывающие окна для этого сайта.");
-            }
-          }}
-          title="Сменить экран покупателя"
-          className="flex shrink-0 items-center justify-center rounded-xl border border-border bg-surface px-2.5 py-2.5 text-sm font-medium text-muted transition hover:bg-surface-muted hover:text-foreground max-md:hidden"
-        >
-          <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
         </button>
     </>
   );
@@ -1823,7 +1792,6 @@ export default function PosPage() {
         {!wide && reloadButton}
         {!wide && <UiScaleControl />}
         {!wide && <UiPaletteControl />}
-        {!wide && screenPickButton}
         {/* Connecting the terminal used to live only in Настройки, behind
             OWNER/ADMIN — fine for the one-time first setup, but a terminal
             that drops overnight (network blip, a reboot, an expired token)
@@ -2077,9 +2045,6 @@ export default function PosPage() {
         <div className="mt-4 flex items-center gap-3">
           <UiScaleControl />
           <UiPaletteControl />
-          <div className="contents" onClick={() => setMoreOpen(false)}>
-            {screenPickButton}
-          </div>
         </div>
       </Modal>
     )}
@@ -2334,6 +2299,7 @@ export default function PosPage() {
           setScreenPicker(null);
           focusScan();
         }}
+        onBlocked={() => setError("Браузер заблокировал новое окно. Разрешите всплывающие окна для этого сайта.")}
       />
     )}
     {/* A reprint wins over the sale just rung up, and carries no cash

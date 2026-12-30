@@ -276,6 +276,9 @@ composition: the site's photos fill the screen while idle (logo + «Добро �
 when an order starts; lines with product photos, «К оплате» bar, «Ваша скидка», the bonus member (name + points, never
 the phone; `CustomerState.member`), «Спасибо за покупку» with change / «Начислено баллов» / fiscal QR. Still passive
 (BroadcastChannel only, no API call). The till itself was not touched.
+**«Экран покупателя» on the till always asks «Экран 1 / Экран 2»** (owner, 30.12.2026) and opens the window there. It used to
+remember the monitor and open silently — with a wrong one remembered the button looked dead — and a separate round-arrow icon was
+the only way to choose. The icon and the memory are gone; don't bring the remembering back.
 
 **The film on the buyer's screen** (13.11.2026): while idle `/customer` plays `public/site/bonus-card.mp4` (60 s, silent,
 looping; `.cd-video`, shown only once it really PLAYS — a monitor that cannot decode it keeps the photographs; restarts
