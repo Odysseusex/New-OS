@@ -7,9 +7,10 @@ import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { CrmService } from "./crm.service";
 import { ComebackService } from "./comeback.service";
+import { MailingService } from "./mailing.service";
 import { CrmOrdersService } from "./crm-orders.service";
 import { ClubChatService } from "../loyalty/club-chat.service";
-import { CreateCrmContactDto, CrmChatBroadcastDto, CrmChatReplyDto, SaveComebackDto, SaveCrmOrderDto } from "./dto/crm.dto";
+import { CreateCrmContactDto, CrmChatBroadcastDto, CrmChatReplyDto, SaveComebackDto, SaveCrmOrderDto, StartMailingDto, TestMailingDto } from "./dto/crm.dto";
 
 // People's names, phones and habits: closed to everyone outside CRM_ROLES.
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -21,6 +22,7 @@ export class CrmController {
     private orders: CrmOrdersService,
     private chat: ClubChatService,
     private comeback: ComebackService,
+    private mailing: MailingService,
   ) {}
 
   @Get("today")
@@ -84,6 +86,35 @@ export class CrmController {
     // In the background: a hundred messages take minutes.
     if (saved.enabled) void this.comeback.runSafely(user.organizationId);
     return saved;
+  }
+
+  // ── «Открытка всем»: a picture with a text to everybody we can reach ───────
+
+  @Get("mailing")
+  @Roles(...CRM_VIEW_ROLES)
+  mailingOverview(@CurrentUser() user: AuthenticatedUser) {
+    return this.mailing.overview(user.organizationId);
+  }
+
+  @Post("mailing/test")
+  @Roles(...LOYALTY_ADMIN_ROLES)
+  mailingTest(@CurrentUser() user: AuthenticatedUser, @Body() dto: TestMailingDto) {
+    return this.mailing.test(user, dto);
+  }
+
+  @Post("mailing")
+  @Roles(...LOYALTY_ADMIN_ROLES)
+  async mailingStart(@CurrentUser() user: AuthenticatedUser, @Body() dto: StartMailingDto) {
+    const started = await this.mailing.start(user, dto);
+    // In the background: a thousand messages take minutes.
+    void this.mailing.runSafely(started.id);
+    return started;
+  }
+
+  @Post("mailing/stop")
+  @Roles(...LOYALTY_ADMIN_ROLES)
+  mailingStop(@CurrentUser() user: AuthenticatedUser) {
+    return this.mailing.stop(user);
   }
 
   // ── chats with customers (the app) ────────────────────────────────────────

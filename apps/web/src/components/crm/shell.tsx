@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Cake, LayoutGrid, MessagesSquare, Layers, LogOut, Menu, Moon, Sun, Sunrise, Undo2, Users } from "lucide-react";
+import { Cake, ImageIcon, LayoutGrid, MessagesSquare, Layers, LogOut, Menu, Moon, Sun, Sunrise, Undo2, Users } from "lucide-react";
 import { CRM_SCREEN_ROLES, CrmOrderStage, Role, ROLE_LABELS_RU } from "@bakery-os/shared";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -26,6 +26,7 @@ const NAV = [
   { href: "/crm/clients", label: "Клиенты", icon: Users, color: "blue" },
   { href: "/crm/groups", label: "Группы", icon: Layers, color: "purple" },
   { href: "/crm/comeback", label: "Возврат клиентов", icon: Undo2, color: "yellow" },
+  { href: "/crm/mailing", label: "Открытка всем", icon: ImageIcon, color: "green" },
   { href: "/crm/orders", label: "Торты на заказ", icon: Cake, color: "pink", countKey: "orders" as const },
 ];
 

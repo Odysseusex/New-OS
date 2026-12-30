@@ -100,3 +100,23 @@ export class SaveComebackDto {
   @IsBoolean()
   enabled!: boolean;
 }
+
+export class StartMailingDto {
+  @IsString()
+  @MaxLength(200)
+  picture!: string;
+
+  @IsString()
+  @MaxLength(4000)
+  text!: string;
+
+  @IsString()
+  @MaxLength(4000)
+  pointsText!: string;
+}
+
+export class TestMailingDto extends StartMailingDto {
+  @IsString()
+  @MaxLength(30)
+  phone!: string;
+}

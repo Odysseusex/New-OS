@@ -3589,6 +3589,8 @@ model ClubChatMessage {
   kind           ClubChatKind      @default(TEXT)
   title          String?
   text           String
+  // Path of a picture shown above the text (served by the web app under /site).
+  picture        String?
   // An automatic notice is written once per key (the same keys the other channels use).
   noticeKey      String?
   broadcastId    String?
@@ -3688,6 +3690,7 @@ model LoyaltyMember {
   pushNotices   ClubPushNotice[]
   chatMessages  ClubChatMessage[]
   comebacks     LoyaltyComeback[]
+  mailings      LoyaltyMailingRecipient[]
   sales         Sale[]
   pointsEntries LoyaltyPointsEntry[]
   telegramLink  LoyaltyTelegramLink?
@@ -3822,6 +3825,56 @@ model LoyaltyComeback {
   @@index([memberId, sentAt])
   @@index([organizationId, sentAt])
   @@map("loyalty_comebacks")
+}
+
+enum LoyaltyMailingStatus {
+  SENDING
+  STOPPED
+  DONE
+}
+
+enum LoyaltyMailingState {
+  WAITING
+  APP
+  TELEGRAM
+  CHAT
+  NONE
+}
+
+// A picture with a short text to every customer the program can reach («Открытка всем»).
+// The list is written down before anything is sent, so a restart goes on where it stopped.
+model LoyaltyMailing {
+  id             String               @id @default(cuid())
+  organizationId String
+  picture        String
+  text           String
+  pointsText     String
+  status         LoyaltyMailingStatus @default(SENDING)
+  createdById    String
+  createdByName  String
+  createdAt      DateTime             @default(now())
+  finishedAt     DateTime?
+  recipients     LoyaltyMailingRecipient[]
+
+  // Also: one SENDING row per organization (partial unique index in the migration).
+  @@index([organizationId, createdAt])
+  @@map("loyalty_mailings")
+}
+
+model LoyaltyMailingRecipient {
+  id        String              @id @default(cuid())
+  mailingId String
+  mailing   LoyaltyMailing      @relation(fields: [mailingId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    LoyaltyMember       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  text      String
+  state     LoyaltyMailingState @default(WAITING)
+  sentAt    DateTime?
+
+  @@unique([mailingId, memberId])
+  @@index([mailingId, state])
+  @@index([memberId])
+  @@map("loyalty_mailing_recipients")
 }
 
 // Append-only (UPDATE rejected by a trigger), like every other ledger here. The

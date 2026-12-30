@@ -184,7 +184,7 @@ export function comebackKind(dayStarts: number[], today: number, points: number)
 
 // The name as one would write it to a person: «ГҮЛБАРШЫН», «маржан», «Gulmaral🦋» are typed by
 // customers themselves; a single letter is no name.
-function politeName(raw: string | null): string | null {
+export function politeName(raw: string | null): string | null {
   const word = (firstName(raw) ?? "").replace(/[^\p{L}-]/gu, "");
   return word.length < 2 ? null : word[0].toLocaleUpperCase("ru") + word.slice(1).toLocaleLowerCase("ru");
 }

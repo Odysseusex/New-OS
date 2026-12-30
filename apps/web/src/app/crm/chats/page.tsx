@@ -236,6 +236,7 @@ function Bubble({ message: m }: { message: ClubChatMessageDto }) {
       {m.kind === "NOTICE" && <span className="kind">Уведомление</span>}
       {m.kind === "BROADCAST" && <span className="kind">Рассылка</span>}
       {m.title && <b>{m.title}</b>}
+      {m.picture && <img src={m.picture} alt="" style={{ width: 200, aspectRatio: "4 / 5", objectFit: "cover", borderRadius: 10, display: "block" }} />}
       <span className="text">{m.text}</span>
       <span className="meta">
         {mine && m.byName ? `${m.byName} · ` : ""}

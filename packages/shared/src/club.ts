@@ -180,6 +180,8 @@ export interface ClubChatMessageDto {
   // Automatic notices carry a heading («Бонусы скоро сгорят»).
   title: string | null;
   text: string;
+  // Path of a picture shown above the text.
+  picture: string | null;
   // Who of the staff wrote it — shown in CRM only, never to the customer.
   byName: string | null;
   // Seen by the other side.
