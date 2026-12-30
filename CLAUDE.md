@@ -2743,6 +2743,9 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   and no two of one SHAPE (wedge, cube, round bun, spiral) stand together; `tools/bake-art/pieces-pairs.py` checks every set (also: the two most alike ≥ 24) — run it after any change. Goods are only skins:
   goals name a PLACE in the set (FIRST … FIFTH), so moves / BALANCE do not change. Atlas 6 × 4 cells (`?v=8`). Missing colours (blue, violet) were OFFERED through packaging of real goods — cappuccino in a blue
   cup, berry lemonade, trifle in a turquoise cup, a violet gift box (sample sheet job `c374d883-bac7-4046-9929-34f8a6de25a6`); NOT in the game, his word is awaited.
+- **The honey cake is gone, a Spanish cheesecake and a «Наполеон» came (owner, 30.12.2026: «медовик смотрится фигово»)** — THIRTEEN goods. He wants SLICES on the board, never a whole cake (a whole
+  cheesecake was drawn first: «кусочек только, а не целую»). Jobs: napoleon = bottom left of `38e7b85b-76bd-47bf-bf1a-474edf58d513`, cheesecake `e190741c-3dff-4b50-9d4c-a170fb7f0696`. The atlas has 5 rows now (`ATLAS_ROWS`, `?v=9`).
+  The honey cakes stay on the app's shelf: they are sold.
 - A recipe's picture must show what is given: «Кусочек «Фрамбини»» stood under a photo of a whole cake. `frambini-slice.webp` is made from his photo of a real slice (a triangular wedge since 28.12.2026). In the app and the game a slice is called «порционный», never «кусочек» / «кусок» (owner, 27.12.2026). The gift is always the dessert the customer chose, never one for all.
 - Smoothness rules learned here: a sprite sheet takes width × height × 4 bytes once unpacked (the griffin's were 36 MB each — now ≤ 28,
   «-s» files, 15 wake-ups a second, resting off screen; the gift clip is sheets too); no `backdrop-filter`, `mix-blend-mode` or
