@@ -4,6 +4,7 @@ import {
   COMEBACK_RULES,
   CrmComebackDto,
   CrmComebackPersonDto,
+  CrmComebackReach,
   LoyaltyComebackKind,
   LoyaltyMemberStatus,
   LoyaltyPointsEntryType,
@@ -103,6 +104,22 @@ export class ComebackService {
     return out.sort((x, y) => rank(x) - rank(y) || x.daysSinceLastVisit - y.daysSinceLastVisit || y.visits - x.visits || x.memberId.localeCompare(y.memberId));
   }
 
+  // What became of each message. Only the app knows whether it was opened; Telegram never says.
+  private async reach(organizationId: string): Promise<(comebackId: string) => CrmComebackReach> {
+    const [chat, telegram] = await Promise.all([
+      this.prisma.clubChatMessage.findMany({ where: { organizationId, noticeKey: { startsWith: "comeback:" } }, select: { noticeKey: true, readAt: true } }),
+      this.prisma.loyaltyMessageLog.findMany({ where: { organizationId, key: { startsWith: "comeback:" } }, select: { key: true } }),
+    ]);
+    const opened = new Map(chat.map((m) => [m.noticeKey, m.readAt !== null]));
+    const handedOver = new Set(telegram.map((m) => m.key));
+    return (id) => {
+      const key = `comeback:${id}`;
+      if (opened.get(key)) return "READ";
+      if (handedOver.has(key)) return "TELEGRAM";
+      return opened.has(key) ? "UNREAD" : "NONE";
+    };
+  }
+
   private sentToday(organizationId: string, now: Date) {
     return this.prisma.loyaltyComeback.count({ where: { organizationId, sentAt: { gte: startOfZonedDay(now) } } });
   }
@@ -134,10 +151,14 @@ export class ComebackService {
       byBuyer.set(id, [...(byBuyer.get(id) ?? []), s]);
     }
     const stats = { sent: sent.length, giftPoints: 0, returned: 0, revenue: 0 };
+    const reachOf = await this.reach(organizationId);
+    const reach: CrmComebackDto["reach"] = { READ: 0, UNREAD: 0, TELEGRAM: 0, NONE: 0 };
     const history = sent.map((c) => {
       const back = (byBuyer.get(finalId(c.memberId)) ?? []).filter((s) => s.soldAt > c.sentAt && s.soldAt.getTime() <= c.sentAt.getTime() + COMEBACK_RULES.returnDays * DAY);
       stats.giftPoints += c.giftPoints.toNumber();
       if (back.length) stats.returned += 1;
+      const became = reachOf(c.id);
+      reach[became] += 1;
       for (const s of back) stats.revenue += ownAmount(s) - s.returns.reduce((sum, r) => sum + ownAmount(r), 0);
       return {
         id: c.id,
@@ -147,6 +168,7 @@ export class ComebackService {
         kind: c.kind as LoyaltyComebackKind,
         sentAt: c.sentAt.toISOString(),
         returnedAt: back[0]?.soldAt.toISOString() ?? null,
+        reach: became,
       };
     });
     stats.revenue = Math.round(stats.revenue * 100) / 100;
@@ -162,6 +184,7 @@ export class ComebackService {
       samples: { [LoyaltyComebackKind.GIFT]: sample(LoyaltyComebackKind.GIFT), [LoyaltyComebackKind.POINTS]: sample(LoyaltyComebackKind.POINTS), [LoyaltyComebackKind.ONCE]: sample(LoyaltyComebackKind.ONCE) },
       sentToday,
       stats,
+      reach,
       sent: history.slice(0, SENT_SHOWN),
     };
   }

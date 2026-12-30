@@ -2817,7 +2817,8 @@ backend `apps/api/src/crm/`, shared `packages/shared/src/crm.ts`, migration `202
   per absence and at most once in 90 days; ≤ 100 a day, 11:00–19:00 Almaty (cron every hour at :30, the daily count makes repeats
   harmless; switching on sends at once); skipped: no marketing consent, staff wrote in the last 14 days, nowhere to write (no app session / push / Telegram). Gift and
   `LoyaltyComeback` row commit together under the member's lock. Channel: app chat + push, Telegram when no push; never WhatsApp (paid).
-  **OFF until OWNER/ADMIN presses «Включить отправку»** (`LoyaltySettings.comebackEnabled`, own endpoint `PUT /crm/comeback`, audited). The
+  The screen also says what became of each message (`CrmComebackDto.reach`, 30.12.2026): READ / UNREAD = the app's chat opened after it or not; TELEGRAM = handed over there,
+  Telegram never says whether it was read. «Чаты» always lists a customer waiting for an answer, however many notices came after. **OFF until OWNER/ADMIN presses «Включить отправку»** (`LoyaltySettings.comebackEnabled`, own endpoint `PUT /crm/comeback`, audited). The
   written-to leave «Сегодня» for 14 days. Texts: `comebackText` in `rhythm.ts` (= `docs/LAPSED-MESSAGES.md`).
 - **What a customer types to the Telegram bot now lands in CRM → «Чаты»** (`CustomerBotService.onText`; it used to be ignored, while our texts
   invite an answer); the staff's reply goes to the app's chat.
