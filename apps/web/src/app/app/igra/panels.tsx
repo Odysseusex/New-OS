@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { streakBonusPercent } from "@bakery-os/shared";
-import { daysWord, demoWeeks, fmt, ingredient, RECIPES, stepsWord, weeksWord, type DemoCoupon, type DemoState, type Recipe } from "@/components/game/demo-state";
+import { daysWord, demoWeeks, fmt, hotLeft, ingredient, playLimit, RECIPES, stepsWord, weeksWord, type DemoCoupon, type DemoState, type Recipe } from "@/components/game/demo-state";
 import { useBack } from "./back";
 import type { Fx } from "./fx";
 import { Coin, Fire } from "./icons";
@@ -46,7 +46,7 @@ export function Recipes({ state, fx, onPick }: { state: DemoState; fx: Fx; onPic
         <div className={open ? "" : "off"}><Photo id={look.photo} big /></div>
         <h3>{look.name}</h3>
         {open && <p className="hx-mix">{look.steps.map((s, i) => <span key={i}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={ingredient(s.icon)} alt="" />{s.name}</span>)}</p>}
-        <p className="hx-line">{open ? <>Подарок за покупки на <b>{fmt(look.cost * look.steps.length)} ₸</b></> : <>Рецепт откроется с первой покупкой · {fmt(look.price)} ₸</>}</p>
+        <p className="hx-line">{open ? <>Подарок за покупки на <b>{fmt(look.cost * look.steps.length)} ₸</b><br />С игрой — на <b>{fmt((look.cost - playLimit(look)) * look.steps.length)} ₸</b></> : look.room ? <>Рецепт откроется, когда терраса будет готова</> : <>Рецепт откроется с первой покупкой · {fmt(look.price)} ₸</>}</p>
         {open && !state.bake && <button className="gd-btn" onClick={() => { fx.pop(); onPick(look.id); }}>Печь</button>}
         <button className="gd-link" onClick={() => { fx.tap(); setLook(null); }}>{now ? "Сейчас печётся · к рецептам" : "К рецептам"}</button>
       </div>
@@ -87,6 +87,7 @@ export function Flame({ state, left }: { state: DemoState; left: number }) {
       <div className="hx-hero"><Fire size={104} /><b>{state.streak}</b></div>
       <p className="hx-big">{weeksWord(state.streak)} подряд</p>
       {now > 0 && <span className="hx-pill"><Coin size={22} /> +{now} % баллов</span>}
+      {hotLeft(state) > 0 && <span className="hx-pill hot"><b>×2</b> Печь горячая ещё {Math.ceil(hotLeft(state) / 36e5)} ч</span>}
       <div className="hx-weeks">{demoWeeks(state.streak).map((w) => <i key={w.n} className={w.lit ? "on" : w.next ? "next" : ""}>{w.lit ? <Fire size={26} /> : w.label}</i>)}</div>
       {!state.weekDone && <p className="hx-line">Загляни в пекарню, осталось <b>{left} {daysWord(left)}</b></p>}
     </div>
@@ -103,7 +104,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
         <ol>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <li><span>{["flour", "curd", "cherry"].map((x) => <img key={x} src={ingredient(x)} alt="" />)}</span><b>Покупаешь — приезжают продукты</b></li>
-          <li><span><Stand bake={{ id: r.id, done: 3, have: 0, money: 0 }} /></span><b>Играешь — печёшь</b></li>
+          <li><span><Stand bake={{ id: r.id, done: 3, have: 0, money: 0 }} /></span><b>Играешь — подарок ближе</b></li>
           <li><span className="ph"><Photo id={r.photo} /></span><b>Готово — забираешь в пекарне</b></li>
         </ol>
         <button className="gd-btn" onClick={onDone}>Начать</button>

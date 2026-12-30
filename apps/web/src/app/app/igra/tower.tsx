@@ -155,7 +155,8 @@ function drawLifter(g: CanvasRenderingContext2D, x: number, y: number, w: number
 /** `goal`: the tower as one of the game's levels — it stands in the bakery, starts at once and ends at the last star.
     Without it (the owner's preview on live data) the old rules: lives and a rating. */
 export const TOWER_STARS = [5, 9, 13] as const;
-export function Tower({ fx, tries, best, onStart, onScore, onBuy, goal, pace = 1, paused = false }: {
+export function Tower({ fx, tries, best, onStart, onScore, onBuy, goal, free = false, scene, pace = 1, paused = false }: {
+  /** For fun: no stars and no last floor, the record is what one plays for. */ free?: boolean; /** Where the tower stands, a picture. */ scene?: string;
   goal?: (layers: number) => void; /** How fast the layers move against the usual. */ pace?: number; paused?: boolean; fx: Fx; tries: number; best: number; onStart: () => void; onScore: (score: number) => void; onBuy: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -166,8 +167,8 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, goal, pace = 1
   const [score, setScore] = useState(0);
   const [record, setRecord] = useState(false);
   const [ready, setReady] = useState(false);
-  const live = useRef({ fx, best, onScore, goal, pace, paused });
-  live.current = { fx, best, onScore, goal, pace, paused };
+  const live = useRef({ fx, best, onScore, goal, free, pace, paused });
+  live.current = { fx, best, onScore, goal, free, pace, paused };
 
   const make = (c: number, off: number, x: number, w: number): Layer => ({ c, off, x, w, pic: paint.current?.piece(c, off, w) ?? null });
   const spawn = (G: Game) => {
@@ -247,7 +248,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, goal, pace = 1
     G.land = 0;
     setScore(n);
     if (live.current.goal) live.current.onScore(n);
-    if (live.current.goal && n >= TOWER_STARS[2]) {
+    if (live.current.goal && !live.current.free && n >= TOWER_STARS[2]) {
       G.cur = null; G.phase = "over";
       setTimeout(party, 420);
       return;
@@ -433,16 +434,16 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, goal, pace = 1
   const last = TOWER_STARS[2] * 1.04;
   if (goal) return (
     <>
-      <div className="tw-bg" ref={back} />
+      <div className="tw-bg" ref={back} style={scene ? { backgroundImage: `url(${scene})`, backgroundPosition: "50% 0" } : undefined} />
       <div className="mx-hud">
         <span />
         <div className="tw-count"><b key={score}>{score}</b></div>
         <span />
       </div>
-      <div className="mx-bar">
+      {free ? <p className="tw-best" style={best ? undefined : { visibility: "hidden" }}>{score > best ? "Новый рекорд!" : `Рекорд: ${best}`}</p> : <div className="mx-bar">
         <i style={{ transform: `scaleX(${Math.min(1, score / last)})` }} />
         {TOWER_STARS.map((n) => <span key={n} className={score >= n ? "on" : ""} style={{ left: `${(n / last) * 100}%` }}><Pic name="star" size={24} /></span>)}
-      </div>
+      </div>}
       <canvas className="tw-canvas" ref={ref} onPointerDown={(e) => { e.preventDefault(); drop(); }} />
       {ready && score === 0 && <p className="mx-say tw-say">Нажми, когда корж над башней</p>}
     </>

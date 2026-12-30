@@ -22,6 +22,8 @@ export interface Progress {
   /** Stars from the guests, and losses in a row on today's order. */
   extra?: number;
   lostGuest?: number;
+  /** The tallest tower built for fun on the terrace. */
+  tower?: number;
   /** Demo only: days gone ahead by the «новый день» button. */
   shift?: number;
 }
@@ -41,7 +43,19 @@ export const TASKS: Task[] = [
   { name: "Торт под куполом", cost: 7, at: [54, 48] },
   { name: "Витрина", cost: 9, at: [84, 60] },
   { name: "Столик для гостей", cost: 10, at: [21, 65] },
+  // the second room, the summer terrace
+  { name: "Открыть террасу", cost: 5, at: [50, 40] },
+  { name: "Плитка", cost: 7, at: [50, 72] },
+  { name: "Балюстрада", cost: 8, at: [62, 48] },
+  { name: "Дверь и навес", cost: 9, at: [18, 30] },
+  { name: "Виноград и огоньки", cost: 10, at: [55, 12] },
+  { name: "Столик с зонтом", cost: 11, at: [22, 45] },
+  { name: "Цветы", cost: 12, at: [56, 49] },
+  { name: "Фонтан", cost: 13, at: [90, 50] },
+  { name: "Тележка с мороженым", cost: 15, at: [76, 36] },
 ];
+/** The bakery is done after BAKERY steps; from the next one the terrace is the room on the screen. */
+export const BAKERY = 8;
 export const room = (step: number) => `/site/app/igra/m3/room${step}.webp?v=1`;
 
 const KEY = "gd.m3.v5";
@@ -50,7 +64,7 @@ const START: Progress = { stars: [], built: 4, lost: 0, taught: [], free: 14 };
 export function readProgress(): Progress {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Progress> | null;
-    return v && Array.isArray(v.stars) ? { stars: v.stars.map((x) => Number(x) || 0), built: Math.min(TASKS.length, Number(v.built) || 0), lost: Number(v.lost) || 0, taught: v.taught ?? [], owed: !!v.owed, free: Number(v.free) || 0, guest: v.guest, friends: v.friends ?? {}, extra: Number(v.extra) || 0, lostGuest: Number(v.lostGuest) || 0, shift: Number(v.shift) || 0 } : START;
+    return v && Array.isArray(v.stars) ? { stars: v.stars.map((x) => Number(x) || 0), built: Math.min(TASKS.length, Number(v.built) || 0), lost: Number(v.lost) || 0, taught: v.taught ?? [], owed: !!v.owed, free: Number(v.free) || 0, guest: v.guest, friends: v.friends ?? {}, extra: Number(v.extra) || 0, lostGuest: Number(v.lostGuest) || 0, shift: Number(v.shift) || 0, tower: Number(v.tower) || 0 } : START;
   } catch {
     return START;
   }

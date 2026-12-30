@@ -715,7 +715,7 @@ button.nx-row:active {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgba(55, 22, 6, 0) 26%, rgba(55, 22, 6, 0.84));
+  background: linear-gradient(80deg, rgba(55, 22, 6, 0.42), rgba(55, 22, 6, 0) 62%), linear-gradient(rgba(55, 22, 6, 0) 26%, rgba(55, 22, 6, 0.84));
 }
 .nx .nx-ember {
   position: absolute;

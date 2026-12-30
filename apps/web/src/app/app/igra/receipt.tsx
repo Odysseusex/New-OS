@@ -13,7 +13,7 @@ import { Stand } from "./stand";
 export function Receipt({ p, fx, onPlay, onDone }: { p: DemoPurchase; fx: Fx; onPlay: () => void; onDone: () => void }) {
   useBack(onDone);
   const [shown, setShown] = useState(0);
-  const rows = 2 + (p.opened ? 1 : 0);
+  const rows = 3 + (p.opened ? 1 : 0);
   useEffect(() => {
     const timers = [window.setTimeout(() => fx.pop(), 150)];
     for (let i = 1; i <= rows + 1; i++) timers.push(window.setTimeout(() => { setShown(i); if (i === rows) fx.win(); else if (i < rows) fx.tick(); }, 900 + (i - 1) * 380));
@@ -34,7 +34,8 @@ export function Receipt({ p, fx, onPlay, onDone }: { p: DemoPurchase; fx: Fx; on
         ) : <div className="hx-came"><Stand bake={p.after} /><h2>{r && p.after ? "Уже ближе!" : "Спасибо!"}</h2></div>}
         <div className={tile(1)}><span className="hx-tile-ic"><Coin size={42} /></span><div><b>+{p.gained} баллов</b><span>Покупка на {fmt(p.total)} ₸</span></div></div>
         <div className={tile(2)}><span className="hx-tile-ic"><Fire size={42} /></span><div><b>{p.streakTo} {weeksWord(p.streakTo)} подряд</b>{now > 0 && <span>+{now} % баллов с покупок</span>}</div></div>
-        {p.opened && <div className={tile(3)}><span className="hx-tile-pic"><Photo id={p.opened.photo} /></span><div><b>{p.opened.name}</b><span>Новый рецепт</span></div></div>}
+        <div className={tile(3)}><span className="hx-tile-ic"><b className="hx-x2">×2</b></span><div><b>Печь горячая 24 ч</b><span>За победы — вдвое больше</span></div></div>
+        {p.opened && <div className={tile(4)}><span className="hx-tile-pic"><Photo id={p.opened.photo} /></span><div><b>{p.opened.name}</b><span>Новый рецепт</span></div></div>}
       </div>
       <div className={`hx-receipt-go${shown > rows ? " in" : ""}`}>
         <button className="gd-btn" onClick={(e) => { e.stopPropagation(); onPlay(); }}>{first && r && p.after ? r.steps[p.after.done].add : "В пекарню"}</button>

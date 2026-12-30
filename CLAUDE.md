@@ -2716,7 +2716,7 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   the later ones again), `level.tsx` (the level screen, three helpers, one of each a level),
   `game.tsx` + `progress.ts` (localStorage `gd.m3.v5`).
 - What the stars are FOR (he asked «что выиграют? ничего?»): they rebuild the player's own bakery, 8 steps, 46 stars
-  (`TASKS`, pictures `public/site/app/igra/m3/room0…8.webp`). After the 8th step stars have no use yet — a second room is the next thing.
+  (`TASKS`, pictures `public/site/app/igra/m3/room0…8.webp`). After the 8th step comes the terrace, see below.
 - Moves and star scores are never typed by hand: change a goal, run `node tools/m3-balance.js 180` from apps/web (~1 min; a middling
   player: first levels ~97 % won, every 10th ~45 %); it writes `BALANCE` in `m3/levels.ts`.
 - Pictures: Higgsfield `gpt_image_2_6`, ~11 credits: pieces `2fc472a2-…` (the style reference), power-ups `25a9304b-…`, obstacles
@@ -2751,7 +2751,7 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   saved the moment the goals are met (`onWin` before the finale; `Progress.owed` = the ingredient still to go into the dessert, put in at the next look at the bakery); the finale is one salvo without new power-ups (≤ ~6 s, it used
   to run up to a minute) and a tap ends it with the same score (`Board.rush`); leaving a begun level asks; the phone's «Back» goes one step up (`igra/back.ts` `useBack`: any new sheet or layer must call it); the lessons draw the real
   figure with that board's goods; the tower is only levels 7, 17, 27… (it had swallowed every hard level) and gets faster; a new thing in the room is shown with everything in front of it out of the way; a newcomer starts at LEVEL 1,
-  with the room half ready (`START.free`). NOT done: stars have no use once the bakery is finished (~level 12) — a second room is the next thing.
+  with the room half ready (`START.free`). Stars after the terrace (~level 45) have no use yet.
 - **«Гость дня» — why one comes back tomorrow, free for the bakery (owner's yes, 30.12.2026)**: `m3/guests.ts` (pure rules) + `guests.tsx`. One animal guest a day beside the stand with a wish; serving them = a level of their own
   (`GUEST_LEVELS`, the favourite is always FIRST; balance: `node tools/m3-balance.js 200 --guests`, ~88 % won, unlimited tries) → up to 3 stars for the repair and their card in the album «Гости» (12, up to 3 hearts each = 36 days);
   then only the SHADOW of tomorrow's guest with «Завтра» stands there. A missed day loses nothing, nothing real is given. First guest only after the first level won. The main button names them («Угостить ёжика») when no ingredient waits.
@@ -2773,6 +2773,15 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   NO energy, lives, rating, cup or prizes for a score. Everybody gets it, no luck (no lottery question), the cost is ONE percent, and a forged
   score is worth nothing — so the server does not have to replay moves. A recipe opens with the first purchase of that product (this is what the collection became).
   Told to him, his yes to the 4 % and to replacing the server's sets / gifts is AWAITED; nothing of it is on the server.
+- **Purchases decide HOW MUCH is given, playing decides HOW FAST (30.12.2026; he asked to tie the game to a real advantage without a loss and gave full freedom).** `demo-state.ts`: an ingredient's road = price ÷ `BUY_SHARE`
+  (3 %) ÷ steps; every level won takes `WIN_WORTH` (100 ₸) off it, a guest of the day `GUEST_WORTH` (300 ₸), at most `PLAY_PART` (40 %) of an ingredient (`Bake.play`, gone when it arrives) — so a gift costs 3 % of the purchases of
+  somebody who does not play and never more than `BAKE_SHARE` (5 %) of anybody's; without purchases nothing real comes however much one plays. Energy exists only as a BONUS: a purchase heats the oven for 24 h (`hot`, chip «×2»), stars and
+  tenge of a win count twice; nothing ever runs out. The bigger gift is opened by achievement: порционный «Фрамбини» with the finished terrace (`Recipe.room` = 17), no longer with a first purchase. The two percents are a proposal: for the
+  real app they need his yes.
+- **One path, free choice as a reward (his own question, answered by me):** the games are not random (tower = levels 7, 17, 27… and two ingredients) and stay one road; once the terrace is open the button «Башня» lets one play the tower whenever
+  one likes, without a last floor, for a record (`FunTower`, `Progress.tower`), giving no stars and nothing toward the gift, so the road keeps its meaning.
+- **The summer terrace = the second room (30.12.2026):** `TASKS` 9–17 in `m3/progress.ts`, `BAKERY` = 8, pictures `room9…17.webp` made by `tools/bake-art/terrace.py` from three aligned pictures (job ids there; a third room is made the same
+  way: finished → the same without furniture → the same neglected, both as edits of the first). «Ремонт» has tabs Терраса / Пекарня. «звёзды» under the game is a demo button (+15).
 - One button on the home screen and it names the next deed («Добавить вишню»), never a mode. Both games are levels of one path: «Башня» is the 7th level of every ten and the layered
   steps (`isTower`). Each loss gives +3 moves (≤ 12): a level never stands between a customer and the dessert. Words over the board: Вкусно / Очень вкусно / Объедение / Пальчики
   оближешь — never «Божественно» (he asked: believers).

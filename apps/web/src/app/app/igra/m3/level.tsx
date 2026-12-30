@@ -97,7 +97,10 @@ function CountUp({ to, from = 0, onTick }: { to: number; from?: number; onTick?:
 }
 
 /** The end of a level, the same for both games. `step` = the ingredient this win puts into the dessert. */
-export function LevelEnd({ win, stars, score, tower = false, guest, step, canBuild, fx, onExit }: { win: boolean; stars: number; score: number; tower?: boolean; guest?: Guest; step: BakeStep | null; canBuild: boolean; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
+/** What a won level brought besides its stars. */
+export interface Won { /** The ingredient it brought closer, and by how much. */ icon: string; name: string; came: string | null; gain: number; left: number; hot: boolean }
+
+export function LevelEnd({ win, stars, score, tower = false, guest, step, canBuild, won, fx, onExit }: { won?: Won | null; win: boolean; stars: number; score: number; tower?: boolean; guest?: Guest; step: BakeStep | null; canBuild: boolean; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
   const go = (how: "leave" | "again" | "next") => () => { fx.tap(); onExit(how); };
   return (
     <div className={`gd-over ${win ? "card mx-win" : "m3-lose"}`}>
@@ -108,6 +111,18 @@ export function LevelEnd({ win, stars, score, tower = false, guest, step, canBui
         {guest ? <img className="hx-guest-end" src={guestPic(guest, win)} alt="" /> : <Mascot size={180} mood={win ? "joy" : "worry"} />}
         <h2>{win ? (guest ? "Спасибо!" : "Получилось!") : "Почти получилось"}</h2>
         {win ? tower && <p><CountUp to={score} /> этажей</p> : <p>{tower ? `Нужно ${TOWER_GOAL} этажей` : "+3 хода на новую попытку"}</p>}
+        {win && won && (won.gain > 0 || won.hot) && (
+          <div className="mx-gain">
+            {won.hot && <span className="x2"><b className="hx-x2">×2</b>Печь горячая</span>}
+            {won.gain > 0 && (
+              <span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={ingredient(won.icon)} alt="" />
+                <span><b>{won.came ? `${won.came}!` : `${won.name} ближе на ${fmt(won.gain)}\u00a0₸`}</b>{!won.came && `Осталось ${fmt(won.left)} ₸`}</span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
       {!win && <button className="gd-btn" onClick={go("again")}>Ещё раз</button>}
       {win && step && (
@@ -124,8 +139,8 @@ export function LevelEnd({ win, stars, score, tower = false, guest, step, canBui
   );
 }
 
-export function PlayLevel({ index, guest, fx, sound, flame, help, step, lesson, canBuild, onTaught, onWin, onLose, onExit }: {
-  index: number; /** A guest's order instead of the next level of the road. */ guest?: Guest; fx: Fx; sound: Sound; flame: number; help: number; step: BakeStep | null; lesson: boolean; canBuild: boolean;
+export function PlayLevel({ index, guest, won, fx, sound, flame, help, step, lesson, canBuild, onTaught, onWin, onLose, onExit }: {
+  index: number; /** A guest's order instead of the next level of the road. */ guest?: Guest; won?: Won | null; fx: Fx; sound: Sound; flame: number; help: number; step: BakeStep | null; lesson: boolean; canBuild: boolean;
   onTaught: (id: string) => void; onWin: (r: LevelResult) => void; onLose: () => void; onExit: (how: "leave" | "again" | "next") => void;
 }) {
   const [lv] = useState(() => (guest ? guestLevel(guest) : levelAt(index)));
@@ -378,7 +393,7 @@ export function PlayLevel({ index, guest, fx, sound, flame, help, step, lesson, 
         )}
 
         {ask && !end && <LeaveAsk onStay={() => { fx.tap(); setAsk(false); }} onLeave={() => { fx.tap(); onExit("leave"); }} />}
-        {end && <LevelEnd {...end} guest={guest} step={guest ? null : step} canBuild={canBuild} fx={fx} onExit={onExit} />}
+        {end && <LevelEnd {...end} guest={guest} step={guest ? null : step} canBuild={canBuild} won={won} fx={fx} onExit={onExit} />}
         {flame > 0 && ready && <span className="mx-flame"><Fire size={18} /> +{flame} хода</span>}
       </div>
     </OnTop>

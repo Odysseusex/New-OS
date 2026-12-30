@@ -47,6 +47,18 @@ export const GiftBox = ({ size }: P) => (
     <path d="M12 21.500h11" stroke="#fff" strokeOpacity=".7" strokeWidth="3" strokeLinecap="round" />
   </S>
 );
+export const Cakes = ({ size }: P) => (
+  <S size={size}>
+    <path d="M7 56h50" stroke="#8a4a1c" strokeWidth="5" strokeLinecap="round" />
+    <rect x="11" y="40" width="42" height="14" rx="4" fill="#7a4022" stroke="#5a2c14" strokeWidth="3" />
+    <path d="M13 45h38" stroke="#ffe9c9" strokeWidth="3.500" />
+    <rect x="16" y="26" width="34" height="14" rx="4" fill="#ffe3b0" stroke="#b9782f" strokeWidth="3" />
+    <path d="M18 32h30" stroke="#e23a5e" strokeWidth="3.500" />
+    <rect x="21" y="13" width="26" height="13" rx="4" fill="#f0567c" stroke="#a81f44" strokeWidth="3" />
+    <path d="M23 18.500h22" stroke="#fff" strokeOpacity=".85" strokeWidth="3" />
+    <circle cx="34" cy="8" r="5.500" fill={u("red")} stroke="#8a1010" strokeWidth="2.500" />
+  </S>
+);
 export const Fire = ({ size }: P) => (
   <S size={size}>
     <path d="M33 3c3 13 20 19 20 37a21 21 0 0 1-42 0c0-9 5-15 9-20 2 6 4 9 7 10C24 20 27 10 33 3z" fill={u("fire")} stroke="#b3260f" strokeWidth="3" strokeLinejoin="round" />

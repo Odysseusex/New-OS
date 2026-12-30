@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Bell, BellRing, Cake, ChevronRight, CreditCard, Gift, Home, LayoutGrid, MapPin, MessageCircle, Percent, QrCode, ScrollText, Search, Send, ShoppingBag, Sparkles, User, CookingPot, Wallet, X } from "lucide-react";
 import { GAME_STREAK_BONUS, streakBonusPercent } from "@bakery-os/shared";
-import { deliver, fmt, ingredient, LEVEL_PERCENT, nextStep, pointsWord, readyStep, recipeOf, useDemo, weeksWord, type Bake, type DemoState } from "@/components/game/demo-state";
+import { deliver, fmt, ingredient, LEVEL_PERCENT, nextStep, pointsWord, readyStep, recipeOf, useDemo, weeksWord, type Bake, type DemoState, toBuy } from "@/components/game/demo-state";
 import { Fire, IconDefs } from "../igra/icons";
 import { guestOf, guestPic, guestsOpen, type Guest } from "../igra/m3/guests";
 import { readProgress, room } from "../igra/m3/progress";
@@ -80,8 +80,8 @@ export default function DemoPage() {
   const progress = Math.round(((SPEND - mine.from) / (next.from - mine.from)) * 100);
   const flame = streakBonusPercent(state.streak);
   const percent = mine.percent + flame;
-  const coming = nextStep(state.bake), cost = state.bake ? recipeOf(state.bake.id).cost : 0;
-  const need = state.bake && coming ? cost - state.bake.money : 0;
+  const coming = nextStep(state.bake);
+  const need = state.bake && coming ? toBuy(state.bake) : 0;
 
   return (
     <div className="nx-app">
@@ -759,7 +759,7 @@ function PlayCard({ state }: { state: DemoState }) {
         <span className="nx-play__text">
           <span className="nx-play__facts"><i><Fire size={21} /> {state.streak}</i>{guest && <i><img className="nx-play__guest" src={guestPic(guest)} alt="" /> {guest.name}</i>}</span>
           <b>{r ? r.mine : "Что испечём?"}</b>
-          <small>{step ? step.came : r && coming ? `Купи ещё на ${money(r.cost - state.bake!.money)}` : "Испеки — и забери в пекарне"}</small>
+          <small>{step ? step.came : r && coming ? `Купи ещё на ${money(toBuy(state.bake!))}` : "Испеки — и забери в пекарне"}</small>
           <span className="nx-play__go">{step ? step.add : !r ? "Выбрать" : guest ? `Угостить ${guest.whom}` : "Играть"}</span>
         </span>
       </Link>

@@ -16,7 +16,7 @@ import "./hub.css";
 // the app demo shows: no login, no API. «Сделать покупку» only pretends a purchase happened.
 
 export default function IgraDemoPage() {
-  const { state, loaded, patch, buy, addStep, collect, pick, reset } = useDemo();
+  const { state, loaded, patch, buy, closer, openFor, addStep, collect, pick, reset } = useDemo();
   const hapticRef = useRef<HTMLLabelElement>(null);
   const fx = useFx(hapticRef, state.sound);
   const [panel, setPanel] = useState<PanelId | null>(null);
@@ -74,6 +74,9 @@ export default function IgraDemoPage() {
           onAdd={addStep}
           onBaked={() => setReady(true)}
           onBuy={purchase}
+          onCloser={closer}
+          onRoom={openFor}
+          onDay={() => patch((s) => ({ ...s, hot: 0 }))}
           onReset={() => { fx.tap(); reset(); resetProgress(); }}
           onSound={() => patch((s) => ({ ...s, sound: !s.sound }))}
           back={(

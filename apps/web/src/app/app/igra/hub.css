@@ -75,7 +75,7 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-slot.have i { background: radial-gradient(#fff6d2, #ffce62); box-shadow: 0 0 0 3px #f59a23; }
 .hx-slot.have img { width: 46px; height: 46px; animation: hx-hop 1.5s ease-in-out infinite; }
 @keyframes hx-hop { 0%, 55%, 100% { transform: none; } 70% { transform: translateY(-7px) rotate(-6deg) scale(1.06); } 85% { transform: translateY(0) rotate(4deg); } }
-.hx-slot.next i { background: conic-gradient(#f59a23 var(--p), #ecd6b0 0); }
+.hx-slot.next i { background: conic-gradient(#f59a23 var(--p), #ef4d7d 0 var(--q), #ecd6b0 0); }
 .hx-slot.next i::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #fff4de; }
 .hx-slot.next img { position: relative; width: 34px; height: 34px; }
 .hx-slot.wait img { opacity: 0.32; }
@@ -290,3 +290,28 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
   .hx-order > img { height: 130px; }
   .hx-order .hx-goals > div { min-width: 66px; }
 }
+
+/* the hot oven: a day after a purchase every win counts twice */
+.gd .hx-chip--hot { padding: 0 11px; background: linear-gradient(#ff9a3d, #e2440f); color: #fff; box-shadow: 0 3px 0 #96280a, 0 6px 12px rgba(40, 15, 0, 0.28); }
+.hx-chip--hot span { margin-left: 3px; font-size: 13px; }
+.hx-x2 { display: inline-grid !important; place-items: center; width: 44px; height: 44px; border-radius: 15px; background: linear-gradient(#ff9a3d, #e2440f); color: #fff; font-size: 19px !important; font-weight: 900; }
+.hx-pill.hot { margin-top: 8px; padding-left: 15px; background: #ffd9bd; color: #9a2d08; }
+.hx-bake-top .left { animation: gd-pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+/* what a win brought */
+.mx-gain { position: relative; display: grid; justify-items: center; gap: 8px; margin-top: 12px; animation: gd-up 0.45s 0.5s both; }
+.mx-gain > span { display: flex; align-items: center; gap: 10px; padding: 7px 18px 8px 10px; border-radius: 22px; background: #fffaf0; color: #94704f; text-align: left; font-size: 14px; line-height: 1.2; font-weight: 800; box-shadow: 0 4px 0 rgba(120, 45, 0, 0.42); }
+.mx-gain > span b { display: block; font-size: clamp(15px, 4.4vw, 17px); white-space: nowrap; font-weight: 900; color: #5b3417; }
+.mx-gain img { width: 48px; height: 48px; }
+.mx-gain > .x2 { gap: 8px; padding: 3px 13px 3px 4px; border-radius: 15px; color: #9a2d08; font-size: 15px; font-weight: 900; }
+.mx-gain > .x2 .hx-x2 { width: 34px; height: 28px; border-radius: 11px; color: #fff; font-size: 15px !important; }
+/* two rooms */
+.hx-tabs { display: flex; gap: 6px; margin: 0 0 14px; padding: 4px; border-radius: 17px; background: #f5e3c3; }
+.gd .hx-tabs button { flex: 1; height: 38px; border-radius: 13px; color: #94704f; font-size: 15px; font-weight: 900; }
+.gd .hx-tabs button.on { background: #fff; color: #5b3417; box-shadow: 0 2px 0 #e2c89a; }
+.hx-peek { margin-bottom: 16px; border-radius: 26px; overflow: hidden; }
+.hx-peek img { display: block; width: 100%; height: clamp(180px, 36dvh, 340px); object-fit: cover; object-position: 50% 22%; }
+/* the tower for fun */
+.tw-best { position: relative; z-index: 2; margin: 8px auto 0; padding: 4px 15px 5px; border-radius: 14px; background: rgba(60, 25, 8, 0.55); color: #fff; font-size: 15px; font-weight: 900; }
+.tw-final { font-size: 128px; line-height: 0.95; font-weight: 900; color: #fff; text-shadow: 0 5px 0 rgba(120, 40, 0, 0.5); animation: gd-pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+@media (max-width: 350px) { .hx-chip--hot span { display: none; } .hx-hud { gap: 6px; } }
+@media (max-height: 700px) { .mx-gain { margin-top: 6px; gap: 5px; } .mx-gain img { width: 38px; height: 38px; } .tw-final { font-size: 96px; } }
