@@ -80,7 +80,7 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-slot.next img { position: relative; width: 34px; height: 34px; }
 .hx-slot.wait img { opacity: 0.32; }
 .hx .hx-go { width: 100%; min-height: 62px; font-size: 22px; }
-.hx-demo { margin: 0; display: flex; justify-content: center; gap: 22px; }
+.hx-demo { margin: 0; display: flex; align-items: center; justify-content: center; gap: 14px; color: rgba(255, 246, 230, 0.7); font-size: 12.5px; font-weight: 800; }
 .gd .hx-demo button { padding: 4px 2px; font-size: 12.5px; font-weight: 800; color: rgba(255, 246, 230, 0.9); text-decoration: underline; text-underline-offset: 3px; }
 
 /* sheets: the same quiet paper as in the app */
@@ -218,13 +218,15 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx .mx-put img { width: 40px; height: 40px; }
 /* the tower stands in the same bakery */
 .tw-back { position: absolute !important; left: 12px; top: calc(10px + env(safe-area-inset-top)); z-index: 4; }
-.tw-count { justify-self: center; padding: 5px 16px 8px; border-radius: 22px; background: #fff8ea; color: #5b3417; text-align: center; box-shadow: 0 4px 0 rgba(50, 15, 10, 0.4); }
+.tw-count { justify-self: center; min-width: 74px; padding: 5px 16px 7px; border-radius: 22px; background: #fff8ea; color: #5b3417; text-align: center; box-shadow: 0 4px 0 rgba(50, 15, 10, 0.4); }
 .tw-count b { display: block; font-size: 34px; line-height: 1.05; font-weight: 900; animation: gd-pop 0.2s both; }
-.tw-count span { display: flex; gap: 6px; }
-.tw-count i { min-width: 30px; padding: 2px 7px 3px; border-radius: 9px; background: #efdcb9; color: #a5855f; font-style: normal; font-size: 13px; font-weight: 900; }
-.tw-count i.on { background: linear-gradient(#ffe25e, #ffae18); color: #6a2c00; }
 .tw-canvas { position: relative; flex: 1; min-height: 0; width: 100%; touch-action: none; }
-.mx-say.tw-say { top: auto; bottom: 26%; }
+.mx-say.tw-say { top: calc(118px + env(safe-area-inset-top)); bottom: auto; }
+/* the bakery behind the tower sinks slowly while the tower grows */
+.mx-level.tw { background: #7a4a35; }
+.tw-bg { position: absolute; left: 0; right: 0; top: -112px; bottom: 0; background: url(/site/app/igra/m3/bg.webp?v=2) center / cover; will-change: transform; }
+.mx-level.tw::before { z-index: 1; }
+.mx-level.tw > .mx-hud, .mx-level.tw > .mx-bar, .mx-level.tw > .tw-canvas { z-index: 2; }
 /* on the warm screens the main button is the light one */
 .hx .mx-win > .gd-btn, .hx .hx-receipt .gd-btn, .hx .hx-ready .gd-btn { background: linear-gradient(#fffdf6, #ffe8c2) !important; color: #a3410a !important; text-shadow: none; box-shadow: 0 5px 0 rgba(100, 35, 0, 0.55); }
 .hx .hx-ready .gd-btn.white { background: rgba(255, 246, 230, 0.16) !important; color: #fff !important; box-shadow: inset 0 0 0 2.5px rgba(255, 246, 230, 0.75); }
@@ -249,3 +251,42 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-line:has(em) { display: flex; align-items: center; justify-content: center; gap: 5px; }
 .hx-line:has(em) em { margin-left: 2px; }
 @media (max-width: 350px) { .hx-bake-top { column-gap: 6px; } .hx-bake-top b { font-size: 17px; } .hx-bake-top span { font-size: 11.5px; } }
+
+/* the guest of the day, beside the stand */
+.gd .hx-guest { position: absolute; right: 4px; bottom: -8px; display: grid; justify-items: center; padding: 0; animation: hx-enter 0.7s 0.35s cubic-bezier(0.2, 1.1, 0.4, 1) both; }
+.hx-guest > img { width: auto; height: 108px; max-width: 104px; object-fit: contain; object-position: 50% 100%; transform-origin: 50% 100%; animation: hx-breathe 2.6s ease-in-out infinite; }
+.hx-wish { position: relative; display: grid; place-items: center; width: 58px; height: 54px; margin: 0 26px 9px 0; border-radius: 20px; background: #fffdf6; box-shadow: 0 3px 0 #b8793c, 0 7px 14px rgba(40, 15, 0, 0.3); animation: hx-wish 2.6s ease-in-out infinite; }
+.hx-wish::after { content: ""; position: absolute; right: 10px; bottom: -9px; width: 16px; height: 14px; background: #fffdf6; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+@keyframes hx-enter { from { transform: translateX(150px); } to { transform: none; } }
+@keyframes hx-breathe { 50% { transform: scale(1.02, 0.97); } }
+@keyframes hx-wish { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-5px) rotate(-4deg); } 90% { transform: rotate(3deg); } }
+.gd .hx-guest.later { bottom: 4px; }
+.hx-guest.later > img { height: 92px; max-width: 92px; filter: brightness(0); opacity: 0.42; animation: none; }
+.hx-guest.later b { margin-top: -26px; position: relative; padding: 3px 11px 4px; border-radius: 12px; background: #fff8ea; color: #7a4a22; font-size: 13px; font-weight: 900; box-shadow: 0 2px 0 rgba(90, 40, 0, 0.4); }
+.hx-count { padding: 3px 11px 4px; border-radius: 12px; background: #ffe2a3; color: #9a4a08; font-size: 14px; font-weight: 900; white-space: nowrap; }
+.hx-order { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 14px; }
+.hx-order > img { height: 168px; max-width: 44%; object-fit: contain; }
+.hx-order .hx-goals { flex-wrap: wrap; margin: 0; gap: 8px; }
+.hx-order .hx-goals > div { min-width: 78px; }
+.hx-guest-end { position: relative; height: min(230px, 34dvh); animation: gd-pop 0.5s 0.1s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.hx-album { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.hx-album > div { display: grid; justify-items: center; align-content: end; gap: 2px; padding: 9px 4px 8px; border-radius: 20px; background: #ffecc6; }
+.hx-album img { height: 84px; max-width: 100%; object-fit: contain; }
+.hx-album b { font-size: 12.5px; font-weight: 900; line-height: 1.2; }
+.hx-album span { display: flex; gap: 2px; }
+.hx-album .off { background: #f5e7cd; }
+.hx-album .off img { filter: brightness(0); opacity: 0.16; }
+.hx-album .off b { color: #b99a72; }
+.hx-album .off span { visibility: hidden; }
+.hx-album .fresh { background: radial-gradient(#fff6d2, #ffcf66); box-shadow: 0 0 0 3px #f59a23; animation: hx-turn 0.75s 0.35s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+@keyframes hx-turn { 0% { transform: rotateY(180deg) scale(0.8); } 60% { transform: rotateY(0) scale(1.12); } 100% { transform: none; } }
+@media (max-width: 350px) {
+  .hx-guest > img { height: 80px; max-width: 78px; }
+  .hx-wish { width: 46px; height: 42px; margin: 0 40px 7px 0; border-radius: 16px; }
+  .hx-wish .mx-pic { zoom: 0.8; }
+  .hx-album b { font-size: 11.5px; }
+  .hx-demo { gap: 9px; font-size: 11.5px; white-space: nowrap; }
+  .gd .hx-demo button { font-size: 11.5px; }
+  .hx-order > img { height: 130px; }
+  .hx-order .hx-goals > div { min-width: 66px; }
+}

@@ -9,6 +9,7 @@ import { Bell, BellRing, Cake, ChevronRight, CreditCard, Gift, Home, LayoutGrid,
 import { GAME_STREAK_BONUS, streakBonusPercent } from "@bakery-os/shared";
 import { deliver, fmt, ingredient, LEVEL_PERCENT, nextStep, pointsWord, readyStep, recipeOf, useDemo, weeksWord, type Bake, type DemoState } from "@/components/game/demo-state";
 import { Fire, IconDefs } from "../igra/icons";
+import { guestOf, guestPic, guestsOpen, type Guest } from "../igra/m3/guests";
 import { readProgress, room } from "../igra/m3/progress";
 import { Stand } from "../igra/stand";
 import { Sheet } from "./sheet";
@@ -713,10 +714,13 @@ const cover = (x: number, y: number, w: number, h: number, ox: number, oy: numbe
 function PlayCard({ state }: { state: DemoState }) {
   const router = useRouter();
   const [built, setBuilt] = useState<number | null>(null);
+  const [guest, setGuest] = useState<Guest | null>(null);
   const [opening, setOpening] = useState<{ card: DOMRect; stand: DOMRect } | null>(null);
   const card = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    setBuilt(readProgress().built);
+    const p = readProgress(), g = guestsOpen(p) ? guestOf(p) : null;
+    setBuilt(p.built);
+    setGuest(g && !g.done ? g.guest : null);
     router.prefetch("/app/igra");
   }, [router]);
   const step = readyStep(state.bake), coming = nextStep(state.bake), r = state.bake ? recipeOf(state.bake.id) : null;
@@ -753,10 +757,10 @@ function PlayCard({ state }: { state: DemoState }) {
         </span>
         <Stand bake={state.bake} className="nx-play__stand" />
         <span className="nx-play__text">
-          <span className="nx-play__facts"><i><Fire size={21} /> {state.streak}</i></span>
+          <span className="nx-play__facts"><i><Fire size={21} /> {state.streak}</i>{guest && <i><img className="nx-play__guest" src={guestPic(guest)} alt="" /> {guest.name}</i>}</span>
           <b>{r ? r.mine : "Что испечём?"}</b>
-          <small>{step ? step.came : r && coming ? `${coming.name}: ещё ${money(r.cost - state.bake!.money)}` : "Испеки — и забери в пекарне"}</small>
-          <span className="nx-play__go">{step ? step.add : r ? "Играть" : "Выбрать"}</span>
+          <small>{step ? step.came : r && coming ? `Купи ещё на ${money(r.cost - state.bake!.money)}` : "Испеки — и забери в пекарне"}</small>
+          <span className="nx-play__go">{step ? step.add : !r ? "Выбрать" : guest ? `Угостить ${guest.whom}` : "Играть"}</span>
         </span>
       </Link>
       {opening && built != null && createPortal(

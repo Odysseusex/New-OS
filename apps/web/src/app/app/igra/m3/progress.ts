@@ -15,6 +15,15 @@ export interface Progress {
   owed?: boolean;
   /** Stars given at the start, for the part of the room that is ready from the beginning. */
   free?: number;
+  /** The last guest served, and what it brought (m3/guests.ts). */
+  guest?: { day: string; id: string; stars: number };
+  /** How many times each guest has been here. */
+  friends?: Record<string, number>;
+  /** Stars from the guests, and losses in a row on today's order. */
+  extra?: number;
+  lostGuest?: number;
+  /** Demo only: days gone ahead by the «новый день» button. */
+  shift?: number;
 }
 export interface Task {
   name: string;
@@ -41,7 +50,7 @@ const START: Progress = { stars: [], built: 4, lost: 0, taught: [], free: 14 };
 export function readProgress(): Progress {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Progress> | null;
-    return v && Array.isArray(v.stars) ? { stars: v.stars.map((x) => Number(x) || 0), built: Math.min(TASKS.length, Number(v.built) || 0), lost: Number(v.lost) || 0, taught: v.taught ?? [], owed: !!v.owed, free: Number(v.free) || 0 } : START;
+    return v && Array.isArray(v.stars) ? { stars: v.stars.map((x) => Number(x) || 0), built: Math.min(TASKS.length, Number(v.built) || 0), lost: Number(v.lost) || 0, taught: v.taught ?? [], owed: !!v.owed, free: Number(v.free) || 0, guest: v.guest, friends: v.friends ?? {}, extra: Number(v.extra) || 0, lostGuest: Number(v.lostGuest) || 0, shift: Number(v.shift) || 0 } : START;
   } catch {
     return START;
   }
@@ -52,6 +61,6 @@ export function saveProgress(p: Progress) {
 export const resetProgress = () => saveProgress(START);
 export const spent = (built: number) => TASKS.slice(0, built).reduce((a, t) => a + t.cost, 0);
 /** Stars in hand. */
-export const purse = (p: Progress) => p.stars.reduce((a, b) => a + b, 0) + (p.free ?? 0) - spent(p.built);
+export const purse = (p: Progress) => p.stars.reduce((a, b) => a + b, 0) + (p.free ?? 0) + (p.extra ?? 0) - spent(p.built);
 /** Moves added after losses: a level may be hard, but it never stands between a customer and the dessert. */
 export const helpMoves = (lost: number) => Math.min(lost, 4) * 3;

@@ -1259,3 +1259,4 @@ button.nx-row:active {
 .nx .nx-say input:focus-visible {
   outline: 0;
 }
+.nx .nx-play__guest { width: auto; height: 27px; margin: -3px 1px 0 0; }

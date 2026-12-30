@@ -7,12 +7,14 @@ import type { Fx } from "../fx";
 import { Book, Coin, Fire, GiftBox, Hammer } from "../icons";
 import { Stand } from "../stand";
 import { useBack } from "../back";
+import { Album, GuestSpot } from "../guests";
 import { Panel } from "../panels";
-import { Tower, TOWER_STARS } from "../tower";
+import { loadTower, Tower, TOWER_STARS } from "../tower";
 import { Board } from "./engine";
 import { goalName, LeaveAsk, LevelEnd, OnTop, Pic, PlayLevel } from "./level";
 import { isHard, levelAt } from "./levels";
 import { helpMoves, purse, readProgress, room, saveProgress, TASKS, type Progress } from "./progress";
+import { guestLevel, guestOf, guestPic, guestsOpen, serve, type Guest } from "./guests";
 import { Sound } from "./sound";
 import { goalSprite, loadAtlas } from "./view";
 import "./m3.css";
@@ -32,8 +34,8 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
   onPanel: (id: PanelId) => void; onAdd: () => void; onBaked: () => void; onBuy: () => void; onReset: () => void; onSound: () => void; back: React.ReactNode;
 }) {
   const [progress, setProgress] = useState<Progress | null>(null);
-  const [sheet, setSheet] = useState<"level" | "repair" | null>(null);
-  const [playing, setPlaying] = useState<{ index: number; run: number; step: BakeStep | null; tower: boolean } | null>(null);
+  const [sheet, setSheet] = useState<"level" | "repair" | "guest" | "album" | "served" | null>(null);
+  const [playing, setPlaying] = useState<{ index: number; run: number; step: BakeStep | null; tower: boolean; guest?: { guest: Guest; day: string } } | null>(null);
   const [building, setBuilding] = useState<number | null>(null);
   /** The ingredient on its way from its place to the stand. */
   const [flying, setFlying] = useState<{ icon: string; x: number; y: number; dx: number; dy: number } | null>(null);
@@ -48,7 +50,7 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
   sound.current.on = state.sound;
   useEffect(() => {
     setProgress(readProgress());
-    void loadAtlas().catch(() => undefined);
+    void loadAtlas().then(loadTower).catch(() => undefined);
     const s = sound.current!;
     return () => s.close();
   }, []);
@@ -80,8 +82,27 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
     setSheet(null);
     setPlaying({ index: at, run: Date.now(), step, tower: isTower(at, step) });
   };
+  /** Today's guest and their order; null while a newcomer is still at the first level. */
+  const today = useMemo(() => (progress && guestsOpen(progress) ? guestOf(progress) : null), [progress]);
+  const orderGoals = useMemo(() => (today ? new Board(guestLevel(today.guest), 0, () => undefined).goals : []), [today]);
+  useEffect(() => {
+    if (!today) return;
+    for (const src of [guestPic(today.guest, true), guestPic(guestOf(progress!, 1).guest)]) new Image().src = src;
+  }, [today, progress]);
+  const openGuest = () => {
+    sound.current!.wake();
+    fx.pop();
+    setSheet(today && !today.done ? "guest" : "album");
+  };
+  const startGuest = (g: { guest: Guest; day: string }) => {
+    sound.current!.wake();
+    fx.pop();
+    setSheet(null);
+    setPlaying({ index: -1, run: Date.now(), step: null, tower: false, guest: g });
+  };
   const press = () => {
     if (progress?.owed && step) return put();
+    if (bake && !step && today && !today.done) return openGuest();
     if (!bake) return onPanel("recipes");
     sound.current!.wake();
     fx.tap();
@@ -126,8 +147,11 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
   const exit = (how: "leave" | "again" | "next") => {
     if (how === "leave") {
       leftAt.current = Date.now();
+      // a guest has just been served: their card is turned over in the album
+      if (playing?.guest && progress?.guest?.day === playing.guest.day) setSheet("served");
       setPlaying(null);
-    } else {
+    } else if (playing?.guest) startGuest(playing.guest);
+    else {
       const at = how === "next" ? playing!.index + 1 : playing!.index;
       setPlaying({ index: at, run: Date.now(), step, tower: isTower(at, step) });
     }
@@ -144,6 +168,7 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
       return { ...p, stars: next, lost: 0, owed: !!playing?.step };
     });
   };
+  const served = (g: { guest: Guest; day: string }) => (got: number) => change((p) => serve(p, g.guest, g.day, got));
   const lose = () => change((p) => ({ ...p, lost: p.lost + 1 }));
   const build = () => {
     if (!enough || building != null) return;
@@ -157,6 +182,7 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
       setBuilding(null);
     }, 2300);
   };
+  const loseGuest = () => change((p) => ({ ...p, lostGuest: (p.lostGuest ?? 0) + 1 }));
   const closeSheet = () => { fx.tap(); setSheet(null); };
   const spot = building != null ? TASKS[building - 1].at : null;
 
@@ -197,6 +223,7 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
         <div className="hx-table">
           <div className="hx-bird"><LiveMascot kind="home" size={132} /></div>
           <div className={`hx-stand${joy ? " joy" : ""}`} key={joy} ref={stand}><Stand bake={bake} />{joy > 0 && <Sparks at={["50%", "38%"]} />}</div>
+          {today && <GuestSpot progress={progress} onOpen={openGuest} />}
         </div>
 
         <footer className="hx-foot">
@@ -219,10 +246,10 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
               </>
             ) : <div className="hx-bake-top one"><b>Что испечём?</b></div>}
             <button className={`gd-btn hx-go${step ? " ready" : ""}`} onClick={press} disabled={!!flying}>
-              {!bake ? "Выбрать рецепт" : step ? step.add : "Играть"}
+              {!bake ? "Выбрать рецепт" : step ? step.add : today && !today.done ? `Угостить ${today.guest.whom}` : "Играть"}
             </button>
           </div>
-          <p className="hx-demo"><button onClick={onBuy}>Демо: сделать покупку</button><button onClick={() => { onReset(); setProgress(readProgress()); }}>Начать заново</button></p>
+          <p className="hx-demo">Демо: <button onClick={onBuy}>покупка</button><button onClick={() => { fx.tap(); change((p) => ({ ...p, shift: (p.shift ?? 0) + 1 })); }}>новый день</button><button onClick={() => { onReset(); setProgress(readProgress()); }}>начать заново</button></p>
         </footer>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {flying && <img className="hx-fly" src={ingredient(flying.icon)} alt="" style={{ left: flying.x, top: flying.y, ["--dx" as string]: `${flying.dx}px`, ["--dy" as string]: `${flying.dy}px` }} />}
@@ -238,6 +265,20 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
               <p className="hx-line">Ходов: <b>{lv.moves}</b>{flame > 0 && <em><Fire size={17} /> +{flame}</em>}{progress.lost > 0 && <em>+{helpMoves(progress.lost)}</em>}</p>
               <button className="gd-btn" onClick={() => start()}>Начать</button>
             </Panel>
+          ) : sheet === "guest" && today ? (
+            <Panel title={today.guest.name} mark={<span className="hx-count">гость дня</span>} onClose={closeSheet}>
+              <div className="hx-order">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={guestPic(today.guest)} alt="" draggable={false} />
+                <div className="hx-goals">
+                  {orderGoals.map((g) => <div key={g.key}><Pic name={goalSprite(g.key, guestLevel(today.guest).goods)} size={58} /><b>{g.left}</b></div>)}
+                </div>
+              </div>
+              <button className="gd-btn" onClick={() => startGuest(today)}>Угостить</button>
+              <button className="gd-link" onClick={() => { fx.tap(); setSheet("album"); }}>Все гости</button>
+            </Panel>
+          ) : sheet === "album" || sheet === "served" ? (
+            <Album progress={progress} fresh={sheet === "served" && today?.done ? today.guest : null} onClose={closeSheet} />
           ) : (
             <Panel title={task ? task.name : "Пекарня готова!"} onClose={closeSheet}>
               <div className="hx-steps">{TASKS.map((t, i) => <i key={t.name} className={i < built ? "on" : i === built ? "next" : ""} />)}</div>
@@ -254,16 +295,17 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
           <PlayLevel
             key={playing.run}
             index={playing.index}
+            guest={playing.guest?.guest}
             fx={fx}
             sound={sound.current}
             flame={flame}
-            help={helpMoves(progress.lost)}
+            help={helpMoves(playing.guest ? progress.lostGuest ?? 0 : progress.lost)}
             step={playing.step}
             canBuild={enough}
-            lesson={!progress.taught.includes(levelAt(playing.index).teach ?? "-")}
+            lesson={!playing.guest && !progress.taught.includes(levelAt(playing.index).teach ?? "-")}
             onTaught={(id) => change((p) => (p.taught.includes(id) ? p : { ...p, taught: [...p.taught, id] }))}
-            onWin={({ stars: got }) => win(playing.index)(got)}
-            onLose={lose}
+            onWin={({ stars: got }) => (playing.guest ? served(playing.guest) : win(playing.index))(got)}
+            onLose={playing.guest ? loseGuest : lose}
             onExit={exit}
           />
         ))}

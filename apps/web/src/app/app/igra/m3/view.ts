@@ -6,6 +6,7 @@
 //  - no React and no DOM work while the board moves, no objects created per frame except new particles;
 //  - when nothing moves nothing is drawn; when the phone is slow the live canvas drops its resolution by itself.
 
+import { wordPic, wordWidth } from "./word";
 import { TICK, isBlock, type Board, type Ev, type Piece, type Power } from "./engine";
 import { CHOCO, CRATE, ICE, JAM } from "./levels";
 import type { Sound } from "./sound";
@@ -14,6 +15,7 @@ export const ATLAS = "/site/app/igra/m3/atlas.webp?v=9";
 /** Cells of the atlas, 200 px each, six in a row. */
 export const SPRITE: Record<string, number> = { strawberry: 0, vatrushka: 1, cloud: 2, norwegian: 3, croissant: 4, pistachio: 5, oreshek: 18, tiramisu: 19, banana: 20, roll: 21, cheesecake: 22, cinnabon: 23, napoleon: 24, rocketH: 6, bomb: 7, plane: 8, donut: 9, pin: 10, star: 11, crate: 12, crate2: 13, choco: 14, choco2: 15, ice: 16, jam: 17 };
 const A = 200;
+export const ATLAS_CELL = A;
 /** The atlas: six pictures in a row, this many rows. */
 export const ATLAS_ROWS = 5;
 export const goalSprite = (key: number, goods: string[]) => (key === JAM ? "jam" : key === ICE ? "ice" : key === CRATE ? "crate" : key === CHOCO ? "choco" : goods[key]);
@@ -317,34 +319,14 @@ export class View {
     }
   }
   private say(text: string, size = 38) {
-    const face = getComputedStyle(this.live).fontFamily, probe = newCanvas(4, 4).getContext("2d")!;
+    const face = getComputedStyle(this.live).fontFamily;
     let px = size * this.dpr;
-    const wide = (lines: string[]) => ((probe.font = `900 ${px}px ${face}`), Math.max(...lines.map((l) => probe.measureText(l).width)) + px);
     // never wider than the screen, the jump of the first moment included: two lines first, smaller letters after that
     const room = (this.w * this.dpr - 16 * this.dpr) / 1.12;
     let lines = [text];
-    if (wide(lines) > room && text.includes(" ")) lines = [text.slice(0, text.lastIndexOf(" ")), text.slice(text.lastIndexOf(" ") + 1)];
-    px = Math.min(px, (px * room) / wide(lines));
-    const w = wide(lines), step = px * 1.08, font = `900 ${px}px ${face}`;
-    const pic = newCanvas(w, px * 1.7 + step * (lines.length - 1));
-    const g = pic.getContext("2d")!;
-    g.font = font;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.lineJoin = "round";
-    g.lineWidth = px * 0.3;
-    g.strokeStyle = "#b3261a";
-    lines.forEach((l, i) => g.strokeText(l, w / 2, px * 0.92 + i * step));
-    g.lineWidth = px * 0.14;
-    g.strokeStyle = "#ffffff";
-    lines.forEach((l, i) => g.strokeText(l, w / 2, px * 0.85 + i * step));
-    lines.forEach((l, i) => {
-      const f = g.createLinearGradient(0, px * 0.4 + i * step, 0, px * 1.3 + i * step);
-      f.addColorStop(0, "#ffe14d");
-      f.addColorStop(1, "#ff8a00");
-      g.fillStyle = f;
-      g.fillText(l, w / 2, px * 0.85 + i * step);
-    });
+    if (wordWidth(lines, px, face) > room && text.includes(" ")) lines = [text.slice(0, text.lastIndexOf(" ")), text.slice(text.lastIndexOf(" ") + 1)];
+    px = Math.min(px, (px * room) / wordWidth(lines, px, face));
+    const pic = wordPic(lines, px, face);
     this.words = [{ pic, x: this.bx + (this.board.cols * this.s) / 2, y: this.by + this.board.rows * this.s * 0.4, t: 0 }];
   }
   praise(text: string) {

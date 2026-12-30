@@ -155,6 +155,43 @@ const BALANCE: [number, [number, number, number]][] = [
   [18, [4500, 17500, 24500]],
   [22, [10000, 28000, 36500]],
 ];
+/** The orders of the guests (m3/guests.ts, the same order): FIRST is always what the guest loves. */
+const GUEST_GOODS = ["strawberry", "cheesecake", "oreshek", "cinnabon", "banana", "roll", "vatrushka", "tiramisu", "croissant", "norwegian", "pistachio", "napoleon"];
+export const GUEST_DRAFTS: Draft[] = [
+  { kinds: 5, map: ROUND, goals: [n(FIRST, 30)] },
+  { kinds: 5, map: HEART, goals: [n(FIRST, 26), n(THIRD, 26)] },
+  { kinds: 5, map: CROSS, goals: [n(FIRST, 32)] },
+  { kinds: 5, map: ["........", "........", "........", "..xxxx..", "..xxxx..", "........", "........", "........"], goals: [n(FIRST, 28), all(CRATE)] },
+  { kinds: 5, map: TOWER, goals: [n(FIRST, 34)] },
+  { kinds: 5, map: box(8, 8), jam: ["........", "........", "...11...", "..1111..", "..1111..", "...11...", "........", "........"], goals: [n(FIRST, 26), all(JAM)] },
+  { kinds: 5, map: ["...  ...", "........", "........", "........", "........", "........", "........", "...  ..."], goals: [n(FIRST, 30), n(FOURTH, 24)] },
+  { kinds: 5, map: ["........", "........", "........", "...ii...", "..iiii..", "...ii...", "........", "........"], goals: [n(FIRST, 26), all(ICE)] },
+  { kinds: 5, map: HEART, goals: [n(FIRST, 36)] },
+  { kinds: 5, map: ["........", "........", "x......x", "xx....xx", "xx....xx", "x......x", "........", "........"], goals: [n(FIRST, 28), all(CRATE)] },
+  { kinds: 5, map: ROUND, jam: ROUND.map((_, r) => (r === 3 || r === 4 ? ".111111." : "........")), goals: [n(FIRST, 26), all(JAM)] },
+  { kinds: 5, map: box(8, 8), goals: [n(FIRST, 30), n(SECOND, 24), n(FIFTH, 24)] },
+];
+// GUEST_BALANCE (tools/m3-balance.js writes these lines)
+const GUEST_BALANCE: [number, [number, number, number]][] = [
+  [17, [6000, 20500, 26500]],
+  [21, [6000, 20000, 24500]],
+  [22, [7000, 21500, 28000]],
+  [17, [6000, 20000, 28000]],
+  [20, [7000, 22500, 29000]],
+  [15, [5500, 20500, 27000]],
+  [20, [5500, 21500, 27000]],
+  [18, [7000, 20000, 26500]],
+  [25, [7000, 24000, 29000]],
+  [18, [6000, 22000, 29000]],
+  [16, [5500, 19000, 26000]],
+  [18, [7500, 22500, 29500]],
+];
+/** The set that has the guest's favourite, turned so that it stands first. */
+const setWith = (good: string) => {
+  const s = SETS.find((x) => x.includes(good))!, i = s.indexOf(good);
+  return [...s.slice(i), ...s.slice(0, i)];
+};
+export const GUEST_LEVELS: Level[] = GUEST_DRAFTS.map((d, i) => ({ ...d, goods: setWith(GUEST_GOODS[i]), moves: GUEST_BALANCE[i]?.[0] ?? 25, stars: GUEST_BALANCE[i]?.[1] ?? [2000, 9000, 15000] }));
 export const LEVELS: Level[] = DRAFTS.map((d, i) => ({ ...d, goods: d.kinds < 5 ? FOURS[fours++ % FOURS.length] : SETS[i % SETS.length], moves: BALANCE[i]?.[0] ?? 25, stars: BALANCE[i]?.[1] ?? [2000, 9000, 15000] }));
 export const isHard = (i: number) => (i + 1) % 5 === 0 && i > 5;
 /** After the last level the road goes on: the later levels come round again, on fresh boards. */

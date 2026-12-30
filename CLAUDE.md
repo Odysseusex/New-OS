@@ -2751,12 +2751,19 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   saved the moment the goals are met (`onWin` before the finale; `Progress.owed` = the ingredient still to go into the dessert, put in at the next look at the bakery); the finale is one salvo without new power-ups (≤ ~6 s, it used
   to run up to a minute) and a tap ends it with the same score (`Board.rush`); leaving a begun level asks; the phone's «Back» goes one step up (`igra/back.ts` `useBack`: any new sheet or layer must call it); the lessons draw the real
   figure with that board's goods; the tower is only levels 7, 17, 27… (it had swallowed every hard level) and gets faster; a new thing in the room is shown with everything in front of it out of the way; a newcomer starts at LEVEL 1,
-  with the room half ready (`START.free`). NOT done, the judge's no. 5: stars have no use once the bakery is finished (~level 12) and nothing calls the player back tomorrow; the tower still looks cheaper than the board.
+  with the room half ready (`START.free`). NOT done: stars have no use once the bakery is finished (~level 12) — a second room is the next thing.
+- **«Гость дня» — why one comes back tomorrow, free for the bakery (owner's yes, 30.12.2026)**: `m3/guests.ts` (pure rules) + `guests.tsx`. One animal guest a day beside the stand with a wish; serving them = a level of their own
+  (`GUEST_LEVELS`, the favourite is always FIRST; balance: `node tools/m3-balance.js 200 --guests`, ~88 % won, unlimited tries) → up to 3 stars for the repair and their card in the album «Гости» (12, up to 3 hearts each = 36 days);
+  then only the SHADOW of tomorrow's guest with «Завтра» stands there. A missed day loses nothing, nothing real is given. First guest only after the first level won. The main button names them («Угостить ёжика») when no ingredient waits.
+  Kept in `Progress.guest / friends / extra / shift`; «новый день» under the game is a demo button. Guests' pictures: `public/site/app/igra/guests/` (`tools/bake-art/guests.py`, job ids there; drawn from the griffin as the style reference).
+- **«Башня торта» redrawn (owner, 30.12.2026: «не такие красивые торты… качественно, профессионально»)**: every layer is a drawn picture of a real cake (`m3/layers.webp`, 8 kinds, `tools/bake-art/tower-layers.py`, jobs `1c90d562-…`,
+  `90394eca-…`); a cut shows the very place of the cake it went through (`Layer.off`), each piece is painted once (`Paint.piece`) and only moved; a cake lifter carries the layer, its shadow shows where it would lie; a won tower gets a
+  strawberry on top and the camera steps back to show all of it. No gradients made per frame. `/game-preview` uses the same component with the old rules.
 - Smoothness rules learned here: a sprite sheet takes width × height × 4 bytes once unpacked (the griffin's were 36 MB each — now ≤ 28,
   «-s» files, 15 wake-ups a second, resting off screen; the gift clip is sheets too); no `backdrop-filter`, `mix-blend-mode` or
   animated `filter`/`box-shadow` on the demo. The black strip under the game was the page behind it in a phone's dark mode
   (`html:has(.aa)`); `.gd` now sets its own. Full-screen layers (`OnTop`) must find their host on the FIRST render.
-- «Башня торта»: «Идеально» is wider (2 % of the field), drawn cakes with cream, cherry, hills.
+- «Башня торта»: «Идеально» is wider (2 % of the field).
 - **The system: the customer BAKES A REAL DESSERT (27.12.2026, second version of the day).** The first version did his idea word for word (energy, a «За призы»
   button, a cup with a rating) and he was not happy: «я ведь идею сказал, а не инструкцию… режиссёр не я, а ты». **He handed the game over to me: I direct,
   he says whether it is good. An idea of his is a hint, never a spec: research how the best do it, then make my own decision.** What decided it: Dodo Pizza's match-3 with
