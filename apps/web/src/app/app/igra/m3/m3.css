@@ -54,6 +54,10 @@
 .mx-say { top: calc(74px + env(safe-area-inset-top)); bottom: auto; }
 .mx-lesson { bottom: calc(18px + env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 4px; }
 .mx-lesson span { display: flex; align-items: center; }
+.mx-lesson .mx-shape { display: grid; grid-auto-rows: 27px; grid-auto-columns: 27px; }
+.mx-lesson .mx-shape i { display: grid; place-items: center; }
+.mx-ask { z-index: 8; }
+.mx-ask .gd-link { min-width: 160px; padding: 13px !important; font-size: 16px; }
 .mx-lesson u { margin: 0 6px; text-decoration: none; font-size: 22px; }
 .mx-flame { position: absolute; right: 12px; top: calc(112px + env(safe-area-inset-top)); z-index: 3; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 12px; background: #fff8ea; color: #d96400; font-size: 13px; font-weight: 900; pointer-events: none; animation: mx-gone 2.4s both; }
 @keyframes mx-gone { 0% { opacity: 0; transform: translateY(8px); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }

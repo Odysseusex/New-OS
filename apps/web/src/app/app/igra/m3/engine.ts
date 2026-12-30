@@ -61,6 +61,8 @@ export type Ev =
   | { t: "wave"; r: number; c: number };
 
 const G = 62; // cells / s²
+/** What a move left at the end is worth, beside what its rocket sweeps away. */
+const FINALE_MOVE = 1000;
 const VMAX = 23;
 const SWAP = 0.15;
 const ROCKET_STEP = 0.034;
@@ -82,6 +84,8 @@ export class Board {
   private tasks: { at: number; run: () => void }[] = [];
   /** Power-ups at work: nothing falls until they are done, so a blast is seen on a still board. */
   private busy = 0;
+  /** The finale: no new power-ups. */
+  private calm = false;
   private moveDirty = false;
   private chocoHit = false;
   private lastSwap: [number, number][] = [];
@@ -550,7 +554,7 @@ export class Board {
         const [r, c] = key.split(",").map(Number);
         this.crack(r, c);
       });
-      if (pow && this.cells[spot[0]][spot[1]].ice === 0 && !this.at[spot[0]][spot[1]]) {
+      if (pow && !this.calm && this.cells[spot[0]][spot[1]].ice === 0 && !this.at[spot[0]][spot[1]]) {
         const p = this.make(kind, spot[0], spot[1], pow);
         p.born = 0;
         p.hold = this.time + 0.16;
@@ -833,39 +837,47 @@ export class Board {
   get done() {
     return this.goals.every((g) => g.left <= 0);
   }
-  /** The goals are met: every move left becomes a rocket or a bomb and goes off. Returns false when nothing is left. */
+  /** The goals are met: every move left becomes a rocket or a bomb, and all of them go off in one salvo. From here on the
+   * falling pieces still match but make no new power-ups, so it ends by itself in a few seconds. False = nothing is left. */
   finale(): boolean {
+    this.calm = true;
     const list: Piece[] = [];
     for (const row of this.at) for (const p of row) if (p && p.state === "idle" && this.cells[p.r][p.c].ice === 0) list.push(p);
-    const ready = list.find((p) => p.pow);
-    if (this.moves > 0) {
-      const plain = list.filter((p) => !p.pow);
-      const n = Math.min(this.moves, 12, plain.length);
-      this.busy++;
-      for (let i = 0; i < n; i++) {
-        const p = plain.splice(Math.floor(this.rnd() * plain.length), 1)[0];
-        this.after(0.05 + i * 0.09, () => {
-          this.moves--;
-          this.score += 500;
-          this.emit({ t: "moves", n: this.moves });
-          p.pow = this.rnd() < 0.25 ? "bomb" : this.rnd() < 0.5 ? "rocketH" : "rocketV";
-          p.born = 0;
-          this.emit({ t: "made", r: p.r, c: p.c, pow: p.pow, from: [] });
-        });
-        this.after(0.4 + n * 0.09 + i * 0.12, () => p.state !== "gone" && this.fire(p));
-      }
-      this.after(0.4 + n * 0.09, () => {
-        this.busy--;
-        this.score += Math.max(0, this.moves) * 500;
-        this.moves = 0;
-        this.emit({ t: "moves", n: 0 });
+    const ready = list.filter((p) => p.pow), plain = list.filter((p) => !p.pow);
+    const n = Math.min(this.moves, 12, plain.length);
+    if (!n && !ready.length) {
+      this.score += this.moves * FINALE_MOVE;
+      this.moves = 0;
+      return false;
+    }
+    this.busy++;
+    for (let i = 0; i < n; i++) {
+      const p = plain.splice(Math.floor(this.rnd() * plain.length), 1)[0];
+      ready.push(p);
+      this.after(0.05 + i * 0.06, () => {
+        this.moves--;
+        this.score += FINALE_MOVE;
+        this.emit({ t: "moves", n: this.moves });
+        p.pow = this.rnd() < 0.25 ? "bomb" : this.rnd() < 0.5 ? "rocketH" : "rocketV";
+        p.born = 0;
+        this.emit({ t: "made", r: p.r, c: p.c, pow: p.pow, from: [] });
       });
-      return true;
     }
-    if (ready) {
-      this.fire(ready);
-      return true;
-    }
-    return false;
+    const lit = n ? 0.35 + n * 0.06 : 0.05;
+    ready.forEach((p, i) => this.after(lit + i * 0.07, () => p.state !== "gone" && this.fire(p)));
+    this.after(lit, () => {
+      this.busy--;
+      this.score += Math.max(0, this.moves) * FINALE_MOVE;
+      this.moves = 0;
+      this.emit({ t: "moves", n: 0 });
+    });
+    return true;
+  }
+  /** The same finale played to its end at once, unseen: the player tapped it away. The score is what it would have been. */
+  rush() {
+    this.emit = () => undefined;
+    this.open = false;
+    for (let i = 0; i < 60 * 60; i++) if (this.quiet && !this.finale()) return;
+      else this.step();
   }
 }

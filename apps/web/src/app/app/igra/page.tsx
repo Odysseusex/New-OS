@@ -47,8 +47,11 @@ export default function IgraDemoPage() {
   const take = () => { collect(false); setReady(false); openPanel("gifts"); patch((s) => ({ ...s, seenCoupons: s.coupons.length })); };
   const give = async () => {
     const r = recipeOf(state.bake!.id);
+    const text = `Это тебе: ${r.name} из пекарни Ar Amir. Забери в пекарне.`, url = "https://ar-amir.com/app/demo";
     try {
-      await navigator.share?.({ title: r.name, text: `Это тебе: ${r.name} из пекарни Ar Amir. Забери в пекарне.`, url: "https://ar-amir.com/app/demo" });
+      // a browser without a share menu: straight to WhatsApp, or the gift would be marked as sent to nobody
+      if (navigator.share) await navigator.share({ title: r.name, text, url });
+      else if (!window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank")) return;
     } catch { return; /* closed without sending: the dessert stays */ }
     collect(true);
     setReady(false);

@@ -64,16 +64,16 @@ function drawCherry(g: CanvasRenderingContext2D, x: number, y: number) {
 /** `goal`: the tower as one of the game's levels — it stands in the bakery, starts at once and ends at the last star.
     Without it (the owner's preview on live data) the old rules: lives and a rating. */
 export const TOWER_STARS = [5, 9, 13] as const;
-export function Tower({ fx, tries, best, onStart, onScore, onBuy, goal }: {
-  goal?: (layers: number) => void; fx: Fx; tries: number; best: number; onStart: () => void; onScore: (score: number) => void; onBuy: () => void;
+export function Tower({ fx, tries, best, onStart, onScore, onBuy, goal, pace = 1, paused = false }: {
+  goal?: (layers: number) => void; /** How fast the layers move against the usual. */ pace?: number; paused?: boolean; fx: Fx; tries: number; best: number; onStart: () => void; onScore: (score: number) => void; onBuy: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const game = useRef<Game>({ phase: "idle", w: 0, h: 0, stack: [], cur: null, pieces: [], sparks: [], pops: [], cam: 0, combo: 0, t: 0, bump: 0, shake: 0 });
   const [phase, setPhase] = useState<"idle" | "play" | "over">("idle");
   const [score, setScore] = useState(0);
   const [record, setRecord] = useState(false);
-  const live = useRef({ fx, best, onScore, goal });
-  live.current = { fx, best, onScore, goal };
+  const live = useRef({ fx, best, onScore, goal, pace, paused });
+  live.current = { fx, best, onScore, goal, pace, paused };
 
   const spawn = (G: Game) => {
     const top = G.stack[G.stack.length - 1];
@@ -92,7 +92,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, goal }: {
 
   const drop = useCallback(() => {
     const G = game.current, c = G.cur;
-    if (G.phase !== "play" || !c) return;
+    if (G.phase !== "play" || !c || live.current.paused) return;
     const top = G.stack[G.stack.length - 1];
     const y = G.h - 70 - G.stack.length * LAYER;
     const left = Math.max(c.x, top.x), right = Math.min(c.x + c.w, top.x + top.w), over = right - left;
@@ -126,6 +126,7 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, goal }: {
     }
     G.bump = 1;
     setScore(n);
+    if (live.current.goal) live.current.onScore(n);
     if (live.current.goal && n >= TOWER_STARS[2]) {
       G.cur = null; G.phase = "over";
       live.current.fx.big();
@@ -168,9 +169,9 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, goal }: {
       G.t += dt;
       const n = G.stack.length;
       // The layer speeds up with every floor; from the 12th it also changes pace, so timing cannot be learned by heart.
-      if (G.phase === "play" && G.cur) {
+      if (G.phase === "play" && G.cur && !live.current.paused) {
         const c = G.cur;
-        const speed = Math.min(170 + n * 13, 560) * (G.w / 360) * (n >= 12 ? 1 + 0.22 * Math.sin(G.t * 2.7) : 1);
+        const speed = Math.min(170 + n * 13, 560) * (G.w / 360) * live.current.pace * (n >= 12 ? 1 + 0.22 * Math.sin(G.t * 2.7) : 1);
         c.x += c.dir * speed * dt;
         const lo = -c.w * 0.35, hi = G.w - c.w * 0.65;
         if (c.x < lo) { c.x = lo; c.dir = 1; } else if (c.x > hi) { c.x = hi; c.dir = -1; }

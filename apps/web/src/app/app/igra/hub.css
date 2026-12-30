@@ -31,7 +31,7 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-foot { position: absolute; z-index: 2; left: 12px; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .hx-line { margin: 2px 0 12px; text-align: center; font-size: 15px; line-height: 1.35; font-weight: 800; color: #94704f; }
 .hx-line b { color: #5b3417; font-weight: 900; }
-.hx-line em { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-style: normal; color: #d3520a; font-weight: 900; vertical-align: -3px; }
+.hx-line em { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-style: normal; color: #d3520a; font-weight: 900; line-height: 18px; min-height: 18px; vertical-align: -3px; }
 .hx-panel > .m3-hard { align-self: center; }
 .hx-goals { display: flex; justify-content: center; gap: 12px; margin: 8px 8px 12px; }
 .hx-goals > div { min-width: 92px; padding: 10px 8px 9px; display: grid; justify-items: center; border-radius: 20px; background: #ffe8bf; box-shadow: inset 0 0 0 2px #f2c884; }
@@ -86,7 +86,6 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 /* sheets: the same quiet paper as in the app */
 .hx-veil { position: absolute; inset: 0; z-index: 12; display: flex; align-items: flex-end; background: rgba(45, 18, 6, 0.55); animation: gd-fade 0.18s both; }
 .hx-panel { position: relative; width: 100%; max-height: calc(100% - 40px - env(safe-area-inset-top)); display: flex; flex-direction: column; padding: 26px 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 32px 32px 0 0; background: #fff8ea; color: #5b3417; animation: hx-in 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-.hx-panel::before { content: ""; position: absolute; left: 50%; top: 9px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: #e6cfa8; }
 @keyframes hx-in { from { transform: translateY(100%); } to { transform: none; } }
 .hx-title { display: flex; align-items: center; gap: 10px; margin: 0 48px 12px 2px; font-size: 27px; line-height: 1.1; font-weight: 900; }
 .gd .hx-x { position: absolute; right: 14px; top: 20px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #f5e3c3; color: #8a5a2f; }
@@ -243,3 +242,10 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
   .hx-tile { min-height: 58px; padding: 5px 12px 5px 7px; }
   .hx-tile-pic img { width: 48px; height: 48px; }
 }
+
+/* a new thing in the room: everything in front of it steps aside while it appears */
+.hx-foot, .hx-table, .hx-side { transition: opacity 0.35s; }
+.hx-scene.show .hx-foot, .hx-scene.show .hx-table, .hx-scene.show .hx-side { opacity: 0; pointer-events: none; }
+.hx-line:has(em) { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.hx-line:has(em) em { margin-left: 2px; }
+@media (max-width: 350px) { .hx-bake-top { column-gap: 6px; } .hx-bake-top b { font-size: 17px; } .hx-bake-top span { font-size: 11.5px; } }

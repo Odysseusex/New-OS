@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { streakBonusPercent } from "@bakery-os/shared";
 import { fmt, ingredient, recipeOf, stageArt, weeksWord, type Bake, type DemoPurchase } from "@/components/game/demo-state";
+import { useBack } from "./back";
 import type { Fx } from "./fx";
 import { Coin, Fire } from "./icons";
 import { Photo } from "./panels";
@@ -10,6 +11,7 @@ import { Stand } from "./stand";
 
 /** What one purchase brought, on ONE screen: first the ingredient — it is what the customer waits for — then the rest. */
 export function Receipt({ p, fx, onPlay, onDone }: { p: DemoPurchase; fx: Fx; onPlay: () => void; onDone: () => void }) {
+  useBack(onDone);
   const [shown, setShown] = useState(0);
   const rows = 2 + (p.opened ? 1 : 0);
   useEffect(() => {

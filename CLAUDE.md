@@ -2747,6 +2747,11 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   cheesecake was drawn first: «кусочек только, а не целую»). Jobs: napoleon = bottom left of `38e7b85b-76bd-47bf-bf1a-474edf58d513`, cheesecake `e190741c-3dff-4b50-9d4c-a170fb7f0696`. The atlas has 5 rows now (`ATLAS_ROWS`, `?v=9`).
   The honey cakes stay on the app's shelf: they are sold.
 - A recipe's picture must show what is given: «Кусочек «Фрамбини»» stood under a photo of a whole cake. `frambini-slice.webp` is made from his photo of a real slice (a triangular wedge since 28.12.2026). In the app and the game a slice is called «порционный», never «кусочек» / «кусок» (owner, 27.12.2026). The gift is always the dessert the customer chose, never one for all.
+- **A «judge» played the game (owner's yes, 30.12.2026: «как закончит, сразу исправляй самое плохое»)**: a fresh agent that did not build it plays on phone screens and lists the ten worst things. Fixed the same day: a win is
+  saved the moment the goals are met (`onWin` before the finale; `Progress.owed` = the ingredient still to go into the dessert, put in at the next look at the bakery); the finale is one salvo without new power-ups (≤ ~6 s, it used
+  to run up to a minute) and a tap ends it with the same score (`Board.rush`); leaving a begun level asks; the phone's «Back» goes one step up (`igra/back.ts` `useBack`: any new sheet or layer must call it); the lessons draw the real
+  figure with that board's goods; the tower is only levels 7, 17, 27… (it had swallowed every hard level) and gets faster; a new thing in the room is shown with everything in front of it out of the way; a newcomer starts at LEVEL 1,
+  with the room half ready (`START.free`). NOT done, the judge's no. 5: stars have no use once the bakery is finished (~level 12) and nothing calls the player back tomorrow; the tower still looks cheaper than the board.
 - Smoothness rules learned here: a sprite sheet takes width × height × 4 bytes once unpacked (the griffin's were 36 MB each — now ≤ 28,
   «-s» files, 15 wake-ups a second, resting off screen; the gift clip is sheets too); no `backdrop-filter`, `mix-blend-mode` or
   animated `filter`/`box-shadow` on the demo. The black strip under the game was the page behind it in a phone's dark mode
@@ -2761,7 +2766,7 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   NO energy, lives, rating, cup or prizes for a score. Everybody gets it, no luck (no lottery question), the cost is ONE percent, and a forged
   score is worth nothing — so the server does not have to replay moves. A recipe opens with the first purchase of that product (this is what the collection became).
   Told to him, his yes to the 4 % and to replacing the server's sets / gifts is AWAITED; nothing of it is on the server.
-- One button on the home screen and it names the next deed («Добавить вишню»), never a mode. Both games are levels of one path: «Башня» is every 5th level and the layered
+- One button on the home screen and it names the next deed («Добавить вишню»), never a mode. Both games are levels of one path: «Башня» is the 7th level of every ten and the layered
   steps (`isTower`). Each loss gives +3 moves (≤ 12): a level never stands between a customer and the dessert. Words over the board: Вкусно / Очень вкусно / Объедение / Пальчики
   оближешь — never «Божественно» (he asked: believers).
 - Files: `components/game/demo-state.ts` (recipes, `deliver`, localStorage `ar.demo.v7`), `igra/stand.tsx` + `bake.css` (the stand, shared with `/app/demo`), `m3/game.tsx` `Bakery`,

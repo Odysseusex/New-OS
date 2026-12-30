@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Mascot } from "@/components/game/parts";
 import { fmt, ingredient, type BakeStep } from "@/components/game/demo-state";
 import type { Fx } from "../fx";
+import { useBack } from "../back";
 import { Fire } from "../icons";
 import { Board } from "./engine";
 import { GOAL_NAMES, isHard, GOODS, levelAt, type Level } from "./levels";
@@ -39,25 +40,43 @@ export function Stars({ got, size }: { got: number; size: number }) {
   );
 }
 
+/** Layers that win a tower level (TOWER_STARS[0]). */
+const TOWER_GOAL = 5;
 export const HELPERS = [
-  { id: "pin", pic: "pin", name: "Скалка", aim: "Выбери клетку" },
+  { id: "pin", pic: "pin", name: "Скалка", aim: "Разбей любую клетку" },
   { id: "rocket", pic: "rocketH", name: "Ракета", aim: "Выбери ряд" },
   { id: "bomb", pic: "bomb", name: "Бомба", aim: "Выбери, где взорвать" },
 ] as const;
 type HelperId = (typeof HELPERS)[number]["id"];
 
-const LESSON: Record<NonNullable<Level["teach"]>, { pics: string[]; gives?: string; text: string }> = {
-  swap: { pics: ["strawberry", "strawberry", "strawberry"], text: "Собери три в ряд" },
-  rocket: { pics: ["norwegian", "norwegian", "norwegian", "norwegian"], gives: "rocketH", text: "Четыре в ряд — ракета" },
-  plane: { pics: ["cloud", "cloud", "cloud", "cloud"], gives: "plane", text: "Квадрат — самолётик" },
-  bomb: { pics: ["strawberry", "strawberry", "strawberry", "strawberry", "strawberry"], gives: "bomb", text: "Уголок из пяти — бомба" },
-  donut: { pics: ["norwegian", "norwegian", "norwegian", "norwegian", "norwegian"], gives: "donut", text: "Пять в ряд — радужный пончик" },
+/** `shape`: where the pieces of the figure stand, drawn with the goods of this very board. */
+const ROW = (n: number): [number, number][] => Array.from({ length: n }, (_, i) => [1, i + 1]);
+const LESSON: Record<NonNullable<Level["teach"]>, { pics?: string[]; shape?: [number, number][]; gives?: string; text: string }> = {
+  swap: { shape: ROW(3), text: "Собери три в ряд" },
+  rocket: { shape: ROW(4), gives: "rocketH", text: "Четыре в ряд — ракета" },
+  plane: { shape: [[1, 1], [1, 2], [2, 1], [2, 2]], gives: "plane", text: "Квадрат — самолётик" },
+  bomb: { shape: [[1, 1], [2, 1], [3, 1], [3, 2], [3, 3]], gives: "bomb", text: "Уголок из пяти — бомба" },
+  donut: { shape: ROW(5), gives: "donut", text: "Пять в ряд — радужный пончик" },
   combo: { pics: ["rocketH", "bomb"], text: "Соедини два усилителя" },
   crate: { pics: ["crate"], text: "Собирай рядом — ящик сломается" },
   jam: { pics: ["jam"], text: "Собирай прямо на варенье" },
-  ice: { pics: ["ice"], text: "Собери фигуру во льду" },
+  ice: { pics: ["ice"], text: "Собери ряд — лёд расколется" },
   choco: { pics: ["choco"], text: "Не тронешь шоколад — он растёт" },
 };
+
+/** Leaving in the middle: asked once something would be lost. */
+export function LeaveAsk({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+  useBack(onStay);
+  return (
+    <div className="hx-veil mx-ask" onClick={onStay}>
+      <div className="hx-panel" role="dialog" aria-label="Выйти из уровня?" onClick={(e) => e.stopPropagation()}>
+        <h2 className="hx-title">Выйти из уровня?</h2>
+        <button className="gd-btn" onClick={onStay}>Играть дальше</button>
+        <button className="gd-link" onClick={onLeave}>Выйти</button>
+      </div>
+    </div>
+  );
+}
 
 export interface LevelResult { stars: number; score: number }
 /** Counts up to `to` once it is on the screen. */
@@ -86,7 +105,7 @@ export function LevelEnd({ win, stars, score, tower = false, step, canBuild, fx,
         {win && <div className="mx-end-stars">{[0, 1, 2].map((s) => <Pic key={s} name="star" size={s === 1 ? 104 : 84} className={s < stars ? "on" : "off"} />)}</div>}
         <Mascot size={180} mood={win ? "joy" : "worry"} />
         <h2>{win ? "Получилось!" : "Почти получилось"}</h2>
-        {win ? tower && <p><CountUp to={score} /> этажей</p> : !tower && <p>+3 хода на новую попытку</p>}
+        {win ? tower && <p><CountUp to={score} /> этажей</p> : <p>{tower ? `Нужно ${TOWER_GOAL} этажей` : "+3 хода на новую попытку"}</p>}
       </div>
       {!win && <button className="gd-btn" onClick={go("again")}>Ещё раз</button>}
       {win && step && (
@@ -122,6 +141,19 @@ export function PlayLevel({ index, fx, sound, flame, help, step, lesson, canBuil
   const [helper, setHelper] = useState<HelperId | null>(null);
   const [used, setUsed] = useState<HelperId[]>([]);
   const [end, setEnd] = useState<null | { win: boolean; stars: number; score: number }>(null);
+  const [ask, setAsk] = useState(false);
+  // the count of moves belongs to the board once it is drawn: a win resets `help`, and the figure must not jump
+  const [total] = useState(lv.moves + flame + help);
+  const skip = useRef<() => void>(() => undefined);
+  /** The arrow and the phone's «Back»: nothing done yet leaves at once, the finale is cut short, the rest is asked. */
+  const leave = () => {
+    if (end) return onExit("leave");
+    if (phase.current === "finale") return skip.current();
+    if (phase.current === "over") return;
+    if (view.current && (view.current.board.moves < total || used.length)) setAsk(true);
+    else onExit("leave");
+  };
+  useBack(leave);
   const cb = useRef({ onWin, onLose, fx, onTaught });
   cb.current = { onWin, onLose, fx, onTaught };
 
@@ -149,11 +181,12 @@ export function PlayLevel({ index, fx, sound, flame, help, step, lesson, canBuil
         void el.offsetWidth;
         el.classList.add("hit");
       };
+      const stars = () => (v!.board.score >= lv.stars[2] ? 3 : v!.board.score >= lv.stars[1] ? 2 : 1);
       const finish = () => {
         const b = v!.board;
         if (phase.current === "over") return;
         phase.current = "over";
-        const got = b.score >= lv.stars[2] ? 3 : b.score >= lv.stars[1] ? 2 : 1;
+        const got = stars();
         sound.play("win");
         cb.current.fx.buzz([30, 50, 30, 50, 60]);
         cb.current.onWin({ stars: got, score: b.score });
@@ -169,9 +202,18 @@ export function PlayLevel({ index, fx, sound, flame, help, step, lesson, canBuil
         if (b.done) {
           phase.current = "finale";
           b.open = false;
+          setAsk(false);
+          // saved now, not after the fireworks: whoever closes the game here has won
+          cb.current.onWin({ stars: stars(), score: b.score });
+          const since = Date.now();
+          skip.current = () => {
+            if (dead || phase.current !== "finale" || Date.now() - since < 500) return;
+            b.rush();
+            finish();
+          };
           if (b.moves > 0) v!.praise("Сладкий финал!");
           window.setTimeout(() => {
-            if (!dead && !b.finale()) finish();
+            if (!dead && phase.current === "finale" && !b.finale()) finish();
           }, 650);
           return;
         }
@@ -252,6 +294,7 @@ export function PlayLevel({ index, fx, sound, flame, help, step, lesson, canBuil
   const down = (e: React.PointerEvent) => {
     sound.wake();
     const v = view.current;
+    if (phase.current === "finale") return skip.current();
     if (!v || phase.current !== "play") return;
     const p = at(e), cell = v.cellAt(p.x, p.y);
     press.current = cell ? { ...p, cell, done: false } : null;
@@ -291,7 +334,7 @@ export function PlayLevel({ index, fx, sound, flame, help, step, lesson, canBuil
     <OnTop>
       <div className={`mx-level${ready ? " ready" : ""}${hard ? " hard" : ""}`} ref={root}>
         <div className="mx-hud">
-          <button className="mx-back" aria-label="Выйти" onClick={() => { fx.tap(); onExit("leave"); }}>
+          <button className="mx-back" aria-label="Выйти" onClick={() => { fx.tap(); leave(); }}>
             <svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
           <div className="mx-goals">
@@ -303,7 +346,7 @@ export function PlayLevel({ index, fx, sound, flame, help, step, lesson, canBuil
               </div>
             ))}
           </div>
-          <div className="mx-moves"><b ref={movesEl}>{lv.moves + flame + help}</b><span>ходов</span></div>
+          <div className="mx-moves"><b ref={movesEl}>{total}</b><span>ходов</span></div>
         </div>
         <div className={"mx-bar"}>
           <i ref={barEl} />
@@ -326,11 +369,12 @@ export function PlayLevel({ index, fx, sound, flame, help, step, lesson, canBuil
         {helper && <p className="mx-say">{HELPERS.find((b) => b.id === helper)!.aim}</p>}
         {lessonNow && !helper && (
           <div className="mx-lesson">
-            <span>{lessonNow.pics.map((p, i) => <Pic key={i} name={p} size={30} />)}{lessonNow.gives && <><u>=</u><Pic name={lessonNow.gives} size={36} /></>}</span>
+            <span>{lessonNow.pics?.map((p, i) => <Pic key={i} name={p} size={30} />)}{lessonNow.shape && <span className="mx-shape">{lessonNow.shape.map(([r, c]) => <i key={`${r}${c}`} style={{ gridArea: `${r} / ${c}` }}><Pic name={lv.goods[lv.goals.find((g) => g.k >= 0)?.k ?? 0]} size={26} /></i>)}</span>}{lessonNow.gives && <><u>=</u><Pic name={lessonNow.gives} size={36} /></>}</span>
             <b>{lessonNow.text}</b>
           </div>
         )}
 
+        {ask && !end && <LeaveAsk onStay={() => { fx.tap(); setAsk(false); }} onLeave={() => { fx.tap(); onExit("leave"); }} />}
         {end && <LevelEnd {...end} step={step} canBuild={canBuild} fx={fx} onExit={onExit} />}
         {flame > 0 && ready && <span className="mx-flame"><Fire size={18} /> +{flame} хода</span>}
       </div>

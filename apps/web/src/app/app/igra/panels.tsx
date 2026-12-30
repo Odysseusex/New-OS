@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { streakBonusPercent } from "@bakery-os/shared";
 import { daysWord, demoWeeks, fmt, ingredient, RECIPES, stepsWord, weeksWord, type DemoCoupon, type DemoState, type Recipe } from "@/components/game/demo-state";
+import { useBack } from "./back";
 import type { Fx } from "./fx";
 import { Coin, Fire } from "./icons";
 import { Stand } from "./stand";
@@ -17,7 +18,8 @@ export function Photo({ id, big = false }: { id: string; big?: boolean }) {
 }
 const Lock = () => <svg className="hx-lock" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#fff" strokeWidth="3" /><rect x="4" y="10.500" width="16" height="11" rx="3.500" fill="#fff" /></svg>;
 
-export function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Panel({ title, mark, onClose, children }: { title: string; mark?: React.ReactNode; onClose: () => void; children: React.ReactNode }) {
+  useBack(onClose);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", key);
@@ -26,7 +28,7 @@ export function Panel({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="hx-veil" onClick={onClose}>
       <div className="hx-panel" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <h2 className="hx-title">{title}</h2>
+        <h2 className="hx-title">{title}{mark}</h2>
         <button className="hx-x" onClick={onClose} aria-label="Закрыть"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg></button>
         <div className="hx-body">{children}</div>
       </div>
@@ -71,7 +73,7 @@ export function Gifts({ state, fx }: { state: DemoState; fx: Fx }) {
       <div><Photo id={coupon.photo} big /></div>
       <b>{coupon.title}</b>
       <span className="qr"><QRCodeSVG value={`22000${coupon.id.length}70412`} size={164} level="M" fgColor="#3c2a1e" /></span>
-      <p className="hx-line">Покажи на кассе · 14 дней</p>
+      <p className="hx-line">{coupon.given ? "Отправлен в подарок" : "Покажи на кассе"} · 14 дней</p>
       {state.coupons.length > 1 && <button className="gd-link" onClick={() => { fx.tap(); setCoupon(null); }}>Все подарки</button>}
     </div>
   );
