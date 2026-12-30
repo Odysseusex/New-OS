@@ -122,6 +122,9 @@ export const RECONCILIATION_ROLES: Role[] = [
 export const SALE_RETURN_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.STORE_MANAGER, Role.SENIOR_CASHIER];
 // Giving a gift certificate away for nothing (a paid one is issued by whoever may sell).
 export const GIFT_CERTIFICATE_GIFT_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.ASSISTANT];
+// Cancelling a gift certificate: with its money handed back this is cash out of the till, so nobody who
+// works there may do it (the owner, 30.12.2026). The same people are told about every certificate.
+export const GIFT_CERTIFICATE_CANCEL_ROLES: Role[] = [Role.OWNER, Role.ADMIN];
 // Seeing every certificate ever issued (the till sees its own of today).
 export const GIFT_CERTIFICATE_VIEW_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.STORE_MANAGER, Role.REGIONAL_MANAGER, Role.ACCOUNTANT, Role.OPERATOR, Role.ASSISTANT];
 // A cashier may take a return only with a senior cashier's PIN (checked by the service).

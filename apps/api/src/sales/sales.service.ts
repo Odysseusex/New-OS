@@ -66,6 +66,7 @@ import { CreateSaleDto } from "./dto/create-sale.dto";
 import { RecordPaymentDto } from "./dto/record-payment.dto";
 import { postLedgerSources } from "../ledger/event-posting";
 import { recordAudit } from "../audit/audit";
+import { tellCertificateNews } from "../gift-certificates/certificate-news";
 import { planCertificates, spendCertificates } from "../gift-certificates/gift-certificate-core";
 import { applyCustomerAdvance, customerAdvanceBalance, lockCustomer } from "./customer-advances";
 import { applyCustomerPayment } from "./customer-payment";
@@ -1940,6 +1941,7 @@ export class SalesService {
     });
     // After the commit and never awaited: a Telegram hiccup must not slow or fail the till.
     void this.customerBot?.notifySale(detail, tierUp);
+    if (certificates) tellCertificateNews({ kind: "USED", organizationId: user.organizationId, usedSaleId: detail.id });
     return detail;
   }
 

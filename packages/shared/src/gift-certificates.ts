@@ -82,6 +82,7 @@ export interface GiftCertificateDto {
   // What the check actually took of it; the rest burned.
   usedAmount: number | null;
   cancelledAt: string | null;
+  cancelledByName: string | null;
   cancelReason: string | null;
 }
 

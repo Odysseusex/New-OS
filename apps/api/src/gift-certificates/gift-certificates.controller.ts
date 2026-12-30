@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
-import { GIFT_CERTIFICATE_GIFT_ROLES, GIFT_CERTIFICATE_VIEW_ROLES, SALE_CREATE_ROLES, SALE_RETURN_ROLES } from "@bakery-os/shared";
+import { GIFT_CERTIFICATE_CANCEL_ROLES, GIFT_CERTIFICATE_GIFT_ROLES, GIFT_CERTIFICATE_VIEW_ROLES, SALE_CREATE_ROLES } from "@bakery-os/shared";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
@@ -52,7 +52,7 @@ export class GiftCertificatesController {
   }
 
   @Post(":id/cancel")
-  @Roles(...SALE_RETURN_ROLES)
+  @Roles(...GIFT_CERTIFICATE_CANCEL_ROLES)
   cancel(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: CancelGiftCertificateDto) {
     return this.service.cancel(user, id, dto);
   }

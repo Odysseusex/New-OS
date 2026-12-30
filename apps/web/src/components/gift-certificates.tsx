@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Banknote, CheckCircle2, CreditCard, Gift, Printer, ReceiptText, ScanLine, Send } from "lucide-react";
 import {
+  GIFT_CERTIFICATE_CANCEL_ROLES,
   GIFT_CERTIFICATE_GIFT_ROLES,
   GIFT_CERTIFICATE_MAX,
   GIFT_CERTIFICATE_MIN,
@@ -12,7 +13,6 @@ import {
   GiftCertificatePayment,
   GiftCertificateStatus,
   parseCertificateBarcode,
-  SALE_RETURN_ROLES,
   TILL_ROLES,
   type GiftCertificateDto,
   type IssueGiftCertificateRequestDto,
@@ -21,6 +21,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { formatMoney } from "@/lib/format";
 import { certificateDay, certificateFileName, certificatePng, printCertificate, type CertificateFace } from "@/lib/gift-certificate-image";
+import { printCertificateSlip } from "@/lib/gift-certificate-slip";
 import { Modal } from "@/components/modal";
 import { AmountField } from "@/components/numeric-keypad";
 import { TextField } from "@/components/text-keypad";
@@ -175,7 +176,10 @@ export function GiftCertificatesModal({
     setBusy(true);
     setError(null);
     try {
-      setSold(await api.giftCertificates.sell({ code, payment, locationId, ...(terminalPayment ? { terminalPayment } : {}) }));
+      const done = await api.giftCertificates.sell({ code, payment, locationId, ...(terminalPayment ? { terminalPayment } : {}) });
+      setSold(done);
+      // By itself, so that no buyer leaves without it.
+      if (done.paid) printCertificateSlip(done);
       setUnfinished(null);
       setPaper(null);
     } catch (err) {
@@ -357,9 +361,17 @@ function PaperToSell({ paper, sold, locked, onPaper }: { paper: GiftCertificateD
   return (
     <div className="space-y-3">
       {sold && (
-        <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-800">
-          <CheckCircle2 className="h-5 w-5 shrink-0" /> Продан: № {sold.number} на {formatMoney(sold.amount)}
-        </p>
+        <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-800">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <span className="flex-1">
+            Продан: № {sold.number} на {formatMoney(sold.amount)}
+          </span>
+          {sold.paid && (
+            <button type="button" onClick={() => printCertificateSlip(sold)} className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-surface px-4 py-2 text-sm font-semibold text-emerald-800">
+              <Printer className="h-4 w-4" /> Чек
+            </button>
+          )}
+        </div>
       )}
       <div className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-border px-4 py-3">
         <ScanLine className="h-7 w-7 shrink-0 text-accent" />
@@ -389,6 +401,9 @@ function PaperToSell({ paper, sold, locked, onPaper }: { paper: GiftCertificateD
 
 const dayTime = (iso: string) => new Date(iso).toLocaleString("ru-RU", { timeZone: "Asia/Almaty", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
+// How a photographed barcode would be spent: sold here and used here the same day.
+const sameDay = (c: GiftCertificateDto) => !!c.usedAt && c.usedLocationName === c.locationName && dayTime(c.issuedAt).slice(0, 5) === dayTime(c.usedAt).slice(0, 5);
+
 function stateOf(c: GiftCertificateDto): { label: string; className: string } {
   if (c.status === GiftCertificateStatus.USED) return { label: "Использован", className: "bg-surface-muted text-muted" };
   if (c.status === GiftCertificateStatus.CANCELLED) return { label: "Аннулирован", className: "bg-red-50 text-red-700" };
@@ -400,7 +415,7 @@ function stateOf(c: GiftCertificateDto): { label: string; className: string } {
 function CertificateList({ onOpen }: { onOpen: (c: GiftCertificateDto) => void }) {
   const { user } = useAuth();
   const seesAll = !!user && GIFT_CERTIFICATE_VIEW_ROLES.includes(user.role);
-  const canCancel = !!user && SALE_RETURN_ROLES.includes(user.role);
+  const canCancel = !!user && GIFT_CERTIFICATE_CANCEL_ROLES.includes(user.role);
   const [rows, setRows] = useState<GiftCertificateDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "active" | "prepared">("all");
@@ -451,17 +466,23 @@ function CertificateList({ onOpen }: { onOpen: (c: GiftCertificateDto) => void }
                   <span className={clsx("ml-2 rounded-lg px-2 py-0.5 text-xs font-medium", state.className)}>{state.label}</span>
                 </p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {[dayTime(c.issuedAt), c.locationName, c.payment ? GIFT_CERTIFICATE_PAYMENT_LABELS_RU[c.payment] : prepared || c.preparedAt ? null : "По возврату", c.recipient, usable ? `до ${certificateDay(c.expiresAt)}` : null]
+                  {[dayTime(c.issuedAt), c.locationName, c.payment ? GIFT_CERTIFICATE_PAYMENT_LABELS_RU[c.payment] : prepared || c.preparedAt ? null : "По возврату", prepared || (c.preparedAt && !c.payment) ? null : c.issuedByName, c.recipient, usable ? `до ${certificateDay(c.expiresAt)}` : null]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
                 {c.usedAt && (
                   <p className="mt-0.5 text-xs text-muted">
-                    Чек № {c.usedSaleNumber} · {dayTime(c.usedAt)} · {c.usedLocationName} · {formatMoney(c.usedAmount ?? 0)}
+                    Чек № {c.usedSaleNumber} · {dayTime(c.usedAt)} · {c.usedLocationName} · {formatMoney(c.usedAmount ?? 0)} · {c.usedByName}
                   </p>
                 )}
-                {c.cancelReason && <p className="mt-0.5 text-xs text-muted">{c.cancelReason}</p>}
+                {sameDay(c) && seesAll && <p className="mt-0.5 text-xs font-medium text-amber-700">Продан и использован в один день на одной точке</p>}
+                {c.cancelReason && <p className="mt-0.5 text-xs text-muted">{[c.cancelledByName, c.cancelReason].filter(Boolean).join(" · ")}</p>}
               </div>
+              {!seesAll && c.status === GiftCertificateStatus.ACTIVE && c.paid && c.payment && (
+                <button type="button" onClick={() => printCertificateSlip(c)} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-surface-muted">
+                  <Printer className="h-4 w-4" /> Чек
+                </button>
+              )}
               {usable && !c.expired && (seesAll || c.payment === null) && (
                 <button
                   type="button"

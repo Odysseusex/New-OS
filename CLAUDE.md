@@ -2817,12 +2817,20 @@ effect on the books, called inside the caller's transaction), shared `gift-certi
 - `CreateSaleDto.certificateCodes` (≤ 10): the server works out what they cover; `paymentMethod` / `payments` describe only the REST.
   Retail only; refused with fiscalisation on. `PICKABLE_PAYMENT_METHODS` is what a person may choose — never offer CERTIFICATE.
 - **A return** of the part paid by certificate = a NEW certificate for that sum (`SaleReturnDto.certificates`, printed at once), never
-  money. «Исправить чек» refuses such a check. Cancel (SALE_RETURN_ROLES, reason): with the money back or without.
+  money. «Исправить чек» refuses such a check. Cancel (OWNER / ADMIN, reason): with the money back or without.
 - Card certificates count in «Сверка дня» / shift card takings (`till-takings.ts`) and the bank settlement comparison; cash ones are
   the till's «other movements».
 - Screens: the till's check → «Сертификат» (`components/gift-certificates.tsx`: sell / new for managers / issued, print on A4 or the receipt roll, WhatsApp
   picture), Продажи → «Сертификаты» (list, gift). ONE drawing `lib/gift-certificate-image.ts` (canvas; card / phone / slip). Resent requests
   carry `clientId`, so money taken twice never makes two. From chat: `tools/gift-certificate.js` (see `docs/ASSISTANT.md`).
+- **Against cheating at the till (owner's yes, 30.12.2026).** What a cashier could still do: take the cash and hand over the paper unscanned; photograph
+  the barcode of one they sold and spend it before the buyer; a senior cashier could cancel a sold one with the money back. So: (1) a sale prints the
+  BUYER'S CHECK by itself (`lib/gift-certificate-slip.ts`, hidden frame; «Чек» prints it again; never the barcode's digits) + a counter sign
+  `public/print/gift-certificate.html` («Бланки»); (2) the list names who sold, who took it, who cancelled, and marks «Продан и использован в один день на
+  одной точке»; (3) cancelling = `GIFT_CERTIFICATE_CANCEL_ROLES` (OWNER / ADMIN only); (4) `CertificateNotifier` sends every sale, use, cancellation and
+  one made by a return to the linked Telegram of OWNER / ADMIN (after the commit, never awaited). `certificate-news.ts` is a plain in-process emitter ON
+  PURPOSE: TelegramModule already imports SalesModule. Papers in hand + sold must equal what was handed out — counted against «Не проданы».
+  A photographed code is only made visible, not impossible; a second secret asked at payment was not built.
 
 ## CRM — `/crm` (built, stage 1)
 
