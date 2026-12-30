@@ -6,6 +6,7 @@ import {
   LoyaltyMemberStatus,
   MAILING_FROM_HOUR,
   MAILING_NAME,
+  MAILING_CONTACT_NOTE,
   MAILING_PICTURES,
   MAILING_POINTS,
   MAILING_POINTS_FROM,
@@ -30,6 +31,8 @@ import { politeName } from "./rhythm";
 const HOUR = 3_600_000;
 // A second one so soon is a slip of the finger, not a plan.
 const REST_HOURS = 12;
+// The list by hand is walked over a couple of days: a mark made yesterday still counts.
+const HAND_DAYS = 14;
 // Telegram takes about 30 messages a second; we stay far below it.
 const PAUSE_MS = 60;
 const PAGE = 100;
@@ -98,7 +101,15 @@ export class MailingService {
     const [people, latest, contacts] = await Promise.all([
       this.people(organizationId),
       this.prisma.loyaltyMailing.findFirst({ where: { organizationId }, orderBy: { createdAt: "desc" } }),
-      this.prisma.crmContact.findMany({ where: { organizationId, memberId: { not: null }, at: { gte: startOfZonedDay(now) } }, select: { memberId: true } }),
+      this.prisma.crmContact.findMany({
+        where: {
+          organizationId,
+          memberId: { not: null },
+          // Anybody written to today, and whoever got this card by hand on an earlier day.
+          OR: [{ at: { gte: startOfZonedDay(now) } }, { note: MAILING_CONTACT_NOTE, at: { gte: new Date(now.getTime() - HAND_DAYS * 24 * HOUR) } }],
+        },
+        select: { memberId: true },
+      }),
     ]);
     const written = new Set(contacts.map((c) => c.memberId));
     return {

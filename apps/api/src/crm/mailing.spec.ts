@@ -1,4 +1,4 @@
-import { LoyaltyConsentSource as S, MAILING_DEFAULT_POINTS_TEXT, MAILING_DEFAULT_TEXT, MAILING_PICTURES, mailingText } from "@bakery-os/shared";
+import { LoyaltyConsentSource as S, MAILING_CONTACT_NOTE, MAILING_DEFAULT_POINTS_TEXT, MAILING_DEFAULT_TEXT, MAILING_PICTURES, mailingText } from "@bakery-os/shared";
 import { startOfZonedDay } from "../common/zoned-day";
 import { ClubChatService } from "../loyalty/club-chat.service";
 import { ClubPushService } from "../loyalty/club-push.service";
@@ -84,6 +84,18 @@ describe("MailingService (database)", () => {
     const o = await mailing.overview(org.organizationId);
     expect(o).toMatchObject({ reachable: 3, withPoints: 1, noConsent: 1, latest: null });
     expect(o.byHand.map((p) => [p.name, p.written])).toEqual([["Нурлан", false]]);
+  });
+
+  it("whoever got the card by hand stays written to on the following days", async () => {
+    const at = new Date(Date.now() - 2 * 24 * 3600_000);
+    const contact = (note: string | null) =>
+      prisma.crmContact.create({ data: { organizationId: org.organizationId, memberId: id["Нурлан"], channel: "WHATSAPP", outcome: "SENT", reason: "OTHER", note, at, byId: org.user.id, byName: "Проверка" } });
+    const written = async () => (await mailing.overview(org.organizationId)).byHand.map((p) => p.written);
+    await contact("Другое");
+    expect(await written()).toEqual([false]);
+    const row = await contact(MAILING_CONTACT_NOTE);
+    expect(await written()).toEqual([true]);
+    await prisma.crmContact.delete({ where: { id: row.id } });
   });
 
   it("a trial goes to one number only, both texts", async () => {

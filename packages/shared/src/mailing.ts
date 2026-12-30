@@ -9,6 +9,11 @@ export interface MailingPicture {
 
 export const MAILING_PICTURES: MailingPicture[] = [{ path: "/site/promo/new-year-2027-b.jpg", label: "Жаңа жылдық торттар" }];
 
+// Added under a WhatsApp message sent by hand: WhatsApp shows the page's picture above it.
+export const MAILING_PAGE = "https://www.ar-amir.com/torttar";
+// The mark a person leaves in the CRM after sending one by hand.
+export const MAILING_CONTACT_NOTE = "Открытка";
+
 // Under Telegram's 1024 characters for a caption, with room for a name and an amount.
 export const MAILING_TEXT_MAX = 900;
 // From this many bonuses the customer is told their amount; less is not worth naming.
