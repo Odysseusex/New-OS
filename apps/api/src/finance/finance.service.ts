@@ -14,7 +14,7 @@ import { PeriodGuard } from "./periods/period-guard";
 import { AccountingPolicyService } from "./accounting-policy.service";
 import { isExplicitlyNotDepreciated, resolveDepreciableTerms } from "../fixed-assets/depreciation-calculators";
 import { monthRange } from "../common/reporting-period";
-import { signedCashAmount } from "./events/cash-events";
+import { CERTIFICATE_SALES_LABEL, signedCashAmount } from "./events/cash-events";
 import { expenseAccrualEffect, isCategoryFullyClassified, pnlLineOfTreatment } from "./events/rules";
 import { buildCashFlowFromEvents } from "./events/cash-flow-statement";
 import { buildCashFlowMonthly, cashFlowOperations } from "./events/cash-flow-monthly";
@@ -33,6 +33,7 @@ import {
   CashSection,
   CASH_MOVEMENT_INFLOW_TYPES,
   CashAccountType,
+  NOT_BUSINESS_MONEY,
   partnerShortName,
   CashMovementType,
   CompensationType,
@@ -1549,12 +1550,18 @@ export class FinanceService {
           occurredAt: { gte: from, lte: to },
           // Internal transfers and opening balances are not money entering or
           // leaving the business; they have their own place in the statement.
-          type: { notIn: [CashMovementType.TRANSFER_IN, CashMovementType.TRANSFER_OUT, CashMovementType.OPENING_BALANCE] },
+          // Only a gift certificate bought (or paid back) is a transfer that is the buyer's money.
+          OR: [
+            { type: { notIn: [CashMovementType.TRANSFER_IN, CashMovementType.TRANSFER_OUT, CashMovementType.OPENING_BALANCE] } },
+            { type: { in: [CashMovementType.TRANSFER_IN, CashMovementType.TRANSFER_OUT] }, giftCertificateId: { not: null } },
+          ],
+          // A check paid with a gift certificate moves no money.
+          account: { type: { not: CashAccountType.CERTIFICATES } },
         },
         select: { id: true, type: true, amount: true, categoryId: true, categoryRef: { select: { name: true } } },
       }),
       // The statement closes on the business's own money: the participants' personal accounts are not it.
-      this.prisma.cashAccount.findMany({ where: { organizationId, type: { not: CashAccountType.PERSONAL } }, select: { id: true, currentBalance: true } }),
+      this.prisma.cashAccount.findMany({ where: { organizationId, type: { notIn: NOT_BUSINESS_MONEY } }, select: { id: true, currentBalance: true } }),
       this.cashScopeIndex(organizationId, scope),
     ]);
     const movements = allMovements.filter(
@@ -1613,7 +1620,12 @@ export class FinanceService {
       Array.from(map.entries())
         .map(([type, v]) => ({
           type,
-          label: CASH_MOVEMENT_TYPE_LABELS_RU[type],
+          label:
+            type === CashMovementType.TRANSFER_IN
+              ? CERTIFICATE_SALES_LABEL
+              : type === CashMovementType.TRANSFER_OUT
+                ? "Возврат денег за сертификат"
+                : CASH_MOVEMENT_TYPE_LABELS_RU[type],
           amount: roundMoney(v.amount),
           count: v.count,
         }))
@@ -1707,7 +1719,7 @@ export class FinanceService {
 
     const [accounts, todayMovements, accountsReceivable, accountsPayable, pnl] = await Promise.all([
       this.prisma.cashAccount.findMany({ where: { organizationId, isActive: true } }),
-      this.prisma.cashMovement.findMany({ where: { organizationId, occurredAt: { gte: startOfToday }, account: { type: { not: CashAccountType.PERSONAL } } } }),
+      this.prisma.cashMovement.findMany({ where: { organizationId, occurredAt: { gte: startOfToday }, account: { type: { notIn: NOT_BUSINESS_MONEY } } } }),
       this.getAccountsReceivable(organizationId),
       this.getAccountsPayable(organizationId),
       this.getProfitAndLoss(organizationId, periodFrom, periodTo),
@@ -1815,4 +1827,4 @@ function owedByArticle(expenses: { amount: Prisma.Decimal; amountPaid: Prisma.De
   );
 }
 
-const bankAndTills = <T extends { type: string }>(accounts: T[]): T[] => accounts.filter((a) => a.type !== CashAccountType.PERSONAL);
+const bankAndTills = <T extends { type: string }>(accounts: T[]): T[] => accounts.filter((a) => !NOT_BUSINESS_MONEY.includes(a.type as CashAccountType));

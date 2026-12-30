@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import { foldIntoProductionAverage } from "../costing/raw-material-average";
 import { resolveTillApproval } from "../auth/till-pin";
 import { nonCashAccountFor } from "../common/non-cash-account";
-import { FiscalReceiptStatus, Prisma, StockMovementType } from "@prisma/client";
+import { FiscalReceiptStatus, GiftCertificate, Prisma, StockMovementType } from "@prisma/client";
 import {
   CashAccountType,
   CashMovementType,
@@ -19,6 +19,8 @@ import { CashMovementsService } from "../finance/cash-movements.service";
 import { FiscalService, buildFiscalSaleRequest } from "../fiscal/fiscal.service";
 import { FiscalSettings } from "../fiscal/fiscal.settings";
 import { CreateSaleReturnDto } from "./dto/create-sale-return.dto";
+import { returnToCertificates } from "../gift-certificates/gift-certificate-core";
+import { toCertificateDto } from "../gift-certificates/gift-certificates.service";
 import { allocateRefund, validateRefundOverride } from "./refund-allocation";
 import { postLedgerSources } from "../ledger/event-posting";
 import { LoyaltyPointsService } from "../loyalty/loyalty-points.service";
@@ -185,6 +187,7 @@ export class SaleReturnsService {
     const receipt = fiscal ? await this.fiscalizeBeforeReturn(user, sale, lines, totalAmount, returnedAt) : null;
 
     let loyaltyMoved: { memberId: string; pointsRefunded: number; pointsReversed: number } | null = null;
+    const reissued: GiftCertificate[] = [];
     const created = await this.prisma.$transaction(async (tx) => {
       const saleReturn = await tx.saleReturn.create({
         data: {
@@ -237,6 +240,12 @@ export class SaleReturnsService {
               ? validateRefundOverride(refundedAmount, dto.refundSplit, tenders)
               : allocateRefund(refundedAmount, tenders);
       for (const part of refundParts) {
+        // What was paid with a gift certificate comes back as a new certificate, never as money.
+        if (part.method === PaymentMethod.CERTIFICATE) {
+          const made = await returnToCertificates(tx, this.cashMovementsService, user, { saleId: sale.id, saleReturnId: saleReturn.id, amount: part.amount, location: { id: sale.locationId, name: sale.location.name } });
+          reissued.push(...made);
+          continue;
+        }
         const accountId = await this.resolveRefundAccountId(tx, user.organizationId, sale.locationId, part.method, sale.id);
         if (!accountId) continue;
         await this.cashMovementsService.recordMovement(tx, {
@@ -334,7 +343,10 @@ export class SaleReturnsService {
 
     const moved = loyaltyMoved as { memberId: string; pointsRefunded: number; pointsReversed: number } | null;
     if (moved) void this.customerBot?.notifyReturn(moved.memberId, created.id, moved.pointsRefunded, moved.pointsReversed);
-    return this.toDto({ ...created, fiscalReceipt: receipt ?? created.fiscalReceipt });
+    return {
+      ...this.toDto({ ...created, fiscalReceipt: receipt ?? created.fiscalReceipt }),
+      certificates: reissued.map((c) => toCertificateDto(c, true)),
+    };
   }
 
   // Punches the return receipt, and returns it only if the operator
@@ -417,7 +429,7 @@ export class SaleReturnsService {
     }
     if (saleId) {
       const received = await tx.cashMovement.findFirst({
-        where: { saleId, type: "SALE_RECEIPT", account: { type: { not: CashAccountType.CASH }, isActive: true } },
+        where: { saleId, type: "SALE_RECEIPT", account: { type: { notIn: [CashAccountType.CASH, CashAccountType.CERTIFICATES] }, isActive: true } },
         select: { accountId: true },
         orderBy: { occurredAt: "asc" },
       });

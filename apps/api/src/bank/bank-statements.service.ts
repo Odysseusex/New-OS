@@ -138,6 +138,7 @@ export class BankStatementsService {
   async upload(user: AuthenticatedUser, dto: UploadBankStatementRequestDto): Promise<BankStatementDto> {
     const account = await this.prisma.cashAccount.findFirst({ where: { id: dto.accountId, organizationId: user.organizationId } });
     if (!account || !account.isActive) throw new BadRequestException("Счёт не найден или заархивирован");
+    if (account.type === "CERTIFICATES") throw new NotFoundException("Счёт не найден");
     if (account.type === "PERSONAL") throw new BadRequestException("Выписка загружается на счёт бизнеса, а не на личный счёт участника");
     if (!dto.lines?.length) throw new BadRequestException("В выписке нет операций");
     if (dto.lines.length > MAX_LINES) throw new BadRequestException(`Слишком много операций в одном файле (больше ${MAX_LINES})`);
@@ -360,13 +361,16 @@ export class BankStatementsService {
     const from = businessDayRange(days[0]).start;
     const to = businessDayRange(days[days.length - 1]).end;
     const movements = await this.prisma.cashMovement.findMany({
-      where: { organizationId, accountId, type: { in: [CashMovementType.SALE_RECEIPT, CashMovementType.SALE_REFUND] }, occurredAt: { gte: from, lt: to } },
+      where: { organizationId, accountId, occurredAt: { gte: from, lt: to },
+        // A certificate bought by card reaches the bank with the day's takings, though it is not a sale.
+        OR: [{ type: { in: [CashMovementType.SALE_RECEIPT, CashMovementType.SALE_REFUND] } }, { giftCertificateId: { not: null } }],
+      },
       select: { type: true, amount: true, occurredAt: true },
     });
     const systemByDay = new Map<string, number>();
     for (const m of movements) {
       const day = businessDateOf(m.occurredAt);
-      const signed = m.type === CashMovementType.SALE_REFUND ? -m.amount.toNumber() : m.amount.toNumber();
+      const signed = m.type === CashMovementType.SALE_REFUND || m.type === CashMovementType.TRANSFER_OUT ? -m.amount.toNumber() : m.amount.toNumber();
       systemByDay.set(day, round2((systemByDay.get(day) ?? 0) + signed));
     }
     return days.map((date) => {

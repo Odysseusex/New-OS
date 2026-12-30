@@ -435,6 +435,12 @@ export class LedgerService {
       select: { type: true, amount: true },
     });
     const partners = sum(partnerRows.map((r) => new Prisma.Decimal(-cashEffectOf({ type: r.type, amount: r.amount.toNumber() })).toDecimalPlaces(2)));
+    // Certificates sold and not used by then: goods already paid for and still owed.
+    const certificateRows = await this.prisma.cashMovement.findMany({
+      where: { organizationId, account: { type: "CERTIFICATES" }, occurredAt: { lt: org.financeInitializedAt } },
+      select: { type: true, amount: true },
+    });
+    const certificates = sum(certificateRows.map((r) => new Prisma.Decimal(-cashEffectOf({ type: r.type, amount: r.amount.toNumber() })).toDecimalPlaces(2)));
     const cash = sum(cashRows.filter((r) => r.account.type === "CASH").map((r) => r.amount));
     const bank = sum(cashRows.filter((r) => r.account.type === "BANK").map((r) => r.amount));
     const inventory = dec(org.openingInventoryValue);
@@ -452,7 +458,8 @@ export class LedgerService {
     add(SystemAccountKey.FIXED_ASSETS, fixed, "Основные средства, внесённые как начальные");
     add(SystemAccountKey.SUPPLIER_PAYABLES, payables, "Заявленная кредиторская задолженность");
     add(SystemAccountKey.PARTNER_PAYABLES, partners, "Задолженность перед участниками на дату запуска");
-    const equity = cash.plus(bank).plus(inventory).plus(receivables).plus(fixed).minus(payables).minus(partners);
+    add(SystemAccountKey.GIFT_CERTIFICATES, certificates, "Неиспользованные подарочные сертификаты на дату запуска");
+    const equity = cash.plus(bank).plus(inventory).plus(receivables).plus(fixed).minus(payables).minus(partners).minus(certificates);
     add(SystemAccountKey.OPENING_EQUITY, equity, "Активы за вычетом обязательств, как заявлено");
     notes.push("Полнота заявленного остатка не подтверждена (решение D3): проверьте цифры до проведения.");
     return { startsAt: org.ledgerStartsAt?.toISOString() ?? null, lines, notes };

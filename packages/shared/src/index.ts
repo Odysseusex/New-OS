@@ -52,3 +52,4 @@ export * from "./club";
 export * from "./baker";
 export * from "./game";
 export * from "./weighed";
+export * from "./gift-certificates";

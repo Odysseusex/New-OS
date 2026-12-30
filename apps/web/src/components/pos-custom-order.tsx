@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
-import { CakeSlice, ClipboardList } from "lucide-react";
+import { CakeSlice, ClipboardList, Gift } from "lucide-react";
 import type { TillCustomOrderDto, TillCustomOrderRequestDto } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -288,22 +288,29 @@ export function TillOrdersModal({ onClose }: { onClose: () => void }) {
 }
 
 // The two buttons under the check.
-export function PosCustomOrderButtons({ onNew, onList }: { onNew: () => void; onList: () => void }) {
+export function PosCustomOrderButtons({ onNew, onList, onCertificate }: { onNew: () => void; onList: () => void; onCertificate: () => void }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1.5">
       <button
         onClick={onNew}
-        className="flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted"
+        className="flex items-center gap-1 whitespace-nowrap rounded-xl border border-border px-2.5 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted"
       >
         <CakeSlice className="h-4 w-4" strokeWidth={1.75} />
         Заказ торта
       </button>
       <button
         onClick={onList}
-        className="flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted"
+        className="flex items-center gap-1 whitespace-nowrap rounded-xl border border-border px-2.5 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted"
       >
         <ClipboardList className="h-4 w-4" strokeWidth={1.75} />
         Заказы
+      </button>
+      <button
+        onClick={onCertificate}
+        className="flex items-center gap-1 whitespace-nowrap rounded-xl border border-border px-2.5 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted"
+      >
+        <Gift className="h-4 w-4" strokeWidth={1.75} />
+        Сертификат
       </button>
     </div>
   );

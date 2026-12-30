@@ -1,11 +1,13 @@
 "use client";
 
+import { coverWithCertificates, GiftCertificateStatus, parseCertificateBarcode, type GiftCertificateDto } from "@bakery-os/shared";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import {
   ArrowLeft,
   Banknote,
   CreditCard,
+  Gift,
   History,
   LayoutGrid,
   Maximize2,
@@ -17,7 +19,6 @@ import {
   Plus,
   Printer,
   RefreshCw,
-  RotateCcw,
   ScanLine,
   Search,
   Split,
@@ -82,7 +83,6 @@ import { NumberKeypadModal } from "@/components/numeric-keypad";
 import { LabelPrintPicker } from "@/components/label-print-modal";
 import { CustomerScreenPickerModal } from "@/components/customer-screen-picker";
 import {
-  forgetRememberedCustomerScreen,
   openCustomerDisplay,
   useCustomerDisplayPublisher,
   type CustomerState,
@@ -98,6 +98,7 @@ import { keepTillSessionAlive } from "@/lib/till-session";
 import { LoyaltyLookupPanel } from "@/components/loyalty-lookup-panel";
 import { PosLoyaltyBlock } from "@/components/pos-loyalty";
 import { PosOrderBlock } from "@/components/pos-order";
+import { GiftCertificatesModal } from "@/components/gift-certificates";
 import { PosCardShare } from "@/components/pos-card-share";
 import { CustomOrderModal, formatDue, PosCustomOrderButtons, TillOrdersModal } from "@/components/pos-custom-order";
 import { formatMoney, formatPoints, formatQuantity } from "@/lib/format";
@@ -203,7 +204,7 @@ function storeParked(all: ParkedCheck[]) {
 // sale is settled on the spot, and a credit sale belongs to a named customer,
 // which is what the Продажи form is for.
 // Which payment dialog is open. `null` = none.
-type PayMode = "cash" | "card" | "mixed";
+type PayMode = "cash" | "card" | "mixed" | "certificate";
 
 // Everything needed to record one sale. Kept as an object rather than four
 // positional arguments so that a payment the terminal already took can be
@@ -290,6 +291,11 @@ export default function PosPage() {
   // ReceiptPanel above it stay exactly as they were.
   const [lastSale, setLastSale] = useState<SaleDetailDto | null>(null);
   const [payMode, setPayMode] = useState<PayMode | null>(null);
+  const [certificatesOpen, setCertificatesOpen] = useState(false);
+  // A prepared certificate just scanned: the window opens on selling it.
+  const [paperToSell, setPaperToSell] = useState<GiftCertificateDto | null>(null);
+  // Gift certificates scanned into this check. Scanning spends nothing: the recorded sale does.
+  const [certificates, setCertificates] = useState<GiftCertificateDto[]>([]);
   // A payment the terminal has ALREADY taken, whose sale did not record. The
   // money has moved, so the only safe retry is one that re-sends this exact
   // transaction — running the card again would charge the buyer twice. Held
@@ -330,9 +336,7 @@ export default function PosPage() {
       .then((st) => setLineRemovalApproval(st.lineRemovalApproval))
       .catch(() => undefined);
   }, [locationId, lastSale]);
-  // Set only when openCustomerDisplay() cannot tell which physical monitor is
-  // the customer's — no remembered choice yet, or Windows' own displays
-  // changed since. See customer-screen-picker.tsx for why this exists at all.
+  // The two-screen till's monitors, while the cashier is choosing the customer's.
   const [screenPicker, setScreenPicker] = useState<{ screens: ScreenPlacement[]; hostIndex: number | null } | null>(
     null,
   );
@@ -488,7 +492,7 @@ export default function PosPage() {
     // otherwise type into the search box behind the dialog and quietly drop
     // a product into the cart nobody asked for. The customer-by-phone dialog
     // is excluded for the same reason.
-    if (searchOpen || historyOpen || loyaltyOpen || payMode !== null) return;
+    if (searchOpen || historyOpen || loyaltyOpen || certificatesOpen || payMode !== null) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
@@ -496,7 +500,7 @@ export default function PosPage() {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [focusScan, searchOpen, historyOpen, loyaltyOpen, payMode]);
+  }, [focusScan, searchOpen, historyOpen, loyaltyOpen, certificatesOpen, payMode]);
 
   // Only categories that actually hold something sellable. Without this the
   // till offers chips like «Сырьё», which can only ever show an empty grid,
@@ -615,6 +619,11 @@ export default function PosPage() {
   const checkDiscountSpread =
     checkDiscount && !pointsDiscount && !appliedCoupon ? distributePointsDiscount(loyaltyLines, manualDiscountTarget(discountBase, checkDiscount), isCheckDiscountableLine) : null;
   const total = Math.round((cartTotal - (pointsDiscount?.total ?? 0) - (checkDiscountSpread?.total ?? 0)) * 100) / 100;
+  // What the certificates pay and what is left for cash or a card.
+  const certificateUses = coverWithCertificates(total, certificates);
+  const covered = Math.round(certificateUses.reduce((sum, u) => sum + u.covered, 0) * 100) / 100;
+  const toPay = Math.round((total - covered) * 100) / 100;
+  const burning = Math.round((certificates.reduce((sum, c) => sum + c.amount, 0) - covered) * 100) / 100;
   const isApprover = !!user && TILL_APPROVER_ROLES.includes(user.role);
 
   // Lowering a quantity or removing a line: with the switch on, a cashier needs the senior cashier's PIN.
@@ -671,6 +680,7 @@ export default function PosPage() {
     setCustomOrder(null);
     setPointsToRedeem(0);
     setCheckDiscount(null);
+    setCertificates([]);
   }
   function parkCheck() {
     if (cart.length === 0 || customOrder) return;
@@ -744,7 +754,7 @@ export default function PosPage() {
     return {
       kind: "cart",
       locationName: activeLocationName,
-      total,
+      total: toPay,
       member:
         loyaltyActive && loyaltyMember
           ? { name: loyaltyMember.name, points: loyaltyMember.pointsBalance, redeemed: pointsDiscount?.total ?? 0 }
@@ -765,7 +775,7 @@ export default function PosPage() {
     // couponPercentFor/displayUnitPrice are plain functions closing over
     // couponRuleByCategory, which IS listed — they need no dep of their own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart, total, lastSale, cashDetails, activeLocationName, couponRuleByCategory, pointsDiscount?.total, loyaltyActive, loyaltyMember]);
+  }, [cart, toPay, lastSale, cashDetails, activeLocationName, couponRuleByCategory, pointsDiscount?.total, loyaltyActive, loyaltyMember]);
 
   useCustomerDisplayPublisher(customerState);
 
@@ -898,6 +908,30 @@ export default function PosPage() {
     if (!raw) return;
     const lower = raw.toLowerCase();
 
+    // A gift certificate (23 + random digits): it pays for this check.
+    const certificate = parseCertificateBarcode(raw);
+    if (certificate) {
+      setQuery("");
+      if (chargedButUnrecorded) return;
+      if (certificates.some((c) => c.code === certificate)) {
+        setError("Этот сертификат уже в чеке");
+        return;
+      }
+      api.giftCertificates
+        .lookup(certificate)
+        .then((found) => {
+          setError(null);
+          if (found.status === GiftCertificateStatus.PREPARED) {
+            setPaperToSell(found);
+            setCertificatesOpen(true);
+            return;
+          }
+          setCertificates((current) => (current.some((c) => c.id === found.id) ? current : [...current, found]));
+        })
+        .catch((err) => setError(err instanceof ApiError ? err.message : "Не удалось проверить сертификат"));
+      return;
+    }
+
     // A weight label (21 + product code + grams): the piece goes in with its own weight.
     const weighed = parseWeightBarcode(raw);
     if (weighed) {
@@ -1011,6 +1045,7 @@ export default function PosPage() {
         paymentMethod: method,
         ...(split ? { payments: split } : {}),
         ...(terminalPayment ? { terminalPayment } : {}),
+        ...(certificates.length > 0 ? { certificateCodes: certificates.map((c) => c.code!) } : {}),
         // The server decides which lines this actually discounts and claims
         // the coupon itself — the cart's per-line unitPrice below is sent
         // unchanged even for lines the coupon preview shows discounted.
@@ -1040,7 +1075,7 @@ export default function PosPage() {
       if (sale.fiscalReceipt) {
         setReceipt({ amount: total, fiscal: sale.fiscalReceipt });
       } else {
-        const change = cashGiven !== undefined ? cashGiven - total : 0;
+        const change = cashGiven !== undefined ? cashGiven - toPay : 0;
         const points = sale.loyalty
           ? `. Баллы: −${formatPoints(sale.loyalty.pointsRedeemed)}, +${formatPoints(sale.loyalty.pointsEarned)}`
           : "";
@@ -1051,7 +1086,7 @@ export default function PosPage() {
         );
       }
       setLastSale(sale);
-      setCashDetails(cashGiven !== undefined ? { given: cashGiven, change: cashGiven - total } : null);
+      setCashDetails(cashGiven !== undefined ? { given: cashGiven, change: cashGiven - toPay } : null);
       setCart([]);
       setQuery("");
       removeCoupon();
@@ -1060,6 +1095,7 @@ export default function PosPage() {
       setCustomOrder(null);
       setPointsToRedeem(0);
       setCheckDiscount(null);
+      setCertificates([]);
       setChargedButUnrecorded(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Не удалось провести продажу");
@@ -1115,11 +1151,7 @@ export default function PosPage() {
     <>
         {/* Opens the buyer's screen on the monoblock's second display. Once
             per boot — the window then just sits there and follows the cart.
-            Which physical monitor that is gets picked once and remembered
-            (see customer-display.ts); it does not re-derive it from Windows'
-            own "primary display" setting on every open, because that setting
-            is exactly what moved on its own and sent the window to the wrong
-            screen. */}
+            With two screens it asks which one, every time. */}
         <button
           onClick={async () => {
             const result = await openCustomerDisplay();
@@ -1147,29 +1179,6 @@ export default function PosPage() {
         >
           <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
           Обновить
-        </button>
-    </>
-  );
-  const screenPickButton = (
-    <>
-        {/* Escape hatch for exactly what the owner hit: Windows decided a
-            different physical monitor is now "главный", or a cable got
-            swapped. Forgetting the remembered screen makes the next open show
-            the picker again instead of guessing. */}
-        <button
-          onClick={async () => {
-            forgetRememberedCustomerScreen();
-            const result = await openCustomerDisplay();
-            if (result.kind === "needs-pick") {
-              setScreenPicker({ screens: result.screens, hostIndex: result.hostIndex });
-            } else if (result.kind === "blocked") {
-              setError("Браузер заблокировал новое окно. Разрешите всплывающие окна для этого сайта.");
-            }
-          }}
-          title="Сменить экран покупателя"
-          className="flex shrink-0 items-center justify-center rounded-xl border border-border bg-surface px-2.5 py-2.5 text-sm font-medium text-muted transition hover:bg-surface-muted hover:text-foreground max-md:hidden"
-        >
-          <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
         </button>
     </>
   );
@@ -1239,6 +1248,7 @@ export default function PosPage() {
                     setCrmOrder(null);
                     setCustomOrder(null);
                     setPointsToRedeem(0);
+                    setCertificates([]);
                     focusScan();
                   }}
                   className={clsx("font-medium text-muted transition hover:text-foreground", wide ? "px-3 py-2 text-sm" : "px-1 text-xs")}
@@ -1502,6 +1512,7 @@ export default function PosPage() {
                 setCustomOrderOpen(true);
               }}
               onList={() => setOrdersOpen(true)}
+              onCertificate={() => setCertificatesOpen(true)}
             />
             {!customOrder && <PosOrderBlock order={crmOrder} onChange={setCrmOrder} />}
           </div>
@@ -1533,9 +1544,32 @@ export default function PosPage() {
   const payBlock = (
     <>
           <div className="shrink-0 border-t border-border px-5 py-4">
+            {certificates.length > 0 && (
+              <div className="mb-3 space-y-1.5">
+                {certificateUses.map(({ certificate, covered: part }) => (
+                  <div key={certificate.id} className="flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm">
+                    <span className="font-semibold text-emerald-900">
+                      Сертификат № {certificate.number} на {formatMoney(certificate.amount)}
+                    </span>
+                    <span className="flex items-center gap-2 font-semibold text-emerald-900">
+                      −{formatMoney(part)}
+                      <button
+                        onClick={() => setCertificates((current) => current.filter((c) => c.id !== certificate.id))}
+                        disabled={!!chargedButUnrecorded}
+                        aria-label="Убрать сертификат"
+                        className="p-1 text-emerald-900 hover:text-red-600 disabled:opacity-40"
+                      >
+                        <X className="h-4 w-4" strokeWidth={1.75} />
+                      </button>
+                    </span>
+                  </div>
+                ))}
+                {cart.length > 0 && burning > 0 && <p className="text-sm font-medium text-amber-700">{formatMoney(burning)} сгорит: сертификат действует один раз</p>}
+              </div>
+            )}
             <div className="mb-4 flex items-end justify-between">
-              <span className="text-base text-muted">Итого{itemCount > 0 ? ` · ${formatQuantity(itemCount)} шт` : ""}</span>
-              <span className="text-3xl font-bold text-foreground">{formatMoney(total)}</span>
+              <span className="text-base text-muted">{certificates.length > 0 ? "К оплате" : "Итого"}{itemCount > 0 ? ` · ${formatQuantity(itemCount)} шт` : ""}</span>
+              <span className="text-3xl font-bold text-foreground">{formatMoney(toPay)}</span>
             </div>
             {/* The card has been charged but the sale did not record. Every
                 payment button is blocked while this stands, because each one
@@ -1563,7 +1597,17 @@ export default function PosPage() {
                 a stray tap must never be a completed sale, and the cashier
                 gets one place to change their mind. */}
             <div className="grid grid-cols-2 gap-2">
-              {PAYMENT_BUTTONS.map(({ mode, label, icon: Icon }) => (
+              {cart.length > 0 && certificates.length > 0 && toPay <= 0 && (
+                <button
+                  onClick={() => (user?.sharedTill ? setPinLoginOpen(true) : setPayMode("certificate"))}
+                  disabled={isSubmitting || !locationId || chargedButUnrecorded !== null}
+                  className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3.5 text-base font-semibold text-accent-foreground transition hover:opacity-90 disabled:opacity-40"
+                >
+                  <Gift className="h-5 w-5" strokeWidth={1.75} />
+                  {isSubmitting ? "…" : "Оплатить сертификатом"}
+                </button>
+              )}
+              {!(cart.length > 0 && certificates.length > 0 && toPay <= 0) && PAYMENT_BUTTONS.map(({ mode, label, icon: Icon }) => (
                 <button
                   key={mode}
                   // The point's shared login never takes money: the PIN comes before any terminal is touched.
@@ -1748,7 +1792,6 @@ export default function PosPage() {
         {!wide && reloadButton}
         {!wide && <UiScaleControl />}
         {!wide && <UiPaletteControl />}
-        {!wide && screenPickButton}
         {/* Connecting the terminal used to live only in Настройки, behind
             OWNER/ADMIN — fine for the one-time first setup, but a terminal
             that drops overnight (network blip, a reboot, an expired token)
@@ -1940,6 +1983,46 @@ export default function PosPage() {
         </div>
       )}
     </div>
+    {payMode === "certificate" && (
+      <Modal
+        title="Оплата сертификатом"
+        width="max-w-sm"
+        onClose={() => {
+          setPayMode(null);
+          focusScan();
+        }}
+      >
+        <div className="mb-3 flex items-baseline justify-between">
+          <span className="text-sm text-muted">Чек</span>
+          <span className="text-xl font-semibold text-foreground">{formatMoney(total)}</span>
+        </div>
+        {burning > 0 && <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">Остаток {formatMoney(burning)} сгорит. Предупредите покупателя.</p>}
+        <button
+          data-submit
+          onClick={() => {
+            setPayMode(null);
+            handlePay({ method: PaymentMethod.CASH });
+          }}
+          className="w-full rounded-xl bg-accent px-4 py-3.5 text-base font-semibold text-accent-foreground"
+        >
+          Провести
+        </button>
+      </Modal>
+    )}
+    {certificatesOpen && (
+      <GiftCertificatesModal
+        locationId={locationId || undefined}
+        paper={paperToSell}
+        onClose={() => {
+          setCertificatesOpen(false);
+          setPaperToSell(null);
+          focusScan();
+        }}
+        onNeedPin={user?.sharedTill ? () => setPinLoginOpen(true) : undefined}
+        cash={({ total: sum, busy, onClose, onPaid }) => <CashPaymentModal total={sum} isSubmitting={busy} onClose={onClose} onSubmit={onPaid} />}
+        card={({ total: sum, busy, onClose, onPaid }) => <CardPaymentModal total={sum} isSubmitting={busy} onClose={onClose} onSubmit={onPaid} />}
+      />
+    )}
     {moreOpen && (
       <Modal title="Ещё" onClose={() => setMoreOpen(false)}>
         <div className="grid grid-cols-2 gap-3 [&_button]:justify-center">
@@ -1962,15 +2045,12 @@ export default function PosPage() {
         <div className="mt-4 flex items-center gap-3">
           <UiScaleControl />
           <UiPaletteControl />
-          <div className="contents" onClick={() => setMoreOpen(false)}>
-            {screenPickButton}
-          </div>
         </div>
       </Modal>
     )}
     {payMode === "cash" && (
       <CashPaymentModal
-        total={total}
+        total={toPay}
         isSubmitting={isSubmitting}
         onClose={() => {
           setPayMode(null);
@@ -1984,7 +2064,7 @@ export default function PosPage() {
     )}
     {payMode === "card" && (
       <CardPaymentModal
-        total={total}
+        total={toPay}
         isSubmitting={isSubmitting}
         onClose={() => {
           setPayMode(null);
@@ -1998,7 +2078,7 @@ export default function PosPage() {
     )}
     {payMode === "mixed" && (
       <MixedPaymentModal
-        total={total}
+        total={toPay}
         isSubmitting={isSubmitting}
         onClose={() => {
           setPayMode(null);
@@ -2219,6 +2299,7 @@ export default function PosPage() {
           setScreenPicker(null);
           focusScan();
         }}
+        onBlocked={() => setError("Браузер заблокировал новое окно. Разрешите всплывающие окна для этого сайта.")}
       />
     )}
     {/* A reprint wins over the sale just rung up, and carries no cash

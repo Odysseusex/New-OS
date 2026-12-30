@@ -123,3 +123,23 @@ A closed month refuses writes dated in it: tell the owner, do not try another da
 - Negative stock may be allowed at some points before the first count: a minus is not by itself an error.
 - If the API answers 502/timeout: the server may be waking up — wait and read back before repeating a write.
 - Speak to the owner in simple Russian, no technical words; keep accounting terms as they are.
+
+## Подарочный сертификат по просьбе в чате
+
+Владелец пишет сумму («сделай сертификат на 20 000, для Айгуль»). Если не сказано — спросить одно: **куплен** (наличные / Kaspi и на какой
+точке) или **подарок от пекарни**. Это разные деньги: купленный — деньги в кассе и обязательство, подарок — расход, когда им расплатятся.
+Дальше как любая запись: показать → «да» → сделать → отчитаться.
+
+1. `POST /gift-certificates` `{amount, payment: "CASH"|"CARD"|"TRANSFER"|"GIFT", locationId?, recipient?, clientId}` (`locationId`
+   обязателен для купленного; `clientId` — своя строка на каждый сертификат, при обрыве связи повторить с той же).
+2. Ответ сохранить в файл в scratchpad и из `apps/web` запустить
+   `NODE_PATH=/opt/node22/lib/node_modules node tools/gift-certificate.js <папка> < ответ.json` — получатся PDF на А4 и картинка для WhatsApp.
+3. Отправить оба файла владельцу (`SendUserFile`). Цифры штрихкода в чат не писать, файлы в репозиторий не класть: у кого цифры, тот и потратит.
+
+**Пачка заготовок** («сделай 30 штук: по 10 на 5, 10 и 15 тысяч») — так владелец продаёт сертификаты: файлы уходят его SMM-специалисту, тот печатает,
+кассир сканирует бумагу и берёт деньги. Спрашивать «куплен или подарок» не надо: заготовка ничего не стоит и ни в какой учёт не попадает, пока её
+не продадут на кассе. Показать (сколько и каких) → «да» → `POST /gift-certificates/prepare` `{amount, count, clientId}` на каждую сумму →
+сложить ответы в один JSON-список в scratchpad → тот же `tools/gift-certificate.js <папка> < список.json` → по PDF на каждую сумму (три
+сертификата на листе А4) и папка «Картинки». Отправить PDF и архив картинок.
+
+Потерялся файл — `GET /gift-certificates/:id` и шаг 2 ещё раз. Аннулирует только человек (Продажи → «Сертификаты»).

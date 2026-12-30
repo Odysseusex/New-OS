@@ -171,6 +171,8 @@ export class LedgerReportsService {
           return "Займы и кредиты";
         case SystemAccountKey.PARTNER_PAYABLES:
           return "Задолженность перед участниками";
+        case SystemAccountKey.GIFT_CERTIFICATES:
+          return "Подарочные сертификаты";
         case SystemAccountKey.OPENING_EQUITY:
           return "Начальный капитал";
         case SystemAccountKey.OWNER_CONTRIBUTIONS:

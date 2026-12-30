@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ClipboardCheck, Coins, Package, Plus, Printer, Receipt, Send, TrendingUp, Wallet, X } from "lucide-react";
+import { ClipboardCheck, Coins, Gift, Package, Plus, Printer, Receipt, Send, TrendingUp, Wallet, X } from "lucide-react";
 import type { CustomerDto, LocationDto, ProductDto, SaleDto, SalesReportDto, SalesSummaryDto } from "@bakery-os/shared";
 import {
   ORG_WIDE_ROLES,
@@ -18,6 +18,8 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { endOfZonedDay, startOfZonedDay, zonedDateKey, zonedDateTime } from "@/lib/reporting-period";
+import { GIFT_CERTIFICATE_VIEW_ROLES } from "@bakery-os/shared";
+import { GiftCertificatesModal } from "@/components/gift-certificates";
 import { NewSaleModal } from "@/components/new-sale-modal";
 import { SaleDetailModal } from "@/components/sale-detail-modal";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
@@ -44,6 +46,7 @@ export default function SalesPage() {
   const isOrgWide = user ? ORG_WIDE_ROLES.includes(user.role) : false;
   const canCreateSale = user ? SALE_CREATE_ROLES.includes(user.role) : false;
   const canRecordPayment = user ? PAYMENT_RECORD_ROLES.includes(user.role) : false;
+  const canSeeCertificates = user ? GIFT_CERTIFICATE_VIEW_ROLES.includes(user.role) : false;
   const canReconcile = user ? RECONCILIATION_ROLES.includes(user.role) : false;
   // The operator works with the checks, not with the totals (REVENUE_VIEW_ROLES).
   const canSeeTotals = user ? REVENUE_VIEW_ROLES.includes(user.role) : false;
@@ -86,6 +89,7 @@ export default function SalesPage() {
   const hasSearch = Boolean(numberFilter.trim() || productFilter || cashierFilter || methodFilter || minTotal.trim() || maxTotal.trim());
   const [periodSummary, setPeriodSummary] = useState<SalesReportDto | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [certificatesOpen, setCertificatesOpen] = useState(false);
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
   // Накладные to wholesale customers ticked in the list, to send or print together.
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -247,6 +251,15 @@ export default function SalesPage() {
             >
               Смены
             </Link>
+          )}
+          {canSeeCertificates && (
+            <button
+              onClick={() => setCertificatesOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted"
+            >
+              <Gift className="h-4 w-4" strokeWidth={1.75} />
+              Сертификаты
+            </button>
           )}
           {canCreateSale && (
             <button
@@ -522,6 +535,7 @@ export default function SalesPage() {
         )}
       </div>
 
+      {certificatesOpen && <GiftCertificatesModal onClose={() => setCertificatesOpen(false)} />}
       {isModalOpen && (
         <NewSaleModal
           locations={locations}

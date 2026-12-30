@@ -51,6 +51,7 @@ export interface RecordMovementParams {
   supplierReturnId?: string;
   fixedAssetId?: string;
   transferGroupId?: string;
+  giftCertificateId?: string;
   correctsMovementId?: string;
   createdById: string;
   // When it happened, if not now (a bank statement line is dated by the bank).
@@ -102,12 +103,18 @@ export class CashMovementsService {
         supplierReturnId: params.supplierReturnId,
         fixedAssetId: params.fixedAssetId,
         transferGroupId: params.transferGroupId,
+        giftCertificateId: params.giftCertificateId,
         correctsMovementId: params.correctsMovementId,
         createdById: params.createdById,
         ...(params.occurredAt ? { occurredAt: params.occurredAt } : {}),
       },
       include: MOVEMENT_INCLUDE,
     });
+
+    // The clearing account of gift certificates moves only with a certificate, never by hand.
+    if (movement.account.type === CashAccountType.CERTIFICATES && !params.giftCertificateId) {
+      throw new BadRequestException("Этот счёт ведёт система — операция по нему невозможна");
+    }
 
     if (params.insufficientBalanceMessage && delta < 0) {
       const result = await tx.cashAccount.updateMany({
@@ -141,7 +148,7 @@ export class CashMovementsService {
   ): Promise<CashMovementDto[]> {
     const { accountId, limit = 100, offset = 0, saleId } = opts;
     const movements = await this.prisma.cashMovement.findMany({
-      where: { organizationId, ...(accountId ? { accountId } : {}), ...(saleId ? { saleId } : {}) },
+      where: { organizationId, ...(accountId ? { accountId } : {}), ...(saleId ? { saleId } : { account: { type: { not: CashAccountType.CERTIFICATES } } }) },
       include: MOVEMENT_INCLUDE,
       orderBy: { occurredAt: "desc" },
       skip: offset,
@@ -321,7 +328,7 @@ export class CashMovementsService {
 
   private async assertAccount(organizationId: string, accountId: string) {
     const account = await this.prisma.cashAccount.findFirst({ where: { id: accountId, organizationId } });
-    if (!account) {
+    if (!account || account.type === CashAccountType.CERTIFICATES) {
       throw new NotFoundException("Счёт не найден");
     }
     if (!account.isActive) {

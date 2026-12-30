@@ -120,6 +120,10 @@ export const RECONCILIATION_ROLES: Role[] = [
 // SALE_CREATE_ROLES: a cashier can sell but not refund. Widen it only if the
 // owner decides a lone cashier on shift needs to handle returns unsupervised.
 export const SALE_RETURN_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.STORE_MANAGER, Role.SENIOR_CASHIER];
+// Giving a gift certificate away for nothing (a paid one is issued by whoever may sell).
+export const GIFT_CERTIFICATE_GIFT_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.ASSISTANT];
+// Seeing every certificate ever issued (the till sees its own of today).
+export const GIFT_CERTIFICATE_VIEW_ROLES: Role[] = [Role.OWNER, Role.ADMIN, Role.STORE_MANAGER, Role.REGIONAL_MANAGER, Role.ACCOUNTANT, Role.OPERATOR, Role.ASSISTANT];
 // A cashier may take a return only with a senior cashier's PIN (checked by the service).
 export const SALE_RETURN_WITH_APPROVAL_ROLES: Role[] = [...SALE_RETURN_ROLES, Role.CASHIER];
 

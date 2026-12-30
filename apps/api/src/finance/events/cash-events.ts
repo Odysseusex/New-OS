@@ -33,10 +33,15 @@ export interface CashMovementSource {
   transferGroupId: string | null;
   // The movement sits on a participant's personal account: the business's own money did not move.
   personal?: boolean;
+  // The movement sits on the hidden clearing account of gift certificates (see gift-certificate-core.ts).
+  certificate?: boolean;
 }
 
 // The line of the cash-flow statement that stands for a participant's own money.
 export const PARTNER_FUNDS_LABEL = "Средства участников (личные)";
+
+// The line of the cash-flow statement for certificates bought (and money handed back for one).
+export const CERTIFICATE_SALES_LABEL = "Продажа подарочных сертификатов";
 
 export const signedCashAmount = (type: string, amount: number): number =>
   type === CashMovementType.ADJUSTMENT
@@ -54,7 +59,20 @@ const base = (m: CashMovementSource) => ({
 
 export function cashMovementEvent(m: CashMovementSource, category: CategoryLike | null): FinancialEvent {
   const event = { ...cashMovementEventCore(m, category), categoryName: category?.name ?? null };
+  if (m.certificate) return viaCertificateAccount(event);
   return m.personal ? viaPersonalAccount(event, m.accountId) : event;
+}
+
+// The same fact settled with a gift certificate: no money moves at all (it moved when the certificate
+// was bought), so there is no cash leg and nothing in the cash-flow statement — what changes is what is
+// still owed on certificates.
+function viaCertificateAccount(event: FinancialEvent): FinancialEvent {
+  const moved = round2(event.balance.filter((b) => b.line === BalanceLine.CASH_AND_BANK).reduce((s, b) => s + b.delta, 0));
+  return {
+    ...event,
+    cash: [],
+    balance: [...event.balance.filter((b) => b.line !== BalanceLine.CASH_AND_BANK), { line: BalanceLine.GIFT_CERTIFICATES, delta: round2(-moved) }],
+  };
 }
 
 // The same fact paid out of (or received into) a participant's own pocket. Everything the movement
@@ -244,6 +262,7 @@ function categoryDrivenEvent(m: CashMovementSource, category: CategoryLike | nul
 // at the other, so the event nets to exactly zero and reaches no statement line.
 export function transferEvent(legs: CashMovementSource[], key: string): FinancialEvent {
   const first = legs.reduce((a, b) => (a.occurredAt <= b.occurredAt ? a : b));
+  if (legs.some((l) => l.certificate)) return certificateTransferEvent(legs, key, first);
   if (legs.some((l) => l.personal)) return partnerTransferEvent(legs, key, first);
   const cash = legs.map((l) => ({
     accountId: l.accountId,
@@ -264,6 +283,30 @@ export function transferEvent(legs: CashMovementSource[], key: string): Financia
     // A one-legged "transfer" (its pair is missing) is not a neutral event: it
     // moves cash with no counterpart, and is reported as unclassified.
     unclassified: legs.length !== 2 || net !== 0,
+  };
+}
+
+// A gift certificate bought: money comes in from the buyer and the goods are still owed — an operating
+// inflow and an obligation, not a sale. The other way round: its money handed back.
+function certificateTransferEvent(legs: CashMovementSource[], key: string, first: CashMovementSource): FinancialEvent {
+  const own = legs.filter((l) => !l.certificate);
+  const signedOf = (l: CashMovementSource) => round2(signedCashAmount(l.type, l.amount));
+  const ownNet = round2(own.reduce((s, l) => s + signedOf(l), 0));
+  const clearingNet = round2(legs.filter((l) => l.certificate).reduce((s, l) => s + signedOf(l), 0));
+  return {
+    key,
+    type: FinancialEventType.GIFT_CERTIFICATE,
+    occurredAt: first.occurredAt.toISOString(),
+    sourceType: "CashTransfer",
+    sourceId: key.replace(/^transfer:/, ""),
+    description: ownNet < 0 ? "Возврат денег за подарочный сертификат" : "Продажа подарочного сертификата",
+    cash: own.map((l) => ({ accountId: l.accountId, section: CashSection.OPERATING, amount: signedOf(l), label: CERTIFICATE_SALES_LABEL })),
+    balance: [
+      ...own.map((l) => ({ line: BalanceLine.CASH_AND_BANK, delta: signedOf(l) })),
+      { line: BalanceLine.GIFT_CERTIFICATES, delta: round2(-clearingNet) },
+    ],
+    pnl: [],
+    unclassified: !(legs.length === 2 && round2(ownNet + clearingNet) === 0),
   };
 }
 

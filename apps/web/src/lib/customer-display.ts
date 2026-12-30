@@ -141,60 +141,8 @@ export type OpenOutcome =
   | { kind: "opened" }
   | { kind: "blocked" }
   | { kind: "single-screen" }
-  // More than one screen exists and none of them is the one remembered from
-  // last time — either this is the first run on this machine, or the
-  // machine's displays changed since. Handing the list back rather than
-  // guessing is the whole fix: guessing via isPrimary is what put the
-  // customer window on the wrong physical monitor the moment Windows
-  // decided the other one was primary.
+  // More than one screen exists: the cashier picks one, every time.
   | { kind: "needs-pick"; screens: ScreenPlacement[]; hostIndex: number | null };
-
-// Which physical monitor is remembered as "the customer's", on THIS machine.
-// Deliberately NOT keyed on isPrimary — that is a Windows setting the owner
-// did not ask this app to depend on, and Windows changing it (a monitor
-// reconnect, a driver update, a stray click in its own display settings)
-// used to silently swap which screen the customer window landed on. Once a
-// screen is picked here, it stays picked until the cashier explicitly picks
-// a different one via «Сменить экран», regardless of what Windows calls
-// primary from then on.
-const SCREEN_KEY = "aramir.customerDisplayScreen";
-
-// The monitor's label if the browser reports one — stable across a Windows
-// primary flip because it names the physical panel, not its role. Falls back
-// to its resolution, which is also a property of the panel rather than of
-// Windows' current arrangement; left/top are deliberately excluded from this
-// because those DO move when Windows renumbers which screen sits at (0,0).
-function screenSignature(screen: ScreenPlacement): string {
-  return screen.label ? `label:${screen.label}` : `size:${screen.width}x${screen.height}`;
-}
-
-function rememberScreen(screen: ScreenPlacement): void {
-  try {
-    localStorage.setItem(SCREEN_KEY, screenSignature(screen));
-  } catch {
-    // Storage blocked — the window still opens, it just will not be
-    // remembered for next time.
-  }
-}
-
-function rememberedSignature(): string | null {
-  try {
-    return localStorage.getItem(SCREEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-// For the «Сменить экран» control: forget the remembered monitor so the next
-// open shows the picker again, for when a cable was swapped or the wrong
-// screen was picked the first time.
-export function forgetRememberedCustomerScreen(): void {
-  try {
-    localStorage.removeItem(SCREEN_KEY);
-  } catch {
-    // Nothing to do — there was likely nothing stored anyway.
-  }
-}
 
 async function detectedScreens(): Promise<ScreenPlacement[] | null> {
   try {
@@ -222,9 +170,8 @@ function hostScreenIndex(screens: ScreenPlacement[]): number | null {
   return index === -1 ? null : index;
 }
 
-// Opens the display window on a specific physical screen and remembers it —
-// called either automatically (a remembered screen still exists) or after the
-// cashier taps one in the picker.
+// Opens the display window on the physical screen the cashier tapped in the
+// picker. A window that is already open is moved there and brought to the front.
 //
 // Sized to the screen's full width/height — not availWidth/availHeight —
 // specifically so the window already covers the monitor edge to edge the
@@ -243,16 +190,20 @@ export function openCustomerDisplayOnScreen(screen: ScreenPlacement): OpenOutcom
   try {
     win.moveTo(screen.left, screen.top);
     win.resizeTo(screen.width, screen.height);
+    win.focus();
   } catch {
     // Cross-origin or otherwise refused; the features string above was still
     // the first attempt and may have already worked.
   }
-  rememberScreen(screen);
   return { kind: "placed" };
 }
 
 // Placing the customer window needs the Window Management API, which asks
 // the user for permission the first time.
+//
+// With two screens it ALWAYS asks which one. It used to remember the monitor and
+// open there silently; when the remembered one was wrong, or the window already
+// stood open behind another, the button looked dead (owner, 30.12.2026).
 export async function openCustomerDisplay(): Promise<OpenOutcome> {
   const url = "/customer";
   const screens = await detectedScreens();
@@ -264,8 +215,5 @@ export async function openCustomerDisplay(): Promise<OpenOutcome> {
   if (screens.length < 2) {
     return window.open(url, "aramir-customer") ? { kind: "single-screen" } : { kind: "blocked" };
   }
-  const remembered = rememberedSignature();
-  const match = remembered ? screens.find((s) => screenSignature(s) === remembered) : undefined;
-  if (match) return openCustomerDisplayOnScreen(match);
   return { kind: "needs-pick", screens, hostIndex: hostScreenIndex(screens) };
 }

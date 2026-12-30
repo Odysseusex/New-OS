@@ -3,8 +3,9 @@
 import { AmountField, PinPad } from "@/components/numeric-keypad";
 import { TextField } from "@/components/text-keypad";
 import { useMemo, useState } from "react";
-import { splitSaleReturn, type SaleDetailDto, type SaleReturnDto } from "@bakery-os/shared";
+import { splitSaleReturn, type GiftCertificateDto, type SaleDetailDto, type SaleReturnDto } from "@bakery-os/shared";
 import { api, ApiError } from "@/lib/api";
+import { CertificateReady } from "@/components/gift-certificates";
 import { Modal } from "@/components/modal";
 import { formatMoney, formatQuantity } from "@/lib/format";
 
@@ -48,6 +49,7 @@ export function SaleReturnModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [certificates, setCertificates] = useState<GiftCertificateDto[] | null>(null);
 
   const lines = returnable
     .map((item) => ({ item, quantity: Number(quantities[item.productId] ?? "") }))
@@ -64,12 +66,17 @@ export function SaleReturnModal({
       const approval = needsApproval
         ? await api.tillPin.approve({ pin, action: "RETURN", locationId: sale.locationId, detail: `Чек на ${formatMoney(sale.totalAmount)}, возврат ${formatMoney(total)}` })
         : null;
-      await api.sales.returns.create(sale.id, {
+      const made = await api.sales.returns.create(sale.id, {
         items: lines.map((l) => ({ productId: l.item.productId, quantity: l.quantity })),
         reason: reason.trim() || undefined,
         restocked,
         ...(approval ? { approvalToken: approval.approvalToken } : {}),
       });
+      // What a gift certificate paid comes back as a new one: hand it over before the window closes.
+      if (made.certificates?.length) {
+        setCertificates(made.certificates);
+        return;
+      }
       onReturned();
       onClose();
     } catch (err) {
@@ -77,6 +84,18 @@ export function SaleReturnModal({
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (certificates) {
+    const done = () => {
+      onReturned();
+      onClose();
+    };
+    return (
+      <Modal title="Возврат оформлен — отдайте новый сертификат" onClose={done} width="max-w-2xl">
+        <CertificateReady certificates={certificates} />
+      </Modal>
+    );
   }
 
   return (
