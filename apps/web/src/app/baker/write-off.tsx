@@ -24,15 +24,12 @@ const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? c
 
 // «Списание» from the bakers' phone: spoiled / defective goods written off at the workshop. With `salary`:
 // «Под зарплату» — goods an employee takes against their salary; who took them (first name + surname, names used
-// before are offered) is typed until employees are in the program; the sum is at the shop's price.
+// before are offered) is typed until employees are in the program; the sum is at the base price.
 export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpired }: { catalog: BakerCatalogDto; salary?: boolean; onBack: () => void; onDone: (text: string) => void; onExpired: () => void }) {
   // «Списание» offers every stocked product of the workshop (raw materials too); «Под зарплату» only the bakers' goods.
   const [all, setAll] = useState<BakerWriteOffProductDto[] | null>(null);
   const [salaryInfo, setSalaryInfo] = useState<BakerSalaryInfoDto | null>(null);
-  const prices = useMemo(
-    () => (salary && salaryInfo ? new Map(Object.entries(salaryInfo.prices)) : new Map(catalog.products.map((p) => [p.id, p.price]))),
-    [catalog, salary, salaryInfo],
-  );
+  const prices = useMemo(() => new Map(catalog.products.map((p) => [p.id, p.price])), [catalog]);
   const products = useMemo(
     () =>
       salary || !all
@@ -242,7 +239,6 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
           </ul>
         )}
 
-        {salary && lines.length > 0 && salaryInfo?.priceLocationName && <p className="mt-2 text-sm text-muted">Цены: {salaryInfo.priceLocationName}</p>}
         {salary ? (
           <p className="mb-2 mt-6 text-base font-medium text-foreground">Кто взял</p>
         ) : (

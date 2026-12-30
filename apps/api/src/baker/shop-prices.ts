@@ -3,7 +3,7 @@ import { priceListLocationId } from "../common/price-source";
 import { NOTE_PRODUCT } from "./baker-notes.service";
 
 // What the goods cost in the shop (owner, 20.12.2026: «по цене на точках»): the first active shop's list (its
-// «Цены: как на точке …» followed), the base price where it has none. «Под зарплату» and «Продажа брака» are counted from it.
+// «Цены: как на точке …» followed), the base price where it has none. «Продажа брака» is counted from it («Под зарплату» was too until 30.12.2026).
 export async function shopPrices(prisma: PrismaService, organizationId: string, productIds?: string[]) {
   const store = await prisma.location.findFirst({
     where: { organizationId, type: "STORE", isActive: true },

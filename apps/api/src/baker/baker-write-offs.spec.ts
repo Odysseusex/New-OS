@@ -79,40 +79,40 @@ it("asks for a comment on «Другое» and keeps it", async () => {
   expect(day.writeOffs).toHaveLength(2);
 });
 
-it("«Под зарплату» needs a first name and surname and is valued at the shop's price stamped then", async () => {
+it("«Под зарплату» needs a first name and surname and is valued at the base price stamped then, whatever the shop charges", async () => {
   await expect(writeOffs.create(baker, { reason: WriteOffReason.SALARY, clientId: "s1", lines: [{ productId: breadId, quantity: 2 }] })).rejects.toThrow("имя и фамилию");
   await expect(writeOffs.create(baker, { reason: WriteOffReason.SALARY, comment: "Айгуль", clientId: "s1b", lines: [{ productId: breadId, quantity: 2 }] })).rejects.toThrow("имя и фамилию");
 
-  // The shop has no price of its own yet: the base price.
   const day = await writeOffs.create(baker, { reason: WriteOffReason.SALARY, comment: "  айгуль   БЕКОВА ", clientId: "s2", lines: [{ productId: breadId, quantity: 2 }] });
   const doc = day.writeOffs.find((w) => w.reason === WriteOffReason.SALARY)!;
   expect(doc.comment).toBe("Айгуль Бекова");
   expect(doc.total).toBe(500);
 
-  // A shop with its own price: the next take is at 300, and the earlier one keeps 250.
+  // The shop charges its own price (that one is for «Продажа брака»); what is taken stays at the base price.
   const shop = (await prisma.location.findFirst({ where: { organizationId: org.organizationId, type: LocationType.STORE, isActive: true }, orderBy: { createdAt: "asc" } }))!;
   await prisma.productLocationPrice.create({ data: { organizationId: org.organizationId, locationId: shop.id, productId: breadId, price: 300 } });
   const info = await writeOffs.salaryInfo(baker);
-  expect(info.priceLocationName).toBe(shop.name);
   expect(info.prices[breadId]).toBe(300);
   expect(info.names).toEqual(["Айгуль Бекова"]);
   await writeOffs.create(baker, { reason: WriteOffReason.SALARY, comment: "Айгуль Бекова", clientId: "s3", lines: [{ productId: breadId, quantity: 1 }] });
   await writeOffs.create(baker, { reason: WriteOffReason.SALARY, comment: "Ерлан Сапаров", clientId: "s4", lines: [{ productId: breadId, quantity: 3 }] });
-  await prisma.productLocationPrice.updateMany({ where: { locationId: shop.id, productId: breadId }, data: { price: 999 } });
+  // The base price goes up: what was taken before keeps its price.
+  await prisma.product.update({ where: { id: breadId }, data: { price: 280 } });
+  await writeOffs.create(baker, { reason: WriteOffReason.SALARY, comment: "Ерлан Сапаров", clientId: "s5", lines: [{ productId: breadId, quantity: 1 }] });
 
   const report = await writeOffs.salaryReport(org.user);
   expect(report.people.map((p) => [p.name, p.total, p.entries.length])).toEqual([
-    ["Айгуль Бекова", 800, 2],
-    ["Ерлан Сапаров", 900, 1],
+    ["Айгуль Бекова", 750, 2],
+    ["Ерлан Сапаров", 1030, 2],
   ]);
-  expect(report.total).toBe(1700);
-  expect(report.people[1].entries[0]).toMatchObject({ productName: "Хлеб", quantity: 3, unitPrice: 300, amount: 900, locationName: "Цех", createdByName: "Пекарь Айгуль" });
+  expect(report.total).toBe(1780);
+  expect(report.people[1].entries[0]).toMatchObject({ productName: "Хлеб", quantity: 3, unitPrice: 250, amount: 750, locationName: "Цех", createdByName: "Пекарь Айгуль" });
   // A period with nothing in it is empty, and a baker cannot read the report.
   expect((await writeOffs.salaryReport(org.user, "2020-01-01", "2020-01-31")).people).toEqual([]);
   await expect(writeOffs.salaryReport(baker)).rejects.toThrow("Нет доступа");
   // Accounting is untouched: still a write-off at cost.
   const rows = await prisma.stockMovement.findMany({ where: { organizationId: org.organizationId, writeOffReason: WriteOffReason.SALARY }, orderBy: { createdAt: "asc" } });
-  expect(rows.map((r) => r.salaryPrice?.toNumber())).toEqual([250, 300, 300]);
+  expect(rows.map((r) => r.salaryPrice?.toNumber())).toEqual([250, 250, 250, 280]);
   expect(rows.every((r) => r.type === "WRITE_OFF")).toBe(true);
 });
 
