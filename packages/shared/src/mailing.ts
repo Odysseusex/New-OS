@@ -7,7 +7,7 @@ export interface MailingPicture {
   label: string;
 }
 
-export const MAILING_PICTURES: MailingPicture[] = [{ path: "/site/promo/new-year-2027.jpg", label: "Жаңа жылдық торттар" }];
+export const MAILING_PICTURES: MailingPicture[] = [{ path: "/site/promo/new-year-2027-b.jpg", label: "Жаңа жылдық торттар" }];
 
 // Under Telegram's 1024 characters for a caption, with room for a name and an amount.
 export const MAILING_TEXT_MAX = 900;

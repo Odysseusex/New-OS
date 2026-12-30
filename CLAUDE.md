@@ -2851,7 +2851,7 @@ backend `apps/api/src/crm/`, shared `packages/shared/src/crm.ts`, migration `202
   stopped and nobody gets it twice (key `mailing:{id}`); one at a time, not again within 12 h, 9:00–22:00 Almaty; «Остановить». «Отправить пробное» = both texts to one number. OWNER/ADMIN press it, never
   «Помощник». Way: app (chat + push), else Telegram `sendPhoto`; only customers with WhatsApp consent and neither are listed for a person (wa.me + «Написали»). «Возврат клиентов» rests 3 days after it.
   `ClubChatMessage.picture` = path under /site. The cards: `MAILING_PICTURES`, file in `public/site/promo/`. How the picture was made (he: «офигенные сообщения… коллаж будет дёшево»): real product pictures
-  cut out (rembg `isnet-general-use` + the plate as a fitted ellipse) on one ground, 4 cakes with prices, Literata + Onest; he chose RED over green. The first real sending was not watched when this was written.
+  cut out (rembg `isnet-general-use` + the plate as a fitted ellipse) on one ground, 4 cakes with prices, Literata + Onest; he chose RED over green. A changed card = a NEW file name: Telegram keeps a picture by its address (30.12.2026: «Фрамбини» with snowflakes, «Вупи пай» in place of the napoleon). The first real sending was not watched when this was written.
 - **What a customer types to the Telegram bot now lands in CRM → «Чаты»** (`CustomerBotService.onText`; it used to be ignored, while our texts
   invite an answer); the staff's reply goes to the app's chat.
 - Not built yet (next): a WhatsApp inbox («Чаты») once Meta approves the number (or via Wazzup's API), automatic

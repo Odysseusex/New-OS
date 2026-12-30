@@ -53,12 +53,13 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
 
 | Product | Job id |
 |---|---|
-| Фрамбини | f6124d76-6872-47da-97d2-6c5cea182bc1 (from 5c2b37e1-d35e-4b64-801f-95a45bed4ea3; despeckled) |
+| Фрамбини (white fondant snowflakes, 30.12.2026) | a0cc886c-936e-49ea-a2f6-c670b29a0641; before the holidays f6124d76-6872-47da-97d2-6c5cea182bc1 (from 5c2b37e1-d35e-4b64-801f-95a45bed4ea3; despeckled) |
+| Вупи пай (New Year wreath, whole / half) | 39542e7f-9fa7-406e-9994-d6e29f475801 / d6ef6e29-6e6b-41ea-8526-7a6e9abdeb35 |
 | Воздушный наполеон | 0c154663-23ed-44c6-997a-b2d27ce9b3d9 |
 | Три шоколада (New Year tree) | 485ebab8-38ae-4c9b-be86-09ba3f355a21 (from 6c2996d4-7240-4575-b890-607dc11f0afc), ivory graded; before the holidays 63520654-9462-4366-b80f-eebf8e0029a0 |
 | Карамельный медовик | d61e5d1c-a272-49ec-9e66-9a88e5a83b33 |
 | Сливочный медовик | aeb52477-cd80-4010-a932-4cc74185ff86 |
-| Половины: Фрамбини | 02e4db7c-c1a8-4619-9bb9-d57ad15f4bc2 (from the front view af3f8dc5-c6ee-4c1a-9325-93a48aaafc4a) |
+| Половины: Фрамбини | with snowflakes 8801ffc8-2c9f-465e-bf45-49e707a4f191; before the holidays 02e4db7c-c1a8-4619-9bb9-d57ad15f4bc2 (from the front view af3f8dc5-c6ee-4c1a-9325-93a48aaafc4a) |
 | — Норвежский | b6bcc146-5f14-40b1-8c8b-130ef92347a6 (from the front view e804e92f-1428-44cf-82a4-afcb93cea5ae) |
 | — Банан в шоколаде | 30574d3c-eba0-49b3-a3c3-3dfe5c5ecaf8 (from the front view 80c330b6-ed14-49a1-aa1e-119656f50502) |
 | — Три шоколада | 085f1264-a778-4db0-b41b-48908d24b025 (from the front view 6f9d8354-a271-418c-b6fa-cbb9f6ba6913) |
@@ -96,7 +97,7 @@ stand in the DEMO `/app/demo` (`apps/web/public/site/app/photo/`); nothing is in
 | Керемет | 8c1b39b0-b8c3-458e-8759-ea1f8bb3e348 |
 | Хлеб Патыр «Юбилейный» | ef2cbdae-4ff4-4c92-8d65-2a0a7f94b3cd |
 | Банан в шоколаде | 633a2eeb-16f4-4508-a9f9-29f57e6482aa (from af96b0a7-a736-483d-ae35-d7150cf941b8) |
-| Порционные: Фрамбини | 1176ed32-a5bc-457e-888e-f493fdc00478 |
+| Порционные: Фрамбини | with a snowflake a4bbaee6-8b98-4c1e-9599-2b8efbe94ee8; before the holidays 1176ed32-a5bc-457e-888e-f493fdc00478 |
 | — Норвежский | aa06ca98-5961-4efc-9d20-55a927427293 |
 | — Банан в шоколаде | e2b2e306-79eb-4d0d-b6f8-500265339bd9 |
 | — Три шоколада (graded) | 6a54b369-2166-433b-aa97-28b5f72beaaa |
