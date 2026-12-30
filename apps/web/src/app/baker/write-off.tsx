@@ -48,7 +48,7 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [day, setDay] = useState<BakerWriteOffsDayDto | null>(null);
-  // Earlier days (owner, 22.12.2026): null = today; a baker sees their own, the day roles everyone's.
+  // Earlier days (owner, 22.12.2026): null = today; everyone's entries with their author.
   const [listDay, setListDay] = useState<string | null>(null);
   const [today, setToday] = useState<string | null>(null);
   const [dayError, setDayError] = useState<string | null>(null);
@@ -328,7 +328,7 @@ export function BakerWriteOff({ catalog, salary = false, onBack, onDone, onExpir
                       </p>
                       <p className="text-sm text-muted">
                         {w.lines.map((l) => `${l.productName} ${formatQuantity(l.quantity)} ${UNIT_LABELS_RU[l.unit]}`).join(", ")}
-                        {catalog.seesAll ? ` · ${w.createdByName}` : ""}
+                        {` · ${w.createdByName}`}
                       </p>
                     </li>
                   ))}

@@ -23,7 +23,7 @@ export default function LoginPage() {
       const next = new URLSearchParams(window.location.search).get("next");
       await login(email, password, next);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Не удалось войти. Попробуйте ещё раз.");
+      setError(err instanceof ApiError ? err.message : "Нет связи с сервером. Пароль ни при чём — попробуйте через минуту.");
     } finally {
       setIsSubmitting(false);
     }

@@ -1,4 +1,4 @@
-import type { BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerSalaryInfoDto, BakerSalaryReportDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
+import type { BakerHistoryDto, BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerSalaryInfoDto, BakerSalaryReportDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
 import type { RequisitionIssueReportDto, BakerAutoPostSettingsDto, AddShelfCountEntryRequestDto, ZeroUncountedRequestDto, ZeroUncountedResultDto, ShelfCountDto, ShelfCountStatusDto, ShelfCountSettingsDto, UpdateShelfCountSettingsRequestDto, StaffPushSubscribeRequestDto
 } from "@bakery-os/shared";
 import type { CutSourceResultDto, SetCutSourceRequestDto } from "@bakery-os/shared";
@@ -322,15 +322,18 @@ import type {
 } from "@bakery-os/shared";
 
 import { noteServerDate } from "./server-clock";
+import { isServerDown, waitForServer } from "./server-wait";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
 
 export class ApiError extends Error {
   // HTTP status of the refused request (409 = «уже есть, заменить?» and the like).
   status?: number;
+  // Our own server said so, in words (as opposed to the hosting answering in its place).
+  answered?: boolean;
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function send<T>(path: string, options: RequestInit): Promise<T> {
   const token = typeof window !== "undefined" ? localStorage.getItem("bakery_token") : null;
 
   const res = await fetch(`${API_URL}${path}`, {
@@ -352,10 +355,49 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
         : body.message;
     const error = new ApiError(message ?? `Ошибка запроса: ${res.status}`);
     error.status = res.status;
+    error.answered = !!body.message;
     throw error;
   }
 
   return res.json() as Promise<T>;
+}
+
+// Reads (and signing in) sit out a server that is waking up or restarting: they wait for it and ask again, instead of
+// failing on every screen at once. Anything that WRITES is sent exactly once, as before — a sale must never go twice.
+const READ_TIMEOUT_MS = 60_000;
+const waiting = new Map<string, Promise<unknown>>();
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const isRead = !options.method || options.method === "GET";
+  if (!isRead && path !== "/auth/login") return send<T>(path, options);
+  try {
+    return await readOnce<T>(path, options);
+  } catch (err) {
+    if (!isServerDown(err)) throw err;
+    // The same screen may ask again while the first question still waits: they share the answer.
+    const shared = waiting.get(path) as Promise<T> | undefined;
+    if (isRead && shared) return shared;
+    const retry = waitForServer().then((back) => {
+      if (!back) throw err;
+      return readOnce<T>(path, options);
+    });
+    if (!isRead) return retry;
+    waiting.set(path, retry);
+    return retry.finally(() => waiting.delete(path));
+  }
+}
+
+async function readOnce<T>(path: string, options: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), READ_TIMEOUT_MS);
+  try {
+    return await send<T>(path, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (controller.signal.aborted) throw new ApiError("Сервер долго не отвечает. Нажмите «Обновить».");
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // A file behind the login (an <img> cannot send the token): fetched here and shown from memory.
@@ -410,7 +452,9 @@ export const api = {
     // «Проводить накладные сразу».
     saveSettings: (dto: BakerAutoPostSettingsDto) => request<BakerAutoPostSettingsDto>("/baker/settings", { method: "PUT", body: JSON.stringify(dto) }),
     // «Рейс»: bakers press «Рейс готов»; when all have, the new notes print on the door laptop.
-    neighborSales: (day?: string, sourceLocationId?: string) => request<NeighborSalesDayDto>(withQuery("/baker/neighbor-sales", { day, sourceLocationId })),
+    neighborSales: (day?: string, sourceLocationId?: string, defect?: boolean) => request<NeighborSalesDayDto>(withQuery("/baker/neighbor-sales", { day, sourceLocationId, defect: defect ? "true" : undefined })),
+    history: (from: string | undefined, to: string | undefined, sourceLocationId?: string) => request<BakerHistoryDto>(withQuery("/baker/history", { from, to, sourceLocationId })),
+    intake: (id: string) => request<SupplierIntakeDto>(`/baker/intakes/${id}`),
     lowStock: (sourceLocationId?: string) => request<BakerLowStockDto>(withQuery("/baker/low-stock", { sourceLocationId })),
     stock: (sourceLocationId?: string, locationId?: string) => request<BakerStockDto>(withQuery("/baker/stock", { sourceLocationId, locationId })),
     storageTake: (dto: BakerStorageTakeRequestDto) => request<BakerStorageTakeDto>("/baker/storage-take", { method: "POST", body: JSON.stringify(dto) }),

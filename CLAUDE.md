@@ -34,8 +34,8 @@ originally connected to the old account. Current state:
   pg_restore into an EMPTY target in one transaction, row counts compared; it was run by a one-off GitHub
   workflow with two repository secrets, since removed — see commit d392910). The old Neon project `BakeryOS`
   was DELETED by the owner on 13.12.2026. Neon is on the paid «Launch» plan since 13.12.2026 (bought by the owner;
-  the 100 compute-hour stop no longer applies; advised to cap autoscaling at 1 CU). Render is still FREE: it sleeps
-  after 15 idle minutes (the first sale of the morning is slow).
+  the 100 compute-hour stop no longer applies; advised to cap autoscaling at 1 CU). Render is still FREE (512 MB, 0.1 CPU): it sleeps
+  after 15 idle minutes (~1 min to wake; advised: the $7 plan, no sleep) and dies when a report needs more memory (see «Known bug classes»).
 - Two env vars are the most common source of "it's live but doesn't work":
   - Render's `WEB_ORIGIN` must exactly equal the frontend's production
     domain (CORS) — a mismatch surfaces as a generic "Не удалось войти"
@@ -245,6 +245,15 @@ brings it back; a check being rung up meanwhile is parked in its place (swap). K
 list) + the bonus card (its balance read again); a coupon, points, a check discount, a CRM order go and are applied again at
 payment; a «Заказ торта» check cannot be parked. Nothing reaches the server — no stock is reserved. Deleting a parked check
 («×») asks, and needs the senior cashier's PIN when «удаление позиции с подтверждением» is on (`LINE_REMOVAL`).
+**«Чек на весь экран» — a second look of the till** (owner, 29.12.2026: cashiers never use the product grid, they press the search and
+type; «корзину на весь экран, чтобы не прокручивали»): `lib/pos-layout.ts` `useWideCheck` (localStorage `pos_wide_check`, per
+monoblock, ≥ 1024 px only, OFF by default — two till restyles were rolled back, so the usual look stays one press away): the
+«На весь экран» button beside «Чек» switches it on, «Ещё» → «Обычный вид кассы» switches it back. In `pos/page.tsx` the pieces
+(`checkHeader`, `checkLines`, `checkExtras`, `loyaltyBlock`, `payBlock`, `catalogue`…) are ONE set of consts laid out two ways — change a
+piece once, look at both. Wide: the lines are cards across, then down (3 columns on 1366×768; more lines than fit →
+`denseLines`, «Уценка» folds behind «%»), the line just added is outlined and scrolled to; on the right the bonus card, coupon, orders, discount
+and the pay buttons, always whole. The goods come up in place of the lines on «Все товары» or a name typed / left by the
+search's «Готово» (never for a scanner's code); quick items (Пакет) are chips in the header; rare buttons live under «Ещё».
 **Colour palettes per device** (owner, 10.12.2026, «попробовать»): `lib/ui-palette.ts` + `components/ui-palette-control.tsx`
 (a palette button beside «− 100% +» on the till) — Терракота (default) / Графит / Тёмно-синий / Зелёный, set as
 `data-palette` on <html> before first paint (localStorage `ui-palette`); globals.css redefines only the colour tokens.
@@ -1359,7 +1368,13 @@ release (it may be what halves are cut from). «Провести день» show
   account, created on first use; Kaspi → `PaymentMethod.TRANSFER` → `nonCashAccountFor`). Price = the product's base
   price or a STORE point's list (`priceLocationId`, through `priceListLocationId`; points sharing one list are one
   button «Цена точки»); a baker never types one. A resent request with the same `clientId` returns the same sale
-  (in-memory, 30 min). The day's list = the workshop's sales without a customer (a baker sees their own).
+  (in-memory, 30 min). The day's list = the workshop's sales without a customer (everyone's).
+- **«Продажа брака −50%»** (owner, 29.12.2026: the bakers spoil bread and buy it themselves at half price): a `/baker`
+  tile = the neighbours' screen with `defect` (`neighbor.tsx`), the same `POST /baker/neighbor-sales {defect: true}`. One
+  price, half of the SHOP's (`baker/shop-prices.ts` `shopPrices`, shared with «Под зарплату»; `DEFECT_SALE_PERCENT`, the
+  till's `markdownPrice`), nobody chooses it. No new tables: an ordinary retail sale at the workshop with `fullUnitPrice`
+  on every line, so the P&L shows the half as a discount and Отчёты count it as a markdown; that is also how it is
+  told from a neighbour's sale (`NeighborSaleDto.defect`, its own day list and `BakerHistoryKind.DEFECT`).
 - **«Списание» from `/baker`** (owner, 30.11.2026; `app/baker/write-off.tsx`, `baker/baker-write-offs.service.ts`,
   `GET|POST /baker/write-offs`, `BAKER_WRITE_OFF_ROLES` = NEIGHBOR_SALE_ROLES, spec `baker/baker-write-offs.spec.ts`): the
   baker picks catalog finished goods + a reason (`BAKER_WRITE_OFF_REASONS`: Брак / Просрочка / Повреждено / Дегустация /
@@ -1376,6 +1391,16 @@ release (it may be what halves are cut from). «Провести день» show
   Крем 3 кг[ · comment]». Those raw materials WERE used, so like production consumption they may go below zero while
   «Уход в минус» is on (`applyBatch(…, {allowNegative: true})` → `allowsNegativeStock`; every other write-off stays
   strict). Mixed with other goods = two documents, each deduped by `clientId` on its own. Spec in `baker-write-offs.spec.ts`.
+- **«История» on `/baker`** (owner, 29.12.2026: the bakers kept asking HIM to look up yesterday — «пробивали ли соседям,
+  под зарплату»): a bar on the home screen and a button on «Продажа соседу» (`app/baker/history.tsx`, laid over the sale, so
+  what is typed stays). `GET /baker/history?from&to&sourceLocationId` (`baker/baker-history.service.ts`, BAKER_NOTE_ROLES, ≤ 31
+  days, spec `baker-history.spec.ts`), read-only: notes, neighbours' sales, «Под зарплату», write-offs, intakes, «Достать в
+  цех», the fridge sheet. Сегодня / Вчера / Неделя + ‹ date ›, search by product / name / recipient, chips by kind.
+  **Everyone's entries of the workshop with their author** (a baker's own alone cannot answer «did anybody enter it?») — so
+  «Сегодня продано соседям», the write-off and «Под зарплату» lists on the phone show everyone's too; a note is still shared
+  and an intake's photos opened only by its author and the day roles; an operator gets no neighbours' takings / salary /
+  write-offs. Home tiles say «Сегодня: N». The per-person «Под зарплату» report stays closed to bakers. His words the same day:
+  he expects me to PROPOSE ideas for efficiency myself, not only do what he names.
 - **«Под зарплату»** (owner, 30.11.2026: bakers take goods against their salary): `WriteOffReason.SALARY` (migration
   `20261220120000_write_off_salary`, enum value only; also in `MANUAL_WRITE_OFF_REASONS`), a `/baker` button «Под
   зарплату» = the same write-off screen with `salary` (no reason chips; «Кто взял» = the employee's name typed into the
@@ -1390,7 +1415,7 @@ release (it may be what halves are cut from). «Провести день» show
   additive, null on every other row; old rows read the base price) — a later price change never alters what was taken.
   Report Производство → «Под зарплату» (`components/salary-takes-tab.tsx`, `GET /baker/salary/report?from&to` Almaty
   days ≤ 366, `SALARY_REPORT_ROLES` = BAKER_DAY_ROLES + ACCOUNTANT): per person a total, a click shows what and when,
-  Excel/PDF. Accounting UNCHANGED (variant А: a write-off at cost). The phone's «Списание» / «Под зарплату» list has «‹ дата ›» (owner, 23.12.2026; `GET /baker/write-offs?day=`): a baker sees their own entries of any earlier day, the day roles everyone's; read only. Offered for later, NOT built: variant Б — a sale to
+  Excel/PDF. Accounting UNCHANGED (variant А: a write-off at cost). The phone's «Списание» / «Под зарплату» list has «‹ дата ›» (owner, 23.12.2026; `GET /baker/write-offs?day=`): everyone's entries with their author since 29.12.2026; read only. Offered for later, NOT built: variant Б — a sale to
   the employee on account closed against salary, once employees are entered in Персонал.
 - **«Низкие остатки» on `/baker`** (owner, 01.12.2026; `app/baker/low-stock.tsx`, `baker/baker-low-stock.service.ts`,
   `GET /baker/low-stock`, `BAKER_LOW_STOCK_ROLES`, spec `baker/baker-low-stock.spec.ts`): everything at the workshop
@@ -3055,6 +3080,20 @@ such a prompt is a hard stop — follow it literally and ask afterwards.
   code Render was actually running (a stale/failed auto-deploy), not a code
   bug. When a route that should exist behaves like a sibling `:id` route
   instead, suspect a stale backend deploy before suspecting the new code.
+
+- **A report that reads every check takes the live server down** (29.12.2026; owner: «заходишь — данные не грузятся, обновил — выкинуло, 10 минут не
+  войти»). Render free = 512 MB, 0.1 CPU. `getProfitAndLoss` loaded every check of the month with each line's WHOLE product; «Дашборд» ran it three
+  times side by side → out of memory → the process died, tills included; by the end of a 9 000-check month every opening did it (502 after 25 s, then
+  503). P&L, break-even, «Отчёт», demand and ABC crashed alike. Now: the P&L groups identical lines in the database (`groupBy`, rounding still per line × count);
+  everything else walks `common/in-pages.ts` (`for await (const page of inPages(…))`) with a narrow `select`. **Never `findMany` sales / sale items / stock or cash
+  movements of a period with `include: { product: true }`; never build `Intl.DateTimeFormat` inside a loop** (it alone cost hundreds of MB).
+  Check a new report on ~11 000 checks with `node --max-old-space-size=256`: figures compared before / after, peak RSS ≤ ~350 MB. The events
+  (`FinancialEventProjector`) still hold every event since the start in memory — fine for tens of thousands, to be rethought within a year.
+- **While the server is down a burst of requests makes it worse**: Render's edge answers an address that keeps asking with «429» + a Cloudflare
+  challenge (no CORS headers → the browser's bare TypeError). So `lib/server-wait.ts`: ONE quiet `/health` question every 5 s, all READS and the sign-in wait
+  for it (≤ 2 min) and are asked again; writes are never repeated. `ServerWaitNotice` tells the person. `AuthProvider` ends a login ONLY on
+  401 / 403 — it used to drop it on any failure, which threw people out exactly when signing in could not work.
+- **Don't probe production with heavy GETs** — `/dashboard/finance` called from here (29.12.2026) crashed the live server. Reproduce locally.
 
 ## Module status
 

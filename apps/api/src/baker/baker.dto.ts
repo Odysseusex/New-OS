@@ -160,6 +160,10 @@ export class CreateNeighborSaleInput {
   @IsString()
   priceLocationId?: string | null;
 
+  @IsOptional()
+  @IsBoolean()
+  defect?: boolean;
+
   @IsIn(["CASH", "KASPI"])
   payment!: "CASH" | "KASPI";
 

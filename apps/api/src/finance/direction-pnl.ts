@@ -11,6 +11,7 @@ import {
 import { loadDirectionContext } from "../directions/direction-context";
 import { PrismaService } from "../prisma/prisma.service";
 import { round2 } from "../common/money";
+import { inPages } from "../common/in-pages";
 import { CostingService } from "../costing/costing.service";
 import { cogsDeltaOf, correctionsInRange } from "./cost-correction/stored";
 import { expenseAccrualEffect } from "./events/rules";
@@ -58,18 +59,7 @@ export async function buildDirectionPnl(
   allocation: DirectionAllocationDto,
 ): Promise<DirectionPnlDto> {
   const where = { organizationId, ...(locationId ? { locationId } : {}) };
-  const [sales, returns, currentCosts, corrections, directExpenses, ctx] = await Promise.all([
-    prisma.sale.findMany({
-      where: { ...where, soldAt: { gte: from, lte: to } },
-      select: {
-        locationId: true,
-        customerId: true,
-        crmOrderId: true,
-        totalAmount: true,
-        consignmentAmount: true,
-        items: { select: { productId: true, quantity: true, unitCost: true, consignmentUnitCost: true, consignmentSupplierId: true } },
-      },
-    }),
+  const [returns, currentCosts, corrections, directExpenses, ctx] = await Promise.all([
     prisma.saleReturn.findMany({
       where: { ...where, returnedAt: { gte: from, lte: to } },
       select: {
@@ -112,7 +102,22 @@ export async function buildDirectionPnl(
     m.set(d, (m.get(d) ?? 0) + q);
   };
 
-  for (const sale of sales) {
+  const salePages = inPages((at) =>
+    prisma.sale.findMany({
+      where: { ...where, soldAt: { gte: from, lte: to } },
+      select: {
+        id: true,
+        locationId: true,
+        customerId: true,
+        crmOrderId: true,
+        totalAmount: true,
+        consignmentAmount: true,
+        items: { select: { productId: true, quantity: true, unitCost: true, consignmentUnitCost: true, consignmentSupplierId: true } },
+      },
+      ...at,
+    }),
+  );
+  for await (const page of salePages) for (const sale of page) {
     const d = directionIdOfSale(sale, ctx);
     const a = acc.get(d)!;
     const own = sale.totalAmount.toNumber() - sale.consignmentAmount.toNumber();

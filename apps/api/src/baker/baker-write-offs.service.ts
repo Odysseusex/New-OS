@@ -11,7 +11,6 @@ import {
   CreateBakerWriteOffRequestDto,
   NEIGHBOR_SALE_MAX_LINES,
   ProductType,
-  Role,
   SALARY_REPORT_ROLES,
   UNIT_LABELS_RU,
   Unit,
@@ -22,12 +21,12 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { round2, round3 } from "../common/money";
-import { startOfZonedDate } from "../common/day-ranges";
+import { addDays, startOfZonedDate } from "../common/day-ranges";
 import { InventoryService } from "../inventory/inventory.service";
 import { BakerNotesService, NOTE_PRODUCT } from "./baker-notes.service";
 import { BakerAutoPostService } from "./baker-auto-post.service";
+import { shopPrices } from "./shop-prices";
 import { expandRecipe, loadRecipeIndex } from "../recipes/recipe-tree";
-import { priceListLocationId } from "../common/price-source";
 
 const SEEN_TTL_MS = 30 * 60_000;
 // Movements of one write-off are written in one transaction: same author and reason, within seconds.
@@ -129,7 +128,7 @@ export class BakerWriteOffsService {
         reason: text ? `${BAKER_WRITE_OFF_NOTE}: ${text}` : BAKER_WRITE_OFF_NOTE,
         lines: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
         // The shop's price at this moment, kept on the row: a later price change never alters what was taken.
-        salaryPrices: salary ? (await this.salaryPrices(user.organizationId, items.map((i) => i.productId))).prices : undefined,
+        salaryPrices: salary ? (await shopPrices(this.prisma, user.organizationId, items.map((i) => i.productId))).prices : undefined,
       });
     }
     this.seen.set(key, Date.now());
@@ -156,34 +155,10 @@ export class BakerWriteOffsService {
     return out;
   }
 
-  // Goods taken against the salary are counted at the shop's price (owner, 20.12.2026: «по цене на точках»):
-  // the first active shop's list (its «Цены: как на точке …» followed), the base price where it has none.
-  private async salaryPrices(organizationId: string, productIds?: string[]) {
-    const store = await this.prisma.location.findFirst({
-      where: { organizationId, type: "STORE", isActive: true },
-      orderBy: { createdAt: "asc" },
-      select: { id: true, name: true },
-    });
-    const products = await this.prisma.product.findMany({
-      where: { organizationId, ...(productIds ? { id: { in: productIds } } : NOTE_PRODUCT) },
-      select: { id: true, price: true },
-    });
-    const prices = new Map(products.map((p) => [p.id, p.price.toNumber()]));
-    if (store) {
-      const listId = await priceListLocationId(this.prisma, organizationId, store.id);
-      const own = await this.prisma.productLocationPrice.findMany({
-        where: { locationId: listId, productId: { in: products.map((p) => p.id) } },
-        select: { productId: true, price: true },
-      });
-      for (const row of own) prices.set(row.productId, row.price.toNumber());
-    }
-    return { store, prices };
-  }
-
   async salaryInfo(user: AuthenticatedUser): Promise<BakerSalaryInfoDto> {
     this.assertRole(user);
     const [{ store, prices }, rows] = await Promise.all([
-      this.salaryPrices(user.organizationId),
+      shopPrices(this.prisma, user.organizationId),
       this.prisma.stockMovement.findMany({
         where: {
           organizationId: user.organizationId,
@@ -224,7 +199,7 @@ export class BakerWriteOffsService {
         type: "WRITE_OFF",
         writeOffReason: WriteOffReason.SALARY,
         voidLine: null,
-        createdAt: { gte: startOfZonedDate(fromKey), lt: startOfZonedDate(nextDay(toKey)) },
+        createdAt: { gte: startOfZonedDate(fromKey), lt: startOfZonedDate(addDays(toKey, 1)) },
       },
       select: {
         createdAt: true,
@@ -291,20 +266,26 @@ export class BakerWriteOffsService {
     ].sort((a, b) => (TYPE_ORDER[a.type] ?? 9) - (TYPE_ORDER[b.type] ?? 9) || a.name.localeCompare(b.name, "ru"));
   }
 
-  // The day's write-offs at the workshop: a baker sees their own, the day roles everyone's.
+  // The day's write-offs at the workshop, everyone's (owner, 29.12.2026).
   async day(user: AuthenticatedUser, dayKey?: string, requestedSource?: string): Promise<BakerWriteOffsDayDto> {
     this.assertRole(user);
     const { source } = await this.notes.resolveSource(user, requestedSource);
     const key = dayKey && /^\d{4}-\d{2}-\d{2}$/.test(dayKey) ? dayKey : debtDateKey(new Date());
-    const own = user.role === Role.PRODUCTION_STAFF;
+    return { day: key, writeOffs: (await this.between(user.organizationId, source.id, key, key)).map(({ writeOff }) => writeOff) };
+  }
+
+  // Almaty days from … to, both included, newest first. An annulled write-off and goods written off by a
+  // customer's return are not the bakers' entries.
+  async between(organizationId: string, locationId: string, fromKey: string, toKey: string): Promise<{ writeOff: BakerWriteOffDto; createdById: string }[]> {
     const rows = await this.prisma.stockMovement.findMany({
       where: {
-        organizationId: user.organizationId,
-        locationId: source.id,
+        organizationId,
+        locationId,
         type: "WRITE_OFF",
         batchId: null,
-        createdAt: { gte: startOfZonedDate(key), lt: startOfZonedDate(nextDay(key)) },
-        ...(own ? { createdById: user.id } : {}),
+        saleReturnId: null,
+        voidLine: null,
+        createdAt: { gte: startOfZonedDate(fromKey), lt: startOfZonedDate(addDays(toKey, 1)) },
       },
       select: {
         createdAt: true,
@@ -334,7 +315,7 @@ export class BakerWriteOffsService {
       doc.lines.push({ productId: r.productId, productName: r.product.name, unit: r.product.unit as Unit, quantity: r.quantity.toNumber(), unitPrice });
       doc.total = round2(doc.total + r.quantity.toNumber() * unitPrice);
     }
-    return { day: key, writeOffs: docs.reverse().map(({ by: _by, last: _last, ...d }) => d) };
+    return docs.reverse().map(({ by, last: _last, ...writeOff }) => ({ writeOff, createdById: by }));
   }
 }
 
@@ -345,10 +326,4 @@ function commentOf(reason: string | null): string | null {
 
 function formatQty(q: number): string {
   return String(q).replace(".", ",");
-}
-
-function nextDay(key: string): string {
-  const d = new Date(`${key}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
 }

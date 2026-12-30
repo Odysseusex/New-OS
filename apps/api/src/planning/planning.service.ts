@@ -1,3 +1,4 @@
+import { inPages } from "../common/in-pages";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
@@ -52,13 +53,16 @@ export class PlanningService {
 
   async abcXyz(organizationId: string, from: Date, to: Date, locationId?: string): Promise<AbcXyzReportDto> {
     // Revenue and quantity are the P&L's own per-product figures (net of returns).
-    const [pnl, items] = await Promise.all([
-      this.finance.getProfitAndLoss(organizationId, from, to, locationId),
-      this.prisma.saleItem.findMany({
-        where: { ...OWN_ITEMS, sale: { organizationId, soldAt: { gte: from, lte: to }, ...(locationId ? { locationId } : {}) } },
-        select: { productId: true, quantity: true, sale: { select: { soldAt: true } } },
-      }),
-    ]);
+    const pnl = await this.finance.getProfitAndLoss(organizationId, from, to, locationId);
+    const itemPages = inPages(
+      (at) =>
+        this.prisma.saleItem.findMany({
+          where: { ...OWN_ITEMS, sale: { organizationId, soldAt: { gte: from, lte: to }, ...(locationId ? { locationId } : {}) } },
+          select: { id: true, productId: true, quantity: true, sale: { select: { soldAt: true } } },
+          ...at,
+        }),
+      { size: 3000 },
+    );
     const products = await this.prisma.product.findMany({
       where: { id: { in: pnl.byProduct.map((p) => p.productId) } },
       select: { id: true, unit: true },
@@ -84,7 +88,7 @@ export class PlanningService {
     if (lastWeek + WEEK > toDayEnd) lastWeek -= WEEK; // the week containing `to` is still running
     const weekCount = Math.max(0, Math.round((lastWeek - firstWeek) / WEEK) + 1);
     const weekly = new Map<string, number[]>();
-    for (const item of items) {
+    for await (const page of itemPages) for (const item of page) {
       const index = Math.round((weekStart(item.sale.soldAt.getTime()) - firstWeek) / WEEK);
       if (index < 0 || index >= weekCount) continue;
       const series = weekly.get(item.productId) ?? Array.from({ length: weekCount }, () => 0);

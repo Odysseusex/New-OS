@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { CurrentUserDto } from "@bakery-os/shared";
 import { api, ApiError } from "./api";
 import { homeFor } from "./nav";
+import { ServerWaitNotice } from "@/components/server-wait-notice";
 
 interface AuthContextValue {
   user: CurrentUserDto | null;
@@ -34,17 +35,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
       return;
     }
-    api
-      .me()
-      .then(setUser)
-      .catch(() => {
+    // Only the server's own «no» ends a login. No answer (it is restarting, the phone lost its connection) used to
+    // end it too: the owner was thrown out to the sign-in screen exactly when signing in could not work (29.12.2026).
+    let stopped = false;
+    const load = async () => {
+      while (!stopped) {
         try {
-          localStorage.removeItem("bakery_token");
-        } catch {
-          // nothing stored
+          const me = await api.me();
+          if (stopped) return;
+          setUser(me);
+          break;
+        } catch (err) {
+          const status = err instanceof ApiError ? err.status : undefined;
+          if (status === 401 || status === 403) {
+            try {
+              // Unless somebody signed in meanwhile.
+              if (localStorage.getItem("bakery_token") === token) localStorage.removeItem("bakery_token");
+            } catch {
+              // nothing stored
+            }
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 3_000));
         }
-      })
-      .finally(() => setIsLoading(false));
+      }
+      if (!stopped) setIsLoading(false);
+    };
+    void load();
+    return () => {
+      stopped = true;
+    };
   }, []);
 
   const login = useCallback(
@@ -70,6 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider value={{ user, isLoading, login, logout }}>
+      <ServerWaitNotice />
       {children}
     </AuthContext.Provider>
   );

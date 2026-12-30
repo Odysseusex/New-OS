@@ -3,17 +3,23 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import {
+  ArrowLeft,
   Banknote,
   CreditCard,
   History,
+  LayoutGrid,
+  Maximize2,
+  Minimize2,
   Minus,
   MonitorSmartphone,
+  MoreHorizontal,
   PauseCircle,
   Plus,
   Printer,
   RefreshCw,
   RotateCcw,
   ScanLine,
+  Search,
   Split,
   Tag,
   Trash2,
@@ -97,6 +103,7 @@ import { CustomOrderModal, formatDue, PosCustomOrderButtons, TillOrdersModal } f
 import { formatMoney, formatPoints, formatQuantity } from "@/lib/format";
 import { productPhotoUrl } from "@/lib/product-photo";
 import { ScrollButtons, useTapGuard } from "@/components/pos-scroll";
+import { useWideCheck } from "@/lib/pos-layout";
 
 // A cart line carries its own price rather than reading it off the product,
 // because an open-price line's amount is typed by the cashier and two such
@@ -246,27 +253,14 @@ export default function PosPage() {
   // monoblocks differ in size and in their screen scale.
   const checkPanelRef = useRef<HTMLDivElement | null>(null);
   const [checkMaxHeight, setCheckMaxHeight] = useState<number | null>(null);
-  useEffect(() => {
-    let frame = 0;
-    const measure = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const el = checkPanelRef.current;
-        if (!el || window.innerWidth < 1024) return setCheckMaxHeight(null);
-        const top = Math.max(el.getBoundingClientRect().top, 0);
-        setCheckMaxHeight(Math.max(Math.floor(window.innerHeight - top - 12), 320));
-      });
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    // The page scrolls inside <main>, not the window: listen on every scroll (capture).
-    document.addEventListener("scroll", measure, true);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", measure);
-      document.removeEventListener("scroll", measure, true);
-    };
-  }, []);
+  // «Чек на весь экран»: the lines take the place of the product grid.
+  const { wide, setWide } = useWideCheck();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [lastLineKey, setLastLineKey] = useState<string | null>(null);
+  const [markdownFor, setMarkdownFor] = useState<string | null>(null);
+  const linesAreaRef = useRef<HTMLDivElement | null>(null);
+  const [linesFit, setLinesFit] = useState(12);
   // The check is kept in this browser until it is paid or cleared, so a reload loses nothing.
   // Nothing is saved before the saved check of this point has been read back (the empty check of the first
   // render would wipe it).
@@ -434,6 +428,42 @@ export default function PosPage() {
   const activeLocationName = locations.find((l) => l.id === locationId)?.name ?? null;
   const missingLocation = !isOrgWide && !user?.locationId;
 
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const el = checkPanelRef.current;
+        if (!el || window.innerWidth < 1024) return setCheckMaxHeight(null);
+        const top = Math.max(el.getBoundingClientRect().top, 0);
+        // The whole-screen check fills exactly what is left of the page, so nothing scrolls but the lines.
+        const main = wide ? el.closest("main") : null;
+        const bottom = main ? parseFloat(getComputedStyle(main).paddingBottom) || 12 : 12;
+        setCheckMaxHeight(Math.max(Math.floor(window.innerHeight - top - bottom), 320));
+        const area = linesAreaRef.current;
+        if (area) {
+          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
+          const columns = Math.max(1, Math.floor((area.clientWidth - 24 + 10) / 260));
+          setLinesFit(columns * Math.max(1, Math.floor((area.clientHeight - 24 + 10) / (150 * rem + 10))));
+        }
+      });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    // The page scrolls inside <main>, not the window: listen on every scroll (capture).
+    document.addEventListener("scroll", measure, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
+      document.removeEventListener("scroll", measure, true);
+    };
+    // The bars above the check (paid, error, receipt) move it: measured again whenever one comes or goes.
+  }, [wide, flash, error, receipt, user?.sharedTill, checkMaxHeight, parked.length]);
+  // The line just rung up is the one the cashier looks for.
+  useEffect(() => {
+    if (!wide || !lastLineKey) return;
+    linesAreaRef.current?.querySelector(`[data-line="${CSS.escape(lastLineKey)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [wide, lastLineKey, cart]);
   useEffect(focusScan, [focusScan]);
 
   // «Обновить» reloads the page, which drops a check still being rung up.
@@ -496,6 +526,18 @@ export default function PosPage() {
     if (normalizedQuery) list = list.filter((p) => matchesSearch(p, normalizedQuery));
     return list;
   }, [products, categories, categoryId, normalizedQuery]);
+
+  // Whole-screen check: the goods come up in place of the lines when asked for, or for a typed name. A scanner
+  // types into the same field: a code (digits, «PRD-…») never brings them up, nor does anything in its first moment.
+  const [searchSettled, setSearchSettled] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearchSettled(normalizedQuery), 250);
+    return () => window.clearTimeout(timer);
+  }, [normalizedQuery]);
+  const showCatalogue =
+    wide && (catalogOpen || (!!normalizedQuery && normalizedQuery === searchSettled && !/^[\d\s]+$|^\S{3}-\d/.test(normalizedQuery)));
+  // More lines than the screen holds: the cards drop their «Уценка» row (one tap on «%» brings it back).
+  const denseLines = cart.length > linesFit;
 
   // Pinned ahead of the category grid, unaffected by the category filter or
   // search — the whole point is a cashier reaching it in one tap regardless
@@ -747,6 +789,8 @@ export default function PosPage() {
         line.key === product.id ? { ...line, quantity: Math.round((line.quantity + step) * 1000) / 1000 } : line,
       );
     });
+    setLastLineKey(product.id);
+    setCatalogOpen(false);
     setError(null);
     // The previous buyer's confirmation must not still be on screen while the
     // next order is being rung up. Starting the next order is the main way
@@ -1050,11 +1094,585 @@ export default function PosPage() {
     return <p className="mx-auto max-w-6xl text-sm text-muted">У вас нет прав на оформление продаж.</p>;
   }
 
+  // The pieces of the till, laid out in two ways below: the product grid with the check beside it, or the check
+  // on the whole screen (`wide`).
+  const labelsButton = (
+    <>
+        {/* Same reason as История: the printer hangs off the monoblock, so
+            printing a sticker for a cake means standing at this screen. It
+            prints — it does not touch stock, money or the cart — so it needs
+            no role of its own. */}
+        <button
+          onClick={() => setLabelsOpen(true)}
+          className="flex shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-muted"
+        >
+          <Tag className="h-4 w-4" strokeWidth={1.75} />
+          Этикетки
+        </button>
+    </>
+  );
+  const screenButton = (
+    <>
+        {/* Opens the buyer's screen on the monoblock's second display. Once
+            per boot — the window then just sits there and follows the cart.
+            Which physical monitor that is gets picked once and remembered
+            (see customer-display.ts); it does not re-derive it from Windows'
+            own "primary display" setting on every open, because that setting
+            is exactly what moved on its own and sent the window to the wrong
+            screen. */}
+        <button
+          onClick={async () => {
+            const result = await openCustomerDisplay();
+            if (result.kind === "blocked") {
+              setError("Браузер заблокировал новое окно. Разрешите всплывающие окна для этого сайта.");
+            } else if (result.kind === "needs-pick") {
+              setScreenPicker({ screens: result.screens, hostIndex: result.hostIndex });
+            } else if (result.kind !== "placed") {
+              setFlash("Экран покупателя открыт. Перетащите окно на второй экран пальцем за верхний край.");
+            }
+          }}
+          className="flex shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-muted max-md:hidden"
+        >
+          <MonitorSmartphone className="h-4 w-4" strokeWidth={1.75} />
+          Экран покупателя
+        </button>
+    </>
+  );
+  const reloadButton = (
+    <>
+        <button
+          onClick={reloadPage}
+          title="Обновить товары, цены и остатки"
+          className="flex shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-muted"
+        >
+          <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+          Обновить
+        </button>
+    </>
+  );
+  const screenPickButton = (
+    <>
+        {/* Escape hatch for exactly what the owner hit: Windows decided a
+            different physical monitor is now "главный", or a cable got
+            swapped. Forgetting the remembered screen makes the next open show
+            the picker again instead of guessing. */}
+        <button
+          onClick={async () => {
+            forgetRememberedCustomerScreen();
+            const result = await openCustomerDisplay();
+            if (result.kind === "needs-pick") {
+              setScreenPicker({ screens: result.screens, hostIndex: result.hostIndex });
+            } else if (result.kind === "blocked") {
+              setError("Браузер заблокировал новое окно. Разрешите всплывающие окна для этого сайта.");
+            }
+          }}
+          title="Сменить экран покупателя"
+          className="flex shrink-0 items-center justify-center rounded-xl border border-border bg-surface px-2.5 py-2.5 text-sm font-medium text-muted transition hover:bg-surface-muted hover:text-foreground max-md:hidden"
+        >
+          <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
+        </button>
+    </>
+  );
+  const checkHeader = (
+    <>
+          <div className={clsx("flex items-center justify-between border-b border-border px-5", wide ? "flex-wrap gap-2 py-2.5" : "py-4")}>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className={clsx("font-semibold text-foreground", wide ? "mr-1 text-lg" : "text-sm")}>
+                Чек{wide && cart.length > 0 ? ` · ${cart.length} поз.` : ""}
+              </h2>
+              {!wide && (
+                <button
+                  onClick={() => setWide(true)}
+                  title="Чек на весь экран"
+                  aria-label="Чек на весь экран"
+                  className="flex items-center gap-1.5 rounded-lg border border-border p-1.5 text-xs font-medium text-muted transition hover:text-foreground max-lg:hidden"
+                >
+                  <Maximize2 className="h-4 w-4" strokeWidth={1.75} />
+                  {cart.length === 0 && "На весь экран"}
+                </button>
+              )}
+              {wide && (
+                <button
+                  onClick={() => {
+                    setQuery("");
+                    setCatalogOpen(!showCatalogue);
+                  }}
+                  className="flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground transition hover:border-accent hover:text-accent"
+                >
+                  {showCatalogue ? <ArrowLeft className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}
+                  {showCatalogue ? "К чеку" : "Все товары"}
+                </button>
+              )}
+              {wide &&
+                !!locationId &&
+                quickItems.map((p) => (
+                  <button
+                    key={`quick-${p.id}`}
+                    onClick={() => {
+                      pickProduct(p);
+                      focusScan();
+                    }}
+                    className="flex items-center gap-1.5 rounded-xl border border-accent px-3 py-2 text-sm font-semibold text-foreground transition active:scale-[0.98]"
+                  >
+                    <Plus className="h-4 w-4 text-accent" />
+                    {p.name}
+                    <span className="text-accent">{formatMoney(p.effectivePrice)}</span>
+                  </button>
+                ))}
+            </div>
+            {cart.length > 0 && (
+              <div className="flex items-center gap-2">
+                {!customOrder && !chargedButUnrecorded && (
+                  <button
+                    onClick={parkCheck}
+                    className="flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-sm font-semibold text-foreground transition hover:border-accent hover:text-accent"
+                  >
+                    <PauseCircle className="h-4 w-4" />
+                    Отложить
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setCart([]);
+                    removeCoupon();
+                    setLoyaltyMember(null);
+                    setCrmOrder(null);
+                    setCustomOrder(null);
+                    setPointsToRedeem(0);
+                    focusScan();
+                  }}
+                  className={clsx("font-medium text-muted transition hover:text-foreground", wide ? "px-3 py-2 text-sm" : "px-1 text-xs")}
+                >
+                  Очистить
+                </button>
+              </div>
+            )}
+          </div>
+    </>
+  );
+  const parkedBlock = (
+    <>
+          {parkedHere.length > 0 && (
+            <div className="border-b border-border px-3 py-2.5">
+              <p className="mb-1.5 px-1 text-xs font-medium text-muted">Отложенные чеки</p>
+              <div className="flex flex-wrap gap-2">
+                {parkedHere.map((p) => (
+                  <div key={p.id} className="flex items-stretch overflow-hidden rounded-xl border border-amber-300 bg-amber-50">
+                    <button
+                      onClick={() => resumeParked(p)}
+                      disabled={!!chargedButUnrecorded || payMode !== null}
+                      className="px-3 py-2 text-left transition hover:bg-amber-100 disabled:opacity-50"
+                    >
+                      <span className="block text-sm font-semibold text-amber-900">
+                        {formatMoney(p.total)} · {formatQuantity(p.itemCount)} поз.
+                      </span>
+                      <span className="block text-xs text-amber-800">
+                        {new Date(p.savedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
+                        {p.member ? ` · ${p.member.name ?? "клиент с картой"}` : ""}
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => setParkedToDrop(p)}
+                      aria-label="Удалить отложенный чек"
+                      className="border-l border-amber-300 px-2.5 text-amber-800 transition hover:bg-amber-100"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+    </>
+  );
+  const checkLines = cart.map((line) => {
+                const couponPercent = couponPercentFor(line);
+                return (
+                <div
+                  key={line.key}
+                  data-line={line.key}
+                  className={
+                    wide
+                      ? clsx(
+                          "flex flex-col justify-between rounded-2xl border bg-surface px-3.5 py-2.5",
+                          line.key === lastLineKey ? "border-accent ring-1 ring-accent" : "border-border",
+                        )
+                      : "border-b border-border px-5 py-3"
+                  }
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className={clsx("font-semibold text-foreground", wide && !denseLines ? "text-lg leading-snug" : "text-base")}>
+                      {line.product.name}
+                      {line.product.isOpenPrice && (
+                        <span className="ml-1 text-muted">· {formatMoney(line.unitPrice)}</span>
+                      )}
+                      {line.product.isCustomOrder && customOrder && (
+                        <button
+                          onClick={() => setCustomOrderOpen(true)}
+                          className="mt-0.5 block text-left text-xs font-normal text-muted hover:text-foreground"
+                        >
+                          {customOrder.customerName} · заберут {formatDue(customOrder.dueAt)} · изменить
+                        </button>
+                      )}
+                    </span>
+                    <button
+                      onClick={() => changeLine(line.key, 0)}
+                      aria-label={`Убрать ${line.product.name}`}
+                      className={clsx("shrink-0 text-muted transition hover:text-red-600", wide && "-mr-1.5 -mt-1 p-2")}
+                    >
+                      <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                    </button>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between">
+                    <div className={clsx("flex items-center gap-2", line.product.isCustomOrder && "invisible")}>
+                      {isWeighedUnit(line.product.unit) ? (
+                        // Sold by weight: no ±1 kg; a tap re-weighs the line on our pad.
+                        <button
+                          type="button"
+                          onClick={() => setWeighing({ product: line.product, lineKey: line.key, initial: line.quantity })}
+                          className="rounded-xl border border-border px-3 py-1.5 text-base font-semibold tabular-nums text-foreground transition hover:border-accent"
+                        >
+                          {formatQuantity(line.quantity)} кг
+                        </button>
+                      ) : (
+                        <>
+                          <QtyButton
+                            large={wide && !denseLines}
+                            onClick={() => changeLine(line.key, line.quantity - 1)}
+                            label={`Меньше ${line.product.name}`}
+                          >
+                            <Minus className="h-3.5 w-3.5" strokeWidth={2} />
+                          </QtyButton>
+                          <span className="min-w-[3rem] text-center text-base font-semibold text-foreground">
+                            {formatQuantity(line.quantity)} {UNIT_LABELS_RU[line.product.unit]}
+                          </span>
+                          <QtyButton
+                            large={wide && !denseLines}
+                            onClick={() => setLineQuantity(line.key, line.quantity + 1)}
+                            label={`Больше ${line.product.name}`}
+                          >
+                            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+                          </QtyButton>
+                        </>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      {wide && denseLines && !line.markdown && couponPercent === null && !line.product.isOpenPrice && !line.product.isCustomOrder && (
+                        <button
+                          type="button"
+                          onClick={() => setMarkdownFor((key) => (key === line.key ? null : line.key))}
+                          aria-label={`Уценка ${line.product.name}`}
+                          className="mr-2 rounded-lg border border-border px-2 py-1 text-xs font-medium text-muted"
+                        >
+                          %
+                        </button>
+                      )}
+                      {(line.markdown || couponPercent !== null) && (
+                        // The old price crossed out, so the cashier can see at
+                        // a glance that this line really is discounted.
+                        <span className="mr-2 text-xs text-muted line-through">
+                          {formatMoney((line.markdown ? line.product.effectivePrice : line.unitPrice) * line.quantity)}
+                        </span>
+                      )}
+                      <span
+                        className={clsx(
+                          "font-bold",
+                          wide && !denseLines ? "text-lg" : "text-base",
+                          line.markdown ? "text-amber-800" : couponPercent !== null ? "text-accent" : "text-foreground",
+                        )}
+                      >
+                        {formatMoney(displayUnitPrice(line) * line.quantity)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Full price needs no action at all — this is the only
+                      button, and it is only for stale goods. An open-price
+                      line has no full price to halve, so it is not offered.
+                      Not offered either on a line the applied coupon already
+                      discounts by category — the two never stack, and there
+                      is nothing for the cashier to toggle: the coupon's
+                      discount is automatic. */}
+                  {!line.product.isOpenPrice &&
+                    !line.product.isCustomOrder &&
+                    couponPercent === null &&
+                    (!wide || !denseLines || line.markdown !== null || markdownFor === line.key) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs text-muted">Уценка:</span>
+                      {MARKDOWN_PERCENTS.map((percent) => (
+                        <button
+                          key={percent}
+                          onClick={() => {
+                            toggleMarkdown(line.key, percent);
+                            focusScan();
+                          }}
+                          className={clsx(
+                            "rounded-lg border px-2.5 py-1 text-xs font-medium transition",
+                            line.markdown === percent
+                              ? "border-amber-300 bg-amber-50 text-amber-800"
+                              : "border-border text-muted hover:bg-surface-muted hover:text-foreground",
+                          )}
+                        >
+                          {line.markdown === percent ? `−${percent}% ✓` : `−${percent}%`}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {couponPercent !== null && (
+                    <span className="mt-2 inline-block rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent">
+                      {appliedCoupon?.promotionName} −{couponPercent}%
+                    </span>
+                  )}
+                </div>
+                );
+              });
+  const loyaltyBlock = (
+    <>
+          {loyaltySettings?.enabled && (
+            <div className={clsx("border-border px-5 py-3", wide ? "border-b" : "border-t")}>
+              <PosLoyaltyBlock
+                allowRegister={!!loyaltySettings?.tillRegistration}
+                member={loyaltyMember}
+                onMemberChange={setLoyaltyMember}
+                pointsToRedeem={pointsToRedeem}
+                onPointsChange={setPointsToRedeem}
+                cap={pointsCap}
+                discount={pointsDiscount?.total ?? 0}
+                withoutPoints={withoutPoints}
+              />
+            </div>
+          )}
+    </>
+  );
+  const checkExtras = (
+    <>
+          {/* A coupon is applied once per sale, not per line — matching it
+              here rather than in the payment dialogs keeps the discount
+              visible on the cart itself while the cashier is still building
+              the order, same as the markdown toggle above. */}
+          <div className="border-t border-border px-5 py-3">
+            {appliedCoupon ? (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-accent/30 bg-accent/10 px-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-accent">{appliedCoupon.promotionName}</p>
+                  <p className="text-xs text-muted">Купон «{couponCode.trim().toUpperCase()}» применён</p>
+                </div>
+                <button
+                  onClick={removeCoupon}
+                  aria-label="Отменить купон"
+                  className="shrink-0 text-muted transition hover:text-red-600"
+                >
+                  <X className="h-4 w-4" strokeWidth={1.75} />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      applyCoupon();
+                    }
+                  }}
+                  placeholder="Код купона"
+                  className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm uppercase text-foreground outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+                />
+                <button
+                  onClick={applyCoupon}
+                  disabled={!couponCode.trim() || couponLoading}
+                  className="shrink-0 rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted disabled:opacity-40"
+                >
+                  {couponLoading ? "…" : "Применить"}
+                </button>
+              </div>
+            )}
+            {couponError && <p className="mt-1.5 text-xs text-red-600">{couponError}</p>}
+          </div>
+
+          <div className="space-y-2 border-t border-border px-5 py-3">
+            <PosCustomOrderButtons
+              onNew={() => {
+                if (cart.length > 0 && !customOrder) {
+                  setError("Заказ торта пробивается отдельным чеком — сначала пробейте или очистите этот чек.");
+                  return;
+                }
+                setCustomOrderOpen(true);
+              }}
+              onList={() => setOrdersOpen(true)}
+            />
+            {!customOrder && <PosOrderBlock order={crmOrder} onChange={setCrmOrder} />}
+          </div>
+
+          <div className="border-t border-border px-5 py-3">
+            {checkDiscount && checkDiscountSpread ? (
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <span className="text-foreground">
+                  Скидка {checkDiscount.percent !== undefined ? `${checkDiscount.percent}%` : formatMoney(checkDiscount.amount ?? 0)} · −{formatMoney(checkDiscountSpread.total)}
+                  {checkDiscount.approverName && <span className="ml-1 text-xs text-muted">({checkDiscount.approverName})</span>}
+                </span>
+                <button onClick={() => setCheckDiscount(null)} aria-label="Убрать скидку" className="text-muted hover:text-red-600">
+                  <X className="h-4 w-4" strokeWidth={1.75} />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setDiscountOpen(true)}
+                disabled={cart.length === 0 || !!appliedCoupon || pointsRequested > 0}
+                className="flex items-center gap-2 text-sm font-medium text-foreground transition hover:text-accent disabled:opacity-40"
+              >
+                <Percent className="h-4 w-4" strokeWidth={1.75} />
+                Скидка на чек
+              </button>
+            )}
+          </div>
+    </>
+  );
+  const payBlock = (
+    <>
+          <div className="shrink-0 border-t border-border px-5 py-4">
+            <div className="mb-4 flex items-end justify-between">
+              <span className="text-base text-muted">Итого{itemCount > 0 ? ` · ${formatQuantity(itemCount)} шт` : ""}</span>
+              <span className="text-3xl font-bold text-foreground">{formatMoney(total)}</span>
+            </div>
+            {/* The card has been charged but the sale did not record. Every
+                payment button is blocked while this stands, because each one
+                would run a SECOND payment — the only way out is to record the
+                same transaction again. */}
+            {chargedButUnrecorded && (
+              <div className="mb-3 rounded-xl bg-amber-50 px-4 py-3">
+                <p className="text-sm font-medium text-amber-900">
+                  Оплата на терминале прошла, но продажа не записалась
+                </p>
+                <p className="mt-1 text-sm text-amber-800">
+                  Деньги с покупателя уже списаны. <strong>Не проводите оплату заново.</strong>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handlePay(chargedButUnrecorded)}
+                  disabled={isSubmitting}
+                  className="mt-2 w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-40"
+                >
+                  {isSubmitting ? "…" : "Записать продажу ещё раз"}
+                </button>
+              </div>
+            )}
+            {/* Every button opens a dialog rather than settling on the spot:
+                a stray tap must never be a completed sale, and the cashier
+                gets one place to change their mind. */}
+            <div className="grid grid-cols-2 gap-2">
+              {PAYMENT_BUTTONS.map(({ mode, label, icon: Icon }) => (
+                <button
+                  key={mode}
+                  // The point's shared login never takes money: the PIN comes before any terminal is touched.
+                  onClick={() => (user?.sharedTill ? setPinLoginOpen(true) : setPayMode(mode))}
+                  disabled={cart.length === 0 || isSubmitting || !locationId || chargedButUnrecorded !== null}
+                  className={clsx(
+                    "flex items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-base font-semibold transition hover:opacity-90 disabled:opacity-40",
+                    mode === "mixed"
+                      ? "col-span-2 border border-border bg-surface text-foreground hover:bg-surface-muted"
+                      : "bg-accent text-accent-foreground",
+                  )}
+                >
+                  <Icon className="h-5 w-5" strokeWidth={1.75} />
+                  {isSubmitting ? "…" : label}
+                </button>
+              ))}
+            </div>
+          </div>
+    </>
+  );
+  const catalogue = (
+    <>
+          <div className="mb-3 flex flex-wrap items-center gap-1 rounded-xl bg-surface-muted p-1">
+            <CategoryChip active={categoryId === ""} onClick={() => setCategoryId("")}>
+              Все
+            </CategoryChip>
+            {sellableCategories.map((c) => (
+              <CategoryChip key={c.id} active={categoryId === c.id} onClick={() => setCategoryId(c.id)}>
+                {c.name}
+              </CategoryChip>
+            ))}
+          </div>
+
+          {/* Column count follows the width of THIS column, not the width of
+              the window. Breakpoints answered the wrong question: on the
+              tablet the grid stayed at four wide columns with room for six,
+              and on the shop's monoblock the same rule would have squeezed
+              five columns into 646px and wrapped every name onto three
+              lines. auto-fill just fits as many ~150px tiles as there is
+              room for, on both. */}
+          <div
+            ref={gridTap.ref}
+            {...gridTap.handlers}
+            className="grid touch-pan-y select-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5"
+          >
+            {/* Pinned quick-add buttons (e.g. Пакет) — always first, regardless
+                of category/search, so a cashier reaches them in one tap. */}
+            {!wide &&
+              !!locationId &&
+              quickItems.map((p) => (
+                <button
+                  key={`quick-${p.id}`}
+                  onClick={() => {
+                    pickProduct(p);
+                    focusScan();
+                  }}
+                  className="flex min-h-[5.5rem] flex-col justify-between gap-2 rounded-2xl border border-accent bg-accent/5 p-2.5 text-left transition hover:shadow-card active:scale-[0.98]"
+                >
+                  <span className="line-clamp-3 text-base font-semibold text-foreground">{p.name}</span>
+                  <span className="text-lg font-bold text-accent">
+                    {formatMoney(p.effectivePrice)}
+                    {isWeighedUnit(p.unit) && <span className="text-sm font-semibold"> / кг</span>}
+                  </span>
+                </button>
+              ))}
+            {visibleProducts.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => {
+                  pickProduct(p);
+                  // Found by a typed name: the search is done, back to the check.
+                  if (wide) setQuery("");
+                  focusScan();
+                }}
+                // Bigger and heavier than the rest of the app on purpose: this
+                // grid is read at arm's length, off-axis, on a glossy panel.
+                // Height follows the name instead of being fixed at three
+                // lines for everyone — most names are one line, and the
+                // reserved space for the other two was pushing whole rows of
+                // products below the fold.
+                className="flex min-h-[5.5rem] flex-col justify-between gap-2 rounded-2xl border border-border bg-surface p-2.5 text-left transition hover:border-accent hover:shadow-card active:scale-[0.98]"
+              >
+                {/* A photo only where one was uploaded: tiles without stay compact. */}
+                {p.photoVersion ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={productPhotoUrl(p) ?? undefined} alt="" loading="lazy" draggable={false} className="aspect-[4/3] w-full rounded-xl object-cover" />
+                ) : null}
+                <span className="line-clamp-3 text-base font-semibold text-foreground">{p.name}</span>
+                <span className="text-lg font-bold text-accent">
+                    {formatMoney(p.effectivePrice)}
+                    {isWeighedUnit(p.unit) && <span className="text-sm font-semibold"> / кг</span>}
+                  </span>
+              </button>
+            ))}
+            {visibleProducts.length === 0 && (
+              <p className="col-span-full py-12 text-center text-sm text-muted">
+                {normalizedQuery ? "Ничего не найдено" : "Нет товаров для продажи"}
+              </p>
+            )}
+          </div>
+          <ScrollButtons targetRef={gridTap.ref} />
+    </>
+  );
+
   return (
     <>
     {/* The width cap is in pixels, not rem: a smaller screen scale (UiScaleControl)
         makes text and buttons smaller, not the till narrower. */}
-    <div className="mx-auto max-w-[1280px] print:hidden">
+    <div className={clsx("mx-auto print:hidden", wide ? "max-w-[1800px]" : "max-w-[1280px]")}>
       {user?.sharedTill && (
         <button
           type="button"
@@ -1117,40 +1735,8 @@ export default function PosPage() {
             Клиент
           </button>
         )}
-        {/* Same reason as История: the printer hangs off the monoblock, so
-            printing a sticker for a cake means standing at this screen. It
-            prints — it does not touch stock, money or the cart — so it needs
-            no role of its own. */}
-        <button
-          onClick={() => setLabelsOpen(true)}
-          className="flex shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-muted"
-        >
-          <Tag className="h-4 w-4" strokeWidth={1.75} />
-          Этикетки
-        </button>
-        {/* Opens the buyer's screen on the monoblock's second display. Once
-            per boot — the window then just sits there and follows the cart.
-            Which physical monitor that is gets picked once and remembered
-            (see customer-display.ts); it does not re-derive it from Windows'
-            own "primary display" setting on every open, because that setting
-            is exactly what moved on its own and sent the window to the wrong
-            screen. */}
-        <button
-          onClick={async () => {
-            const result = await openCustomerDisplay();
-            if (result.kind === "blocked") {
-              setError("Браузер заблокировал новое окно. Разрешите всплывающие окна для этого сайта.");
-            } else if (result.kind === "needs-pick") {
-              setScreenPicker({ screens: result.screens, hostIndex: result.hostIndex });
-            } else if (result.kind !== "placed") {
-              setFlash("Экран покупателя открыт. Перетащите окно на второй экран пальцем за верхний край.");
-            }
-          }}
-          className="flex shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-muted max-md:hidden"
-        >
-          <MonitorSmartphone className="h-4 w-4" strokeWidth={1.75} />
-          Экран покупателя
-        </button>
+        {!wide && labelsButton}
+        {!wide && screenButton}
         <button
           onClick={() => setPinLoginOpen(true)}
           title="Сменить кассира"
@@ -1159,35 +1745,10 @@ export default function PosPage() {
           <Users className="h-4 w-4" strokeWidth={1.75} />
           {user?.sharedTill ? "Введите PIN" : (user?.fullName.split(" ")[0] ?? "Кассир")}
         </button>
-        <button
-          onClick={reloadPage}
-          title="Обновить товары, цены и остатки"
-          className="flex shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-muted"
-        >
-          <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
-          Обновить
-        </button>
-        <UiScaleControl />
-        <UiPaletteControl />
-        {/* Escape hatch for exactly what the owner hit: Windows decided a
-            different physical monitor is now "главный", or a cable got
-            swapped. Forgetting the remembered screen makes the next open show
-            the picker again instead of guessing. */}
-        <button
-          onClick={async () => {
-            forgetRememberedCustomerScreen();
-            const result = await openCustomerDisplay();
-            if (result.kind === "needs-pick") {
-              setScreenPicker({ screens: result.screens, hostIndex: result.hostIndex });
-            } else if (result.kind === "blocked") {
-              setError("Браузер заблокировал новое окно. Разрешите всплывающие окна для этого сайта.");
-            }
-          }}
-          title="Сменить экран покупателя"
-          className="flex shrink-0 items-center justify-center rounded-xl border border-border bg-surface px-2.5 py-2.5 text-sm font-medium text-muted transition hover:bg-surface-muted hover:text-foreground max-md:hidden"
-        >
-          <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
-        </button>
+        {!wide && reloadButton}
+        {!wide && <UiScaleControl />}
+        {!wide && <UiPaletteControl />}
+        {!wide && screenPickButton}
         {/* Connecting the terminal used to live only in Настройки, behind
             OWNER/ADMIN — fine for the one-time first setup, but a terminal
             that drops overnight (network blip, a reboot, an expired token)
@@ -1206,6 +1767,15 @@ export default function PosPage() {
             aria-hidden
           />
         </button>
+        {wide && (
+          <button
+            onClick={() => setMoreOpen(true)}
+            className="flex shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-muted"
+          >
+            <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
+            Ещё
+          </button>
+        )}
         {/* Which point this till is selling at is shown to EVERYONE, not just
             to whoever may switch it. Prices differ per point, so a cashier
             who cannot see the point cannot tell the prices are the wrong
@@ -1301,148 +1871,15 @@ export default function PosPage() {
           <span>{formatMoney(total)}</span>
         </button>
       )}
+      {!wide && (
       <div className="grid gap-5 pb-20 lg:grid-cols-[1fr_400px] lg:pb-0">
         <div>
-          <div className="mb-3 flex flex-wrap items-center gap-1 rounded-xl bg-surface-muted p-1">
-            <CategoryChip active={categoryId === ""} onClick={() => setCategoryId("")}>
-              Все
-            </CategoryChip>
-            {sellableCategories.map((c) => (
-              <CategoryChip key={c.id} active={categoryId === c.id} onClick={() => setCategoryId(c.id)}>
-                {c.name}
-              </CategoryChip>
-            ))}
-          </div>
-
-          {/* Column count follows the width of THIS column, not the width of
-              the window. Breakpoints answered the wrong question: on the
-              tablet the grid stayed at four wide columns with room for six,
-              and on the shop's monoblock the same rule would have squeezed
-              five columns into 646px and wrapped every name onto three
-              lines. auto-fill just fits as many ~150px tiles as there is
-              room for, on both. */}
-          <div
-            ref={gridTap.ref}
-            {...gridTap.handlers}
-            className="grid touch-pan-y select-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5"
-          >
-            {/* Pinned quick-add buttons (e.g. Пакет) — always first, regardless
-                of category/search, so a cashier reaches them in one tap. */}
-            {locationId &&
-              quickItems.map((p) => (
-                <button
-                  key={`quick-${p.id}`}
-                  onClick={() => {
-                    pickProduct(p);
-                    focusScan();
-                  }}
-                  className="flex min-h-[5.5rem] flex-col justify-between gap-2 rounded-2xl border border-accent bg-accent/5 p-2.5 text-left transition hover:shadow-card active:scale-[0.98]"
-                >
-                  <span className="line-clamp-3 text-base font-semibold text-foreground">{p.name}</span>
-                  <span className="text-lg font-bold text-accent">
-                    {formatMoney(p.effectivePrice)}
-                    {isWeighedUnit(p.unit) && <span className="text-sm font-semibold"> / кг</span>}
-                  </span>
-                </button>
-              ))}
-            {visibleProducts.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => {
-                  pickProduct(p);
-                  focusScan();
-                }}
-                // Bigger and heavier than the rest of the app on purpose: this
-                // grid is read at arm's length, off-axis, on a glossy panel.
-                // Height follows the name instead of being fixed at three
-                // lines for everyone — most names are one line, and the
-                // reserved space for the other two was pushing whole rows of
-                // products below the fold.
-                className="flex min-h-[5.5rem] flex-col justify-between gap-2 rounded-2xl border border-border bg-surface p-2.5 text-left transition hover:border-accent hover:shadow-card active:scale-[0.98]"
-              >
-                {/* A photo only where one was uploaded: tiles without stay compact. */}
-                {p.photoVersion ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={productPhotoUrl(p) ?? undefined} alt="" loading="lazy" draggable={false} className="aspect-[4/3] w-full rounded-xl object-cover" />
-                ) : null}
-                <span className="line-clamp-3 text-base font-semibold text-foreground">{p.name}</span>
-                <span className="text-lg font-bold text-accent">
-                    {formatMoney(p.effectivePrice)}
-                    {isWeighedUnit(p.unit) && <span className="text-sm font-semibold"> / кг</span>}
-                  </span>
-              </button>
-            ))}
-            {visibleProducts.length === 0 && (
-              <p className="col-span-full py-12 text-center text-sm text-muted">
-                {normalizedQuery ? "Ничего не найдено" : "Нет товаров для продажи"}
-              </p>
-            )}
-          </div>
-          <ScrollButtons targetRef={gridTap.ref} />
+          {catalogue}
         </div>
 
         <div id="pos-check" ref={checkPanelRef} style={checkMaxHeight ? { maxHeight: checkMaxHeight } : undefined} className="flex h-fit scroll-mt-4 flex-col rounded-2xl border border-border bg-surface shadow-card lg:sticky lg:top-4 lg:overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border px-5 py-4">
-            <h2 className="text-sm font-semibold text-foreground">Чек</h2>
-            {cart.length > 0 && (
-              <div className="flex items-center gap-2">
-                {!customOrder && !chargedButUnrecorded && (
-                  <button
-                    onClick={parkCheck}
-                    className="flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-sm font-semibold text-foreground transition hover:border-accent hover:text-accent"
-                  >
-                    <PauseCircle className="h-4 w-4" />
-                    Отложить
-                  </button>
-                )}
-                <button
-                  onClick={() => {
-                    setCart([]);
-                    removeCoupon();
-                    setLoyaltyMember(null);
-                    setCrmOrder(null);
-                    setCustomOrder(null);
-                    setPointsToRedeem(0);
-                    focusScan();
-                  }}
-                  className="px-1 text-xs font-medium text-muted transition hover:text-foreground"
-                >
-                  Очистить
-                </button>
-              </div>
-            )}
-          </div>
-          {parkedHere.length > 0 && (
-            <div className="border-b border-border px-3 py-2.5">
-              <p className="mb-1.5 px-1 text-xs font-medium text-muted">Отложенные чеки</p>
-              <div className="flex flex-wrap gap-2">
-                {parkedHere.map((p) => (
-                  <div key={p.id} className="flex items-stretch overflow-hidden rounded-xl border border-amber-300 bg-amber-50">
-                    <button
-                      onClick={() => resumeParked(p)}
-                      disabled={!!chargedButUnrecorded || payMode !== null}
-                      className="px-3 py-2 text-left transition hover:bg-amber-100 disabled:opacity-50"
-                    >
-                      <span className="block text-sm font-semibold text-amber-900">
-                        {formatMoney(p.total)} · {formatQuantity(p.itemCount)} поз.
-                      </span>
-                      <span className="block text-xs text-amber-800">
-                        {new Date(p.savedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
-                        {p.member ? ` · ${p.member.name ?? "клиент с картой"}` : ""}
-                      </span>
-                    </button>
-                    <button
-                      onClick={() => setParkedToDrop(p)}
-                      aria-label="Удалить отложенный чек"
-                      className="border-l border-amber-300 px-2.5 text-amber-800 transition hover:bg-amber-100"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {checkHeader}
+          {parkedBlock}
           {locationId && <PosCardShare locationId={locationId} reloadKey={lastSale} />}
 
           {/* Lines, coupon, orders, discount and the bonus card scroll together INSIDE the check on a
@@ -1453,276 +1890,84 @@ export default function PosPage() {
             {cart.length === 0 ? (
               <p className="px-5 py-12 text-center text-sm text-muted">Отсканируйте или выберите товар</p>
             ) : (
-              cart.map((line) => {
-                const couponPercent = couponPercentFor(line);
-                return (
-                <div key={line.key} className="border-b border-border px-5 py-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-base font-semibold text-foreground">
-                      {line.product.name}
-                      {line.product.isOpenPrice && (
-                        <span className="ml-1 text-muted">· {formatMoney(line.unitPrice)}</span>
-                      )}
-                      {line.product.isCustomOrder && customOrder && (
-                        <button
-                          onClick={() => setCustomOrderOpen(true)}
-                          className="mt-0.5 block text-left text-xs font-normal text-muted hover:text-foreground"
-                        >
-                          {customOrder.customerName} · заберут {formatDue(customOrder.dueAt)} · изменить
-                        </button>
-                      )}
-                    </span>
-                    <button
-                      onClick={() => changeLine(line.key, 0)}
-                      aria-label={`Убрать ${line.product.name}`}
-                      className="shrink-0 text-muted transition hover:text-red-600"
-                    >
-                      <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                    </button>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between">
-                    <div className={clsx("flex items-center gap-2", line.product.isCustomOrder && "invisible")}>
-                      {isWeighedUnit(line.product.unit) ? (
-                        // Sold by weight: no ±1 kg; a tap re-weighs the line on our pad.
-                        <button
-                          type="button"
-                          onClick={() => setWeighing({ product: line.product, lineKey: line.key, initial: line.quantity })}
-                          className="rounded-xl border border-border px-3 py-1.5 text-base font-semibold tabular-nums text-foreground transition hover:border-accent"
-                        >
-                          {formatQuantity(line.quantity)} кг
-                        </button>
-                      ) : (
-                        <>
-                          <QtyButton
-                            onClick={() => changeLine(line.key, line.quantity - 1)}
-                            label={`Меньше ${line.product.name}`}
-                          >
-                            <Minus className="h-3.5 w-3.5" strokeWidth={2} />
-                          </QtyButton>
-                          <span className="min-w-[3rem] text-center text-base font-semibold text-foreground">
-                            {formatQuantity(line.quantity)} {UNIT_LABELS_RU[line.product.unit]}
-                          </span>
-                          <QtyButton
-                            onClick={() => setLineQuantity(line.key, line.quantity + 1)}
-                            label={`Больше ${line.product.name}`}
-                          >
-                            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-                          </QtyButton>
-                        </>
-                      )}
-                    </div>
-                    <div className="text-right">
-                      {(line.markdown || couponPercent !== null) && (
-                        // The old price crossed out, so the cashier can see at
-                        // a glance that this line really is discounted.
-                        <span className="mr-2 text-xs text-muted line-through">
-                          {formatMoney((line.markdown ? line.product.effectivePrice : line.unitPrice) * line.quantity)}
-                        </span>
-                      )}
-                      <span
-                        className={clsx(
-                          "text-base font-bold",
-                          line.markdown ? "text-amber-800" : couponPercent !== null ? "text-accent" : "text-foreground",
-                        )}
-                      >
-                        {formatMoney(displayUnitPrice(line) * line.quantity)}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Full price needs no action at all — this is the only
-                      button, and it is only for stale goods. An open-price
-                      line has no full price to halve, so it is not offered.
-                      Not offered either on a line the applied coupon already
-                      discounts by category — the two never stack, and there
-                      is nothing for the cashier to toggle: the coupon's
-                      discount is automatic. */}
-                  {!line.product.isOpenPrice && !line.product.isCustomOrder && couponPercent === null && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs text-muted">Уценка:</span>
-                      {MARKDOWN_PERCENTS.map((percent) => (
-                        <button
-                          key={percent}
-                          onClick={() => {
-                            toggleMarkdown(line.key, percent);
-                            focusScan();
-                          }}
-                          className={clsx(
-                            "rounded-lg border px-2.5 py-1 text-xs font-medium transition",
-                            line.markdown === percent
-                              ? "border-amber-300 bg-amber-50 text-amber-800"
-                              : "border-border text-muted hover:bg-surface-muted hover:text-foreground",
-                          )}
-                        >
-                          {line.markdown === percent ? `−${percent}% ✓` : `−${percent}%`}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {couponPercent !== null && (
-                    <span className="mt-2 inline-block rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent">
-                      {appliedCoupon?.promotionName} −{couponPercent}%
-                    </span>
-                  )}
-                </div>
-                );
-              })
+              checkLines
             )}
           </div>
 
-          {/* A coupon is applied once per sale, not per line — matching it
-              here rather than in the payment dialogs keeps the discount
-              visible on the cart itself while the cashier is still building
-              the order, same as the markdown toggle above. */}
-          <div className="border-t border-border px-5 py-3">
-            {appliedCoupon ? (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-accent/30 bg-accent/10 px-3 py-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-accent">{appliedCoupon.promotionName}</p>
-                  <p className="text-xs text-muted">Купон «{couponCode.trim().toUpperCase()}» применён</p>
-                </div>
-                <button
-                  onClick={removeCoupon}
-                  aria-label="Отменить купон"
-                  className="shrink-0 text-muted transition hover:text-red-600"
-                >
-                  <X className="h-4 w-4" strokeWidth={1.75} />
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      applyCoupon();
-                    }
-                  }}
-                  placeholder="Код купона"
-                  className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm uppercase text-foreground outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
-                />
-                <button
-                  onClick={applyCoupon}
-                  disabled={!couponCode.trim() || couponLoading}
-                  className="shrink-0 rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted disabled:opacity-40"
-                >
-                  {couponLoading ? "…" : "Применить"}
-                </button>
-              </div>
-            )}
-            {couponError && <p className="mt-1.5 text-xs text-red-600">{couponError}</p>}
+          {checkExtras}
+          {loyaltyBlock}
           </div>
 
-          <div className="space-y-2 border-t border-border px-5 py-3">
-            <PosCustomOrderButtons
-              onNew={() => {
-                if (cart.length > 0 && !customOrder) {
-                  setError("Заказ торта пробивается отдельным чеком — сначала пробейте или очистите этот чек.");
-                  return;
-                }
-                setCustomOrderOpen(true);
-              }}
-              onList={() => setOrdersOpen(true)}
-            />
-            {!customOrder && <PosOrderBlock order={crmOrder} onChange={setCrmOrder} />}
-          </div>
-
-          <div className="border-t border-border px-5 py-3">
-            {checkDiscount && checkDiscountSpread ? (
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="text-foreground">
-                  Скидка {checkDiscount.percent !== undefined ? `${checkDiscount.percent}%` : formatMoney(checkDiscount.amount ?? 0)} · −{formatMoney(checkDiscountSpread.total)}
-                  {checkDiscount.approverName && <span className="ml-1 text-xs text-muted">({checkDiscount.approverName})</span>}
-                </span>
-                <button onClick={() => setCheckDiscount(null)} aria-label="Убрать скидку" className="text-muted hover:text-red-600">
-                  <X className="h-4 w-4" strokeWidth={1.75} />
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => setDiscountOpen(true)}
-                disabled={cart.length === 0 || !!appliedCoupon || pointsRequested > 0}
-                className="flex items-center gap-2 text-sm font-medium text-foreground transition hover:text-accent disabled:opacity-40"
-              >
-                <Percent className="h-4 w-4" strokeWidth={1.75} />
-                Скидка на чек
-              </button>
-            )}
-          </div>
-
-          {loyaltySettings?.enabled && (
-            <div className="border-t border-border px-5 py-3">
-              <PosLoyaltyBlock
-                allowRegister={!!loyaltySettings?.tillRegistration}
-                member={loyaltyMember}
-                onMemberChange={setLoyaltyMember}
-                pointsToRedeem={pointsToRedeem}
-                onPointsChange={setPointsToRedeem}
-                cap={pointsCap}
-                discount={pointsDiscount?.total ?? 0}
-                withoutPoints={withoutPoints}
-              />
-            </div>
-          )}
-
-          </div>
-
-          <div className="shrink-0 border-t border-border px-5 py-4">
-            <div className="mb-4 flex items-end justify-between">
-              <span className="text-base text-muted">Итого{itemCount > 0 ? ` · ${formatQuantity(itemCount)} шт` : ""}</span>
-              <span className="text-3xl font-bold text-foreground">{formatMoney(total)}</span>
-            </div>
-            {/* The card has been charged but the sale did not record. Every
-                payment button is blocked while this stands, because each one
-                would run a SECOND payment — the only way out is to record the
-                same transaction again. */}
-            {chargedButUnrecorded && (
-              <div className="mb-3 rounded-xl bg-amber-50 px-4 py-3">
-                <p className="text-sm font-medium text-amber-900">
-                  Оплата на терминале прошла, но продажа не записалась
-                </p>
-                <p className="mt-1 text-sm text-amber-800">
-                  Деньги с покупателя уже списаны. <strong>Не проводите оплату заново.</strong>
-                </p>
-                <button
-                  type="button"
-                  onClick={() => handlePay(chargedButUnrecorded)}
-                  disabled={isSubmitting}
-                  className="mt-2 w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-40"
-                >
-                  {isSubmitting ? "…" : "Записать продажу ещё раз"}
-                </button>
-              </div>
-            )}
-            {/* Every button opens a dialog rather than settling on the spot:
-                a stray tap must never be a completed sale, and the cashier
-                gets one place to change their mind. */}
-            <div className="grid grid-cols-2 gap-2">
-              {PAYMENT_BUTTONS.map(({ mode, label, icon: Icon }) => (
-                <button
-                  key={mode}
-                  // The point's shared login never takes money: the PIN comes before any terminal is touched.
-                  onClick={() => (user?.sharedTill ? setPinLoginOpen(true) : setPayMode(mode))}
-                  disabled={cart.length === 0 || isSubmitting || !locationId || chargedButUnrecorded !== null}
-                  className={clsx(
-                    "flex items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-base font-semibold transition hover:opacity-90 disabled:opacity-40",
-                    mode === "mixed"
-                      ? "col-span-2 border border-border bg-surface text-foreground hover:bg-surface-muted"
-                      : "bg-accent text-accent-foreground",
-                  )}
-                >
-                  <Icon className="h-5 w-5" strokeWidth={1.75} />
-                  {isSubmitting ? "…" : label}
-                </button>
-              ))}
-            </div>
-          </div>
+          {payBlock}
         </div>
       </div>
+      )}
+
+      {/* «Чек на весь экран»: the lines run across and then down, everything the check needs stands beside them. */}
+      {wide && (
+        <div className="flex gap-4" style={{ height: checkMaxHeight ?? undefined }} ref={checkPanelRef}>
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+            {checkHeader}
+            {parkedBlock}
+            <div ref={linesAreaRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-muted p-3">
+              {showCatalogue ? (
+                catalogue
+              ) : cart.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center gap-4">
+                  <button
+                    onClick={() => setSearchOpen(true)}
+                    className="flex items-center gap-3 rounded-2xl bg-accent px-8 py-5 text-xl font-semibold text-accent-foreground transition hover:opacity-90"
+                  >
+                    <Search className="h-6 w-6" strokeWidth={2} />
+                    Найти товар
+                  </button>
+                  <p className="text-base text-muted">или отсканируйте</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] content-start gap-2.5">{checkLines}</div>
+              )}
+            </div>
+          </div>
+          <div className="flex w-[380px] shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+            {locationId && <PosCardShare locationId={locationId} reloadKey={lastSale} />}
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {/* The bonus card first: it is asked for on every check. */}
+              {loyaltyBlock}
+              <div className="[&>*:first-child]:border-t-0">{checkExtras}</div>
+            </div>
+            {payBlock}
+          </div>
+        </div>
+      )}
     </div>
+    {moreOpen && (
+      <Modal title="Ещё" onClose={() => setMoreOpen(false)}>
+        <div className="grid grid-cols-2 gap-3 [&_button]:justify-center">
+          <div className="contents" onClick={() => setMoreOpen(false)}>
+            {labelsButton}
+            {screenButton}
+          </div>
+          {reloadButton}
+          <button
+            onClick={() => {
+              setMoreOpen(false);
+              setWide(false);
+            }}
+            className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-muted"
+          >
+            <Minimize2 className="h-4 w-4" strokeWidth={1.75} />
+            Обычный вид кассы
+          </button>
+        </div>
+        <div className="mt-4 flex items-center gap-3">
+          <UiScaleControl />
+          <UiPaletteControl />
+          <div className="contents" onClick={() => setMoreOpen(false)}>
+            {screenPickButton}
+          </div>
+        </div>
+      </Modal>
+    )}
     {payMode === "cash" && (
       <CashPaymentModal
         total={total}
@@ -2613,17 +2858,22 @@ function CategoryChip({
 function QtyButton({
   onClick,
   label,
+  large,
   children,
 }: {
   onClick: () => void;
   label: string;
+  large?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <button
       onClick={onClick}
       aria-label={label}
-      className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-foreground transition hover:bg-surface-muted"
+      className={clsx(
+        "flex items-center justify-center border border-border text-foreground transition hover:bg-surface-muted",
+        large ? "h-10 w-10 rounded-xl" : "h-7 w-7 rounded-lg",
+      )}
     >
       {children}
     </button>
