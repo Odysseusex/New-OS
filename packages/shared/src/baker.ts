@@ -587,10 +587,9 @@ export function normalizeSalaryName(raw: string | null | undefined): string | nu
     .join(" ");
 }
 
-// What the phone needs for «Под зарплату»: the names already used (latest first, for suggestions) and the
-// shop's price per product — goods are taken off the salary at the shop's price, not the base price.
+// The names already used for «Под зарплату» (latest first, for suggestions; the goods there are at the base
+// price, which the catalogue carries) and the shop's price per product, which «Продажа брака» takes half of.
 export interface BakerSalaryInfoDto {
-  priceLocationName: string | null;
   prices: Record<string, number>;
   names: string[];
 }

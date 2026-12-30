@@ -86,7 +86,7 @@ export class BakerWriteOffsService {
     if (lines.some((l) => !Number.isFinite(l.quantity) || l.quantity > 10_000)) throw new BadRequestException("Проверьте количество");
     const products = await this.prisma.product.findMany({
       where: { organizationId: user.organizationId, id: { in: ids }, ...(salary ? NOTE_PRODUCT : { OR: [WRITE_OFF_PRODUCT, RECIPE_SEMI_PRODUCT] }) },
-      select: { id: true, name: true, type: true, trackInventory: true, unit: true },
+      select: { id: true, name: true, type: true, trackInventory: true, unit: true, price: true },
     });
     if (products.length !== ids.length) throw new BadRequestException("Одного из товаров нет в программе — выберите товар из списка");
     const byId = new Map(products.map((p) => [p.id, p]));
@@ -127,8 +127,9 @@ export class BakerWriteOffsService {
         writeOffReason: dto.reason,
         reason: text ? `${BAKER_WRITE_OFF_NOTE}: ${text}` : BAKER_WRITE_OFF_NOTE,
         lines: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
-        // The shop's price at this moment, kept on the row: a later price change never alters what was taken.
-        salaryPrices: salary ? (await shopPrices(this.prisma, user.organizationId, items.map((i) => i.productId))).prices : undefined,
+        // The product's base price (owner, 30.12.2026) at this moment, kept on the row: a later price change
+        // never alters what was taken.
+        salaryPrices: salary ? new Map(products.map((p) => [p.id, p.price.toNumber()])) : undefined,
       });
     }
     this.seen.set(key, Date.now());
@@ -157,7 +158,7 @@ export class BakerWriteOffsService {
 
   async salaryInfo(user: AuthenticatedUser): Promise<BakerSalaryInfoDto> {
     this.assertRole(user);
-    const [{ store, prices }, rows] = await Promise.all([
+    const [{ prices }, rows] = await Promise.all([
       shopPrices(this.prisma, user.organizationId),
       this.prisma.stockMovement.findMany({
         where: {
@@ -179,7 +180,7 @@ export class BakerWriteOffsService {
       seen.add(name.toLocaleLowerCase("ru"));
       names.push(name);
     }
-    return { priceLocationName: store?.name ?? null, prices: Object.fromEntries(prices), names };
+    return { prices: Object.fromEntries(prices), names };
   }
 
   // «Под зарплату» for any period, every point, per person: what was taken, when, at the price stamped then.

@@ -308,7 +308,7 @@ export class InventoryService {
     kind: "receive" | "write-off" | "adjustment",
     // allowNegative: a write-off of what production really used (a spoiled semi-finished product's raw
     // materials) may go below zero exactly where production consumption may (allowsNegativeStock).
-    // salaryPrices: «Под зарплату» only — the shop's price per product, stamped on the row (never accounting).
+    // salaryPrices: «Под зарплату» only — the base price per product, stamped on the row (never accounting).
     dto: { locationId?: string; reason?: string; writeOffReason?: WriteOffReason; lines: StockBatchLineDto[]; allowNegative?: boolean; salaryPrices?: Map<string, number> },
   ): Promise<StockBatchResultDto> {
     const organizationId = user.organizationId;
