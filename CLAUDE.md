@@ -2845,6 +2845,13 @@ backend `apps/api/src/crm/`, shared `packages/shared/src/crm.ts`, migration `202
   The screen also says what became of each message (`CrmComebackDto.reach`, 30.12.2026): READ / UNREAD = the app's chat opened after it or not; TELEGRAM = handed over there,
   Telegram never says whether it was read. «Чаты» always lists a customer waiting for an answer, however many notices came after. **OFF until OWNER/ADMIN presses «Включить отправку»** (`LoyaltySettings.comebackEnabled`, own endpoint `PUT /crm/comeback`, audited). The
   written-to leave «Сегодня» for 14 days. Texts: `comebackText` in `rhythm.ts` (= `docs/LAPSED-MESSAGES.md`).
+- **«Открытка всем»** (`/crm/mailing`, owner and his father, 30.12.2026, for New Year; `crm/mailing.service.ts`, shared `mailing.ts`, migration `20261230120000_loyalty_mailing`, additive;
+  spec `crm/mailing.spec.ts`): ONE picture + a short text to every customer who agreed to messages and is reachable by the app or Telegram; no gift (he refused 1 000 points for all). Two texts with
+  `{имя}` / `{баллы}`: whoever can spend ≥ 1 000 bonuses today sees their amount, nobody is told a few. The recipients are written down first (`LoyaltyMailingRecipient`), so a restart goes on where it
+  stopped and nobody gets it twice (key `mailing:{id}`); one at a time, not again within 12 h, 9:00–22:00 Almaty; «Остановить». «Отправить пробное» = both texts to one number. OWNER/ADMIN press it, never
+  «Помощник». Way: app (chat + push), else Telegram `sendPhoto`; only customers with WhatsApp consent and neither are listed for a person (wa.me + «Написали»). «Возврат клиентов» rests 3 days after it.
+  `ClubChatMessage.picture` = path under /site. The cards: `MAILING_PICTURES`, file in `public/site/promo/`. How the picture was made (he: «офигенные сообщения… коллаж будет дёшево»): real product pictures
+  cut out (rembg `isnet-general-use` + the plate as a fitted ellipse) on one ground, 4 cakes with prices, Literata + Onest; he chose RED over green. The first real sending was not watched when this was written.
 - **What a customer types to the Telegram bot now lands in CRM → «Чаты»** (`CustomerBotService.onText`; it used to be ignored, while our texts
   invite an answer); the staff's reply goes to the app's chat.
 - Not built yet (next): a WhatsApp inbox («Чаты») once Meta approves the number (or via Wazzup's API), automatic

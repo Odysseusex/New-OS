@@ -37,6 +37,7 @@ export * from "./ledger";
 export * from "./loyalty";
 export * from "./demo";
 export * from "./crm";
+export * from "./mailing";
 export * from "./debts";
 export * from "./directions";
 export * from "./bank";

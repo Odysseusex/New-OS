@@ -23,6 +23,7 @@ const HISTORY_DAYS = 3 * 365;
 const HOUR = 3_600_000;
 // Somebody from the bakery wrote to them lately: no automatic message on top.
 const STAFF_CONTACT_DAYS = 14;
+const MAILING_REST_DAYS = 3;
 const SENT_SHOWN = 100;
 const SENDER = "Бонусная программа";
 
@@ -45,7 +46,7 @@ export class ComebackService {
 
   private async candidates(organizationId: string, now: Date): Promise<Candidate[]> {
     const today = startOfZonedDay(now).getTime();
-    const [members, agreed, activity, written, contacts, app, phones] = await Promise.all([
+    const [members, agreed, activity, written, contacts, app, phones, mailed] = await Promise.all([
       this.prisma.loyaltyMember.findMany({ where: { organizationId }, select: { id: true, name: true, phone: true, status: true, mergedIntoId: true } }),
       marketingChannels(this.prisma, organizationId),
       buyerActivity(this.prisma, organizationId, "member", { since: new Date(today - HISTORY_DAYS * DAY), now }),
@@ -53,6 +54,7 @@ export class ComebackService {
       this.prisma.crmContact.findMany({ where: { organizationId, memberId: { not: null }, at: { gte: new Date(today - STAFF_CONTACT_DAYS * DAY) } }, select: { memberId: true } }),
       this.prisma.clubLoginRequest.findMany({ where: { organizationId, status: "USED", memberId: { not: null } }, select: { memberId: true }, distinct: ["memberId"] }),
       this.prisma.clubPushSubscription.findMany({ where: { organizationId }, select: { memberId: true }, distinct: ["memberId"] }),
+      this.prisma.loyaltyMailingRecipient.findMany({ where: { mailing: { organizationId, createdAt: { gt: new Date(now.getTime() - MAILING_REST_DAYS * DAY) } } }, select: { memberId: true } }),
     ]);
     const byId = new Map(members.map((m) => [m.id, m]));
     const finalId = mergeResolver(byId);
@@ -60,7 +62,8 @@ export class ComebackService {
     for (const m of members) idsOf.set(finalId(m.id), [...(idsOf.get(finalId(m.id)) ?? []), m.id]);
     const lastWritten = new Map<string, number>();
     for (const w of written) lastWritten.set(finalId(w.memberId), Math.max(lastWritten.get(finalId(w.memberId)) ?? 0, w.sentAt.getTime()));
-    const byStaff = new Set(contacts.map((c) => finalId(c.memberId as string)));
+    // A holiday card to everybody counts too: not two messages in a row.
+    const byStaff = new Set([...contacts, ...mailed].map((c) => finalId(c.memberId as string)));
 
     const gone = [...foldMerged(activity, finalId)].filter(([id, a]) => {
       const sent = lastWritten.get(id);

@@ -41,6 +41,7 @@ type Row = {
   kind: ClubChatKind;
   title: string | null;
   text: string;
+  picture: string | null;
   sentByName: string | null;
   readAt: Date | null;
 };
@@ -84,7 +85,7 @@ export class ClubChatService {
   }
 
   // An automatic notice, written once per key. Never throws.
-  async notice(memberId: string, key: string, message: { title: string | null; body: string }, by?: { id: string; fullName: string }): Promise<void> {
+  async notice(memberId: string, key: string, message: { title: string | null; body: string; picture?: string }, by?: { id: string; fullName: string }): Promise<void> {
     try {
       const member = await this.prisma.loyaltyMember.findUnique({ where: { id: memberId }, select: { organizationId: true, status: true } });
       if (!member || member.status !== LoyaltyMemberStatus.ACTIVE) return;
@@ -96,6 +97,7 @@ export class ClubChatService {
           kind: by ? ClubChatKind.TEXT : ClubChatKind.NOTICE,
           title: message.title,
           text: message.body,
+          picture: message.picture ?? null,
           noticeKey: key,
           sentById: by?.id ?? null,
           sentByName: by?.fullName ?? null,
@@ -292,6 +294,7 @@ export class ClubChatService {
       kind: r.kind,
       title: r.title,
       text: r.text,
+      picture: r.picture,
       byName: forStaff ? r.sentByName : null,
       read: r.readAt !== null,
     };

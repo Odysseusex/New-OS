@@ -947,6 +947,16 @@ body:has(.aa) {
   background: var(--aa-wheat-soft);
   box-shadow: none;
 }
+/* A card we sent: the picture edge to edge, its place kept while it loads. */
+.aa-bubble-pic {
+  display: block;
+  width: calc(100% + 26px);
+  max-width: none;
+  margin: -10px -13px 6px;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 17px 17px 0 0;
+}
 .aa-bubble b {
   font-weight: 700;
 }

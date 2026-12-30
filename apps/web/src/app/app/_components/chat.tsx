@@ -82,6 +82,7 @@ export function ChatTab({ onRead }: { onRead: () => void }) {
             <div key={m.id} className="aa-chat-item">
               {divider && <div className="aa-chat-day">{day}</div>}
               <div className={`aa-bubble ${mine ? "out" : "in"}${m.kind === "NOTICE" ? " notice" : ""}`}>
+                {m.picture && <img src={m.picture} alt="" className="aa-bubble-pic" />}
                 {m.title && <b>{m.title}</b>}
                 <span>{m.text}</span>
                 <time dateTime={m.at} title={fmtDayTime(m.at)}>

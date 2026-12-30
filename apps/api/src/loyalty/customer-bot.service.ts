@@ -43,6 +43,8 @@ import { WhatsAppService, WhatsAppTemplateKey } from "./whatsapp.service";
 
 export interface BotTransport {
   send(chatId: string, text: string, extra?: object): Promise<void>;
+  // A picture (path under /site) with the text under it.
+  photo?(chatId: string, picture: string, text: string): Promise<void>;
 }
 
 export interface BotReply {
@@ -50,6 +52,8 @@ export interface BotReply {
   extra?: object;
 }
 
+// Where the pictures of our messages are served from.
+const PUBLIC_SITE = "https://www.ar-amir.com";
 const BOT_NAME = "Клиент (Telegram)";
 const EXPIRY_NOTICE_DAYS = 7;
 const MAX_MERGE_HOPS = 10;
@@ -98,7 +102,7 @@ export class CustomerBotService implements OnModuleInit {
     }
     const bot = new Telegraf(token);
     this.bot = bot;
-    this.transport = { send: async (chatId, text, extra) => void (await bot.telegram.sendMessage(chatId, text, { parse_mode: "HTML", ...(extra ?? {}) })) };
+    this.transport = { send: async (chatId, text, extra) => void (await bot.telegram.sendMessage(chatId, text, { parse_mode: "HTML", ...(extra ?? {}) })), photo: (chatId, picture, text) => this.sendPhoto(bot, chatId, picture, text) };
     this.registerHandlers(bot);
     await this.connect();
     // Self-heal (15.11.2026: the bot stopped answering /start while the server was up): every
@@ -573,7 +577,7 @@ export class CustomerBotService implements OnModuleInit {
   private async inApp(
     memberId: string,
     key: string,
-    build: () => Promise<{ title: string | null; body: string }>,
+    build: () => Promise<{ title: string | null; body: string; picture?: string }>,
     by?: { id: string; fullName: string },
   ): Promise<boolean> {
     try {
@@ -597,6 +601,39 @@ export class CustomerBotService implements OnModuleInit {
   // Telegram, for whoever WhatsApp does not cover and who linked the bot.
   private async viaTelegram(memberId: string): Promise<boolean> {
     return this.isEnabled() && (await this.reachableIds([memberId])).has(memberId);
+  }
+
+  // Telegram fetches the picture from our site once; after that its own copy is used.
+  private pictureIds = new Map<string, string>();
+  private async sendPhoto(bot: Telegraf, chatId: string, picture: string, text: string): Promise<void> {
+    const attempt = async () => {
+      const sent = await bot.telegram.sendPhoto(chatId, this.pictureIds.get(picture) ?? `${PUBLIC_SITE}${picture}`, { caption: text, parse_mode: "HTML" });
+      const own = sent.photo?.[sent.photo.length - 1]?.file_id;
+      if (own) this.pictureIds.set(picture, own);
+    };
+    try {
+      await attempt();
+    } catch (err) {
+      // «Too many requests»: wait as long as Telegram asks, once.
+      const wait = (err as { response?: { parameters?: { retry_after?: number } } }).response?.parameters?.retry_after;
+      if (!wait || wait > 60) throw err;
+      await new Promise((r) => setTimeout(r, (wait + 1) * 1000));
+      await attempt();
+    }
+  }
+
+  // A picture with a text («Открытка всем»), by the first way that rings: the app, else
+  // Telegram; without either it waits in the app's chat. Safe to repeat with the same key.
+  async sendPicture(memberId: string, message: { text: string; picture: string }, key: string): Promise<"APP" | "TELEGRAM" | "CHAT" | "NONE"> {
+    try {
+      if (await this.inApp(memberId, key, async () => ({ title: null, body: message.text, picture: message.picture }))) return "APP";
+      if (await this.prisma.loyaltyMessageLog.findUnique({ where: { memberId_key: { memberId, key } } })) return "TELEGRAM";
+      if ((await this.viaTelegram(memberId)) && (await this.sendToMember(memberId, escapeHtml(message.text), key, null, message.picture))) return "TELEGRAM";
+      return this.chat && (await this.chat.isAppMember(memberId)) ? "CHAT" : "NONE";
+    } catch (err) {
+      this.logger.error(`Picture for ${memberId} failed`, err instanceof Error ? err.stack : String(err));
+      return "NONE";
+    }
   }
 
   // Never throws.
@@ -643,7 +680,7 @@ export class CustomerBotService implements OnModuleInit {
   }
 
   // The single gate every outgoing message passes. Returns whether it went out.
-  async sendToMember(memberId: string, text: string, key: string, sentById: string | null): Promise<boolean> {
+  async sendToMember(memberId: string, text: string, key: string, sentById: string | null, picture?: string): Promise<boolean> {
     if (!this.transport) return false;
     const reachable = await this.reachableIds([memberId]);
     if (!reachable.has(memberId)) return false;
@@ -656,7 +693,8 @@ export class CustomerBotService implements OnModuleInit {
       return false;
     }
     try {
-      await this.transport.send(link.chatId, text);
+      if (picture && this.transport.photo) await this.transport.photo(link.chatId, picture, text);
+      else await this.transport.send(link.chatId, text);
       return true;
     } catch (err) {
       const code = (err as { response?: { error_code?: number } }).response?.error_code;
