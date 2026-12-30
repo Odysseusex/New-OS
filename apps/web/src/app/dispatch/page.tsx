@@ -83,6 +83,11 @@ const PRINT_FORMS = [
     title: "Ценник: Домашние яйца",
     pages: "3 ценника на листе: 1 шт — 100 ₸, 10 шт за 1 000 ₸",
   },
+  {
+    href: "/print/gift-certificate.html",
+    title: "Табличка на кассу: подарочный сертификат",
+    pages: "2 таблички на листе, на казахском и русском",
+  },
 ];
 
 function printForm(href: string) {

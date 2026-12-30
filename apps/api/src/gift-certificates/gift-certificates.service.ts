@@ -3,6 +3,7 @@ import { GiftCertificate, Prisma } from "@prisma/client";
 import {
   CashAccountType,
   CashMovementType,
+  GIFT_CERTIFICATE_CANCEL_ROLES,
   GIFT_CERTIFICATE_GIFT_ROLES,
   GIFT_CERTIFICATE_VIEW_ROLES,
   GiftCertificateDto,
@@ -21,6 +22,7 @@ import { FiscalSettings } from "../fiscal/fiscal.settings";
 import { CashMovementsService } from "../finance/cash-movements.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { businessDateOf, businessDayRange } from "../reconciliation/reconciliation.service";
+import { tellCertificateNews } from "./certificate-news";
 import { burnRest, certificateAccountId, certificateRefusal, createCertificate } from "./gift-certificate-core";
 import { CancelGiftCertificateDto, IssueGiftCertificateDto, PrepareGiftCertificatesDto, SellGiftCertificateDto } from "./gift-certificates.dto";
 
@@ -53,6 +55,7 @@ export function toCertificateDto(c: GiftCertificate, withCode: boolean, now = ne
     usedSaleNumber: c.usedSaleNumber,
     usedAmount: c.usedAmount?.toNumber() ?? null,
     cancelledAt: c.cancelledAt?.toISOString() ?? null,
+    cancelledByName: c.cancelledByName,
     cancelReason: c.cancelReason,
   };
 }
@@ -101,6 +104,7 @@ export class GiftCertificatesService {
         });
         return certificate;
       });
+      tellCertificateNews({ kind: "SOLD", organizationId: user.organizationId, ids: [row.id] });
       return toCertificateDto(row, true);
     } catch (err) {
       // The same press sent twice at once: the second finds what the first has just made.
@@ -146,6 +150,7 @@ export class GiftCertificatesService {
     const code = parseCertificateBarcode(dto.code);
     if (!code) throw new BadRequestException("Это не подарочный сертификат");
     const location = await this.pointOf(user, dto.locationId, gift);
+    let resent = false;
     const row = await this.prisma.$transaction(async (tx) => {
       // The organization's row first, like every other certificate document: one may make the hidden account.
       await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${user.organizationId} FOR UPDATE`;
@@ -176,7 +181,10 @@ export class GiftCertificatesService {
           certificate.locationId === (location?.id ?? null) &&
           certificate.terminalTransactionId === (dto.terminalPayment?.transactionId ?? null) &&
           now.getTime() - certificate.issuedAt.getTime() < RESENT_WITHIN_MS;
-        if (ownResend) return certificate;
+        if (ownResend) {
+          resent = true;
+          return certificate;
+        }
         throw new BadRequestException(
           certificate.status === "ACTIVE" ? `Сертификат № ${certificate.number} уже продан` : (certificateRefusal(certificate, now) ?? "Сертификат нельзя продать"),
         );
@@ -192,6 +200,7 @@ export class GiftCertificatesService {
       });
       return certificate;
     });
+    if (!resent) tellCertificateNews({ kind: "SOLD", organizationId: user.organizationId, ids: [row.id] });
     return toCertificateDto(row, false);
   }
 
@@ -259,10 +268,9 @@ export class GiftCertificatesService {
   }
 
   async cancel(user: AuthenticatedUser, id: string, dto: CancelGiftCertificateDto): Promise<GiftCertificateDto> {
-    assertPersonalTill(user);
+    if (!GIFT_CERTIFICATE_CANCEL_ROLES.includes(user.role as Role)) throw new ForbiddenException("Аннулировать сертификат может только владелец или администратор");
     const found = await this.prisma.giftCertificate.findFirst({ where: { id, organizationId: user.organizationId } });
     if (!found) throw new NotFoundException("Сертификат не найден");
-    if (!this.seesAll(user) && found.locationId !== user.locationId) throw new ForbiddenException("Сертификат выпущен на другой точке");
     if (found.status !== "ACTIVE" && found.status !== "PREPARED") throw new BadRequestException(certificateRefusal(found) ?? "Сертификат нельзя аннулировать");
     const row = await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.giftCertificate.updateMany({
@@ -294,6 +302,7 @@ export class GiftCertificatesService {
       });
       return tx.giftCertificate.findUniqueOrThrow({ where: { id } });
     });
+    tellCertificateNews({ kind: "CANCELLED", organizationId: user.organizationId, ids: [id] });
     return toCertificateDto(row, false);
   }
 

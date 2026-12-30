@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Табличка: подарочный сертификат</title>
+<style>
+@font-face{font-family:"Waybill Display";font-weight:400;src:url(/fonts/Forum-cyrillic-ext.woff2) format("woff2");unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:"Waybill Display";font-weight:400;src:url(/fonts/Forum-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Waybill Display";font-weight:400;src:url(/fonts/Forum-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@page{size:A4 portrait;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#fff}
+body{font-family:"Helvetica Neue",Arial,sans-serif;color:#1c1917;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet{width:210mm;margin:0 auto}
+.tag{height:148mm;padding:14mm 16mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.tag+.tag{border-top:0.3mm dashed #a8a29e}
+.brand{font-family:"Waybill Display",Georgia,serif;font-size:20pt;color:#a8a29e;letter-spacing:0.08em;margin-bottom:8mm}
+.main{font-size:24pt;font-weight:600;line-height:1.25}
+.sub{font-size:14pt;color:#57534e;margin-top:3mm}
+.line{width:40mm;border-top:0.3mm solid #d6d3d1;margin:8mm 0}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="tag"><p class="brand">Ar-Amir</p>
+    <p class="main">Сыйлық сертификатын сатып алсаңыз,<br>чекті міндетті түрде алыңыз</p><p class="sub">Кассадан өтпеген сертификат жарамсыз</p>
+    <p class="line"></p>
+    <p class="main">Покупая подарочный сертификат,<br>обязательно возьмите чек</p><p class="sub">Сертификат, не проведённый через кассу, не действует</p></div>
+  <div class="tag"><p class="brand">Ar-Amir</p>
+    <p class="main">Сыйлық сертификатын сатып алсаңыз,<br>чекті міндетті түрде алыңыз</p><p class="sub">Кассадан өтпеген сертификат жарамсыз</p>
+    <p class="line"></p>
+    <p class="main">Покупая подарочный сертификат,<br>обязательно возьмите чек</p><p class="sub">Сертификат, не проведённый через кассу, не действует</p></div>
+</div>
+</body>
+</html>

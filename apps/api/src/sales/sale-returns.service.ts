@@ -19,6 +19,7 @@ import { CashMovementsService } from "../finance/cash-movements.service";
 import { FiscalService, buildFiscalSaleRequest } from "../fiscal/fiscal.service";
 import { FiscalSettings } from "../fiscal/fiscal.settings";
 import { CreateSaleReturnDto } from "./dto/create-sale-return.dto";
+import { tellCertificateNews } from "../gift-certificates/certificate-news";
 import { returnToCertificates } from "../gift-certificates/gift-certificate-core";
 import { toCertificateDto } from "../gift-certificates/gift-certificates.service";
 import { allocateRefund, validateRefundOverride } from "./refund-allocation";
@@ -343,6 +344,7 @@ export class SaleReturnsService {
 
     const moved = loyaltyMoved as { memberId: string; pointsRefunded: number; pointsReversed: number } | null;
     if (moved) void this.customerBot?.notifyReturn(moved.memberId, created.id, moved.pointsRefunded, moved.pointsReversed);
+    if (reissued.length > 0) tellCertificateNews({ kind: "REISSUED", organizationId: user.organizationId, ids: reissued.map((c) => c.id) });
     return {
       ...this.toDto({ ...created, fiscalReceipt: receipt ?? created.fiscalReceipt }),
       certificates: reissued.map((c) => toCertificateDto(c, true)),

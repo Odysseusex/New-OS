@@ -16,6 +16,8 @@ import { LedgerReportsService } from "../ledger/ledger-reports.service";
 import { LedgerService } from "../ledger/ledger.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { businessDateOf, ReconciliationService } from "../reconciliation/reconciliation.service";
+import { CertificateNews, onCertificateNews } from "./certificate-news";
+import { CertificateNotifier } from "./certificate-notifier.service";
 import { GiftCertificatesService } from "./gift-certificates.service";
 
 // «Подарочный сертификат», in a fresh organization with the general ledger ON: buying one is money and
@@ -232,5 +234,45 @@ describe("подарочный сертификат", () => {
     expect(pathAllowedForRole(Role.ASSISTANT, "/gift-certificates", "POST")).toBe(true);
     expect(pathAllowedForRole(Role.ASSISTANT, "/gift-certificates/abc/cancel", "POST")).toBe(false);
     expect(pathAllowedForRole(Role.DISPATCHER, "/gift-certificates", "GET")).toBe(false);
+  });
+
+  it("the owner and administrators are told of each sale, use and cancellation; only they may cancel", async () => {
+    const owner = await prisma.user.findUniqueOrThrow({ where: { id: org.user.id } });
+    const telegramId = `cert-${org.organizationId}`;
+    await prisma.user.update({ where: { id: org.user.id }, data: { telegramId, role: Role.OWNER } });
+    const sent: [string, string][] = [];
+    const notifier = new CertificateNotifier(prisma, { isEnabled: () => true, sendMessage: async (to: string, text: string) => void sent.push([to, text]) } as never);
+    const news: CertificateNews[] = [];
+    const stop = onCertificateNews((n) => void news.push(n));
+    try {
+      const [a, b] = await certificates.prepare(org.user, { amount: 5000, count: 2, clientId: "news" });
+      expect(news).toEqual([]);
+      await certificates.sell(cashier, { code: a.code!, payment: Pay.CASH });
+      await certificates.sell(cashier, { code: a.code!, payment: Pay.CASH }); // the lost answer asked again
+      await certificates.sell(cashier, { code: b.code!, payment: Pay.CARD });
+      const sale = await sell(4, { certificateCodes: [a.code] }, cashier);
+      for (const role of [Role.CASHIER, Role.SENIOR_CASHIER, Role.STORE_MANAGER]) {
+        await expect(certificates.cancel({ ...cashier, role }, b.id, { reason: "Хочу деньги", refund: true })).rejects.toThrow(/только владелец или администратор/);
+      }
+      await certificates.cancel(org.user, b.id, { reason: "Покупатель <передумал>", refund: true });
+      expect(news.map((n) => n.kind)).toEqual(["SOLD", "SOLD", "USED", "CANCELLED"]);
+
+      for (const n of news) await notifier.tell(n);
+      expect(sent.map(([to]) => to)).toEqual(Array(4).fill(telegramId));
+      const text = sent.map(([, t]) => t);
+      expect(text[2]).toContain(`Чек № ${sale.number}`);
+      expect(text[2]).toContain("Продан и использован в один день на одной точке");
+      expect(text[2]).toContain(cashier.fullName);
+      expect(text[3]).toContain("Деньги возвращены");
+      expect(text[3]).toContain("&lt;передумал&gt;");
+      // The barcode never travels in a message.
+      expect(text.join().includes(a.code!) || text.join().includes(b.code!)).toBe(false);
+      const row = (await certificates.list(org.user)).find((c) => c.id === b.id);
+      expect(row).toMatchObject({ issuedByName: cashier.fullName, cancelledByName: org.user.fullName });
+      await cleanBooks();
+    } finally {
+      stop();
+      await prisma.user.update({ where: { id: org.user.id }, data: { telegramId: owner.telegramId, role: owner.role } });
+    }
   });
 });
