@@ -329,11 +329,11 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-gift .here { margin-top: 2px; padding: 2px 11px 3px; border-radius: 11px; background: #ffe0a0; color: #9a4a08; font-weight: 900; }
 .hx-gift .left { animation: gd-pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
 .hx-bake .hx-slots { margin: 13px 0 20px; }
-.hx-games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.hx-games { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 10px; }
 .gd .hx-game { position: relative; display: flex; align-items: center; gap: 5px; height: 74px; padding: 0 6px 3px 4px; border-radius: 22px; color: #fff; text-align: left; background: linear-gradient(#ffb347, #ee7413); box-shadow: 0 5px 0 #a8430a, inset 0 2px 0 rgba(255, 255, 255, 0.6); transition: transform 0.1s; }
 .gd .hx-game.tower { background: linear-gradient(#ff7f9c, #dd2f5c); box-shadow: 0 5px 0 #95163a, inset 0 2px 0 rgba(255, 255, 255, 0.6); }
 .hx-game:active { transform: translateY(4px); }
-.hx-game > img { flex: none; width: 66px; height: 66px; margin-top: -10px; }
+.hx-game > img { flex: none; width: 60px; height: 60px; margin-top: -10px; }
 .hx-game span { min-width: 0; white-space: nowrap; font-size: 12.5px; line-height: 1.15; font-weight: 800; opacity: 1; text-shadow: 0 1px 0 rgba(110, 30, 0, 0.45); }
 .hx-game span b { display: block; margin-bottom: 1px; font-size: 18px; line-height: 1.1; font-weight: 900; white-space: nowrap; }
 .hx-game em { position: absolute; right: 7px; top: -11px; display: flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 12px; background: #fff8ea; color: #c2410c; font-style: normal; font-size: 13px; font-weight: 900; box-shadow: 0 2px 5px rgba(80, 25, 0, 0.35); }
@@ -342,9 +342,9 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-games.ready em { animation: hx-hop 1.5s ease-in-out infinite; }
 @media (max-width: 350px) {
   .gd .hx-game { gap: 3px; height: 66px; }
-  .hx-game > img { width: 50px; height: 50px; margin-left: -1px; }
+  .hx-game > img { width: 46px; height: 46px; margin-left: -1px; }
   .hx-game span { font-size: 11px; }
-  .hx-game span b { font-size: 15.5px; }
+  .hx-game span b { font-size: 15px; }
   .hx-gift b { font-size: 18px; }
 }
 @media (max-height: 700px) { .hx-bake .hx-slots { margin: 9px 0 17px; } .hx-gift > span, .hx-gift > span img { width: 48px; height: 48px; } .hx-slots { margin: 8px 0 17px; } }
