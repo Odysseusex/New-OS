@@ -2700,11 +2700,10 @@ now (too much work for cashiers and confectioners). The splash is NOT the logo (
 bakers' posted notes per point (a public read needs its own endpoint). A raffle like the competitor's needs a lawyer's
 word first. Kazakh language: asked for by the look of the competitor, not built (the toggle in the demo is a stub).
 
-**«Свой торт» — the CURRENT direction (31.12.2026), read `docs/GAME.md` first.** After «Своя пекарня» with animal guests was thrown out by the
-owner («большинство эгоисты… зачем нам угощать ёжика», «переделай абсолютно всё») the whole customer app was built anew around a cake of the
-person's own: `ar-amir.com/app/tort` (`app/app/tort/`, real-time 3D by three.js). Purchases bring layers, a full cake = a chosen gift, flavours open by
-tasting our goods, «Три в ряд» stays and gives decorations, the best cake is to be really baked. A demo: no server side. His ideas are
-EXAMPLES, never orders: don't throw out what he only mentioned. Show a finished thing, never a schematic sketch or a long text.
+**Three new game concepts were shown on 31.12.2026 and ALL rejected; the demo is back to what it was** (owner: «убери все что сделал новое, верни
+старую, потом подумаем»): stickers for purchases; «Своя пекарня» (goods bought appear in one's own shop, animal guests buy them — «зачем мне угощать
+ёжика, большинство эгоисты»); «Свой торт» (a 3D cake of one's own, layers from purchases, a contest — commit 40fe1dc, reverted whole). Don't
+bring any of them back or start another concept unasked. «Три в ряд» was never to be thrown out: what he names is an example, not an order.
 
 **The general clean-up of the demo (26.12.2026, owner: «исправляй свои косяки… доведи до совершенства, только потом скинь ссылку»).**
 `/app/demo` + `/app/igra` are now one thing; what a fresh session must know:

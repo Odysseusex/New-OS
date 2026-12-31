@@ -139,10 +139,9 @@ export function LevelEnd({ win, stars, score, tower = false, guest, record = fal
   );
 }
 
-export function PlayLevel({ index, guest, won, fx, sound, flame, help, step, lesson, canBuild, onTaught, onWin, onLose, onExit, ending }: {
+export function PlayLevel({ index, guest, won, fx, sound, flame, help, step, lesson, canBuild, onTaught, onWin, onLose, onExit }: {
   index: number; /** A guest's order instead of the next level of the road. */ guest?: Guest; won?: Won | null; fx: Fx; sound: Sound; flame: number; help: number; step: BakeStep | null; lesson: boolean; canBuild: boolean;
   onTaught: (id: string) => void; onWin: (r: LevelResult) => void; onLose: () => void; onExit: (how: "leave" | "again" | "next") => void;
-  /** Another screen at the end (the cake app gives decorations, not stars). */ ending?: (win: boolean) => ReactNode;
 }) {
   const [lv] = useState(() => (guest ? guestLevel(guest) : levelAt(index)));
   const root = useRef<HTMLDivElement>(null);
@@ -394,8 +393,7 @@ export function PlayLevel({ index, guest, won, fx, sound, flame, help, step, les
         )}
 
         {ask && !end && <LeaveAsk onStay={() => { fx.tap(); setAsk(false); }} onLeave={() => { fx.tap(); onExit("leave"); }} />}
-        {end && ending?.(end.win)}
-        {end && !ending && <LevelEnd {...end} guest={guest} step={guest ? null : step} canBuild={canBuild} won={won} fx={fx} onExit={onExit} />}
+        {end && <LevelEnd {...end} guest={guest} step={guest ? null : step} canBuild={canBuild} won={won} fx={fx} onExit={onExit} />}
         {flame > 0 && ready && <span className="mx-flame"><Fire size={18} /> +{flame} хода</span>}
       </div>
     </OnTop>
