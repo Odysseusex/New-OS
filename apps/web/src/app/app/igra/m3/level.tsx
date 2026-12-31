@@ -100,7 +100,7 @@ function CountUp({ to, from = 0, onTick }: { to: number; from?: number; onTick?:
 /** What a won level brought besides its stars. */
 export interface Won { /** The ingredient it brought closer, and by how much. */ icon: string; name: string; came: string | null; gain: number; left: number; hot: boolean }
 
-export function LevelEnd({ win, stars, score, tower = false, guest, step, canBuild, won, fx, onExit }: { won?: Won | null; win: boolean; stars: number; score: number; tower?: boolean; guest?: Guest; step: BakeStep | null; canBuild: boolean; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
+export function LevelEnd({ win, stars, score, tower = false, guest, record = false, step, canBuild, won, fx, onExit }: { /** Taller than ever before. */ record?: boolean; won?: Won | null; win: boolean; stars: number; score: number; tower?: boolean; guest?: Guest; step: BakeStep | null; canBuild: boolean; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
   const go = (how: "leave" | "again" | "next") => () => { fx.tap(); onExit(how); };
   return (
     <div className={`gd-over ${win ? "card mx-win" : "m3-lose"}`}>
@@ -109,7 +109,7 @@ export function LevelEnd({ win, stars, score, tower = false, guest, step, canBui
         {win && <div className="mx-end-stars">{[0, 1, 2].map((s) => <Pic key={s} name="star" size={s === 1 ? 104 : 84} className={s < stars ? "on" : "off"} />)}</div>}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {guest ? <img className="hx-guest-end" src={guestPic(guest, win)} alt="" /> : <Mascot size={180} mood={win ? "joy" : "worry"} />}
-        <h2>{win ? (guest ? "Спасибо!" : "Получилось!") : "Почти получилось"}</h2>
+        <h2>{win ? (guest ? "Спасибо!" : record ? "Новый рекорд!" : "Получилось!") : "Почти получилось"}</h2>
         {win ? tower && <p><CountUp to={score} /> этажей</p> : <p>{tower ? `Нужно ${TOWER_GOAL} этажей` : "+3 хода на новую попытку"}</p>}
         {win && won && (won.gain > 0 || won.hot) && (
           <div className="mx-gain">
@@ -132,9 +132,9 @@ export function LevelEnd({ win, stars, score, tower = false, guest, step, canBui
         </button>
       )}
       {win && guest && <button className="gd-btn" onClick={go("leave")}>В пекарню</button>}
-      {win && !step && !guest && <button className="gd-btn" onClick={go(canBuild ? "leave" : "next")}>{canBuild ? "В пекарню" : "Дальше"}</button>}
+      {win && !step && !guest && <button className="gd-btn" onClick={go(canBuild ? "leave" : "next")}>{canBuild ? "В пекарню" : tower ? "Ещё раз" : "Дальше"}</button>}
       {!(win && (step || canBuild || guest)) && <button className="m3-end-map" onClick={go("leave")}>В пекарню</button>}
-      {win && !step && canBuild && !guest && <button className="m3-end-map" onClick={go("next")}>Следующий уровень</button>}
+      {win && !step && canBuild && !guest && <button className="m3-end-map" onClick={go("next")}>{tower ? "Ещё раз" : "Следующий уровень"}</button>}
     </div>
   );
 }

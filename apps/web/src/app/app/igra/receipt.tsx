@@ -10,7 +10,7 @@ import { Photo } from "./panels";
 import { Stand } from "./stand";
 
 /** What one purchase brought, on ONE screen: first the ingredient — it is what the customer waits for — then the rest. */
-export function Receipt({ p, fx, onPlay, onDone }: { p: DemoPurchase; fx: Fx; onPlay: () => void; onDone: () => void }) {
+export function Receipt({ p, fx, onDone }: { p: DemoPurchase; fx: Fx; onDone: () => void }) {
   useBack(onDone);
   const [shown, setShown] = useState(0);
   const rows = 3 + (p.opened ? 1 : 0);
@@ -38,8 +38,7 @@ export function Receipt({ p, fx, onPlay, onDone }: { p: DemoPurchase; fx: Fx; on
         {p.opened && <div className={tile(4)}><span className="hx-tile-pic"><Photo id={p.opened.photo} /></span><div><b>{p.opened.name}</b><span>Новый рецепт</span></div></div>}
       </div>
       <div className={`hx-receipt-go${shown > rows ? " in" : ""}`}>
-        <button className="gd-btn" onClick={(e) => { e.stopPropagation(); onPlay(); }}>{first && r && p.after ? r.steps[p.after.done].add : "В пекарню"}</button>
-        {first && <button className="m3-end-map" onClick={(e) => { e.stopPropagation(); onDone(); }}>Позже</button>}
+        <button className="gd-btn" onClick={(e) => { e.stopPropagation(); onDone(); }}>Играть</button>
       </div>
     </div>
   );

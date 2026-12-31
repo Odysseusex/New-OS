@@ -760,7 +760,7 @@ function PlayCard({ state }: { state: DemoState }) {
           <span className="nx-play__facts"><i><Fire size={21} /> {state.streak}</i>{guest && <i><img className="nx-play__guest" src={guestPic(guest)} alt="" /> {guest.name}</i>}</span>
           <b>{r ? r.mine : "Что испечём?"}</b>
           <small>{step ? step.came : r && coming ? `Купи ещё на ${money(toBuy(state.bake!))}` : "Испеки — и забери в пекарне"}</small>
-          <span className="nx-play__go">{step ? step.add : !r ? "Выбрать" : guest ? `Угостить ${guest.whom}` : "Играть"}</span>
+          <span className="nx-play__go">{!r ? "Выбрать" : "Играть"}</span>
         </span>
       </Link>
       {opening && built != null && createPortal(

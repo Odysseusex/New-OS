@@ -17,8 +17,7 @@ import { GAME_STREAK_BONUS, streakBonusPercent } from "@bakery-os/shared";
 // and a score forged on a phone is worth nothing. Levels are free without limits: no lives, no energy to run out of.
 // The other way round a purchase makes the game better, not possible: the oven stays hot for a day, wins count twice.
 
-export type StepGame = "match" | "tower";
-export interface BakeStep { icon: string; name: string; add: string; came: string; game: StepGame }
+export interface BakeStep { icon: string; name: string; add: string; came: string }
 export interface Recipe {
   id: string; name: string; mine: string; price: number; photo: string;
   /** Pictures <art>1…N.webp in public/site/app/igra/bake: the dessert after each step. Null = not drawn yet. */
@@ -37,15 +36,15 @@ export const WIN_WORTH = 100;
 export const GUEST_WORTH = 300;
 /** A purchase heats the oven for a day. */
 export const HOT_HOURS = 24;
-const S = (icon: string, name: string, acc: string, came: string, game: StepGame = "match"): BakeStep => ({ icon, name, add: `Добавить ${acc}`, came: `${name} ${came}`, game });
+const S = (icon: string, name: string, acc: string, came: string): BakeStep => ({ icon, name, add: `Добавить ${acc}`, came: `${name} ${came}` });
 const recipe = (id: string, name: string, mine: string, price: number, photo: string, art: string | null, steps: BakeStep[], room?: number): Recipe => {
   const raw = price / BUY_SHARE / Math.max(1, steps.length), round = raw > 5000 ? 1000 : 500;
   return { id, name, mine, price, photo, art, steps, room, cost: Math.ceil(raw / round - 0.01) * round };
 };
 export const RECIPES: Recipe[] = [
   recipe("vatrushka", "Ватрушка с вишней", "Твоя ватрушка", 350, "vatrushka", "va", [S("flour", "Мука", "муку", "приехала"), S("curd", "Творог", "творог", "приехал"), S("cherry", "Вишня", "вишню", "приехала"), S("crumb", "Посыпка", "посыпку", "приехала")]),
-  recipe("cloud", "Десерт «Облако»", "Твоё «Облако»", 1200, "cloud", "cl", [S("cocoa", "Какао", "какао", "приехало", "tower"), S("butter", "Масло", "масло", "приехало"), S("cream", "Сливки", "сливки", "приехали")]),
-  recipe("frambini", "Порционный «Фрамбини»", "Твой «Фрамбини»", 1800, "frambini-slice", "fr", [S("cocoa", "Какао", "какао", "приехало", "tower"), S("cream", "Сливки", "сливки", "приехали"), S("jam", "Малина", "малину", "приехала", "tower"), S("chocolate", "Шоколад", "шоколад", "приехал"), S("berry", "Ягода", "ягоду", "приехала")], 17),
+  recipe("cloud", "Десерт «Облако»", "Твоё «Облако»", 1200, "cloud", "cl", [S("cocoa", "Какао", "какао", "приехало"), S("butter", "Масло", "масло", "приехало"), S("cream", "Сливки", "сливки", "приехали")]),
+  recipe("frambini", "Порционный «Фрамбини»", "Твой «Фрамбини»", 1800, "frambini-slice", "fr", [S("cocoa", "Какао", "какао", "приехало"), S("cream", "Сливки", "сливки", "приехали"), S("jam", "Малина", "малину", "приехала"), S("chocolate", "Шоколад", "шоколад", "приехал"), S("berry", "Ягода", "ягоду", "приехала")], 17),
   recipe("san-sebastian", "Десерт «Сан-Себастьян»", "", 1200, "san-sebastian", null, []),
   recipe("cr-pistachio", "Круассан «Фисташка»", "", 1100, "cr-pistachio", null, []),
   recipe("trifle-napoleon", "Трайфл «Наполеон»", "", 1300, "trifle-napoleon", null, []),
@@ -108,10 +107,12 @@ export const hotLeft = (s: DemoState) => Math.max(0, (s.hot ?? 0) - Date.now());
 export const stageArt = (r: Recipe, done: number) => (r.art && done > 0 ? `/site/app/igra/bake/${r.art}${Math.min(done, r.steps.length)}.webp` : null);
 export const ingredient = (icon: string) => `/site/app/igra/bake/${icon}.webp`;
 
-const KEY = "ar.demo.v7";
+const KEY = "ar.demo.v8", BEFORE = "ar.demo.v7";
 function read(): DemoState {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY), old = raw ? null : localStorage.getItem(BEFORE);
+    // what the game is about is told again: it has changed
+    if (old) return { ...DEMO_START, ...(JSON.parse(old) as Partial<DemoState>), intro: false };
     if (raw) return { ...DEMO_START, ...(JSON.parse(raw) as Partial<DemoState>) };
   } catch { /* storage refused: the demo starts from its first state */ }
   return DEMO_START;

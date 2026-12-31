@@ -100,12 +100,12 @@ export function Intro({ onDone }: { onDone: () => void }) {
   return (
     <div className="hx-intro">
       <div className="hx-intro-in">
-        <h2>Испеки —<br />и забери настоящую</h2>
+        <h2>Играй —<br />и забирай подарки</h2>
         <ol>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <li><span>{["flour", "curd", "cherry"].map((x) => <img key={x} src={ingredient(x)} alt="" />)}</span><b>Покупаешь — приезжают продукты</b></li>
-          <li><span><Stand bake={{ id: r.id, done: 3, have: 0, money: 0 }} /></span><b>Играешь — подарок ближе</b></li>
-          <li><span className="ph"><Photo id={r.photo} /></span><b>Готово — забираешь в пекарне</b></li>
+          <li><span>{["flour", "curd", "cherry"].map((x) => <img key={x} src={ingredient(x)} alt="" />)}</span><b>Покупаешь — подарок печётся</b></li>
+          <li><span><Stand bake={{ id: r.id, done: 3, have: 0, money: 0 }} /></span><b>Играешь — печётся быстрее</b></li>
+          <li><span className="ph"><Photo id={r.photo} /></span><b>Готов — забираешь в пекарне</b></li>
         </ol>
         <button className="gd-btn" onClick={onDone}>Начать</button>
       </div>

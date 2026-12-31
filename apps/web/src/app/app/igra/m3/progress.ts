@@ -4,7 +4,11 @@
 // browser only (the demo): when the game goes to real customers this moves to the server.
 
 export interface Progress {
+  /** «Три в ряд», level by level. */
   stars: number[];
+  /** «Башня торта»: the two games are chosen freely and go on independently, their stars lie in one purse. */
+  towers?: number[];
+  lostTower?: number;
   /** Steps of the renovation already done. */
   built: number;
   /** Losses in a row on the current level: each one brings three moves more, so everybody gets through. */
@@ -22,7 +26,7 @@ export interface Progress {
   /** Stars from the guests, and losses in a row on today's order. */
   extra?: number;
   lostGuest?: number;
-  /** The tallest tower built for fun on the terrace. */
+  /** The tallest tower so far. */
   tower?: number;
   /** Demo only: days gone ahead by the «новый день» button. */
   shift?: number;
@@ -58,13 +62,19 @@ export const TASKS: Task[] = [
 export const BAKERY = 8;
 export const room = (step: number) => `/site/app/igra/m3/room${step}.webp?v=1`;
 
-const KEY = "gd.m3.v5";
-/** From the first level, so that the lessons are seen; the bakery is already half done (nobody wants cobwebs in a bakery's app). */
-const START: Progress = { stars: [], built: 4, lost: 0, taught: [], free: 14 };
+const KEY = "gd.m3.v6", BEFORE = "gd.m3.v5";
+/** The demo opens on the terrace with a purse for its first steps: whoever judges it sees the work at once (owner, 31.12.2026). A real
+ * newcomer would start at { built: 4, free: 14 }, the bakery half done. */
+const SHOWN = 9, PURSE = 15;
+const START: Progress = { stars: [], built: SHOWN, lost: 0, taught: [], free: 51 + PURSE };
 export function readProgress(): Progress {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Progress> | null;
-    return v && Array.isArray(v.stars) ? { stars: v.stars.map((x) => Number(x) || 0), built: Math.min(TASKS.length, Number(v.built) || 0), lost: Number(v.lost) || 0, taught: v.taught ?? [], owed: !!v.owed, free: Number(v.free) || 0, guest: v.guest, friends: v.friends ?? {}, extra: Number(v.extra) || 0, lostGuest: Number(v.lostGuest) || 0, shift: Number(v.shift) || 0, tower: Number(v.tower) || 0 } : START;
+    const old = localStorage.getItem(KEY) ? null : localStorage.getItem(BEFORE);
+    const v = JSON.parse(old ?? localStorage.getItem(KEY) ?? "null") as Partial<Progress> | null;
+    const p: Progress = v && Array.isArray(v.stars) ? { stars: v.stars.map((x) => Number(x) || 0), built: Math.min(TASKS.length, Number(v.built) || 0), lost: Number(v.lost) || 0, taught: v.taught ?? [], owed: !!v.owed, free: Number(v.free) || 0, guest: v.guest, friends: v.friends ?? {}, extra: Number(v.extra) || 0, lostGuest: Number(v.lostGuest) || 0, shift: Number(v.shift) || 0, tower: Number(v.tower) || 0, towers: v.towers ?? [], lostTower: Number(v.lostTower) || 0 } : START;
+    if (old && p.built < SHOWN) p.built = SHOWN;
+    if (old && purse(p) < PURSE) p.free = (p.free ?? 0) + PURSE - purse(p);
+    return p;
   } catch {
     return START;
   }
@@ -75,6 +85,6 @@ export function saveProgress(p: Progress) {
 export const resetProgress = () => saveProgress(START);
 export const spent = (built: number) => TASKS.slice(0, built).reduce((a, t) => a + t.cost, 0);
 /** Stars in hand. */
-export const purse = (p: Progress) => p.stars.reduce((a, b) => a + b, 0) + (p.free ?? 0) + (p.extra ?? 0) - spent(p.built);
+export const purse = (p: Progress) => [...p.stars, ...(p.towers ?? [])].reduce((a, b) => a + b, 0) + (p.free ?? 0) + (p.extra ?? 0) - spent(p.built);
 /** Moves added after losses: a level may be hard, but it never stands between a customer and the dessert. */
 export const helpMoves = (lost: number) => Math.min(lost, 4) * 3;

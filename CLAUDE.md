@@ -2700,7 +2700,7 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
 
 **The general clean-up of the demo (26.12.2026, owner: «исправляй свои косяки… доведи до совершенства, только потом скинь ссылку»).**
 `/app/demo` + `/app/igra` are now one thing; what a fresh session must know:
-- One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v7`) — flame, points, the dessert, recipes,
+- One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v8`) — flame, points, the dessert, recipes,
   coupons, history. The two used to show different flames (3 and 6 weeks). The game has a way back («‹»), the splash plays once
   per opening, not on every return.
 - The shelf = 48 goods with the owner's pictures (job ids: `docs/PRODUCT-PHOTOS.md`) (`demo/products.ts`, `public/site/app/photo/<id>.webp`, `-s` small, `-hero` = the same
@@ -2718,7 +2718,7 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   `view.ts` (two canvases: a still board and a live layer; every picture cut ONCE to its final pixels; no React, blur, shadow or filter
   while the board moves; `window.__m3` with `?probe` for tests), `sound.ts` (all sounds synthesised in code), `levels.ts` (40 levels +
   the later ones again), `level.tsx` (the level screen, three helpers, one of each a level),
-  `game.tsx` + `progress.ts` (localStorage `gd.m3.v5`).
+  `game.tsx` + `progress.ts` (localStorage `gd.m3.v6`).
 - What the stars are FOR (he asked «что выиграют? ничего?»): they rebuild the player's own bakery, 8 steps, 46 stars
   (`TASKS`, pictures `public/site/app/igra/m3/room0…8.webp`). After the 8th step comes the terrace, see below.
 - Moves and star scores are never typed by hand: change a goal, run `node tools/m3-balance.js 180` from apps/web (~1 min; a middling
@@ -2754,11 +2754,11 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
 - **A «judge» played the game (owner's yes, 30.12.2026: «как закончит, сразу исправляй самое плохое»)**: a fresh agent that did not build it plays on phone screens and lists the ten worst things. Fixed the same day: a win is
   saved the moment the goals are met (`onWin` before the finale; `Progress.owed` = the ingredient still to go into the dessert, put in at the next look at the bakery); the finale is one salvo without new power-ups (≤ ~6 s, it used
   to run up to a minute) and a tap ends it with the same score (`Board.rush`); leaving a begun level asks; the phone's «Back» goes one step up (`igra/back.ts` `useBack`: any new sheet or layer must call it); the lessons draw the real
-  figure with that board's goods; the tower is only levels 7, 17, 27… (it had swallowed every hard level) and gets faster; a new thing in the room is shown with everything in front of it out of the way; a newcomer starts at LEVEL 1,
+  figure with that board's goods; the tower gets faster; a new thing in the room is shown with everything in front of it out of the way; a newcomer starts at LEVEL 1,
   with the room half ready (`START.free`). Stars after the terrace (~level 45) have no use yet.
 - **«Гость дня» — why one comes back tomorrow, free for the bakery (owner's yes, 30.12.2026)**: `m3/guests.ts` (pure rules) + `guests.tsx`. One animal guest a day beside the stand with a wish; serving them = a level of their own
   (`GUEST_LEVELS`, the favourite is always FIRST; balance: `node tools/m3-balance.js 200 --guests`, ~88 % won, unlimited tries) → up to 3 stars for the repair and their card in the album «Гости» (12, up to 3 hearts each = 36 days);
-  then only the SHADOW of tomorrow's guest with «Завтра» stands there. A missed day loses nothing, nothing real is given. First guest only after the first level won. The main button names them («Угостить ёжика») when no ingredient waits.
+  then only the SHADOW of tomorrow's guest with «Завтра» stands there. A missed day loses nothing, nothing real is given. First guest only after the first level won. They are served by a tap on them.
   Kept in `Progress.guest / friends / extra / shift`; «новый день» under the game is a demo button. Guests' pictures: `public/site/app/igra/guests/` (`tools/bake-art/guests.py`, job ids there; drawn from the griffin as the style reference).
 - **«Башня торта» redrawn (owner, 30.12.2026: «не такие красивые торты… качественно, профессионально»)**: every layer is a drawn picture of a real cake (`m3/layers.webp`, 8 kinds, `tools/bake-art/tower-layers.py`, jobs `1c90d562-…`,
   `90394eca-…`); a cut shows the very place of the cake it went through (`Layer.off`), each piece is painted once (`Paint.piece`) and only moved; a cake lifter carries the layer, its shadow shows where it would lie; a won tower gets a
@@ -2782,14 +2782,15 @@ word first. Kazakh language: asked for by the look of the competitor, not built 
   somebody who does not play and never more than `BAKE_SHARE` (5 %) of anybody's; without purchases nothing real comes however much one plays. Energy exists only as a BONUS: a purchase heats the oven for 24 h (`hot`, chip «×2»), stars and
   tenge of a win count twice; nothing ever runs out. The bigger gift is opened by achievement: порционный «Фрамбини» with the finished terrace (`Recipe.room` = 17), no longer with a first purchase. The two percents are a proposal: for the
   real app they need his yes.
-- **One path, free choice as a reward (his own question, answered by me):** the games are not random (tower = levels 7, 17, 27… and two ingredients) and stay one road; once the terrace is open the button «Башня» lets one play the tower whenever
-  one likes, without a last floor, for a record (`FunTower`, `Progress.tower`), giving no stars and nothing toward the gift, so the road keeps its meaning.
+- **Both games stand on the home screen side by side and are CHOSEN (owner, 31.12.2026, angry: «должен ждать, когда в рандоме попадётся та игра?… ничего буквально не сделал»).** Two big buttons «Три в ряд» / «Башня» (`hx-games` in `m3/game.tsx`), each with a tag of what a
+  win brings (−100 ₸, or the ingredient that waits). Whichever is won brings the same; each goes on by itself (`Progress.stars` / `towers`), one purse of stars. «Башня»: 5 / 9 / 13 layers = the stars, saved on the way, then on up for the record (`Progress.tower`) until a layer
+  misses. My «one path, the choice as a reward on the terrace» was wrong: hidden behind 40 levels it was as good as not made. LESSON: what he asked for must be on the FIRST screen of the link; a thing behind progress does not exist for him; explain it in three short lines.
+- The demo therefore opens ON the terrace with 15 stars in hand (`SHOWN`, `PURSE`; older saves are lifted to it, keys `gd.m3.v6`, `ar.demo.v8`), and the three-picture intro is told again.
 - **The summer terrace = the second room (30.12.2026):** `TASKS` 9–17 in `m3/progress.ts`, `BAKERY` = 8, pictures `room9…17.webp` made by `tools/bake-art/terrace.py` from three aligned pictures (job ids there; a third room is made the same
   way: finished → the same without furniture → the same neglected, both as edits of the first). «Ремонт» has tabs Терраса / Пекарня. «звёзды» under the game is a demo button (+15).
-- One button on the home screen and it names the next deed («Добавить вишню»), never a mode. Both games are levels of one path: «Башня» is the 7th level of every ten and the layered
-  steps (`isTower`). Each loss gives +3 moves (≤ 12): a level never stands between a customer and the dessert. Words over the board: Вкусно / Очень вкусно / Объедение / Пальчики
+- Each loss gives +3 moves (≤ 12): a level never stands between a customer and the dessert. Words over the board: Вкусно / Очень вкусно / Объедение / Пальчики
   оближешь — never «Божественно» (he asked: believers).
-- Files: `components/game/demo-state.ts` (recipes, `deliver`, localStorage `ar.demo.v7`), `igra/stand.tsx` + `bake.css` (the stand, shared with `/app/demo`), `m3/game.tsx` `Bakery`,
+- Files: `components/game/demo-state.ts` (recipes, `deliver`, localStorage `ar.demo.v8`), `igra/stand.tsx` + `bake.css` (the stand, shared with `/app/demo`), `m3/game.tsx` `Bakery`,
   `panels.tsx` (recipe book, coupons, flame, the three-picture intro shown once), `receipt.tsx` (`Receipt` after a purchase, `Ready` = the drawn one turns into the photograph), `hub.css` (`hx-`).
   Sheets are the app's quiet paper, the main button is a glazed orange; no red ribbons, no casino green. The card on `/app/demo` grows into the game's screen: room and stand
   travel to their exact places (`PlayCard.fly`; change `.hx-table` / `.hx-stand` and `.nx-open__stand` together).

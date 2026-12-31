@@ -22,7 +22,6 @@ export default function IgraDemoPage() {
   const [panel, setPanel] = useState<PanelId | null>(null);
   const [bought, setBought] = useState<DemoPurchase | null>(null);
   const [ready, setReady] = useState(false);
-  const [go, setGo] = useState(0);
   const [left, setLeft] = useState(0);
   useEffect(() => setLeft(gameStreak([], almatyDayKey(new Date())).daysLeft), []);
   // closed on the last step, before the dessert was taken: it is offered again
@@ -69,7 +68,6 @@ export default function IgraDemoPage() {
           fx={fx}
           state={state}
           unseen={state.coupons.length - state.seenCoupons}
-          go={go}
           onPanel={openPanel}
           onAdd={addStep}
           onBaked={() => setReady(true)}
@@ -90,7 +88,7 @@ export default function IgraDemoPage() {
       {panel === "recipes" && <Panel title={state.bake ? "Рецепты" : "Что испечём?"} onClose={close}><Recipes state={state} fx={fx} onPick={(id) => { pick(id); setPanel(null); }} /></Panel>}
       {panel === "gifts" && <Panel title="Ждёт в пекарне" onClose={close}><Gifts state={state} fx={fx} /></Panel>}
       {panel === "flame" && <Panel title="Огонёк" onClose={close}><Flame state={state} left={left} /></Panel>}
-      {bought && <Receipt p={bought} fx={fx} onPlay={() => { const play = bought.came.length > 0; setBought(null); if (play) setGo((n) => n + 1); else fx.tap(); }} onDone={() => { fx.tap(); setBought(null); }} />}
+      {bought && <Receipt p={bought} fx={fx} onDone={() => { fx.tap(); setBought(null); }} />}
       {ready && state.bake && <Ready bake={state.bake} fx={fx} onTake={take} onGive={() => void give()} />}
       {loaded && !state.intro && <Intro onDone={() => { fx.pop(); patch((s) => ({ ...s, intro: true })); }} />}
     </div>

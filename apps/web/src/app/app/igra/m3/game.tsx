@@ -4,14 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fmt, GUEST_WORTH, hotLeft, ingredient, nextStep, playGain, readyStep, recipeOf, RECIPES, toBuy, WIN_WORTH, type BakeStep, type DemoState } from "@/components/game/demo-state";
 import { LiveMascot } from "@/components/game/parts";
 import type { Fx } from "../fx";
-import { Book, Cakes, Coin, Fire, GiftBox, Hammer } from "../icons";
+import { Book, Coin, Fire, GiftBox, Hammer } from "../icons";
 import { Stand } from "../stand";
 import { useBack } from "../back";
 import { Album, GuestSpot } from "../guests";
 import { Panel, Photo } from "../panels";
 import { loadTower, Tower, TOWER_STARS } from "../tower";
 import { Board } from "./engine";
-import { goalName, LeaveAsk, LevelEnd, OnTop, Pic, PlayLevel, type Won } from "./level";
+import { LeaveAsk, LevelEnd, OnTop, Pic, PlayLevel, type Won } from "./level";
 import { isHard, levelAt } from "./levels";
 import { BAKERY, helpMoves, purse, readProgress, room, saveProgress, TASKS, type Progress } from "./progress";
 import { guestLevel, guestOf, guestPic, guestsOpen, serve, type Guest } from "./guests";
@@ -21,26 +21,21 @@ import "./m3.css";
 
 // The game's one home: the player's own bakery, and in the middle of it the dessert being baked for real. One button: it
 // says what happens next. Every level won with an ingredient waiting puts that ingredient in; without one the levels are
-// simply played, and their stars rebuild the bakery.
+// simply played, and their stars rebuild the bakery. Both games stand there side by side and are CHOSEN (owner, 31.12.2026:
+// «должен ждать, когда попадётся?»): whichever is won brings the same.
 const FLAME_MOVES = 2;
 export type PanelId = "flame" | "recipes" | "gifts";
-/** One level in ten is the other game, a breather between the puzzles (the seventh: neither a lesson nor a hard one). */
-const isTower = (index: number, step: BakeStep | null) => (step ? step.game === "tower" : (index + 1) % 10 === 7);
 
-export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, onCloser, onRoom, onDay, onReset, onSound, back }: {
+export function Bakery({ fx, state, unseen, onPanel, onAdd, onBaked, onBuy, onCloser, onRoom, onDay, onReset, onSound, back }: {
   fx: Fx; state: DemoState; unseen: number;
-  /** Bumped by the page when the button of another screen starts a level. */
-  go: number;
   onPanel: (id: PanelId) => void; onAdd: () => void; onBaked: () => void; onBuy: () => void;
   /** A level is won: the next ingredient is this much closer. */ onCloser: (sum: number) => void;
   /** The renovation has come this far: a recipe may open. */ onRoom: (built: number) => void; onDay: () => void; onReset: () => void; onSound: () => void; back: React.ReactNode;
 }) {
   const [progress, setProgress] = useState<Progress | null>(null);
-  const [sheet, setSheet] = useState<"level" | "repair" | "guest" | "album" | "served" | "room" | null>(null);
+  const [sheet, setSheet] = useState<"repair" | "guest" | "album" | "served" | "room" | null>(null);
   /** The bakery looked at again after the terrace was opened. */
   const [first, setFirst] = useState(false);
-  /** «Башня» for fun, on the terrace; the number is the run. */
-  const [fun, setFun] = useState(0);
   const [won, setWon] = useState<Won | null>(null);
   /** The run that has brought its reward already: the tower reports a win twice. */
   const paid = useRef(0);
@@ -81,15 +76,13 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
   });
   const index = progress?.stars.length ?? 0;
   const step = readyStep(bake), coming = nextStep(bake);
-  const lv = levelAt(index);
-  // how many pieces of jam or crates there are is counted from the board itself
-  const goals = useMemo(() => new Board(lv, 0, () => undefined).goals, [lv]);
 
-  const start = (at = index) => {
+  const towers = progress?.towers?.length ?? 0;
+  const start = (tower: boolean) => {
     sound.current!.wake();
     fx.pop();
     setSheet(null);
-    setPlaying({ index: at, run: Date.now(), step, tower: isTower(at, step) });
+    setPlaying({ index: tower ? towers : index, run: Date.now(), step, tower });
   };
   /** Today's guest and their order; null while a newcomer is still at the first level. */
   const today = useMemo(() => (progress && guestsOpen(progress) ? guestOf(progress) : null), [progress]);
@@ -109,21 +102,6 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
     setSheet(null);
     setPlaying({ index: -1, run: Date.now(), step: null, tower: false, guest: g });
   };
-  const press = () => {
-    if (progress?.owed && step) return put();
-    if (bake && !step && today && !today.done) return openGuest();
-    if (!bake) return onPanel("recipes");
-    sound.current!.wake();
-    fx.tap();
-    if (isTower(index, step)) start();
-    else setSheet("level");
-  };
-  const pressed = useRef(press);
-  pressed.current = press;
-  useEffect(() => {
-    if (go > 0) pressed.current();
-  }, [go]);
-
   /** Back in the bakery after a win: the ingredient flies into the dessert, which grows before one's eyes. */
   const put = () => {
     const a = slot.current?.getBoundingClientRect(), b = stand.current?.getBoundingClientRect(), box = stand.current?.closest(".gd-app")?.getBoundingClientRect();
@@ -162,7 +140,7 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
     } else if (playing?.guest) startGuest(playing.guest);
     else {
       const at = how === "next" ? playing!.index + 1 : playing!.index;
-      setPlaying({ index: at, run: Date.now(), step, tower: isTower(at, step) });
+      setPlaying({ index: at, run: Date.now(), step, tower: playing!.tower });
     }
   };
   if (!progress) return <div className="hx-scene" />;
@@ -180,12 +158,12 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
     setWon(next || hot ? { icon: next?.icon ?? "", name: next?.name ?? "", came: next && left <= 0 ? next.came : null, gain: next ? sum : 0, left, hot } : null);
     if (sum) onCloser(sum);
   };
-  const win = (at: number) => (got: number) => {
+  const win = (at: number, tower = false) => (got: number) => {
     reward(WIN_WORTH);
     change((p) => {
-      const next = [...p.stars], more = Math.max(0, got - (next[at] ?? 0));
+      const next = [...((tower ? p.towers : p.stars) ?? [])], more = Math.max(0, got - (next[at] ?? 0));
       next[at] = (next[at] ?? 0) + more;
-      return { ...p, stars: next, extra: (p.extra ?? 0) + (hot ? more : 0), lost: 0, owed: !!playing?.step };
+      return { ...p, ...(tower ? { towers: next, lostTower: 0 } : { stars: next, lost: 0 }), extra: (p.extra ?? 0) + (hot ? more : 0), owed: !!playing?.step };
     });
   };
   const served = (g: { guest: Guest; day: string }) => (got: number) => {
@@ -210,6 +188,7 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
   };
   const loseGuest = () => change((p) => ({ ...p, lostGuest: (p.lostGuest ?? 0) + 1 }));
   const closeSheet = () => { fx.tap(); setSheet(null); };
+  const gain = playGain(bake, hot ? WIN_WORTH * 2 : WIN_WORTH);
   const terrace = built > BAKERY, from = built >= BAKERY && task && !first ? BAKERY : 0;
   const prize = RECIPES.find((x) => x.room === built);
   const spot = building != null ? TASKS[building - 1].at : null;
@@ -241,7 +220,6 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
         <nav className="hx-side">
           <button onClick={() => { fx.tap(); onPanel("recipes"); }}><i><Book size={38} />{state.fresh && <em>+1</em>}</i>Рецепты</button>
           {state.coupons.length > 0 && <button onClick={() => { fx.tap(); onPanel("gifts"); }}><i><GiftBox size={38} />{unseen > 0 && <em>{unseen}</em>}</i>Забрать</button>}
-          {terrace && <button onClick={() => { sound.current!.wake(); fx.pop(); setFun(Date.now()); }}><i><Cakes size={40} /></i>Башня</button>}
         </nav>
         <nav className="hx-side hx-side--r">
           <button onClick={() => { fx.tap(); setSheet("repair"); }}><i><Hammer size={38} />{enough && <em>!</em>}</i>Ремонт</button>
@@ -260,24 +238,40 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
           <div className="hx-bake">
             {r && bake ? (
               <>
-                <div className="hx-bake-top"><b>{r.mine}</b>{coming && !step && <span key={toBuy(bake)} className="left">Купи ещё на {fmt(toBuy(bake))} ₸</span>}{step && <span className="here">{step.came}</span>}</div>
+                <div className="hx-gift">
+                  <span><Photo id={r.photo} /><i>подарок</i></span>
+                  <div>
+                    <b>{r.mine}</b>
+                    {step ? <span className="here">{step.came}!</span> : coming && <span key={toBuy(bake)} className="left">Купи ещё на <u>{fmt(toBuy(bake))} ₸</u></span>}
+                  </div>
+                </div>
                 <div className="hx-slots">
                   {r.steps.map((s, i) => {
                     const how = i < bake.done ? "done" : i < bake.done + bake.have ? "have" : i === bake.done + bake.have ? "next" : "wait";
                     return (
-                      <span key={i} className={`hx-slot ${how}`} ref={i === bake.done ? slot : undefined} style={how === "next" ? { ["--p" as string]: `${(bake.money / r.cost) * 360}deg`, ["--q" as string]: `${((bake.money + (bake.play ?? 0)) / r.cost) * 360}deg` } : undefined}>
+                      <span key={i} title={s.name} className={`hx-slot ${how}`} ref={i === bake.done ? slot : undefined} style={how === "next" ? { ["--p" as string]: `${(bake.money / r.cost) * 360}deg`, ["--q" as string]: `${((bake.money + (bake.play ?? 0)) / r.cost) * 360}deg` } : undefined}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <i><img src={ingredient(s.icon)} alt="" draggable={false} style={flying && i === bake.done ? { opacity: 0 } : undefined} /></i>
-                        {s.name}
                       </span>
                     );
                   })}
                 </div>
               </>
             ) : <div className="hx-bake-top one"><b>Что испечём?</b></div>}
-            <button className={`gd-btn hx-go${step ? " ready" : ""}`} onClick={press} disabled={!!flying}>
-              {!bake ? "Выбрать рецепт" : step ? step.add : today && !today.done ? `Угостить ${today.guest.whom}` : "Играть"}
-            </button>
+            {!bake ? <button className="gd-btn hx-go" onClick={() => onPanel("recipes")}>Выбрать рецепт</button> : (
+              <div className={`hx-games${step ? " ready" : ""}`}>
+                {([[false, "match", "Три в ряд", hard ? "трудный уровень" : `уровень ${index + 1}`], [true, "tower", "Башня", progress.tower ? `рекорд ${progress.tower}` : "на рекорд"]] as const).map(([tower, pic, name, sub]) => (
+                  <button key={pic} className={`hx-game ${pic}`} onClick={() => start(tower)} disabled={!!flying}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/site/app/igra/m3/btn-${pic}.webp?v=1`} alt="" draggable={false} />
+                    <span><b>{name}</b>{sub}</span>
+                    {/* what a win brings: the waiting ingredient, or the road shorter by this much */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {step ? <em className="ic">+<img src={ingredient(step.icon)} alt="" /></em> : gain > 0 && <em>−{fmt(gain)} ₸</em>}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <p className="hx-demo">Демо: <button onClick={onBuy}>покупка</button><button onClick={() => { fx.tap(); onDay(); change((p) => ({ ...p, shift: (p.shift ?? 0) + 1 })); }}>день</button><button onClick={() => { fx.tap(); change((p) => ({ ...p, extra: (p.extra ?? 0) + 15 })); }}>звёзды</button><button onClick={() => { onReset(); setFirst(false); setProgress(readProgress()); }}>заново</button></p>
         </footer>
@@ -287,15 +281,7 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
 
       {sheet && (
         <OnTop>
-          {sheet === "level" ? (
-            <Panel title={`Уровень ${index + 1}`} mark={hard && <span className="m3-hard">трудный</span>} onClose={closeSheet}>
-              <div className="hx-goals">
-                {goals.map((g) => <div key={g.key}><Pic name={goalSprite(g.key, lv.goods)} size={66} /><b>{g.left}</b><span>{goalName(g.key, lv.goods)}</span></div>)}
-              </div>
-              <p className="hx-line">Ходов: <b>{lv.moves}</b>{flame > 0 && <em><Fire size={17} /> +{flame}</em>}{progress.lost > 0 && <em>+{helpMoves(progress.lost)}</em>}</p>
-              <button className="gd-btn" onClick={() => start()}>Начать</button>
-            </Panel>
-          ) : sheet === "guest" && today ? (
+          {sheet === "guest" && today ? (
             <Panel title={today.guest.name} mark={<span className="hx-count">гость дня</span>} onClose={closeSheet}>
               <div className="hx-order">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -319,14 +305,14 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
               {terrace && <div className="hx-tabs">{["Терраса", "Пекарня"].map((x, i) => <button key={x} className={first === !!i ? "on" : ""} onClick={() => { fx.tap(); setFirst(!!i); setSheet(null); }}>{x}</button>)}</div>}
               <div className="hx-steps">{TASKS.slice(from, from ? TASKS.length : built < BAKERY ? BAKERY : TASKS.length).map((t, i) => <i key={t.name} className={i + from < built ? "on" : i + from === built ? "next" : ""} />)}</div>
               {task && <p className="hx-price"><Pic name="star" size={44} /><b>{Math.min(stars, task.cost)}</b> / {task.cost}</p>}
-              <button className="gd-btn" onClick={() => (enough ? build() : (setSheet(null), press()))}>{enough ? "Сделать" : task ? "За звёздами" : "Играть"}</button>
+              <button className="gd-btn" onClick={() => (enough ? build() : closeSheet())}>{enough ? "Сделать" : task ? "За звёздами" : "Играть"}</button>
             </Panel>
           )}
         </OnTop>
       )}
 
       {playing && (playing.tower
-        ? <TowerLevel key={playing.run} pace={Math.max(0.75, Math.min(1.35, 1 + Math.floor(playing.index / 10) * 0.08) - progress.lost * 0.1)} fx={fx} step={playing.step} canBuild={enough} won={won} onWin={win(playing.index)} onLose={lose} onExit={exit} />
+        ? <TowerLevel key={playing.run} pace={Math.max(0.75, Math.min(1.35, 1 + Math.floor(playing.index / 3) * 0.05) - (progress.lostTower ?? 0) * 0.1)} fx={fx} scene={terrace ? room(built) : undefined} best={progress.tower ?? 0} onScore={(n) => change((p) => (n > (p.tower ?? 0) ? { ...p, tower: n } : p))} step={playing.step} canBuild={enough} won={won} onWin={win(playing.index, true)} onLose={() => change((p) => ({ ...p, lostTower: (p.lostTower ?? 0) + 1 }))} onExit={exit} />
         : (
           <PlayLevel
             key={playing.run}
@@ -346,7 +332,6 @@ export function Bakery({ fx, state, unseen, go, onPanel, onAdd, onBaked, onBuy, 
             onExit={exit}
           />
         ))}
-      {fun > 0 && <FunTower key={fun} fx={fx} best={progress.tower ?? 0} place={room(built)} onRecord={(n) => change((p) => ({ ...p, tower: Math.max(p.tower ?? 0, n) }))} onAgain={() => { fx.tap(); setFun(Date.now()); }} onLeave={() => { fx.tap(); leftAt.current = Date.now(); setFun(0); }} />}
     </>
   );
 }
@@ -359,11 +344,11 @@ function Sparks({ at }: { at: [string, string] }) {
   );
 }
 
-/** «Башня» as a level: five layers win it, thirteen bring all three stars. */
-function TowerLevel({ fx, pace, step, canBuild, won, onWin, onLose, onExit }: { fx: Fx; pace: number; step: BakeStep | null; canBuild: boolean; won: Won | null; onWin: (stars: number) => void; onLose: () => void; onExit: (how: "leave" | "again" | "next") => void }) {
+/** «Башня»: five layers win it, thirteen bring all three stars, and it goes on up for the record until a layer misses. */
+function TowerLevel({ fx, scene, best, onScore, pace, step, canBuild, won, onWin, onLose, onExit }: { fx: Fx; scene?: string; best: number; onScore: (layers: number) => void; pace: number; step: BakeStep | null; canBuild: boolean; won: Won | null; onWin: (stars: number) => void; onLose: () => void; onExit: (how: "leave" | "again" | "next") => void }) {
   const [end, setEnd] = useState<{ win: boolean; stars: number; score: number } | null>(null);
   const [ask, setAsk] = useState(false);
-  const [speed] = useState(pace);
+  const [speed] = useState(pace), [was] = useState(best);
   const layers = useRef(0), over = useRef(false);
   const starsOf = (n: number) => TOWER_STARS.filter((x) => n >= x).length;
   const done = (n: number) => {
@@ -389,52 +374,24 @@ function TowerLevel({ fx, pace, step, canBuild, won, onWin, onLose, onExit }: { 
         </button>
         <Tower
           fx={fx}
+          scene={scene}
           goal={done}
           pace={speed}
           paused={ask || !!end}
           tries={1}
-          best={0}
+          best={was}
           onStart={noop}
           onScore={(n) => {
             layers.current = n;
-            if (n === TOWER_STARS[0]) onWin(1);
+            onScore(n);
+            if (TOWER_STARS.some((x) => x === n)) onWin(starsOf(n));
           }}
           onBuy={noop}
         />
         {ask && !end && <LeaveAsk onStay={() => { fx.tap(); setAsk(false); }} onLeave={() => { fx.tap(); onExit("leave"); }} />}
-        {end && <LevelEnd {...end} tower step={step} canBuild={canBuild} won={won} fx={fx} onExit={onExit} />}
+        {end && <LevelEnd {...end} tower record={was > 0 && end.score > was} step={step} canBuild={canBuild} won={won} fx={fx} onExit={onExit} />}
       </div>
     </OnTop>
   );
 }
-
-/** «Башня» whenever one likes, on the terrace: a record to beat, no stars — the road goes on in the levels. */
-function FunTower({ fx, best, place, onRecord, onAgain, onLeave }: { fx: Fx; best: number; place: string; onRecord: (n: number) => void; onAgain: () => void; onLeave: () => void }) {
-  const [was] = useState(best);
-  const [end, setEnd] = useState<number | null>(null);
-  useBack(onLeave);
-  return (
-    <OnTop>
-      <div className="mx-level ready tw">
-        <button className="mx-back tw-back" aria-label="Выйти" onClick={onLeave}>
-          <svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </button>
-        <Tower fx={fx} free scene={place} goal={(n) => setEnd(n)} paused={end != null} tries={1} best={was} onStart={noop} onScore={(n) => { if (n > was) onRecord(n); }} onBuy={noop} />
-        {end != null && (
-          <div className="gd-over card mx-win">
-            <div className="gd-rays" />
-            <div className="gd-over-body">
-              <b className="tw-final">{end}</b>
-              <h2>{end > was ? "Новый рекорд!" : floors(end)}</h2>
-              {end <= was && <p>Рекорд: {was}</p>}
-            </div>
-            <button className="gd-btn" onClick={onAgain}>Ещё раз</button>
-            <button className="m3-end-map" onClick={onLeave}>На террасу</button>
-          </div>
-        )}
-      </div>
-    </OnTop>
-  );
-}
-const floors = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? "этаж" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "этажа" : "этажей");
 const noop = () => undefined;
