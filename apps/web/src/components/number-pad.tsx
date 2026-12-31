@@ -81,7 +81,7 @@ function PadButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="flex h-14 items-center justify-center rounded-xl border border-border bg-surface text-xl font-medium text-foreground transition hover:bg-surface-muted active:scale-[0.97]"
+      className="flex h-14 max-md:h-[clamp(2.75rem,7.4dvh,3.5rem)] items-center justify-center rounded-xl border border-border bg-surface text-xl font-medium text-foreground transition hover:bg-surface-muted active:scale-[0.97]"
     >
       {children}
     </button>

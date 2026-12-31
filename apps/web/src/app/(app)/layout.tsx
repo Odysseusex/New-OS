@@ -33,6 +33,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // On a phone or a narrow tablet the menu is a drawer opened from the topbar.
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => setNavOpen(false), [pathname]);
+  // The till's phone screen covers the topbar and opens the menu from its own «Ещё».
+  useEffect(() => {
+    const open = () => setNavOpen(true);
+    window.addEventListener("open-app-menu", open);
+    return () => window.removeEventListener("open-app-menu", open);
+  }, []);
   const showMobileNav = !isCashier && pathname !== CASHIER_ONLY_ROUTE;
 
   useEffect(() => {

@@ -49,7 +49,7 @@ export function Modal({
         data-modal-root=""
         className={`modal-sheet w-full ${width} max-h-[92dvh] overflow-y-auto rounded-t-2xl border border-border bg-surface p-4 shadow-card md:max-h-[90vh] md:rounded-2xl md:p-6`}
       >
-        <div className="sticky -top-4 z-10 -mx-4 -mt-4 mb-4 flex items-center justify-between bg-surface px-4 py-3 md:static md:m-0 md:mb-5 md:p-0">
+        <div className="sticky -top-4 z-10 -mx-4 -mt-4 mb-1 flex max-md:!max-w-none items-center justify-between bg-surface px-4 py-3 md:static md:m-0 md:mb-5 md:p-0">
           <h2 className="text-base font-semibold text-foreground">{title}</h2>
           <button
             onClick={onClose}
