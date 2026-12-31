@@ -3,6 +3,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Delete } from "lucide-react";
+import { parseCardPayload } from "@bakery-os/shared";
 import { Modal } from "@/components/modal";
 
 // The till's own digit pad: big buttons for a touch monoblock whose system keyboard is switched
@@ -106,12 +107,15 @@ export function PhoneKeypadModal({
   digits,
   onDigitsChange,
   onSubmit,
+  onCard,
   onClose,
   submitLabel,
   busy,
   error,
   children,
 }: {
+  // The customer's card (phone + code, 16 digits) fired by a scanner into the open pad.
+  onCard?: (payload: string) => void;
   title: string;
   digits: string;
   onDigitsChange: (digits: string) => void;
@@ -135,7 +139,20 @@ export function PhoneKeypadModal({
     if (complete && !busy) onSubmit();
   };
   const scope = useRef<HTMLDivElement>(null);
-  usePhysicalKeys(add, back, submit, scope);
+  // A scanner types much faster than a person: digits less than 100 ms apart are one code.
+  const burst = useRef({ text: "", at: 0 });
+  const typed = (d: string) => {
+    const now = performance.now();
+    burst.current = { text: now - burst.current.at < 100 ? burst.current.text + d : d, at: now };
+    if (onCard && parseCardPayload(burst.current.text)) {
+      const payload = burst.current.text;
+      burst.current = { text: "", at: 0 };
+      onCard(payload);
+      return;
+    }
+    add(d);
+  };
+  usePhysicalKeys(typed, back, submit, scope);
 
   return (
     <Modal title={title} onClose={onClose} width="max-w-sm">

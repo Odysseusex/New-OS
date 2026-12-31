@@ -2558,6 +2558,10 @@ with the programme on (else the oldest non-sandbox org).
 - **Card QR** = digits only (`cardPayload`: 10-digit phone + 6-digit TOTP from `LoyaltyMember.cardSecret`, 30 s steps,
   ±2 accepted, the phone corrects its clock by `serverTime`) — a USB scanner types letters wrong under RU/KZ layouts.
   The till's scan box tries it after product barcodes (`parseCardPayload` → `GET /loyalty/members/card`).
+  **No button before the scan** (owner, 31.12.2026: cashiers opened «Найти по номеру» first): the shop's scanner sends no Enter, and the
+  16 digits were not in `isCompleteScan`, so they only lay in the search box, while the phone pad took their first ten as the number.
+  Now `attachCard` in the POS page runs for a card scanned anywhere — the page, the search keypad, the open phone pad
+  (`PhoneKeypadModal onCard`: digits < 100 ms apart are a scanner), the coupon field. Not while a payment window is open.
 - Backup: `club_login_requests` excluded, `loyalty_members.cardSecret` redacted (re-issued at next app open).
   «Чистый лист» keeps the sessions (members are kept).
 - **Levels are BUILT** (11.11.2026, migration `20261128120000_loyalty_tiers`, additive; OFF until the owner ticks «Уровни

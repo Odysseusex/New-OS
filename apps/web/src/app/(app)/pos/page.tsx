@@ -468,6 +468,12 @@ export default function PosPage() {
     if (!wide || !lastLineKey) return;
     linesAreaRef.current?.querySelector(`[data-line="${CSS.escape(lastLineKey)}"]`)?.scrollIntoView({ block: "nearest" });
   }, [wide, lastLineKey, cart]);
+  // A scanned customer is seen even under a long check.
+  const loyaltyRef = useRef<HTMLDivElement>(null);
+  const memberId = loyaltyMember?.id;
+  useEffect(() => {
+    if (memberId && window.innerWidth >= 1024) loyaltyRef.current?.scrollIntoView({ block: "nearest" });
+  }, [memberId]);
   useEffect(focusScan, [focusScan]);
 
   // «Обновить» reloads the page, which drops a check still being rung up.
@@ -893,6 +899,8 @@ export default function PosPage() {
     const raw = text.trim();
     if (raw.length < 8 || /\s/.test(raw)) return false;
     if (/^\d{13}$/.test(raw) && ean13CheckDigit(raw.slice(0, 12)) === raw[12]) return true;
+    // The customer's card from the app: 16 digits (the phone and its code).
+    if (/^\d+$/.test(raw) && parseCardPayload(raw)) return true;
     if (parseWeightBarcode(raw) || parsePieceBarcode(raw)) return true;
     const lower = raw.toLowerCase();
     const keyed = fromRussianLayout(raw).toLowerCase();
@@ -901,6 +909,28 @@ export default function PosPage() {
       const sku = p.sku.toLowerCase();
       return barcode === lower || barcode === keyed || (/-\d{6}$/.test(lower) && (sku === lower || sku === keyed));
     });
+  }
+
+  // The customer's card, read by the scanner anywhere on the till: the customer is on the check at once, no button first.
+  function attachCard(raw: string) {
+    if (!loyaltySettings?.enabled) {
+      setError("Бонусная программа выключена");
+      return;
+    }
+    api.loyalty
+      .card(raw)
+      .then((found) => {
+        if (!found.member) {
+          setError("Клиент не найден");
+        } else if (found.member.status !== LoyaltyMemberStatus.ACTIVE) {
+          setError("Клиент не участвует в программе: нет согласия на обработку персональных данных");
+        } else {
+          setLoyaltyMember(found.member);
+          setPointsToRedeem(0);
+          setError(null);
+        }
+      })
+      .catch((err) => setError(err instanceof ApiError ? err.message : "Не удалось прочитать карту клиента"));
   }
 
   function handleScanSubmit(scanned?: string) {
@@ -987,24 +1017,7 @@ export default function PosPage() {
     // digits only, the phone then a code. The server checks the code.
     if (byCode.length === 0 && parseCardPayload(raw)) {
       setQuery("");
-      if (!loyaltySettings?.enabled) {
-        setError("Бонусная программа выключена");
-        return;
-      }
-      api.loyalty
-        .card(raw)
-        .then((found) => {
-          if (!found.member) {
-            setError("Клиент не найден");
-          } else if (found.member.status !== LoyaltyMemberStatus.ACTIVE) {
-            setError("Клиент не участвует в программе: нет согласия на обработку персональных данных");
-          } else {
-            setLoyaltyMember(found.member);
-            setPointsToRedeem(0);
-            setError(null);
-          }
-        })
-        .catch((err) => setError(err instanceof ApiError ? err.message : "Не удалось прочитать карту клиента"));
+      attachCard(raw);
       return;
     }
 
@@ -1439,11 +1452,15 @@ export default function PosPage() {
   const loyaltyBlock = (
     <>
           {loyaltySettings?.enabled && (
-            <div className={clsx("border-border px-5 py-3", wide ? "border-b" : "border-t")}>
+            <div ref={loyaltyRef} className={clsx("border-border px-5 py-3", wide ? "border-b" : "border-t")}>
               <PosLoyaltyBlock
                 allowRegister={!!loyaltySettings?.tillRegistration}
                 member={loyaltyMember}
                 onMemberChange={setLoyaltyMember}
+                onCard={(raw) => {
+                  attachCard(raw);
+                  focusScan();
+                }}
                 pointsToRedeem={pointsToRedeem}
                 onPointsChange={setPointsToRedeem}
                 cap={pointsCap}
@@ -1480,7 +1497,16 @@ export default function PosPage() {
                 <input
                   type="text"
                   value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    // The scanner fired while the cursor stood here.
+                    if (/^\d+$/.test(e.target.value) && parseCardPayload(e.target.value)) {
+                      setCouponCode("");
+                      attachCard(e.target.value);
+                      focusScan();
+                      return;
+                    }
+                    setCouponCode(e.target.value.toUpperCase());
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();

@@ -18,6 +18,7 @@ import { LoyaltyRegisterModal } from "@/components/loyalty-register-modal";
 export function PosLoyaltyBlock({
   member,
   onMemberChange,
+  onCard,
   pointsToRedeem,
   onPointsChange,
   cap,
@@ -27,6 +28,8 @@ export function PosLoyaltyBlock({
 }: {
   member: LoyaltyMemberDto | null;
   onMemberChange: (member: LoyaltyMemberDto | null) => void;
+  // The app's card scanned while the phone pad was open.
+  onCard: (payload: string) => void;
   pointsToRedeem: number;
   onPointsChange: (points: number) => void;
   // The owner's switch: cashiers may register a new customer by phone.
@@ -196,6 +199,10 @@ export function PosLoyaltyBlock({
             setNotFound(null);
           }}
           onSubmit={find}
+          onCard={(payload) => {
+            setOpen(false);
+            onCard(payload);
+          }}
           onClose={() => setOpen(false)}
           submitLabel="Найти клиента"
           busy={busy}
