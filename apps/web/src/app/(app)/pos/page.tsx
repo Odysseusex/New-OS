@@ -468,6 +468,13 @@ export default function PosPage() {
     if (!wide || !lastLineKey) return;
     linesAreaRef.current?.querySelector(`[data-line="${CSS.escape(lastLineKey)}"]`)?.scrollIntoView({ block: "nearest" });
   }, [wide, lastLineKey, cart]);
+  // The usual look too: a scanned customer moves the check down to the card (below), the next product back to its line.
+  const lastLineQuantity = cart.find((line) => line.key === lastLineKey)?.quantity;
+  const checkScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (wide || !lastLineKey || !lastLineQuantity || window.innerWidth < 1024) return;
+    checkScrollRef.current?.querySelector(`[data-line="${CSS.escape(lastLineKey)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [wide, lastLineKey, lastLineQuantity]);
   // A scanned customer is seen even under a long check.
   const loyaltyRef = useRef<HTMLDivElement>(null);
   const memberId = loyaltyMember?.id;
@@ -1954,7 +1961,7 @@ export default function PosPage() {
           {/* Lines, coupon, orders, discount and the bonus card scroll together INSIDE the check on a
               wide screen; «Итого» and the pay buttons below stay on screen whatever the monoblock's size
               (owner, 03.12.2026: on some monoblocks the pay buttons went below the screen). */}
-          <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          <div ref={checkScrollRef} className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <div className="max-h-[45vh] overflow-y-auto lg:max-h-none lg:overflow-visible">
             {cart.length === 0 ? (
               <p className="px-5 py-12 text-center text-sm text-muted">Отсканируйте или выберите товар</p>
