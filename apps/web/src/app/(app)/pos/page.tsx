@@ -515,6 +515,27 @@ export default function PosPage() {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [focusScan, searchOpen, historyOpen, loyaltyOpen, certificatesOpen, payMode]);
 
+  const attachCardRef = useRef<(raw: string) => void>(() => undefined);
+  useEffect(() => {
+    if (!loyaltyOpen) return;
+    let text = "";
+    let at = 0;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!/^\d$/.test(e.key)) return;
+      // The time of the key itself: a busy monoblock handles keys late, but stamps them right.
+      text = e.timeStamp - at < 250 ? text + e.key : e.key;
+      at = e.timeStamp;
+      if (!parseCardPayload(text)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setLoyaltyOpen(false);
+      attachCardRef.current(text);
+      focusScan();
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [loyaltyOpen, focusScan]);
+
   // Only categories that actually hold something sellable. Without this the
   // till offers chips like «Сырьё», which can only ever show an empty grid,
   // since raw materials are never rung up here.
@@ -890,32 +911,38 @@ export default function PosPage() {
   // because some product name happens to contain the same digits.
   // `scanned` = a code typed into the search keypad (a scanner fires while it is open).
   const scanSubmitRef = useRef<(scanned?: string) => void>(() => {});
-  const completeScanRef = useRef<(text: string) => boolean>(() => false);
+  const completeScanRef = useRef<(text: string) => number>(() => 0);
   useEffect(() => {
-    if (!completeScanRef.current(query)) return;
+    const settle = completeScanRef.current(query);
+    if (!settle) return;
     const timer = window.setTimeout(() => {
       if (completeScanRef.current(query)) scanSubmitRef.current(query.trim());
-    }, 150);
+    }, settle);
     return () => window.clearTimeout(timer);
   }, [query]);
 
   // Some scanners send the code WITHOUT Enter afterwards (owner, 03.12.2026: labels never rang up).
   // A text that is a whole code on its own — one of our labels, or exactly a product's barcode — is
   // rung up by itself once typing stops for a moment; a name being typed never looks like that.
-  function isCompleteScan(text: string): boolean {
+  // Returns how long that moment is, in ms; 0 = not a whole code.
+  function isCompleteScan(text: string): number {
     const raw = text.trim();
-    if (raw.length < 8 || /\s/.test(raw)) return false;
-    if (/^\d{13}$/.test(raw) && ean13CheckDigit(raw.slice(0, 12)) === raw[12]) return true;
+    if (raw.length < 8 || /\s/.test(raw)) return 0;
     // The customer's card from the app: 16 digits (the phone and its code).
-    if (/^\d+$/.test(raw) && parseCardPayload(raw)) return true;
-    if (parseWeightBarcode(raw) || parsePieceBarcode(raw)) return true;
+    if (/^\d+$/.test(raw) && parseCardPayload(raw)) return 150;
+    if (parseWeightBarcode(raw) || parsePieceBarcode(raw)) return 150;
     const lower = raw.toLowerCase();
     const keyed = fromRussianLayout(raw).toLowerCase();
-    return products.some((p) => {
+    const known = products.some((p) => {
       const barcode = (p.barcode ?? "").toLowerCase();
       const sku = p.sku.toLowerCase();
       return barcode === lower || barcode === keyed || (/-\d{6}$/.test(lower) && (sku === lower || sku === keyed));
     });
+    if (known) return 150;
+    // Every tenth card's first 13 digits pass for a barcode: an unknown code starting with 7 waits for the
+    // other three in case the scanner stumbles.
+    if (/^\d{13}$/.test(raw) && ean13CheckDigit(raw.slice(0, 12)) === raw[12]) return raw[0] === "7" ? 600 : 150;
+    return 0;
   }
 
   // The customer's card, read by the scanner anywhere on the till: the customer is on the check at once, no button first.
@@ -1047,6 +1074,8 @@ export default function PosPage() {
     }
   }
 
+  // The card scanned while the top «Клиент» window is open: the window goes, the customer is on the check.
+  attachCardRef.current = attachCard;
   scanSubmitRef.current = handleScanSubmit;
   completeScanRef.current = isCompleteScan;
 

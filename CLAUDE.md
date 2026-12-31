@@ -2562,6 +2562,8 @@ with the programme on (else the oldest non-sandbox org).
   16 digits were not in `isCompleteScan`, so they only lay in the search box, while the phone pad took their first ten as the number.
   Now `attachCard` in the POS page runs for a card scanned anywhere — the page, the search keypad, the open phone pad
   (`PhoneKeypadModal onCard`: digits < 100 ms apart are a scanner), the coupon field. Not while a payment window is open.
+  Also from the top «Клиент» window (it closes itself). `isCompleteScan` returns ms to wait (0 = no code): an unknown 13-digit code starting
+  with 7 waits 600 ms, as every tenth card's first 13 digits pass for an EAN-13 and a stumbling scanner was read as an unknown product.
 - Backup: `club_login_requests` excluded, `loyalty_members.cardSecret` redacted (re-issued at next app open).
   «Чистый лист» keeps the sessions (members are kept).
 - **Levels are BUILT** (11.11.2026, migration `20261128120000_loyalty_tiers`, additive; OFF until the owner ticks «Уровни

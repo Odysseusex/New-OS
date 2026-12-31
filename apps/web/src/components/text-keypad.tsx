@@ -57,7 +57,8 @@ export function TextKeypadModal({
   live?: (text: string) => ReactNode;
   // Finishes by itself once the text is complete for the caller (a scanner that sends no Enter
   // after the code — the till's search); checked when typing stops for a moment.
-  autoDone?: (text: string) => boolean;
+  // Returns how long to wait for more keys, in ms; 0 = not a whole code.
+  autoDone?: (text: string) => number;
   title: string;
   // A row of digits on top (comments: «Инкассация 2»), not needed for names.
   withDigits?: boolean;
@@ -91,10 +92,11 @@ export function TextKeypadModal({
   const autoDoneRef = useRef(autoDone);
   autoDoneRef.current = autoDone;
   useEffect(() => {
-    if (!autoDoneRef.current?.(text)) return;
+    const settle = autoDoneRef.current?.(text);
+    if (!settle) return;
     const timer = window.setTimeout(() => {
       if (autoDoneRef.current?.(text)) handlers.current.done();
-    }, 150);
+    }, settle);
     return () => window.clearTimeout(timer);
   }, [text]);
   const scope = useRef<HTMLDivElement>(null);
