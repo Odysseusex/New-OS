@@ -2700,6 +2700,12 @@ now (too much work for cashiers and confectioners). The splash is NOT the logo (
 bakers' posted notes per point (a public read needs its own endpoint). A raffle like the competitor's needs a lawyer's
 word first. Kazakh language: asked for by the look of the competitor, not built (the toggle in the demo is a stub).
 
+**«Свой торт» — the CURRENT direction (31.12.2026), read `docs/GAME.md` first.** After «Своя пекарня» with animal guests was thrown out by the
+owner («большинство эгоисты… зачем нам угощать ёжика», «переделай абсолютно всё») the whole customer app was built anew around a cake of the
+person's own: `ar-amir.com/app/tort` (`app/app/tort/`, real-time 3D by three.js). Purchases bring layers, a full cake = a chosen gift, flavours open by
+tasting our goods, «Три в ряд» stays and gives decorations, the best cake is to be really baked. A demo: no server side. His ideas are
+EXAMPLES, never orders: don't throw out what he only mentioned. Show a finished thing, never a schematic sketch or a long text.
+
 **The general clean-up of the demo (26.12.2026, owner: «исправляй свои косяки… доведи до совершенства, только потом скинь ссылку»).**
 `/app/demo` + `/app/igra` are now one thing; what a fresh session must know:
 - One invented customer for both: `components/game/demo-state.ts` (localStorage `ar.demo.v8`) — flame, points, the dessert, recipes,
