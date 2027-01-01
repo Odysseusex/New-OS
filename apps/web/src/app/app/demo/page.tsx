@@ -7,9 +7,12 @@ import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Bell, BellRing, Cake, ChevronRight, CreditCard, Gift, Home, LayoutGrid, MapPin, MessageCircle, Percent, QrCode, ScrollText, Search, Send, ShoppingBag, Sparkles, User, CookingPot, Wallet, X } from "lucide-react";
 import { GAME_STREAK_BONUS, streakBonusPercent } from "@bakery-os/shared";
-import { deliver, fmt, ingredient, LEVEL_PERCENT, nextStep, pointsWord, readyStep, recipeOf, STARS_GIFT, useDemo, weeksWord, type Bake, type DemoState, toBuy } from "@/components/game/demo-state";
+import { EAR, earsOf, earsTo, earsWord, fmt, giftAt, LEVEL_PERCENT, pointsWord, useDemo, weeksWord, type DemoState } from "@/components/game/demo-state";
 import { Fire, IconDefs } from "../igra/icons";
-import { builtOf, inHand, readProgress, room } from "../igra/m3/progress";
+import { Badge, Bar, Ear } from "../igra/bits";
+import { placeAt, placeOf } from "../igra/m3/places";
+import { readProgress } from "../igra/m3/progress";
+import { PlaceView } from "../igra/place";
 import { Stand } from "../igra/stand";
 import { Sheet } from "./sheet";
 import { PRODUCTS, SECTIONS, SHOWCASE, type Product, type Section } from "./products";
@@ -79,8 +82,7 @@ export default function DemoPage() {
   const progress = Math.round(((SPEND - mine.from) / (next.from - mine.from)) * 100);
   const flame = streakBonusPercent(state.streak);
   const percent = mine.percent + flame;
-  const coming = nextStep(state.bake);
-  const need = state.bake && coming ? toBuy(state.bake) : 0;
+  const gift = giftAt(state.road.i, state.road.swap), need = (earsTo(state.road.i, state.road.swap) - earsOf(state.road)) * EAR;
 
   return (
     <div className="nx-app">
@@ -240,7 +242,7 @@ export default function DemoPage() {
         <TabButton on={tab === "me"} label="Профиль" Icon={User} onClick={() => go("me")} />
       </nav>
 
-      {open && <ProductSheet product={open} percent={percent} bake={state.bake} onClose={() => setOpen(null)} />}
+      {open && <ProductSheet product={open} percent={percent} onClose={() => setOpen(null)} />}
 
       {qr && (
         <Sheet label="Бонусная карта" onClose={() => setQr(false)}>
@@ -270,11 +272,9 @@ export default function DemoPage() {
               <span>
                 <b>до 30 %</b>оплата баллами
               </span>
-              {coming && (
-                <span>
-                  <b>{money(need)}</b>и {coming.came.toLowerCase()}
-                </span>
-              )}
+              <span>
+                <b>{money(need)}</b>и подарок: {gift.name}
+              </span>
             </div>
           </div>
         </Sheet>
@@ -284,7 +284,7 @@ export default function DemoPage() {
         <Sheet label="Уведомления" title="Уведомления" onClose={() => setInfo(null)}>
           <div className="nx-list">
             <Row icon={<BellRing size={17} />} title="Огонёк ждёт до воскресенья" sub={`${state.streak} ${weeksWord(state.streak)} подряд`} />
-            <Row icon={<CookingPot size={17} />} title="Кубок недели" sub="Итоги в воскресенье вечером" />
+            <Row icon={<CookingPot size={17} />} title="Лига недели" sub="Итоги в воскресенье вечером" />
             <Row icon={<Wallet size={17} />} title="Начислено 52 балла" sub="Покупка на 1 300 ₸" />
             <Row icon={<Gift size={17} />} title="5 000 баллов ко дню рождения" sub="29 ноября" />
           </div>
@@ -454,13 +454,13 @@ function Menu({ section, onSection, onOpen }: { section: Section | "all"; onSect
   );
 }
 
-function ProductSheet({ product, percent, bake, onClose }: { product: Product; percent: number; bake: Bake | null; onClose: () => void }) {
+function ProductSheet({ product, percent, onClose }: { product: Product; percent: number; onClose: () => void }) {
   const [size, setSize] = useState(0);
   // the other sizes' pictures are fetched at once, so «Половина» changes the picture without a wait
   useEffect(() => product.sizes?.forEach((s) => s.photo && (new Image().src = photo(s.photo))), [product]);
   const price = product.sizes ? product.sizes[size].price : product.price;
   const gain = Math.round((price * percent) / 100);
-  const came = bake ? deliver(bake, price).steps : [];
+  const ears = Math.round(price / EAR);
   return (
     <Sheet label={product.name} onClose={onClose} flush>
       <div className="nx-pd__ph">
@@ -481,7 +481,7 @@ function ProductSheet({ product, percent, bake, onClose }: { product: Product; p
           <span className="nx-price">{money(price)}</span>
           <span className="nx-gains">
             <span className="nx-pill">+{fmt(gain)} {pointsWord(gain)}</span>
-            {came.length > 0 && <span className="nx-pill nx-pill--mix">{came.slice(0, 3).map((x, i) => <img key={i} src={ingredient(x.icon)} alt={x.name} />)}{came.length === 1 && came[0].name}</span>}
+            {ears > 0 && <span className="nx-pill nx-pill--mix">+{ears} {earsWord(ears)}<Ear size={17} /></span>}
           </span>
         </div>
         <p>{product.text}</p>
@@ -705,25 +705,22 @@ function LevelCard({ level, onTap }: { level: number; onTap: () => void }) {
    card itself grow into the game's screen — the room and the stand travel to exactly where the game draws them. */
 const EMBERS = [[8, 0, 5.2], [22, 1.8, 6.1], [37, 3.1, 4.8], [55, 0.9, 5.6], [70, 2.4, 6.4], [88, 4.0, 5.0]];
 const ROOM = [1000, 1506] as const, EASE = "cubic-bezier(0.3, 0.75, 0.2, 1)", OPEN_MS = 520;
-/** Where object-fit: cover puts the room inside a box, `ox` / `oy` = object-position. */
-const cover = (x: number, y: number, w: number, h: number, ox: number, oy: number) => {
+/** Where a place's picture covers a box, `oy` = how far down it is moved (place.tsx, --py). */
+const cover = (x: number, y: number, w: number, h: number, oy: number) => {
   const k = Math.max(w / ROOM[0], h / ROOM[1]);
-  return { k, x: x + (w - ROOM[0] * k) * ox, y: y + (h - ROOM[1] * k) * oy };
+  return { k, x: x + (w - ROOM[0] * k) / 2, y: y + (h - ROOM[1] * k) * oy };
 };
-const StarPic = () => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6 6.600.900-4.800 4.600 1.200 6.500-5.900-3.200-5.900 3.200 1.200-6.500L2.500 9.400l6.600-.900z" fill="#ffc928" stroke="#e08a00" strokeWidth="1.500" strokeLinejoin="round" /></svg>;
 function PlayCard({ state }: { state: DemoState }) {
   const router = useRouter();
-  const [built, setBuilt] = useState<number | null>(null);
-  const [stars, setStars] = useState(0);
+  const [level, setLevel] = useState<number | null>(null);
   const [opening, setOpening] = useState<{ card: DOMRect; stand: DOMRect } | null>(null);
   const card = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    const p = readProgress();
-    setBuilt(builtOf(p));
-    setStars(Math.min(STARS_GIFT, inHand(p)));
+    setLevel(readProgress().level);
     router.prefetch("/app/igra");
   }, [router]);
-  const step = readyStep(state.bake), coming = nextStep(state.bake), r = state.bake ? recipeOf(state.bake.id) : null;
+  const at = level == null ? null : placeOf(level), view = at && <PlaceView place={placeAt(at.index)} step={at.step} />;
+  const road = state.road, gift = giftAt(road.i, road.swap), need = earsTo(road.i, road.swap), have = earsOf(road);
   const enter = (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || !card.current) return;
     e.preventDefault();
@@ -734,13 +731,11 @@ function PlayCard({ state }: { state: DemoState }) {
   /** Runs once, when the full-screen copy is in the page: everything starts from where the card had it. */
   const fly = useCallback((el: HTMLSpanElement | null) => {
     if (!el || !opening) return;
-    const box = el.getBoundingClientRect(), c = opening.card, img = el.querySelector("img")!, st = el.querySelector<HTMLElement>(".nx-open__stand")!;
+    const box = el.getBoundingClientRect(), c = opening.card, pic = el.querySelector<HTMLElement>(".pl")!, st = el.querySelector<HTMLElement>(".nx-open__stand")!;
     const how: KeyframeAnimationOptions = { duration: OPEN_MS, easing: EASE, fill: "both" };
-    const from = cover(c.left - box.left, c.top - box.top, c.width, c.height, 0.5, 0.24), to = cover(0, 0, box.width, box.height, 0.5, 0);
-    img.style.width = `${ROOM[0] * to.k}px`;
-    img.style.left = `${to.x}px`;
-    img.style.top = `${to.y}px`;
-    img.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.k / to.k})` }, { transform: "none" }], how);
+    const from = cover(c.left - box.left, c.top - box.top, c.width, c.height, 0.24), to = cover(0, 0, box.width, box.height, 0);
+    Object.assign(pic.style, { width: `${ROOM[0] * to.k}px`, left: `${to.x}px`, top: `${to.y}px`, transform: "none", transformOrigin: "0 0" });
+    pic.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.k / to.k})` }, { transform: "none" }], how);
     el.animate([{ clipPath: `inset(${c.top - box.top}px ${box.right - c.right}px ${box.bottom - c.bottom}px ${c.left - box.left}px round 28px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], how);
     const s = st.getBoundingClientRect(), o = opening.stand;
     st.animate([{ transform: `translate(${o.left - s.left}px, ${o.top - s.top}px) scale(${o.width / s.width})` }, { transform: "none" }], how);
@@ -750,23 +745,24 @@ function PlayCard({ state }: { state: DemoState }) {
       <IconDefs />
       <Link className="nx-play" href="/app/igra" onClick={enter} ref={card}>
         <span className="nx-play__world" aria-hidden="true">
-          {built != null && <img src={room(built)} alt="" />}
+          {view}
           {EMBERS.map(([x, d, t], i) => (
             <i key={i} className="nx-ember" style={{ left: `${x}%`, animationDelay: `${d}s`, animationDuration: `${t}s` }} />
           ))}
         </span>
-        <Stand bake={state.bake} className="nx-play__stand" />
+        <Stand road={road} className="nx-play__stand" />
         <span className="nx-play__text">
-          <span className="nx-play__facts"><i><Fire size={21} /> {state.streak}</i>{built != null && <i><StarPic /> {stars} из {STARS_GIFT}</i>}</span>
-          <b>{r ? r.mine : "Что испечём?"}</b>
-          <small>{step ? step.came : r && coming ? `Купи ещё на ${money(toBuy(state.bake!))}` : "Испеки — и забери в пекарне"}</small>
-          <span className="nx-play__go">{!r ? "Выбрать" : "Играть"}</span>
+          <span className="nx-play__facts">{level != null && <i className="lv"><Badge level={level} size={26} /> уровень</i>}<i><Fire size={21} /> {state.streak}</i></span>
+          <b>{gift.name}</b>
+          <small>{have} из {need}<Ear size={17} /></small>
+          <Bar gold from={have} need={need} />
+          <span className="nx-play__go">Играть</span>
         </span>
       </Link>
-      {opening && built != null && createPortal(
+      {opening && view && createPortal(
         <span className="nx-open" aria-hidden="true" ref={fly}>
-          <img src={room(built)} alt="" />
-          <span className="nx-open__stand"><Stand bake={state.bake} /></span>
+          {view}
+          <span className="nx-open__stand"><Stand road={road} /></span>
         </span>,
         document.querySelector(".nx")!,
       )}

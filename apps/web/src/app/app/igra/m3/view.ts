@@ -67,6 +67,8 @@ export interface Hooks {
   /** The board came to rest after a move. */
   rest: () => void;
   moved: () => void;
+  /** The player has made a power-up. */
+  made: () => void;
   buzz: (strong: boolean) => void;
 }
 
@@ -351,6 +353,7 @@ export class View {
         break;
       }
       case "made":
+        if (e.from.length) this.hooks.made();
         for (const [r, c] of e.from) {
           const q = this.ghosts.find((x) => x.t === 0 && x.r === r && x.c === c);
           if (q) {

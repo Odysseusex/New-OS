@@ -22,15 +22,6 @@ type P = { size?: number };
 const S = ({ size = 28, children }: P & { children: React.ReactNode }) => <svg className="hx-ic" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">{children}</svg>;
 const u = (n: string) => `url(#${id(n)})`;
 
-export const Book = ({ size }: P) => (
-  <S size={size}>
-    <path d="M32 14C25 8 15 7 6 9v42c9-2 19-1 26 5 7-6 17-7 26-5V9c-9-2-19-1-26 5z" fill={u("paper")} stroke="#8a4a14" strokeWidth="3" strokeLinejoin="round" />
-    <path d="M32 14v42" stroke="#8a4a14" strokeWidth="3" />
-    <path d="M13 19c5-.500 9 0 13 2M13 28c5-.500 9 0 13 2" fill="none" stroke="#cf9a5c" strokeWidth="3" strokeLinecap="round" />
-    <path d="M39 38c-1-9 3-15 11-17 2 9-2 15-11 17z" fill={u("fire")} stroke="#a8480c" strokeWidth="2.500" strokeLinejoin="round" />
-    <path d="M13 38c5-.500 9 0 13 2" fill="none" stroke="#cf9a5c" strokeWidth="3" strokeLinecap="round" />
-  </S>
-);
 export const House = ({ size }: P) => (
   <S size={size}>
     <path d="M11 29h42v25c0 2-1 3-3 3H14c-2 0-3-1-3-3z" fill={u("paper")} stroke="#8a4a14" strokeWidth="3" strokeLinejoin="round" />
@@ -60,5 +51,36 @@ export const Coin = ({ size }: P) => (
     <circle cx="32" cy="32" r="18.500" fill="none" stroke="#c97a00" strokeOpacity=".55" strokeWidth="3" />
     <path d="M22 24h20M22 30.500h20M32 30.500V46" fill="none" stroke="#9a5a00" strokeWidth="4.500" strokeLinecap="round" />
     <path d="M14 24c3-7 8-10 14-11" fill="none" stroke="#fff" strokeOpacity=".9" strokeWidth="4" strokeLinecap="round" />
+  </S>
+);
+export const Path = ({ size }: P) => (
+  <S size={size}>
+    <path d="M14 58c0-14 34-10 34-23 0-11-26-8-26-19" fill="none" stroke="#8a4a14" strokeWidth="11" strokeLinecap="round" />
+    <path d="M14 58c0-14 34-10 34-23 0-11-26-8-26-19" fill="none" stroke="#ffe3a8" strokeWidth="5.500" strokeLinecap="round" strokeDasharray="1 10" />
+    <rect x="12" y="8" width="22" height="16" rx="4" fill={u("red")} stroke="#8a1010" strokeWidth="2.500" />
+    <path d="M23 8v16M12 14h22" stroke="#ffd257" strokeWidth="4" />
+    <circle cx="14" cy="56" r="6" fill={u("gold")} stroke="#b86a00" strokeWidth="2.500" />
+  </S>
+);
+export const Globe = ({ size }: P) => (
+  <S size={size}>
+    <circle cx="32" cy="32" r="26" fill="#58b8f0" stroke="#1d5f8f" strokeWidth="3" />
+    <path d="M14 20c6-8 14-8 18-5s-1 8-6 9-4 7-9 7-8-5-3-11zM38 30c6-3 14-1 16 4s-4 14-10 16-6-6-9-9-3-9 3-11z" fill="#7fd04a" stroke="#3c8a1e" strokeWidth="2.500" strokeLinejoin="round" />
+    <path d="M13 24c2-6 6-10 11-12" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="4" strokeLinecap="round" />
+  </S>
+);
+export const Crown = ({ size }: P) => (
+  <S size={size}>
+    <path d="M8 20l12 11L32 11l12 20 12-11-5 31H13z" fill={u("gold")} stroke="#b86a00" strokeWidth="3" strokeLinejoin="round" />
+    <circle cx="32" cy="41" r="5" fill={u("red")} stroke="#8a1010" strokeWidth="2" />
+    <path d="M15 51h34" stroke="#b86a00" strokeWidth="3" strokeLinecap="round" />
+  </S>
+);
+export const List = ({ size }: P) => (
+  <S size={size}>
+    <rect x="11" y="9" width="42" height="49" rx="7" fill={u("paper")} stroke="#8a4a14" strokeWidth="3" />
+    <rect x="22" y="4" width="20" height="11" rx="4" fill={u("fire")} stroke="#a8480c" strokeWidth="2.500" />
+    <path d="M18 27l4 4 6-7M18 43l4 4 6-7" fill="none" stroke="#4fae1c" strokeWidth="4.500" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M34 28h12M34 44h12" stroke="#cf9a5c" strokeWidth="4" strokeLinecap="round" />
   </S>
 );

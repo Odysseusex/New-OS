@@ -2,6 +2,9 @@
 // o / O chocolate, i / I ice over a piece. `jam` lies under the pieces (a digit = its layers). `moves` and `stars` are not
 // typed by hand: tools/m3-balance.js plays every level a few hundred times and writes BALANCE.
 
+import { BANK } from "./bank";
+import { random } from "./rand";
+
 /** Our own goods, each with a colour and an outline of its own (owner, 27.12.2026). */
 export const KINDS = [0, 1, 2, 3, 4] as const;
 export const GOODS: Record<string, string> = {
@@ -157,5 +160,44 @@ const BALANCE: [number, [number, number, number]][] = [
 ];
 export const LEVELS: Level[] = DRAFTS.map((d, i) => ({ ...d, goods: d.kinds < 5 ? FOURS[fours++ % FOURS.length] : SETS[i % SETS.length], moves: BALANCE[i]?.[0] ?? 25, stars: BALANCE[i]?.[1] ?? [2000, 9000, 15000] }));
 export const isHard = (i: number) => (i + 1) % 5 === 0 && i > 5;
-/** After the last level the road goes on: the later levels come round again, on fresh boards. */
-export const levelAt = (i: number): Level => (i < LEVELS.length ? LEVELS[i] : LEVELS[15 + ((i - LEVELS.length) % (LEVELS.length - 15))]);
+
+/* ── and on, without an end: levels made by themselves (owner, 01.01.2027: «ненавижу ограничения») ── */
+const DIAMOND = ["   ..   ", "  ....  ", " ...... ", "........", "........", " ...... ", "  ....  ", "   ..   "];
+const SPLIT = ["...  ...", "...  ...", "........", "........", "........", "........", "...  ...", "...  ..."];
+const RING = ["........", "........", "........", "...  ...", "...  ...", "........", "........", "........"];
+const GLASS = ["........", "........", " ...... ", "  ....  ", "  ....  ", " ...... ", "........", "........"];
+const CUP = [".      .", "..    ..", "...  ...", "........", "........", "........", "........", "........"];
+const WINGS = [" ..  .. ", "........", "........", " ...... ", " ...... ", "........", "........", " ..  .. "];
+const SHAPES = [box(8, 8), ROUND, CROSS, box(8, 8), HEART, TOWER, DIAMOND, SPLIT, box(8, 8), RING, GLASS, CUP, WINGS];
+/** Level number `i` of the road after the hand-made ones: a shape, one or two obstacles laid out symmetrically, what to gather. */
+export function made(i: number, /** Another layout of the same idea: the first came out too long or too hard. */ other = 0): Draft {
+  const r = random(i * 7919 + 13 + other * 104729), of = (n: number) => Math.floor(r() * n);
+  const map = SHAPES[(i * 5 + of(3)) % SHAPES.length].map((x) => Array.from(x)), rows = map.length, under = map.map((x) => x.map(() => "."));
+  /** A symmetrical pattern of about `want` cells, never in the two rows where new goods fall in. */
+  const motif = (want: number, lay: (y: number, x: number) => void) => {
+    const kind = of(4), cy = 2.5 + r() * 3, free: [number, number, number][] = [];
+    for (let y = 2; y < rows; y++) for (let x = 0; x < 4; x++) if (map[y][x] === "." && map[y][7 - x] === ".") {
+      const far = kind === 0 ? Math.hypot(y - cy, 3.5 - x) : kind === 1 ? Math.abs(y - cy) * 3 + (3 - x) * 0.2 : kind === 2 ? (x + y) % 2 * 6 + Math.abs(y - cy) : Math.abs(x - 1.2) * 2 + Math.abs(y - cy) * 0.6;
+      free.push([far + r() * 0.6, y, x]);
+    }
+    free.sort((a, b) => a[0] - b[0]);
+    for (const [, y, x] of free.slice(0, Math.round(want / 2))) { lay(y, x); lay(y, 7 - x); }
+  };
+  const put = (weak: string, strong: string, part: number) => (y: number, x: number) => { map[y][x] = r() < part ? strong : weak; };
+  const goals: Draft["goals"] = [], what = [0, 1, 2, 3, 4, 5, 1, 2, 6, 3][i % 10], grown = Math.min(1, i / 300);
+  let grows = false;
+  if (what === 1 || what === 5) { motif(8 + of(7) + grown * 4, put("x", "X", 0.15 + grown * 0.35)); goals.push(all(CRATE)); }
+  if (what === 3 || what === 6) { motif(8 + of(7) + grown * 4, put("i", "I", 0.1 + grown * 0.35)); goals.push(all(ICE)); }
+  if (what === 4) { motif(4 + of(4), put("o", "O", 0.3 * grown)); goals.push(all(CHOCO)); grows = true; }
+  if (what === 2 || what === 5 || what === 6) { motif(12 + of(10) + grown * 6, (y, x) => { under[y][x] = r() < grown * 0.35 ? "2" : "1"; }); goals.push(all(JAM)); }
+  if (what === 0) { const a = of(5), b = (a + 1 + of(4)) % 5; goals.push(n(a, 24 + of(10)), n(b, 24 + of(10))); }
+  else if (goals.length === 1 && r() < 0.5) goals.push(n(of(5), 16 + of(10)));
+  return { kinds: 5, map: map.map((x) => x.join("")), ...(under.some((x) => x.some((c) => c !== ".")) ? { jam: under.map((x) => x.join("")) } : {}), ...(grows ? { grows } : {}), goals };
+}
+/** Level number `i`, any. The made ones are weighed beforehand (bank.ts: moves, star scores / 500, which layout); past the
+ * bank the same ones come with other goods. */
+export function levelAt(i: number): Level {
+  if (i < LEVELS.length) return LEVELS[i];
+  const k = i - LEVELS.length, n = k % BANK.length, [moves, a, b, c, other] = BANK[n];
+  return { ...made(n, other), goods: SETS[(k * 7 + Math.floor(k / BANK.length) * 3) % SETS.length], moves, stars: [a * 500, b * 500, c * 500] };
+}

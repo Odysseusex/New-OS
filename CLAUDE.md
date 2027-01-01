@@ -2799,15 +2799,23 @@ bring any of them back or start another concept unasked. «Три в ряд» wa
   somebody who does not play and never more than `BAKE_SHARE` (5 %) of anybody's; without purchases nothing real comes however much one plays. Energy exists only as a BONUS: a purchase heats the oven for 24 h (`hot`, chip «×2»), stars and
   tenge of a win count twice; nothing ever runs out. The bigger gift is opened by achievement: порционный «Фрамбини» with the finished terrace (`Recipe.room` = 17), no longer with a first purchase. The two percents are a proposal: for the
   real app they need his yes.
-- **The system since 01.01.2027 (owner's yes: «да, собирай так в демо»): stars = small gifts often, cells = the big dessert.** His complaint: the second gift was five months
-  away («почему не каждый день, без ограничений?»). Every win gives 1…3 stars, NEVER spent; every `STARS_GIFT` (10) = one small gift «к покупке» + the next thing in the room, by itself (no «Ремонт» to
-  press, no price). The small gift is a coupon handed over WITH a purchase, one to a check, and the CHECK decides what it is: `SMALL_GIFTS` (`demo-state.ts`) bun from 2 000 ₸, vatrushka 5 000, croissant
-  Nutella 10 000, croissant «Фисташка» 15 000 — ~3 % of the check in raw materials, so wins need no limit; real goods for playing alone would cost without end. The bakery's LEVEL (gifts won: 0 / 4 / 8 / 13) opens
-  the better ones, level 5 (17 gifts, the terrace done) the recipe «Фрамбини»: this is the player's growth, apart from Бронза…Платина (those are for buying). The big dessert (now «Облако», «Фрамбини»; the
-  vatrushka became a small gift) keeps its cells and shares. Guests of the day are REMOVED (code and pictures; `git show 3bd69b7` has them). Both games stay open without a dessert on the stand. Demo state:
-  `gd.m3.v7`, `ar.demo.v9`; it opens at level 2 with 8 of 10 stars, so the first win or two bring a gift. The cinnabon promised to him was swapped for the Nutella croissant: no photo of ours, and dearer. Not on the
-  server; the two costs together (small gifts + 3–5 % at shop prices) are to be counted before a launch and need his yes. After level 5 gifts go on, new rooms do not exist yet.
-  Notes below that speak of guests, the hammer, room prices or `GUEST_CELLS` describe what was before.
+- **THE SYSTEM NOW (rebuilt 01.01.2027, evening; everything in this section that speaks of ingredients, a dessert baked step by step, recipes, ten stars = a gift, guests or nine rooms describes
+  what was before).** His words: no limits («ненавижу ограничения»), «человек должен расти в игре, уровни как в Clash Royale», «за 5000 получаешь ватрушку — хуйня», gifts from a bun to a whole cake, privileges that grow,
+  «казино, только халяльное»; do not ask, make it and show it finished. Blanket permission for the DEMO (`/app/igra`, `/app/demo`): «я разрешаю тебе все, перестань спрашивать». A game about a real family running
+  the bakery was offered and refused (lawyers). HIS SHOPS ARE IN АКТОБЕ, not Уральск (Уральск is the competitor Samal Cakes).
+  - **Two roads without an end.** (1) *The road of gifts* (`components/game/demo-state.ts`, key `ar.demo.v10`): ears of wheat «колоски», 1 per 100 ₸ bought + some per win; gifts come one after another with NO minimum check
+    (`FIRST` 20, 45, 90, 150, 180, then a whole cake at 420; later `SHARE` 2.7 % of the raw cost), every 6th is a WHOLE cake; playing covers at most `PLAY_PART` 40 % of a gift; for 24 h after a purchase a win counts twice.
+    (2) *The player's level* (`m3/progress.ts`, key `gd.m3.v8`): stars of both games; titles Ученик … Легенда, then «Легенда II…» for ever; a title gives more ears a win and a perk; every level adds to the
+    bakery, every 5 open the next place of the world (`m3/places.ts`: 62 places = 20 by day from «Ақтөбе» to the Moon, 7 Наурыз, 18 by night, 17 winter; then again with ★2).
+  - Also: wins in a row put power-ups on the next board, three tasks a day, a weekly league (rivals INVENTED, said so on the screen), a stock of helpers, endless self-made match-3 levels (`made` / `levelAt` in `m3/levels.ts`,
+    weighed in `m3/bank.ts`: `node tools/m3-balance.js 64 --bank=360 --keep`, ~1 min; a layout longer than 42 moves or lost too often is laid out again).
+  - Money, simulated on the real purchases of 525 card customers over a year: gifts cost ~3.2 % of purchases in raw materials (9 % at shop prices), ≤ 4.3 % if everybody plays. The first whole cake = ~90 000 ₸ of purchases, ~54 000
+    with full play. His 500 000 ₸ for a cake is far too much: a honey cake costs us ~1 000 ₸ in raw materials.
+  - Screens: `igra/road.tsx`, `world.tsx`, `league.tsx`, `place.tsx`, `bits.tsx`, styles `path.css` / `bits.css`; whatever opens over a page goes through `OnTop`. `.hx-table` and `.nx-open__stand` share their `bottom` (the stand
+    flies from the app into the game). Pictures: `public/site/app/igra/world/`, `goods/` (`tools/bake-art/world.py`, job ids there). Cinnabon, muffin and coffee are drawn only — no photograph yet.
+  - Perks named in the titles (new goods first, a cake with one's name, a place of one's own, a name on the wall) and the gifts themselves must be kept by the shop: his word before real customers see them. No chance, no lottery
+    (an ИП may not hold one), no hidden price of a win — children play.
+  - A board froze about once in a thousand games (a piece fell out of a cell still under ice and never landed) — fixed in `engine.ts` `gravity`; after any engine change play a few thousand games and look for a board that never comes to rest.
 - **No tenge and no minus on a game button (owner, 01.01.2027: «−100 ₸» reads as a charge, «отталкивает»).** The ingredient on its way is ten cells (`CELLS`, `Cells` in `m3/level.tsx`): a win
   fills one (`WIN_CELLS`), a guest two, the hot oven doubles; the buttons say «+1» + the ingredient's picture, the win screen shows the cells filling. The cap is the same 40 % of an ingredient (4 cells;
   a gift never costs more than 5 %), but it is reached in 4 wins instead of ~12; then the buttons promise nothing and the panel says «Остальное — за покупку». `WIN_WORTH` / `GUEST_WORTH` are gone.

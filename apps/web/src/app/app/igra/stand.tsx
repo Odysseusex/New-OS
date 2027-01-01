@@ -1,16 +1,12 @@
 "use client";
 
-import { recipeOf, stageArt, type Bake } from "@/components/game/demo-state";
+import { earsTo, earsOf, giftAt, goodArt, type Road } from "@/components/game/demo-state";
 import "./bake.css";
 
-// The heart of it all: the cake stand with the dessert this customer is baking. The same piece stands on the app's home
-// screen, opens with it into the game, and is what everything in the game adds to.
-
-/** `done` shows an earlier step than the state has (while an ingredient is still in the air). */
-export function Stand({ bake, done, className = "" }: { bake: Bake | null; done?: number; className?: string }) {
-  const r = bake ? recipeOf(bake.id) : null;
-  const n = done ?? bake?.done ?? 0;
-  const art = r ? stageArt(r, n) : null;
+// The heart of the bakery: the stand with the next gift on it. It is there from the start as a shade of itself and fills with colour
+// from below as one comes nearer. The same piece stands on the app's home screen and opens with it into the game.
+export function Stand({ road, className = "" }: { road: Road; className?: string }) {
+  const g = giftAt(road.i, road.swap), part = earsOf(road) / earsTo(road.i, road.swap);
   return (
     <span className={`bk ${className}`} aria-hidden="true">
       <svg className="bk-stand" viewBox="0 0 300 130">
@@ -25,8 +21,12 @@ export function Stand({ bake, done, className = "" }: { bake: Bake | null; done?
         <ellipse cx="150" cy="31" rx="146" ry="27" fill="url(#bk-b)" />
         <ellipse cx="150" cy="30" rx="122" ry="20" fill="none" stroke="#d98c4a" strokeWidth="2.500" opacity=".75" />
       </svg>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {r && art && <img key={art} className={`bk-cake bk-${r.art}`} src={art} alt="" draggable={false} />}
+      <span className="bk-good" key={road.i}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="shade" src={goodArt(g.id)} alt="" draggable={false} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={goodArt(g.id)} alt="" draggable={false} style={{ clipPath: `inset(${Math.round((1 - part) * 100)}% 0 0 0)` }} />
+      </span>
     </span>
   );
 }

@@ -10,8 +10,6 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx .gd-btn small { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; margin: 0; font-size: 14px; letter-spacing: 0; opacity: 0.8; }
 
 .hx-scene { position: absolute; inset: 0; overflow: hidden; isolation: isolate; background: #5d3a26; }
-.hx-room { position: absolute; inset: 0; }
-.hx-room > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
 .hx-scene::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(rgba(50, 20, 5, 0.5), rgba(50, 20, 5, 0) 17%, rgba(50, 20, 5, 0) 62%, rgba(50, 20, 5, 0.62)); }
 .gd-app:has(.mx-level) > .hx-scene { visibility: hidden; }
 .gd-app:has(.mx-level) > .hx-scene * { animation-play-state: paused !important; }
@@ -28,15 +26,10 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-side i.small { width: 44px; height: 44px; border-radius: 15px; }
 .hx-side em { position: absolute; right: -5px; top: -6px; min-width: 24px; height: 24px; padding: 0 6px; display: grid; place-items: center; border-radius: 12px; background: #e8301f; color: #fff; font-style: normal; font-size: 14px; box-shadow: 0 0 0 3px #fff8ea; text-shadow: none; animation: gd-pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 
-.hx-foot { position: absolute; z-index: 2; left: 12px; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .hx-line { margin: 2px 0 12px; text-align: center; font-size: 15px; line-height: 1.35; font-weight: 800; color: #94704f; }
 .hx-line b { color: #5b3417; font-weight: 900; }
 .hx-line em { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-style: normal; color: #d3520a; font-weight: 900; line-height: 18px; min-height: 18px; vertical-align: -3px; }
 .hx-panel > .m3-hard { align-self: center; }
-.hx-goals { display: flex; justify-content: center; gap: 12px; margin: 8px 8px 12px; }
-.hx-goals > div { min-width: 92px; padding: 10px 8px 9px; display: grid; justify-items: center; border-radius: 20px; background: #ffe8bf; box-shadow: inset 0 0 0 2px #f2c884; }
-.hx-goals b { font-size: 24px; line-height: 1.1; font-weight: 900; }
-.hx-goals span { font-size: 13px; font-weight: 800; color: #94704f; }
 .hx-center { display: grid; justify-items: center; text-align: center; }
 .hx-hero { position: relative; display: grid; place-items: center; width: 168px; height: 150px; }
 .hx-hero::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 170, 40, 0.6), rgba(255, 170, 40, 0)); }
@@ -50,21 +43,10 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-weeks i.next { background: #fffaf0; box-shadow: inset 0 0 0 2.5px #f0a53a; color: #d3520a; }
 
 /* the dessert on its stand, the bird beside it */
-.hx-table { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(326px + env(safe-area-inset-bottom)); height: 0; }
-.hx-stand { position: absolute; left: 50%; bottom: 0; margin-left: -96px; font-size: 25.5px; }
-.hx-stand.joy .bk-cake { animation: hx-grow 0.62s cubic-bezier(0.25, 1.5, 0.4, 1) both; }
 @keyframes hx-grow { 0% { transform: translateX(-50%) scale(1.12, 0.78); } 45% { transform: translateX(-50%) scale(0.95, 1.1); } 100% { transform: translateX(-50%); } }
-.hx-bird { position: absolute; left: 2px; bottom: -8px; }
-.hx-fly { position: absolute; z-index: 5; width: 74px; height: 74px; margin: -37px; pointer-events: none; animation: hx-fly 0.8s cubic-bezier(0.45, 0, 0.6, 1) both; }
-@keyframes hx-fly { 0% { transform: none; } 25% { transform: translate(0, -46px) scale(1.35) rotate(-8deg); } 82% { transform: translate(var(--dx), calc(var(--dy) - 26px)) scale(1.1) rotate(10deg); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(0.4); opacity: 0; } }
+.hx-bird { position: absolute; left: 2px; bottom: 0; }
 
 /* what is being baked: the ingredients in a row and the one button */
-.hx-bake { padding: 13px 14px 17px; border-radius: 28px; background: linear-gradient(#fffcf4, #fff0d8); color: #5b3417; box-shadow: 0 -2px 0 #fff, 0 14px 30px rgba(40, 15, 0, 0.42); }
-.hx-bake-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 4px; }
-.hx-bake-top b { font-size: 20px; line-height: 1.15; font-weight: 900; white-space: nowrap; }
-.hx-bake-top span { font-size: 13px; font-weight: 800; color: #94704f; white-space: nowrap; }
-.hx-bake-top span.here { padding: 3px 11px 4px; border-radius: 11px; background: #ffe0a0; color: #9a4a08; font-weight: 900; }
-.hx-bake-top.one { justify-content: center; padding: 6px 0 4px; }
 @keyframes hx-hop { 0%, 55%, 100% { transform: none; } 70% { transform: translateY(-7px) rotate(-6deg) scale(1.06); } 85% { transform: translateY(0) rotate(4deg); } }
 .hx .hx-go { width: 100%; min-height: 62px; font-size: 22px; }
 .hx-demo { margin: 0; display: flex; align-items: center; justify-content: center; gap: 14px; color: rgba(255, 246, 230, 0.7); font-size: 12.5px; font-weight: 800; }
@@ -79,25 +61,8 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 2px 4px 4px; -webkit-overflow-scrolling: touch; }
 
 /* the recipe book */
-.hx-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .gd .hx-card { padding: 7px 7px 11px; border-radius: 24px; background: #fff; box-shadow: 0 2px 0 #ecd3a6, 0 8px 16px rgba(120, 70, 20, 0.1); font-size: 15px; line-height: 1.15; font-weight: 900; text-align: center; transition: transform 0.1s; }
-.hx-card:active { transform: scale(0.97); }
-.hx-card > span { position: relative; display: block; margin-bottom: 8px; aspect-ratio: 1.12; border-radius: 19px; overflow: hidden; }
-.hx-card img { width: 100%; height: 100%; object-fit: cover; }
 .gd .hx-card.off { background: #f6e7cd; box-shadow: none; color: #a5855f; }
-.hx-card.off img { opacity: 0.42; }
-.hx-card em { position: absolute; left: 7px; bottom: 7px; padding: 3px 10px 4px; border-radius: 10px; background: #f07a16; color: #fff; font-style: normal; font-size: 12.5px; }
-.hx-card em.n { left: auto; right: 7px; background: #55b91a; }
-.hx-lock { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px; padding: 9px; border-radius: 50%; background: rgba(110, 65, 25, 0.7); }
-.hx-card.fresh { box-shadow: 0 0 0 3px #f59a23 !important; }
-.hx-recipe { display: grid; justify-items: center; text-align: center; }
-.hx-recipe > div { width: 100%; border-radius: 26px; overflow: hidden; }
-.hx-recipe > div img { display: block; width: 100%; height: clamp(170px, 34dvh, 320px); object-fit: cover; }
-.hx-recipe > div.off { opacity: 0.6; }
-.hx-recipe h3 { margin: 14px 0 10px; font-size: 25px; line-height: 1.1; font-weight: 900; }
-.hx-mix { display: flex; justify-content: center; gap: 14px; margin: 0 0 12px; }
-.hx-mix span { display: grid; justify-items: center; gap: 3px; font-size: 12.5px; font-weight: 800; color: #94704f; }
-.hx-mix img { width: 44px; height: 44px; }
 
 /* waiting in the bakery */
 .gd .hx-coupon { width: 100%; display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 8px 14px 8px 8px; border-radius: 24px; background: #fff; box-shadow: 0 2px 0 #ecd3a6; text-align: left; }
@@ -123,6 +88,7 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-intro li > span > img:nth-child(1) { left: 7px; bottom: 8px; }
 .hx-intro li > span > img:nth-child(2) { left: 29px; top: 8px; }
 .hx-intro li > span > img:nth-child(3) { right: 6px; bottom: 7px; }
+.gd .hx-intro li > .ears > img { position: static; width: 62px; height: 62px; margin: 0; }
 .hx-intro li > .ph > img { position: static; width: 100%; height: 100%; object-fit: cover; }
 .hx-intro li b { font-size: 17px; line-height: 1.2; font-weight: 900; }
 
@@ -144,14 +110,11 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 
 .gd .gd-over.mx-win { background: radial-gradient(120% 80% at 50% 38%, #ffd35c 0%, #f8912a 48%, #b9450f 100%); }
 @media (max-height: 700px) {
-  .hx-table { bottom: calc(300px + env(safe-area-inset-bottom)); }
-  .hx-stand { font-size: 20px; margin-left: -70px; }
   .hx-bird { transform: scale(0.8); transform-origin: 0 100%; }
   .hx .hx-go { min-height: 54px; }
   .hx-intro h2 { font-size: 26px; margin-bottom: 12px; }
   .hx-side { gap: 8px; top: calc(66px + env(safe-area-inset-top)); }
   .hx-side i { width: 50px; height: 50px; }
-  .hx-foot { gap: 10px; }
   .hx-receipt-body { gap: 8px; }
 }
 .gd:has(.hx) { background: #3d2415; }
@@ -161,7 +124,6 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .gd .gd-over.m3-lose { background: radial-gradient(120% 80% at 50% 38%, #b7678c 0%, #82395f 48%, #4d1c3a 100%); }
 /* arriving: the room is there at once (the app's window opened onto it), then the bar drops in and the buttons rise */
 .hx-hud { animation: hx-drop 0.42s 0.05s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
-.hx-foot { animation: hx-rise 0.46s 0.1s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
 .hx-side { animation: hx-left 0.42s 0.16s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
 .hx-side--r { animation-name: hx-right; }
 @keyframes hx-drop { from { transform: translateY(-90px); } to { transform: none; } }
@@ -212,8 +174,6 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx .hx-ready .gd-btn.white { background: rgba(255, 246, 230, 0.16) !important; color: #fff !important; box-shadow: inset 0 0 0 2.5px rgba(255, 246, 230, 0.75); }
 .hx .hx-ready .gd-btn.white::before { display: none; }
 @media (max-width: 350px) {
-  .hx-bake-top span.here { display: none; }
-  .hx-bake-top b { font-size: 18px; }
 }
 @media (max-height: 620px) {
   .hx-receipt h2 { font-size: 26px; line-height: 1.1; }
@@ -224,8 +184,7 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 }
 
 /* a new thing in the room: everything in front of it steps aside while it appears */
-.hx-foot, .hx-table, .hx-side { transition: opacity 0.35s; }
-.hx-scene.show .hx-foot, .hx-scene.show .hx-table, .hx-scene.show .hx-side { opacity: 0; pointer-events: none; }
+.hx-scene.show .hx-hud, .hx-scene.show .hx-bake, .hx-scene.show .hx-foot, .hx-scene.show .hx-table, .hx-scene.show .hx-side { opacity: 0; pointer-events: none; }
 .hx-line:has(em) { display: flex; align-items: center; justify-content: center; gap: 5px; }
 .hx-line:has(em) em { margin-left: 2px; }
 @media (max-width: 350px) { .hx-bake-top { column-gap: 6px; } .hx-bake-top b { font-size: 17px; } .hx-bake-top span { font-size: 11.5px; } }
@@ -235,12 +194,11 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-chip--hot span { margin-left: 3px; font-size: 13px; }
 .hx-x2 { display: inline-grid !important; place-items: center; width: 44px; height: 44px; border-radius: 15px; background: linear-gradient(#ff9a3d, #e2440f); color: #fff; font-size: 19px !important; font-weight: 900; }
 .hx-pill.hot { margin-top: 8px; padding-left: 15px; background: #ffd9bd; color: #9a2d08; }
-.hx-bake-top .left { animation: gd-pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
 /* what a win brought */
 .mx-gain { position: relative; display: grid; justify-items: center; gap: 8px; margin-top: 12px; animation: gd-up 0.45s 0.5s both; }
 .mx-gain > span { display: flex; align-items: center; gap: 10px; padding: 7px 18px 8px 10px; border-radius: 22px; background: #fffaf0; color: #94704f; text-align: left; font-size: 14px; line-height: 1.2; font-weight: 800; box-shadow: 0 4px 0 rgba(120, 45, 0, 0.42); }
 .mx-gain > span b { display: block; font-size: clamp(15px, 4.4vw, 17px); white-space: nowrap; font-weight: 900; color: #5b3417; }
-.mx-gain img { width: 48px; height: 48px; }
+.mx-gain > span > img { width: 48px; height: 48px; }
 .mx-gain > .x2 { gap: 8px; padding: 3px 13px 3px 4px; border-radius: 15px; color: #9a2d08; font-size: 15px; font-weight: 900; }
 .mx-gain > .x2 .hx-x2 { width: 34px; height: 28px; border-radius: 11px; color: #fff; font-size: 15px !important; }
 /* two rooms */
@@ -252,36 +210,9 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .tw-best b { font-size: 19px; font-weight: 900; }
 .tw-best.new { background: #f07a16; }
 @media (max-width: 350px) { .hx-chip--hot span { display: none; } .hx-hud { gap: 6px; } }
-@media (max-height: 700px) { .mx-gain { margin-top: 6px; gap: 5px; } .mx-gain img { width: 38px; height: 38px; } }
+@media (max-height: 700px) { .mx-gain { margin-top: 6px; gap: 5px; } .mx-gain > span > img { width: 38px; height: 38px; } }
 
-/* the two roads, one under the other: small gifts for stars, the big dessert */
-.gd .hx-road { width: 100%; display: flex; align-items: center; gap: 12px; padding: 0; text-align: left; color: inherit; }
-.hx-road + .hx-road { margin-top: 12px; padding-top: 12px; border-top: 2px solid #f3dfbd; }
-.gd .hx-road + .hx-road { padding-top: 12px; }
-.hx-road .pic { position: relative; flex: none; width: 56px; height: 56px; }
-.hx-road .pic img { width: 56px; height: 56px; border-radius: 17px; object-fit: cover; box-shadow: 0 0 0 3px #fff, 0 3px 8px rgba(90, 45, 5, 0.35); }
-.hx-road .pic i { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 1px 8px 2px; border-radius: 9px; background: #e8301f; color: #fff; font-style: normal; font-size: 11px; font-weight: 900; }
-.hx-road .what { flex: 1; min-width: 0; display: grid; gap: 8px; }
-.hx-road .line { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.hx-road b { font-size: 18px; line-height: 1.15; font-weight: 900; white-space: nowrap; }
-.hx-road u { display: inline-block; text-decoration: none; padding: 1px 10px 3px; margin: -1px 0 -1px -4px; border-radius: 11px; background: #ffe0a0; color: #9a4a08; }
-.hx-road .mix { display: flex; gap: 1px; }
-.hx-road .mix img { width: 24px; height: 24px; opacity: 0.3; }
-.hx-road .mix .done { opacity: 1; }
-.hx-road .mix .have { opacity: 1; transform: scale(1.35); animation: hx-hop 1.5s ease-in-out infinite; }
-.hx-bake .hx-games { margin-top: 26px; }
-.hx-road.pick .pic { display: grid; place-items: center; border-radius: 17px; background: #ffe6bd; }
-.hx-road.pick em { padding: 9px 15px 10px; border-radius: 15px; background: #f07a16; color: #fff; font-style: normal; font-size: 15px; font-weight: 900; }
-/* an ingredient filling up: what a win and a purchase add to */
-.hx-cells { display: flex; align-items: center; gap: 3px; width: 100%; }
-.hx-cells i { flex: 1; height: 13px; border-radius: 5px; background: #ead3ad; box-shadow: inset 0 2px 0 rgba(120, 70, 20, 0.16); }
-.hx-cells i.on { background: linear-gradient(#ffb63d, #f27a12); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5); }
-.hx-cells i.new { animation: hx-cell 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
-@keyframes hx-cell { from { transform: scale(0.2); opacity: 0; } 55% { transform: scale(1.35, 1.9); opacity: 1; } }
-.hx-cells img { flex: none; width: 30px; height: 30px; margin: -9px 0 -9px 2px; }
-.mx-gain > .fill { display: grid; justify-items: center; gap: 9px; width: min(290px, 78vw); padding: 10px 14px 13px; }
-.mx-gain > .fill .hx-cells i { height: 17px; }
-.mx-gain > .fill .hx-cells img { width: 42px; height: 42px; margin: -12px 0 -12px 3px; }
+/* the two games one chooses from */
 .hx-game em.ic { min-width: 0; }
 .hx-games { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 10px; }
 .gd .hx-game { position: relative; display: flex; align-items: center; gap: 5px; height: 74px; padding: 0 6px 3px 4px; border-radius: 22px; color: #fff; text-align: left; background: linear-gradient(#ffb347, #ee7413); box-shadow: 0 5px 0 #a8430a, inset 0 2px 0 rgba(255, 255, 255, 0.6); transition: transform 0.1s; }
@@ -301,34 +232,6 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
   .hx-game span b { font-size: 15px; }
 }
 
-.hx-cells.star { gap: 0; }
-.hx-cells.star i, .mx-gain > .fill .hx-cells.star i { display: grid; place-items: center; height: 20px; background: none; box-shadow: none; }
-.hx-cells.star .mx-pic { filter: grayscale(1) brightness(1.25); opacity: 0.4; margin: -4px; }
-.hx-cells.star .on .mx-pic { filter: none; opacity: 1; }
-.hx-cells .hx-ic { margin: -9px 0 -7px 3px; }
-.hx-game em.ic .mx-pic { margin: -2px 0 0 2px; }
-.mx-gain > .fill > b:nth-of-type(2) { margin-top: 5px; padding-top: 9px; width: 100%; text-align: center; border-top: 2px solid #f3dfbd; }
-
-/* what a small gift can be, by the check */
-.hx-ladder { width: 100%; display: grid; gap: 8px; }
-.hx-ladder > div { display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 7px; border-radius: 20px; background: #fff; box-shadow: 0 2px 0 #ecd3a6; text-align: left; }
-.hx-ladder span { position: relative; flex: none; width: 54px; height: 54px; }
-.hx-ladder img { display: block; width: 54px; height: 54px; border-radius: 15px; object-fit: cover; }
-.hx-ladder b { flex: 1; min-width: 0; font-size: 16px; line-height: 1.15; font-weight: 900; }
-.hx-ladder em { flex: none; font-style: normal; font-size: 13.5px; line-height: 1.2; font-weight: 900; color: #c2500c; text-align: right; }
-.hx-ladder .off { background: #f8ebd2; box-shadow: none; }
-.hx-ladder .off img { filter: grayscale(0.85); opacity: 0.45; }
-.hx-ladder .off b, .hx-ladder .off em { color: #a98a66; }
-.hx-ladder .hx-lock { position: absolute; left: 18px; top: 17px; filter: drop-shadow(0 1px 2px rgba(70, 30, 0, 0.8)); }
-.hx-ladder .fresh { background: radial-gradient(#fff9e0, #ffd980); box-shadow: 0 0 0 3px #f59a23; animation: gd-pop 0.55s 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
-.hx-grow-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 14px; }
-.hx-grow-bar > b { font-size: 17px; font-weight: 900; }
-.hx-grow-bar > span { display: flex; gap: 5px; }
-.hx-grow-bar i { filter: grayscale(1); opacity: 0.3; }
-.hx-grow-bar i.on { filter: none; opacity: 1; }
-.hx-rule { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px 0 0; font-size: 18px; font-weight: 900; }
-.hx-rule span { margin-left: 8px; font-size: 15px; font-weight: 800; color: #94704f; }
-
 /* ten stars: the gift */
 .hx-prize { position: absolute; inset: 0; z-index: 24; display: flex; flex-direction: column; overflow: hidden; padding: calc(14px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom)); background: radial-gradient(120% 75% at 50% 24%, #ffc95e 0%, #f38a22 48%, #b84710 100%); color: #fff; animation: gd-fade 0.2s both; }
 .hx-prize .gd-rays { top: 24%; }
@@ -338,7 +241,6 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-prize p { margin: 0 0 16px; font-size: 17px; font-weight: 800; }
 .hx-prize .card { width: 100%; padding: 10px; border-radius: 28px; background: #ffe9c4; color: #5b3417; box-shadow: 0 5px 0 rgba(120, 45, 0, 0.42); animation: gd-up 0.45s 0.3s both; }
 .hx .hx-prize .gd-btn { width: 100%; max-width: 400px; margin: 0 auto; background: linear-gradient(#fffdf6, #ffe8c2) !important; color: #a3410a !important; text-shadow: none; box-shadow: 0 5px 0 rgba(100, 35, 0, 0.55); }
-.hx-coupon .box { flex: none; display: grid; place-items: center; width: 74px; height: 74px; border-radius: 18px; background: #ffedcb; }
 .hx-tile.gift { background: radial-gradient(#fff9e0, #ffd980); }
 .hx-tile .hx-cells { margin-top: 8px; }
 .hx-tile:has(.hx-cells) { padding-left: 17px; }
@@ -346,4 +248,4 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-intro li > .stars .mx-pic + .mx-pic { margin-left: -9px; }
 @media (max-width: 380px) { .hx-road b { font-size: 16.5px; } .hx-road .mix img { width: 21px; height: 21px; } }
 @media (max-width: 350px) { .hx-road { gap: 9px; } .hx-road b { font-size: 15px; } .hx-road .pic, .hx-road .pic img { width: 46px; height: 46px; } .hx-cells.star .mx-pic { zoom: 0.8; } .hx-ladder b { font-size: 14.5px; } .hx-ladder em { font-size: 12.5px; } .hx-prize h2 { font-size: 27px; } }
-@media (max-height: 700px) { .hx-bake .hx-games { margin-top: 22px; } .hx-road + .hx-road { margin-top: 9px; } .gd .hx-road + .hx-road { padding-top: 9px; } .hx-prize .box svg { width: 74px; height: 74px; } .hx-prize h2 { margin-top: 2px; } .hx-prize p { margin-bottom: 10px; } .hx-ladder { gap: 6px; } .hx-prize .hx-ladder span, .hx-prize .hx-ladder img { width: 44px; height: 44px; } }
+@media (max-height: 700px) { .hx-bake .hx-games { margin-top: 22px; } .hx-road + .hx-road { margin-top: 9px; } .gd .hx-road + .hx-road { padding-top: 9px; } .hx-prize h2 { margin-top: 2px; } .hx-prize p { margin-bottom: 10px; } .hx-ladder { gap: 6px; } .hx-prize .hx-ladder span, .hx-prize .hx-ladder img { width: 44px; height: 44px; } }

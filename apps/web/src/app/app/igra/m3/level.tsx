@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Mascot } from "@/components/game/parts";
-import { CELLS, fmt, ingredient, STARS_GIFT, type BakeStep } from "@/components/game/demo-state";
+import { fmt, goodArt, type Good } from "@/components/game/demo-state";
 import type { Fx } from "../fx";
 import { useBack } from "../back";
 import { Fire, GiftBox } from "../icons";
-import { Board } from "./engine";
+import { Bar, Badge, Ear } from "../bits";
+import { Board, type Power } from "./engine";
+import type { Helper } from "./progress";
 import { GOAL_NAMES, isHard, GOODS, levelAt, type Level } from "./levels";
 import type { Sound } from "./sound";
 import { ATLAS, ATLAS_ROWS, goalSprite, loadAtlas, SPRITE, View } from "./view";
@@ -95,63 +97,54 @@ function CountUp({ to, from = 0, onTick }: { to: number; from?: number; onTick?:
   return <>{fmt(n)}</>;
 }
 
-/** What a won level brought besides its stars: the ingredient it filled, from so many cells to so many. */
-export interface Won { icon: string; name: string; came: string | null; from: number; to: number; hot: boolean }
-/** Ten cells and, at the end of them, what they lead to: an ingredient, or the gift the stars bring. The ones just won pop in. */
-export function Cells({ icon, star = false, from, to }: { icon?: string; star?: boolean; from: number; to: number }) {
-  return (
-    <span className={`hx-cells${star ? " star" : ""}`}>
-      {Array.from({ length: star ? STARS_GIFT : CELLS }, (_, i) => <i key={i} className={i < from ? "on" : i < to ? "on new" : ""} style={i >= from && i < to ? { animationDelay: `${0.7 + (i - from) * 0.16}s` } : undefined}>{star && <Pic name="star" size={27} />}</i>)}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {star ? <GiftBox size={34} /> : icon && <img src={ingredient(icon)} alt="" />}
-    </span>
-  );
-}
+/** What a won level brought besides its stars: how far along the road of gifts it moved the player. */
+export interface Won { good: Good; add: number; from: number; need: number; /** It was the last of them. */ got: boolean; hot: boolean }
+/** The player's level before this game and now; `up` = the next one is reached. */
+export interface Grown { level: number; from: number; to: number; need: number; up: boolean }
 
-/** The end of a level, the same for both games. `step` = the ingredient this win puts into the dessert; `hand` = the stars
- * toward the next gift, before this level and now. */
-export function LevelEnd({ win, stars, score, tower = false, record = false, step, hand, won, fx, onExit }: { /** Taller than ever before. */ record?: boolean; won?: Won | null; win: boolean; stars: number; score: number; tower?: boolean; step: BakeStep | null; hand: [number, number]; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
+/** The end of a level, the same for both games: the stars, and the two things they move. */
+export function LevelEnd({ win, stars, score, tower = false, record = false, row, grown, won, fx, onExit }: { /** Taller than ever before. */ record?: boolean; /** Wins in a row. */ row: number; won: Won | null; win: boolean; stars: number; score: number; tower?: boolean; grown: Grown; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
   const go = (how: "leave" | "again" | "next") => () => { fx.tap(); onExit(how); };
-  const gift = hand[1] >= STARS_GIFT, more = tower ? "Ещё раз" : "Следующий уровень";
+  const gift = !!won?.got, more = tower ? "Ещё раз" : "Следующий уровень";
   return (
     <div className={`gd-over ${win ? "card mx-win" : "m3-lose"}`}>
       {win && <div className="gd-rays" />}
       <div className="gd-over-body">
         {win && <div className="mx-end-stars">{[0, 1, 2].map((s) => <Pic key={s} name="star" size={s === 1 ? 104 : 84} className={s < stars ? "on" : "off"} />)}</div>}
-        <Mascot size={win ? 150 : 180} mood={win ? "joy" : "worry"} />
-        <h2>{win ? (record ? "Новый рекорд!" : "Получилось!") : "Почти получилось"}</h2>
+        <Mascot size={win ? (won?.hot ? 112 : 138) : 180} mood={win ? "joy" : "worry"} />
+        <h2>{win ? (record ? "Новый рекорд!" : row > 2 ? `${row} подряд!` : "Получилось!") : "Почти получилось"}</h2>
         {win ? tower && <p><CountUp to={score} /> этажей</p> : <p>{tower ? `Нужно ${TOWER_GOAL} этажей` : "+3 хода на новую попытку"}</p>}
         {win && (
           <div className="mx-gain">
             {won?.hot && <span className="x2"><b className="hx-x2">×2</b>Печь горячая</span>}
-            <span className="fill">
-              <b>{gift ? "Подарок твой!" : `До подарка: ${Math.min(hand[1], STARS_GIFT)} из ${STARS_GIFT}`}</b>
-              <Cells star from={Math.min(hand[0], STARS_GIFT)} to={Math.min(hand[1], STARS_GIFT)} />
-              {won && won.to > won.from && (
-                <>
-                  <b>{won.came ? `${won.came}!` : `${won.name}: ${won.to} из ${CELLS}`}</b>
-                  <Cells icon={won.icon} from={won.from} to={won.to} />
-                </>
-              )}
-            </span>
+            <div className="hx-grown">
+              <Badge level={grown.level} size={46} />
+              <div><b>{grown.up ? "Новый уровень!" : `До уровня ${grown.level + 1}`}</b><Bar from={grown.from} to={grown.to} need={grown.need} /></div>
+              <em>{grown.to}/{grown.need}<Pic name="star" size={20} /></em>
+            </div>
+            {won && (
+              <div className="hx-grown">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={goodArt(won.good.id)} alt="" />
+                <div><b>{gift ? "Подарок твой!" : won.good.name}</b><Bar gold from={won.from} to={won.from + won.add} need={won.need} /></div>
+                <em>{won.add > 0 ? `+${won.add}` : `${won.from}/${won.need}`}<Ear size={20} /></em>
+              </div>
+            )}
           </div>
         )}
       </div>
       {!win && <button className="gd-btn" onClick={go("again")}>Ещё раз</button>}
-      {win && (step ? (
-        <button className="gd-btn mx-put" onClick={go("leave")}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={ingredient(step.icon)} alt="" />{step.add}
-        </button>
-      ) : gift ? <button className="gd-btn mx-put" onClick={go("leave")}><GiftBox size={34} />Открыть подарок</button>
-        : <button className="gd-btn" onClick={go("next")}>{tower ? "Ещё раз" : "Дальше"}</button>)}
-      {win && (step || gift) ? <button className="m3-end-map" onClick={go("next")}>{more}</button> : <button className="m3-end-map" onClick={go("leave")}>В пекарню</button>}
+      {win && (gift ? <button className="gd-btn" onClick={go("leave")}><GiftBox size={34} />Открыть подарок</button>
+        : grown.up ? <button className="gd-btn" onClick={go("leave")}>Открыть уровень {grown.level + 1}</button>
+          : <button className="gd-btn" onClick={go("next")}>{tower ? "Ещё раз" : "Дальше"}</button>)}
+      {win && (gift || grown.up) ? <button className="m3-end-map" onClick={go("next")}>{more}</button> : <button className="m3-end-map" onClick={go("leave")}>В пекарню</button>}
     </div>
   );
 }
 
-export function PlayLevel({ index, won, fx, sound, flame, help, step, lesson, hand, onTaught, onWin, onLose, onExit }: {
-  index: number; won?: Won | null; fx: Fx; sound: Sound; flame: number; help: number; step: BakeStep | null; lesson: boolean; hand: [number, number];
+export function PlayLevel({ index, won, grown, row, fx, sound, flame, help, boost, kit, lesson, onTaught, onMade, onSpend, onWin, onLose, onExit }: {
+  index: number; won: Won | null; grown: Grown; row: number; fx: Fx; sound: Sound; flame: number; help: number; lesson: boolean;
+  /** Power-ups on the board from the start. */ boost: Power[]; /** Helpers in store, besides one of each for every level. */ kit: Record<Helper, number>; onMade: () => void; onSpend: (id: Helper) => void;
   onTaught: (id: string) => void; onWin: (r: LevelResult) => void; onLose: () => void; onExit: (how: "leave" | "again" | "next") => void;
 }) {
   const [lv] = useState(() => levelAt(index));
@@ -183,8 +176,8 @@ export function PlayLevel({ index, won, fx, sound, flame, help, step, lesson, ha
     else onExit("leave");
   };
   useBack(leave);
-  const cb = useRef({ onWin, onLose, fx, onTaught });
-  cb.current = { onWin, onLose, fx, onTaught };
+  const cb = useRef({ onWin, onLose, fx, onTaught, onMade });
+  cb.current = { onWin, onLose, fx, onTaught, onMade };
 
   useEffect(() => {
     let dead = false;
@@ -195,6 +188,7 @@ export function PlayLevel({ index, won, fx, sound, flame, help, step, lesson, ha
     void Promise.all([loadAtlas(), document.fonts.load("900 40px Nunito").catch(() => undefined)]).then(([img]) => {
       if (dead || !live.current || !still.current) return;
       const board = new Board(lv, flame + help, () => undefined);
+      board.bless(boost);
       board.goals.forEach((g, i) => {
         shown[i] = g.left;
         const n = goalEls.current[i]?.querySelector("b");
@@ -282,6 +276,7 @@ export function PlayLevel({ index, won, fx, sound, flame, help, step, lesson, ha
           if (lesson && lv.teach) cb.current.onTaught(lv.teach);
           setTeach(false);
         },
+        made: () => cb.current.onMade(),
         buzz: (strong) => cb.current.fx.buzz(strong ? [18, 20, 26] : 10),
       });
       const lose = () => {
@@ -343,7 +338,9 @@ export function PlayLevel({ index, won, fx, sound, flame, help, step, lesson, ha
     if (!t || t.done || !v) return;
     const mine = v.helper;
     if (v.tap(t.cell) && mine) {
-      setUsed((u) => [...u, mine]);
+      // the one every level gives goes first, then those in store
+      if (used.includes(mine)) onSpend(mine);
+      else setUsed((u) => [...u, mine]);
       setHelper(null);
     }
   };
@@ -384,11 +381,11 @@ export function PlayLevel({ index, won, fx, sound, flame, help, step, lesson, ha
         <div className="mx-area" ref={area} />
         <div className="mx-tools">
           {HELPERS.map((b) => {
-            const gone = used.includes(b.id);
+            const left = (used.includes(b.id) ? 0 : 1) + kit[b.id], gone = !left;
             return (
               <button key={b.id} className={`mx-tool${helper === b.id ? " on" : ""}${gone ? " gone" : ""}`} disabled={gone} onClick={() => pick(b.id)} aria-label={b.name}>
                 <Pic name={b.pic} size={46} />
-                <em>{gone ? 0 : 1}</em>
+                <em>{left}</em>
               </button>
             );
           })}
@@ -404,7 +401,7 @@ export function PlayLevel({ index, won, fx, sound, flame, help, step, lesson, ha
         )}
 
         {ask && !end && <LeaveAsk onStay={() => { fx.tap(); setAsk(false); }} onLeave={() => { fx.tap(); onExit("leave"); }} />}
-        {end && <LevelEnd {...end} step={step} hand={hand} won={won} fx={fx} onExit={onExit} />}
+        {end && <LevelEnd {...end} row={row} grown={grown} won={won} fx={fx} onExit={onExit} />}
         {flame > 0 && ready && <span className="mx-flame"><Fire size={18} /> +{flame} хода</span>}
       </div>
     </OnTop>

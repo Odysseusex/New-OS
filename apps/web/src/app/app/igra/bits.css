@@ -1,0 +1,16 @@
+/* Shared by the game and the app's home screen: a place of the world, the level's shield, a bar, an ear of wheat. */
+.hx-room { position: absolute; inset: 0; container-type: size; }
+/* a place: one box of the picture's own proportions covering the screen from its top */
+.pl { position: absolute; left: 50%; top: calc((100cqh - max(150.6cqw, 100cqh)) * var(--py, 0)); width: max(100cqw, 66.41cqh); aspect-ratio: 1000 / 1506; transform: translateX(-50%); }
+.pl > img { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.pl > .opening { animation: pl-open 1.5s 0.35s cubic-bezier(0.3, 0.1, 0.2, 1) both; }
+@keyframes pl-open { from { clip-path: circle(0% at var(--at)); } to { clip-path: circle(130% at var(--at)); } }
+.hx-badge { position: relative; flex: none; display: grid; place-items: center; color: #5b3417; }
+.hx-badge svg { position: absolute; inset: 0; filter: drop-shadow(0 2px 1px rgba(60, 25, 0, 0.35)); }
+.hx-badge b { position: relative; margin-top: -0.12em; font-size: 1em !important; line-height: 1; font-weight: 900; }
+.hx-bar { position: relative; display: block; height: 10px; margin-top: 2px; border-radius: 6px; background: #e6d0aa; overflow: hidden; box-shadow: inset 0 1.5px 0 rgba(110, 65, 15, 0.22); }
+.hx-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: linear-gradient(#8fe04a, #4cae14); transition: width 0.7s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.hx-bar.gold i { background: linear-gradient(#ffd45c, #f28a12); }
+.hx-bar i.new { background: #fff6c8 !important; transform-origin: 0 50%; animation: hx-run 0.8s 0.9s cubic-bezier(0.3, 0.8, 0.3, 1) both; }
+@keyframes hx-run { from { transform: scaleX(0); } }
+.hx-ear { display: inline-block; flex: none; vertical-align: -0.28em; margin-left: 2px; filter: drop-shadow(0 1px 1px rgba(90, 45, 0, 0.4)); object-fit: contain; }

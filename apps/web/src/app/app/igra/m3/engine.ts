@@ -140,6 +140,14 @@ export class Board {
   private make(kind: number, r: number, c: number, pow: Power | null = null): Piece {
     return { id: this.next++, kind, pow, r, c, x: c, y: r, vy: 0, state: "idle", t: 0, land: 9, born: 9, rest: 9, hold: 0, sx: c, sy: r };
   }
+  /** Power-ups the level begins with (wins in a row): goods in the lower half turn into them. */
+  bless(list: Power[]) {
+    const free = this.at.flatMap((row, r) => (r < this.rows / 2 - 1 ? [] : row)).filter((p): p is Piece => !!p && !p.pow && this.cells[p.r][p.c].ice === 0);
+    for (const pow of list) {
+      const p = free.splice(Math.floor(this.rnd() * free.length), 1)[0];
+      if (p) { p.pow = pow; p.born = 0; }
+    }
+  }
   inside(r: number, c: number) {
     return r >= 0 && c >= 0 && r < this.rows && c < this.cols && this.cells[r][c].on;
   }
@@ -664,7 +672,8 @@ export class Board {
         if (lag) p.x += Math.sign(lag) * Math.min(Math.abs(lag), Math.max(p.vy, 7) * TICK);
         if (p.y >= p.r) {
           const next = this.under(p.r, p.c);
-          if (next && free(next, p.c)) continue; // the next tick hands it the cell below: no stop on the way
+          // (not out of a cell still under ice: what is frozen stays, or it would fall for ever)
+          if (next && free(next, p.c) && this.cells[p.r][p.c].ice === 0) continue; // the next tick hands it the cell below: no stop on the way
           p.y = p.r;
           p.x = p.c;
           p.state = "idle";
