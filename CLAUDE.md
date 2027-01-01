@@ -254,6 +254,16 @@ piece once, look at both. Wide: the lines are cards across, then down (3 columns
 `denseLines`, «Уценка» folds behind «%»), the line just added is outlined and scrolled to; on the right the bonus card, coupon, orders, discount
 and the pay buttons, always whole. The goods come up in place of the lines on «Все товары» or a name typed / left by the
 search's «Готово» (never for a scanner's code); quick items (Пакет) are chips in the header; rare buttons live under «Ещё».
+**The till on a phone is a screen of its own** (owner, 31.12.2026: with all three tills busy the administrator rings up on her phone; «именно для телефона… чисто
+через поиск, а не через категории»): `components/pos-phone.tsx` (`PhoneTill`, drawing only) + `usePhoneTill` / `useVisibleArea` in `lib/pos-layout.ts`; every rule stays in
+`pos/page.tsx`, shared with both monoblock looks — a new piece of the till must be given to the phone too. One screen, only the check scrolls: search (the phone's OWN
+keyboard, not our pad; matches replace the check, a pick keeps the keyboard up; `rankedMatches`), check, customer, total + «Наличные / Карта / Частями» under the thumb. No product grid,
+no categories. Rare things in «Ещё». Phone = narrower than 768 px, or a touch screen whose short side < 600 px whatever the browser says: under «Версия для ПК» the
+root font is enlarged back and a line asks to switch it off. It is a portal in <body>, so the `main …` phone rules of globals.css do not reach it. `focusScan` does nothing there (no
+scan box: focusing would pop the keyboard up).
+**Camera instead of the scanner** (`components/camera-scan.tsx`, `zxing-wasm`, loaded on first use, the .wasm is served by us; iPhones have no reader of their own): the customer's QR,
+barcodes, our labels, certificates → the same `handleScanSubmit`. The same code counts again only after 1.3 s out of sight. Tested with a fake camera only (Chromium
+`--use-file-for-fake-video-capture`), not in Safari: the first real iPhone is still to be seen. Kaspi terminal: not paired on a phone, so a card is confirmed by hand.
 **Colour palettes per device** (owner, 10.12.2026, «попробовать»): `lib/ui-palette.ts` + `components/ui-palette-control.tsx`
 (a palette button beside «− 100% +» on the till) — Терракота (default) / Графит / Тёмно-синий / Зелёный, set as
 `data-palette` on <html> before first paint (localStorage `ui-palette`); globals.css redefines only the colour tokens.

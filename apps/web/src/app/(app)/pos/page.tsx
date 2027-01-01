@@ -6,16 +6,21 @@ import clsx from "clsx";
 import {
   ArrowLeft,
   Banknote,
+  CakeSlice,
+  ChevronDown,
+  ClipboardList,
   CreditCard,
   Gift,
   History,
   LayoutGrid,
+  LogOut,
   Maximize2,
   Minimize2,
   Minus,
   MonitorSmartphone,
   MoreHorizontal,
   PauseCircle,
+  Percent,
   Plus,
   Printer,
   RefreshCw,
@@ -26,7 +31,6 @@ import {
   Trash2,
   UserRound,
   Users,
-  Percent,
   X,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -104,7 +108,9 @@ import { CustomOrderModal, formatDue, PosCustomOrderButtons, TillOrdersModal } f
 import { formatMoney, formatPoints, formatQuantity } from "@/lib/format";
 import { productPhotoUrl } from "@/lib/product-photo";
 import { ScrollButtons, useTapGuard } from "@/components/pos-scroll";
-import { useWideCheck } from "@/lib/pos-layout";
+import { usePhoneTill, useWideCheck } from "@/lib/pos-layout";
+import { CameraScan } from "@/components/camera-scan";
+import { PhoneLineSheet, PhoneMoreSheet, PhoneSaleDone, PhoneTill, type PhoneAction, type PhoneLine } from "@/components/pos-phone";
 
 // A cart line carries its own price rather than reading it off the product,
 // because an open-price line's amount is typed by the cashier and two such
@@ -229,7 +235,7 @@ const PAYMENT_BUTTONS: { mode: PayMode; label: string; icon: typeof Banknote }[]
 ];
 
 export default function PosPage() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   // A till's login is renewed while the screen is in use, so it never runs out mid-shift.
   const isTillStaff = !!user && TILL_ROLES.includes(user.role);
   useEffect(() => (isTillStaff ? keepTillSessionAlive() : undefined), [isTillStaff]);
@@ -256,6 +262,13 @@ export default function PosPage() {
   const [checkMaxHeight, setCheckMaxHeight] = useState<number | null>(null);
   // «Чек на весь экран»: the lines take the place of the product grid.
   const { wide, setWide } = useWideCheck();
+  // On a phone the till is a screen of its own (components/pos-phone.tsx); the rules below are the same.
+  const { phone, zoom: phoneZoom } = usePhoneTill();
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [phoneLine, setPhoneLine] = useState<string | null>(null);
+  const [typingQuantity, setTypingQuantity] = useState<string | null>(null);
+  const [clearAsked, setClearAsked] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [lastLineKey, setLastLineKey] = useState<string | null>(null);
@@ -372,6 +385,7 @@ export default function PosPage() {
   // meant that tapping a product far down the grid threw the cashier back to
   // the top, and tapping the same tile twice to ring up two of something was
   // impossible: the tile was no longer under their finger.
+  // On a phone there is no scan box, so this does nothing there: focusing a field would pop the keyboard up.
   const focusScan = useCallback(() => scanRef.current?.focus({ preventScroll: true }), []);
 
   useEffect(() => {
@@ -509,7 +523,7 @@ export default function PosPage() {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) focusScan();
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) (scanRef.current ?? phoneInputRef.current)?.focus({ preventScroll: true });
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -576,6 +590,9 @@ export default function PosPage() {
     wide && (catalogOpen || (!!normalizedQuery && normalizedQuery === searchSettled && !/^[\d\s]+$|^\S{3}-\d/.test(normalizedQuery)));
   // More lines than the screen holds: the cards drop their «Уценка» row (one tap on «%» brings it back).
   const denseLines = cart.length > linesFit;
+
+  // The phone's matches, names beginning with what was typed first.
+  const phoneResults = useMemo(() => (phone && normalizedQuery ? rankedMatches(products, normalizedQuery).slice(0, 60) : []), [phone, products, normalizedQuery]);
 
   // Pinned ahead of the category grid, unaffected by the category filter or
   // search — the whole point is a cashier reaching it in one tap regardless
@@ -852,6 +869,7 @@ export default function PosPage() {
         setError("В чеке заказ торта — он пробивается отдельным чеком. Сначала оплатите или уберите его.");
         return;
       }
+      setCameraOpen(false);
       setWeighing({ product, initial: 0 });
       return;
     }
@@ -962,9 +980,18 @@ export default function PosPage() {
           setLoyaltyMember(found.member);
           setPointsToRedeem(0);
           setError(null);
+          setCameraOpen(false);
         }
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : "Не удалось прочитать карту клиента"));
+  }
+
+  // What the phone's camera read, treated as the scanner's. A 12-digit American barcode is kept in the catalogue
+  // either way: as printed, or with the leading zero scanners add.
+  function handleCameraCode(raw: string) {
+    const code = raw.trim();
+    const withZero = /^\d{12}$/.test(code) && !products.some((p) => p.barcode === code) && products.some((p) => p.barcode === `0${code}`);
+    scanSubmitRef.current(withZero ? `0${code}` : code);
   }
 
   function handleScanSubmit(scanned?: string) {
@@ -985,6 +1012,7 @@ export default function PosPage() {
         .lookup(certificate)
         .then((found) => {
           setError(null);
+          setCameraOpen(false);
           if (found.status === GiftCertificateStatus.PREPARED) {
             setPaperToSell(found);
             setCertificatesOpen(true);
@@ -1179,6 +1207,11 @@ export default function PosPage() {
     return <p className="mx-auto max-w-6xl text-sm text-muted">У вас нет прав на оформление продаж.</p>;
   }
 
+  function openCamera() {
+    setError(null);
+    phoneInputRef.current?.blur();
+    setCameraOpen(true);
+  }
   // The pieces of the till, laid out in two ways below: the product grid with the check beside it, or the check
   // on the whole screen (`wide`).
   const labelsButton = (
@@ -1485,11 +1518,9 @@ export default function PosPage() {
                 </div>
                 );
               });
-  const loyaltyBlock = (
-    <>
-          {loyaltySettings?.enabled && (
-            <div ref={loyaltyRef} className={clsx("border-border px-5 py-3", wide ? "border-b" : "border-t")}>
+  const loyaltyCard = loyaltySettings?.enabled ? (
               <PosLoyaltyBlock
+                onCamera={phone ? () => openCamera() : undefined}
                 allowRegister={!!loyaltySettings?.tillRegistration}
                 member={loyaltyMember}
                 onMemberChange={setLoyaltyMember}
@@ -1503,6 +1534,12 @@ export default function PosPage() {
                 discount={pointsDiscount?.total ?? 0}
                 withoutPoints={withoutPoints}
               />
+  ) : null;
+  const loyaltyBlock = (
+    <>
+          {loyaltyCard && (
+            <div ref={loyaltyRef} className={clsx("border-border px-5 py-3", wide ? "border-b" : "border-t")}>
+              {loyaltyCard}
             </div>
           )}
     </>
@@ -1603,9 +1640,11 @@ export default function PosPage() {
           </div>
     </>
   );
-  const payBlock = (
+  // The point's shared login never takes money: the PIN comes before any terminal is touched.
+  const startPay = (mode: PayMode) => (user?.sharedTill ? setPinLoginOpen(true) : setPayMode(mode));
+  const byCertificate = cart.length > 0 && certificates.length > 0 && toPay <= 0;
+  const certificateRows = (
     <>
-          <div className="shrink-0 border-t border-border px-5 py-4">
             {certificates.length > 0 && (
               <div className="mb-3 space-y-1.5">
                 {certificateUses.map(({ certificate, covered: part }) => (
@@ -1629,10 +1668,10 @@ export default function PosPage() {
                 {cart.length > 0 && burning > 0 && <p className="text-sm font-medium text-amber-700">{formatMoney(burning)} сгорит: сертификат действует один раз</p>}
               </div>
             )}
-            <div className="mb-4 flex items-end justify-between">
-              <span className="text-base text-muted">{certificates.length > 0 ? "К оплате" : "Итого"}{itemCount > 0 ? ` · ${formatQuantity(itemCount)} шт` : ""}</span>
-              <span className="text-3xl font-bold text-foreground">{formatMoney(toPay)}</span>
-            </div>
+    </>
+  );
+  const chargedNotice = (
+    <>
             {/* The card has been charged but the sale did not record. Every
                 payment button is blocked while this stands, because each one
                 would run a SECOND payment — the only way out is to record the
@@ -1655,13 +1694,24 @@ export default function PosPage() {
                 </button>
               </div>
             )}
+    </>
+  );
+  const payBlock = (
+    <>
+          <div className="shrink-0 border-t border-border px-5 py-4">
+            {certificateRows}
+            <div className="mb-4 flex items-end justify-between">
+              <span className="text-base text-muted">{certificates.length > 0 ? "К оплате" : "Итого"}{itemCount > 0 ? ` · ${formatQuantity(itemCount)} шт` : ""}</span>
+              <span className="text-3xl font-bold text-foreground">{formatMoney(toPay)}</span>
+            </div>
+            {chargedNotice}
             {/* Every button opens a dialog rather than settling on the spot:
                 a stray tap must never be a completed sale, and the cashier
                 gets one place to change their mind. */}
             <div className="grid grid-cols-2 gap-2">
-              {cart.length > 0 && certificates.length > 0 && toPay <= 0 && (
+              {byCertificate && (
                 <button
-                  onClick={() => (user?.sharedTill ? setPinLoginOpen(true) : setPayMode("certificate"))}
+                  onClick={() => startPay("certificate")}
                   disabled={isSubmitting || !locationId || chargedButUnrecorded !== null}
                   className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3.5 text-base font-semibold text-accent-foreground transition hover:opacity-90 disabled:opacity-40"
                 >
@@ -1669,11 +1719,10 @@ export default function PosPage() {
                   {isSubmitting ? "…" : "Оплатить сертификатом"}
                 </button>
               )}
-              {!(cart.length > 0 && certificates.length > 0 && toPay <= 0) && PAYMENT_BUTTONS.map(({ mode, label, icon: Icon }) => (
+              {!byCertificate && PAYMENT_BUTTONS.map(({ mode, label, icon: Icon }) => (
                 <button
                   key={mode}
-                  // The point's shared login never takes money: the PIN comes before any terminal is touched.
-                  onClick={() => (user?.sharedTill ? setPinLoginOpen(true) : setPayMode(mode))}
+                  onClick={() => startPay(mode)}
                   disabled={cart.length === 0 || isSubmitting || !locationId || chargedButUnrecorded !== null}
                   className={clsx(
                     "flex items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-base font-semibold transition hover:opacity-90 disabled:opacity-40",
@@ -1774,7 +1823,229 @@ export default function PosPage() {
     </>
   );
 
+  // ── The phone ───────────────────────────────────────────────────────────
+  const phoneLines: PhoneLine[] = phone
+    ? cart.map((line) => {
+        const couponPercent = couponPercentFor(line);
+        return {
+          key: line.key,
+          name: line.product.name,
+          quantity: line.quantity,
+          unit: UNIT_LABELS_RU[line.product.unit],
+          weighed: isWeighedUnit(line.product.unit),
+          unitPrice: displayUnitPrice(line),
+          fullPrice: fullPriceOf(line),
+          markdown: line.markdown,
+          coupon: couponPercent !== null ? `${appliedCoupon?.promotionName ?? "Купон"} −${couponPercent}%` : null,
+          order: line.product.isCustomOrder && customOrder ? `${customOrder.customerName} · ${formatDue(customOrder.dueAt)} · изменить` : null,
+        };
+      })
+    : [];
+  const openedLine = phoneLines.find((line) => line.key === phoneLine);
+  const countedLine = cart.find((line) => line.key === typingQuantity);
+  const lastPhoneLine = phoneLines.find((line) => line.key === lastLineKey);
+  const phoneActions: PhoneAction[] = [
+    {
+      label: "Заказ торта",
+      icon: CakeSlice,
+      onClick: () =>
+        cart.length > 0 && !customOrder
+          ? setError("Заказ торта пробивается отдельным чеком — сначала пробейте или очистите этот чек.")
+          : setCustomOrderOpen(true),
+    },
+    { label: "Заказы", icon: ClipboardList, onClick: () => setOrdersOpen(true) },
+    { label: "Сертификат", icon: Gift, onClick: () => setCertificatesOpen(true) },
+    ...(user && LOYALTY_TILL_ROLES.includes(user.role) ? [{ label: "Карта клиента", icon: UserRound, onClick: () => setLoyaltyOpen(true) }] : []),
+    { label: "Сменить кассира", icon: Users, onClick: () => setPinLoginOpen(true) },
+    { label: "Терминал Kaspi", icon: CreditCard, onClick: () => setTerminalSettingsOpen(true) },
+    { label: "Обновить", icon: RefreshCw, onClick: reloadPage },
+    ...(isTillStaff ? [] : [{ label: "Меню программы", icon: LayoutGrid, onClick: () => window.dispatchEvent(new Event("open-app-menu")) }]),
+    { label: "Выйти", icon: LogOut, onClick: logout },
+  ];
+  const phoneTill = phone && (
+    <PhoneTill
+      place={
+        isOrgWide ? (
+          <span className="relative flex items-center gap-1">
+            <span className="truncate">{activeLocationName ?? "Точка"}</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
+            <select value={locationId} onChange={(e) => setLocationId(e.target.value)} aria-label="Точка продажи" className="absolute inset-0 w-full opacity-0">
+              {locations.map((loc) => (
+                <option key={loc.id} value={loc.id}>
+                  {loc.name}
+                </option>
+              ))}
+            </select>
+          </span>
+        ) : (
+          (activeLocationName ?? "Касса")
+        )
+      }
+      cashier={user?.sharedTill ? "Кассир не выбран" : (user?.fullName ?? "Кассир")}
+      onCashier={() => setPinLoginOpen(true)}
+      onHistory={() => setHistoryOpen(true)}
+      onMore={() => setMoreOpen(true)}
+      onCamera={openCamera}
+      inputRef={phoneInputRef}
+      query={query}
+      onQuery={setQuery}
+      onSubmitQuery={() => (phoneResults.length === 1 ? (pickProduct(phoneResults[0]), setQuery("")) : phoneInputRef.current?.blur())}
+      results={phoneResults}
+      inCheck={new Map(cart.map((line) => [line.product.id, line.quantity]))}
+      onPick={(p) => {
+        navigator.vibrate?.(15);
+        pickProduct(p);
+        setQuery("");
+      }}
+      quick={locationId ? quickItems : []}
+      lines={phoneLines}
+      lastLineKey={lastLineKey}
+      onQuantity={changeLine}
+      onTypeQuantity={(key) => {
+        const line = cart.find((l) => l.key === key);
+        if (!line) return;
+        if (isWeighedUnit(line.product.unit)) setWeighing({ product: line.product, lineKey: key, initial: line.quantity });
+        else setTypingQuantity(key);
+      }}
+      onLine={setPhoneLine}
+      onOrder={() => setCustomOrderOpen(true)}
+      onPark={!customOrder && !chargedButUnrecorded ? parkCheck : undefined}
+      onClear={() => setClearAsked(true)}
+      parked={parkedHere.length > 0 ? <div className="mb-2 overflow-hidden rounded-2xl border border-border bg-surface">{parkedBlock}</div> : null}
+      extras={<div className="[&>*:first-child]:border-t-0">{checkExtras}</div>}
+      extrasActive={!!appliedCoupon || !!couponError || !!checkDiscount || !!crmOrder}
+      customer={loyaltyCard}
+      idle={
+        receipt ? (
+          <ReceiptPanel amount={receipt.amount} fiscal={receipt.fiscal} onClose={() => setReceipt(null)} onPrint={() => window.print()} />
+        ) : flash && lastSale ? (
+          <PhoneSaleDone
+            total={lastSale.totalAmount}
+            change={cashDetails?.change ?? 0}
+            points={lastSale.loyalty ? `Баллы: −${formatPoints(lastSale.loyalty.pointsRedeemed)}, +${formatPoints(lastSale.loyalty.pointsEarned)}` : null}
+            onPrint={() => window.print()}
+            onNext={() => setFlash(null)}
+          />
+        ) : (
+          locationId && (
+            <div className="overflow-hidden rounded-2xl border border-border [&>div]:border-b-0">
+              <PosCardShare locationId={locationId} reloadKey={lastSale} />
+            </div>
+          )
+        )
+      }
+      notices={
+        user?.sharedTill || missingLocation || error || phoneZoom > 1 ? (
+          <>
+            {phoneZoom > 1 && (
+              <p className="rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900">В браузере включена «Версия для ПК». Выключите её в меню браузера.</p>
+            )}
+            {user?.sharedTill && (
+              <button
+                type="button"
+                onClick={() => setPinLoginOpen(true)}
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-accent bg-surface px-4 py-3 text-left"
+              >
+                <span className="text-base font-semibold leading-tight text-foreground">Кассир не выбран</span>
+                <span className="shrink-0 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground">Ввести PIN</span>
+              </button>
+            )}
+            {missingLocation && (
+              <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Вам не назначена точка продаж. Её указывает владелец в Настройках, в карточке сотрудника.</p>
+            )}
+            {error && (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-700">
+                <span>{error}</span>
+                <button type="button" onClick={() => setError(null)} aria-label="Скрыть ошибку" className="-mr-2 flex h-10 w-10 shrink-0 items-center justify-center">
+                  <X className="h-5 w-5" strokeWidth={1.75} />
+                </button>
+              </div>
+            )}
+          </>
+        ) : null
+      }
+      payNotices={
+        <>
+          {certificateRows}
+          {chargedNotice}
+        </>
+      }
+      total={toPay}
+      itemCount={itemCount}
+      payLabel={certificates.length > 0 ? "К оплате" : "Итого"}
+      onPay={startPay}
+      payDisabled={cart.length === 0 || isSubmitting || !locationId || chargedButUnrecorded !== null}
+      byCertificate={byCertificate}
+      busy={isSubmitting}
+    />
+  );
+
   return (
+    <>
+    {phoneTill}
+    {cameraOpen && (
+      <CameraScan onCode={handleCameraCode} onClose={() => setCameraOpen(false)}>
+        <div className="shrink-0 bg-surface px-4 pt-3 text-foreground" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+          <p className={clsx("mb-2 min-h-[1.5rem] truncate text-base font-medium", error ? "text-red-600" : "text-foreground")}>
+            {error ?? (lastPhoneLine ? `${lastPhoneLine.name} · ${formatQuantity(lastPhoneLine.quantity)} ${lastPhoneLine.weighed ? "кг" : "шт"}` : "Чек пуст")}
+          </p>
+          <button type="button" onClick={() => setCameraOpen(false)} className="flex h-14 w-full items-center justify-between rounded-2xl bg-accent px-5 text-lg font-semibold text-accent-foreground">
+            <span>Готово</span>
+            <span>{cart.length > 0 ? formatMoney(toPay) : ""}</span>
+          </button>
+        </div>
+      </CameraScan>
+    )}
+    {openedLine && (
+      <PhoneLineSheet
+        line={openedLine}
+        percents={MARKDOWN_PERCENTS}
+        onMarkdown={(percent) => {
+          toggleMarkdown(openedLine.key, percent);
+          setPhoneLine(null);
+        }}
+        onRemove={() => {
+          setPhoneLine(null);
+          changeLine(openedLine.key, 0);
+        }}
+        onClose={() => setPhoneLine(null)}
+      />
+    )}
+    {countedLine && (
+      <NumberKeypadModal
+        title={countedLine.product.name}
+        initial={countedLine.quantity}
+        max={999}
+        maxDigits={3}
+        unit="шт"
+        onClose={() => setTypingQuantity(null)}
+        onDone={(quantity) => {
+          setTypingQuantity(null);
+          if (quantity > 0) changeLine(countedLine.key, quantity);
+        }}
+      />
+    )}
+    {clearAsked && (
+      <Modal title="Очистить чек?" onClose={() => setClearAsked(false)}>
+        <div className="flex gap-2">
+          <button onClick={() => setClearAsked(false)} className="h-14 flex-1 rounded-2xl border border-border text-base font-semibold text-foreground">
+            Оставить
+          </button>
+          <button
+            data-submit
+            onClick={() => {
+              emptyCheck();
+              setClearAsked(false);
+            }}
+            className="h-14 flex-1 rounded-2xl bg-red-600 text-base font-semibold text-white"
+          >
+            Очистить
+          </button>
+        </div>
+      </Modal>
+    )}
+    {phone && moreOpen && <PhoneMoreSheet actions={phoneActions} onClose={() => setMoreOpen(false)} />}
+    {!phone && (
     <>
     {/* The width cap is in pixels, not rem: a smaller screen scale (UiScaleControl)
         makes text and buttons smaller, not the till narrower. */}
@@ -2045,6 +2316,8 @@ export default function PosPage() {
         </div>
       )}
     </div>
+    </>
+    )}
     {payMode === "certificate" && (
       <Modal
         title="Оплата сертификатом"
@@ -2085,7 +2358,7 @@ export default function PosPage() {
         card={({ total: sum, busy, onClose, onPaid }) => <CardPaymentModal total={sum} isSubmitting={busy} onClose={onClose} onSubmit={onPaid} />}
       />
     )}
-    {moreOpen && (
+    {!phone && moreOpen && (
       <Modal title="Ещё" onClose={() => setMoreOpen(false)}>
         <div className="grid grid-cols-2 gap-3 [&_button]:justify-center">
           <div className="contents" onClick={() => setMoreOpen(false)}>
@@ -2410,12 +2683,13 @@ function CashPaymentModal({
         <span className="text-xl font-semibold text-foreground">{formatMoney(total)}</span>
       </div>
 
-      <div className="rounded-xl border border-border bg-surface-muted px-4 py-3">
-        <div className="flex items-baseline justify-between">
+      <div className="max-md:grid max-md:grid-cols-2 max-md:gap-2">
+      <div className="rounded-xl border border-border bg-surface-muted px-4 py-3 max-md:px-3 max-md:py-2">
+        <div className="flex items-baseline justify-between max-md:flex-col">
           <span className="text-sm text-muted">Получено</span>
           {/* Plain text, never an <input>: an input is what makes the
               моноблок's own on-screen keyboard appear. */}
-          <span className="text-2xl font-semibold tabular-nums text-foreground">
+          <span className="text-2xl max-md:whitespace-nowrap max-md:text-xl font-semibold tabular-nums text-foreground">
             {value ? formatMoney(given) : "—"}
           </span>
         </div>
@@ -2423,19 +2697,20 @@ function CashPaymentModal({
 
       <div
         className={clsx(
-          "mt-2 flex items-baseline justify-between rounded-xl px-4 py-3",
+          "mt-2 flex items-baseline justify-between rounded-xl px-4 py-3 max-md:mt-0 max-md:flex-col max-md:px-3 max-md:py-2",
           change > 0 ? "bg-emerald-50" : "bg-surface-muted",
         )}
       >
         <span className={clsx("text-sm", change > 0 ? "text-emerald-700" : "text-muted")}>Сдача</span>
         <span
           className={clsx(
-            "text-2xl font-semibold tabular-nums",
+            "text-2xl max-md:whitespace-nowrap max-md:text-xl font-semibold tabular-nums",
             change > 0 ? "text-emerald-700" : "text-muted",
           )}
         >
           {valid ? formatMoney(change) : "—"}
         </span>
+      </div>
       </div>
 
       <div className="mt-3 grid grid-cols-4 gap-2">
@@ -2455,14 +2730,16 @@ function CashPaymentModal({
         <NumberPad value={value} onChange={setValue} onSubmit={submit} />
       </div>
 
-      <button
+      <div className="mt-3 max-md:sticky max-md:-bottom-4 max-md:-mb-4 max-md:mt-0 max-md:bg-surface max-md:pb-4 max-md:pt-3">
+        <button
         type="button"
         onClick={submit}
         disabled={!valid || isSubmitting}
-        className="mt-3 w-full rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-40"
+        className="max-md:h-14 max-md:text-base w-full rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-40"
       >
         {isSubmitting ? "…" : "Провести продажу"}
       </button>
+      </div>
     </Modal>
   );
 }
@@ -2520,7 +2797,7 @@ function CardPaymentModal({
             type="button"
             onClick={() => onSubmit()}
             disabled={isSubmitting}
-            className="mt-3 w-full rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-40"
+            className="max-md:h-14 max-md:text-base mt-3 w-full rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-40"
           >
             {isSubmitting ? "…" : "Оплата прошла — провести продажу"}
           </button>
@@ -2655,17 +2932,18 @@ function MixedPaymentModal({
       {/* Both halves are tappable, and whichever is tapped becomes the one
           being typed. Cash sits first because it is the half the buyer
           names. */}
+      <div className="max-md:grid max-md:grid-cols-2 max-md:gap-2">
       <button
         type="button"
         onClick={() => selectSide("cash")}
         disabled={settling}
         className={clsx(
-          "flex w-full items-baseline justify-between rounded-xl border px-4 py-3 text-left transition",
+          "flex w-full items-baseline justify-between rounded-xl border px-4 py-3 text-left transition max-md:flex-col max-md:px-3 max-md:py-2",
           field === "split" && splitSide === "cash" ? "border-accent bg-surface" : "border-border bg-surface-muted",
         )}
       >
         <span className="text-sm text-muted">Наличными</span>
-        <span className="text-2xl font-semibold tabular-nums text-foreground">
+        <span className="text-2xl max-md:whitespace-nowrap max-md:text-xl font-semibold tabular-nums text-foreground">
           {decided ? formatMoney(cashPart) : "—"}
         </span>
       </button>
@@ -2675,41 +2953,42 @@ function MixedPaymentModal({
         onClick={() => selectSide("card")}
         disabled={settling}
         className={clsx(
-          "mt-2 flex w-full items-baseline justify-between rounded-xl border px-4 py-3 text-left transition",
+          "mt-2 flex w-full items-baseline justify-between rounded-xl border px-4 py-3 text-left transition max-md:mt-0 max-md:flex-col max-md:px-3 max-md:py-2",
           field === "split" && splitSide === "card" ? "border-accent bg-surface" : "border-border bg-surface-muted",
         )}
       >
         <span className="text-sm text-muted">Картой</span>
-        <span className="text-2xl font-semibold tabular-nums text-foreground">
+        <span className="text-2xl max-md:whitespace-nowrap max-md:text-xl font-semibold tabular-nums text-foreground">
           {decided ? formatMoney(cardPart) : "—"}
         </span>
       </button>
+      </div>
 
       {decided && !overpaid && cashPart > 0 && (
-        <>
+        <div className="max-md:mt-2 max-md:grid max-md:grid-cols-2 max-md:gap-2">
           <button
             type="button"
             onClick={() => setField("given")}
             disabled={settling}
             className={clsx(
-              "mt-2 flex w-full items-baseline justify-between rounded-xl border px-4 py-3 text-left transition",
+              "mt-2 flex w-full items-baseline justify-between rounded-xl border px-4 py-3 text-left transition max-md:mt-0 max-md:flex-col max-md:px-3 max-md:py-2",
               field === "given" ? "border-accent bg-surface" : "border-border bg-surface-muted",
             )}
           >
             <span className="text-sm text-muted">Получено наличными</span>
-            <span className="text-2xl font-semibold tabular-nums text-foreground">
+            <span className="text-2xl max-md:whitespace-nowrap max-md:text-xl font-semibold tabular-nums text-foreground">
               {formatMoney(given)}
             </span>
           </button>
           {change > 0 && (
-            <div className="mt-2 flex items-baseline justify-between rounded-xl bg-emerald-50 px-4 py-3">
+            <div className="mt-2 flex items-baseline justify-between rounded-xl bg-emerald-50 px-4 py-3 max-md:mt-0 max-md:flex-col max-md:px-3 max-md:py-2">
               <span className="text-sm text-emerald-700">Сдача</span>
-              <span className="text-2xl font-semibold tabular-nums text-emerald-700">
+              <span className="text-2xl max-md:whitespace-nowrap max-md:text-xl font-semibold tabular-nums text-emerald-700">
                 {formatMoney(change)}
               </span>
             </div>
           )}
-        </>
+        </div>
       )}
 
       {!settling && (
@@ -2722,14 +3001,16 @@ function MixedPaymentModal({
             />
           </div>
 
-          <button
+          <div className="mt-3 max-md:sticky max-md:-bottom-4 max-md:-mb-4 max-md:mt-0 max-md:bg-surface max-md:pb-4 max-md:pt-3">
+        <button
             type="button"
             onClick={paired ? lockSplit : submit}
             disabled={!valid}
-            className="mt-3 w-full rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-40"
+            className="max-md:h-14 max-md:text-base w-full rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-40"
           >
             {isSubmitting ? "…" : paired ? `Оплатить картой ${formatMoney(cardPart)}` : "Провести продажу"}
           </button>
+      </div>
         </>
       )}
 
@@ -2783,6 +3064,22 @@ function matchesSearch(p: ProductDto, query: string): boolean {
     .split(/\s+/)
     .filter(Boolean)
     .every((word) => hay.includes(word));
+}
+
+// Matches for the phone's list: a name beginning with the first typed word, then a word inside the name beginning
+// with it, then the rest; the catalogue's own order inside each.
+function rankedMatches(products: ProductDto[], query: string): ProductDto[] {
+  const first = searchText(query).split(/\s+/).filter(Boolean)[0] ?? "";
+  const rank = (p: ProductDto) => {
+    const name = searchText(p.name.trim());
+    if (name.startsWith(first)) return 0;
+    return name.split(/[\s«»"'(),./-]+/).some((word) => word.startsWith(first)) ? 1 : 2;
+  };
+  return products
+    .filter((p) => matchesSearch(p, query))
+    .map((p) => ({ p, r: rank(p) }))
+    .sort((a, b) => a.r - b.r)
+    .map(({ p }) => p);
 }
 
 function quickCashAmounts(total: number): number[] {
