@@ -771,9 +771,9 @@ button.nx-row:active {
   .nx .nx-open { max-width: 600px; }
 }
 /* the same place as .hx-table + .hx-stand of the game */
-.nx .nx-open__stand { position: absolute; z-index: 1; left: 50%; bottom: calc(304px + env(safe-area-inset-bottom)); margin-left: -96px; font-size: 25.5px; transform-origin: 0 0; }
+.nx .nx-open__stand { position: absolute; z-index: 1; left: 50%; bottom: calc(326px + env(safe-area-inset-bottom)); margin-left: -96px; font-size: 25.5px; transform-origin: 0 0; }
 @media (max-height: 700px) {
-  .nx .nx-open__stand { bottom: calc(282px + env(safe-area-inset-bottom)); margin-left: -70px; font-size: 20px; }
+  .nx .nx-open__stand { bottom: calc(300px + env(safe-area-inset-bottom)); margin-left: -70px; font-size: 20px; }
 }
 .nx .nx-gains { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .nx .nx-gains .nx-pill { white-space: nowrap; }
@@ -1259,4 +1259,3 @@ button.nx-row:active {
 .nx .nx-say input:focus-visible {
   outline: 0;
 }
-.nx .nx-play__guest { width: auto; height: 27px; margin: -3px 1px 0 0; }

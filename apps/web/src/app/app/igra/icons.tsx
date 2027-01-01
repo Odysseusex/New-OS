@@ -31,11 +31,12 @@ export const Book = ({ size }: P) => (
     <path d="M13 38c5-.500 9 0 13 2" fill="none" stroke="#cf9a5c" strokeWidth="3" strokeLinecap="round" />
   </S>
 );
-export const Hammer = ({ size }: P) => (
+export const House = ({ size }: P) => (
   <S size={size}>
-    <path d="M33 27 12 50c-2 2-2 5 0 7s5 2 7 0l22-22z" fill={u("fire")} stroke="#8a3a0c" strokeWidth="3" strokeLinejoin="round" />
-    <path d="M24 17 36 5c8 0 13 3 17 8l6 6c1 1 1 3 0 4l-9 9c-1 1-3 1-4 0l-5-5c-4 0-6-1-8-3s-3-5-9-7z" fill={u("steel")} stroke="#44546a" strokeWidth="3" strokeLinejoin="round" />
-    <path d="M34 11c5 0 9 2 13 6" fill="none" stroke="#fff" strokeOpacity=".9" strokeWidth="3.500" strokeLinecap="round" />
+    <path d="M11 29h42v25c0 2-1 3-3 3H14c-2 0-3-1-3-3z" fill={u("paper")} stroke="#8a4a14" strokeWidth="3" strokeLinejoin="round" />
+    <path d="M26 57V43a6 6 0 0 1 12 0v14z" fill={u("fire")} stroke="#a8480c" strokeWidth="2.500" strokeLinejoin="round" />
+    <path d="M9 11h46l5 14c0 9-11 9-14 2-3 7-11 7-14 0-3 7-11 7-14 0-3 7-14 7-14-2z" fill={u("red")} stroke="#8a1010" strokeWidth="3" strokeLinejoin="round" />
+    <path d="M22 12l-4 15M32 12v15M42 12l4 15" stroke="#fff1d8" strokeWidth="4" strokeLinecap="round" />
   </S>
 );
 export const GiftBox = ({ size }: P) => (

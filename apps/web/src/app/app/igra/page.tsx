@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { almatyDayKey, gameStreak } from "@bakery-os/shared";
-import { recipeOf, useDemo, type DemoPurchase } from "@/components/game/demo-state";
+import { levelOf, recipeOf, useDemo, type DemoPurchase } from "@/components/game/demo-state";
 import { useFx } from "./fx";
 import { IconDefs } from "./icons";
 import { Bakery, type PanelId } from "./m3/game";
-import { resetProgress } from "./m3/progress";
+import { readProgress, resetProgress } from "./m3/progress";
 import { Flame, Gifts, Intro, Panel, Recipes } from "./panels";
 import { Ready, Receipt } from "./receipt";
 import "./hub.css";
@@ -16,7 +16,7 @@ import "./hub.css";
 // the app demo shows: no login, no API. «Сделать покупку» only pretends a purchase happened.
 
 export default function IgraDemoPage() {
-  const { state, loaded, patch, buy, closer, openFor, addStep, collect, pick, reset } = useDemo();
+  const { state, loaded, patch, buy, win, closer, openFor, addStep, collect, pick, reset } = useDemo();
   const hapticRef = useRef<HTMLLabelElement>(null);
   const fx = useFx(hapticRef, state.sound);
   const [panel, setPanel] = useState<PanelId | null>(null);
@@ -42,7 +42,7 @@ export default function IgraDemoPage() {
     if (panel === "recipes" && state.fresh) patch((s) => ({ ...s, fresh: null }));
     setPanel(null);
   };
-  const purchase = () => { fx.tap(); setPanel(null); setBought(buy()); };
+  const purchase = () => { fx.tap(); setPanel(null); setBought(buy(levelOf(readProgress().gifts))); };
   const take = () => { collect(false); setReady(false); openPanel("gifts"); patch((s) => ({ ...s, seenCoupons: s.coupons.length })); };
   const give = async () => {
     const r = recipeOf(state.bake!.id);
@@ -67,14 +67,15 @@ export default function IgraDemoPage() {
         <Bakery
           fx={fx}
           state={state}
+          busy={!!panel || !!bought || ready || finished}
           unseen={state.coupons.length - state.seenCoupons}
           onPanel={openPanel}
           onAdd={addStep}
           onBaked={() => setReady(true)}
           onBuy={purchase}
+          onWin={win}
           onCloser={closer}
           onRoom={openFor}
-          onDay={() => patch((s) => ({ ...s, hot: 0 }))}
           onReset={() => { fx.tap(); reset(); resetProgress(); }}
           onSound={() => patch((s) => ({ ...s, sound: !s.sound }))}
           back={(
@@ -86,7 +87,7 @@ export default function IgraDemoPage() {
       )}
 
       {panel === "recipes" && <Panel title={state.bake ? "Рецепты" : "Что испечём?"} onClose={close}><Recipes state={state} fx={fx} onPick={(id) => { pick(id); setPanel(null); }} /></Panel>}
-      {panel === "gifts" && <Panel title="Ждёт в пекарне" onClose={close}><Gifts state={state} fx={fx} /></Panel>}
+      {panel === "gifts" && <Panel title="Ждёт в пекарне" onClose={close}><Gifts state={state} level={levelOf(readProgress().gifts)} fx={fx} /></Panel>}
       {panel === "flame" && <Panel title="Огонёк" onClose={close}><Flame state={state} left={left} /></Panel>}
       {bought && <Receipt p={bought} fx={fx} onDone={() => { fx.tap(); setBought(null); }} />}
       {ready && state.bake && <Ready bake={state.bake} fx={fx} onTake={take} onGive={() => void give()} />}

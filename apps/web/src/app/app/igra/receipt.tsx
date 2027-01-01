@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { streakBonusPercent } from "@bakery-os/shared";
-import { fmt, ingredient, recipeOf, stageArt, weeksWord, type Bake, type DemoPurchase } from "@/components/game/demo-state";
+import { CELLS, cellsOf, fmt, ingredient, nextStep, recipeOf, stageArt, weeksWord, type Bake, type DemoPurchase } from "@/components/game/demo-state";
 import { useBack } from "./back";
 import type { Fx } from "./fx";
 import { Coin, Fire } from "./icons";
+import { Cells } from "./m3/level";
 import { Photo } from "./panels";
 import { Stand } from "./stand";
 
@@ -13,13 +14,13 @@ import { Stand } from "./stand";
 export function Receipt({ p, fx, onDone }: { p: DemoPurchase; fx: Fx; onDone: () => void }) {
   useBack(onDone);
   const [shown, setShown] = useState(0);
-  const rows = 3 + (p.opened ? 1 : 0);
+  const rows = 3;
   useEffect(() => {
     const timers = [window.setTimeout(() => fx.pop(), 150)];
     for (let i = 1; i <= rows + 1; i++) timers.push(window.setTimeout(() => { setShown(i); if (i === rows) fx.win(); else if (i < rows) fx.tick(); }, 900 + (i - 1) * 380));
     return () => timers.forEach(clearTimeout);
   }, [rows, fx]);
-  const r = p.after ? recipeOf(p.after.id) : null, first = p.came[0];
+  const first = p.came[0], next = nextStep(p.after), from = p.before && !first ? cellsOf(p.before) : 0, to = p.after ? cellsOf(p.after) : 0;
   const now = streakBonusPercent(p.streakTo);
   const tile = (n: number) => `hx-tile${shown >= n ? " in" : ""}`;
   return (
@@ -31,11 +32,12 @@ export function Receipt({ p, fx, onDone }: { p: DemoPurchase; fx: Fx; onDone: ()
             <div>{p.came.map((s, i) => /* eslint-disable-next-line @next/next/no-img-element */ <img key={i} src={ingredient(s.icon)} alt="" style={{ animationDelay: `${0.1 + i * 0.14}s` }} />)}</div>
             <h2>{p.came.length > 1 ? "Продукты приехали!" : `${first.came}!`}</h2>
           </div>
-        ) : <div className="hx-came"><Stand bake={p.after} /><h2>{r && p.after ? "Уже ближе!" : "Спасибо!"}</h2></div>}
-        <div className={tile(1)}><span className="hx-tile-ic"><Coin size={42} /></span><div><b>+{p.gained} баллов</b><span>Покупка на {fmt(p.total)} ₸</span></div></div>
-        <div className={tile(2)}><span className="hx-tile-ic"><Fire size={42} /></span><div><b>{p.streakTo} {weeksWord(p.streakTo)} подряд</b>{now > 0 && <span>+{now} % баллов с покупок</span>}</div></div>
+        ) : <div className="hx-came"><Stand bake={p.after} /><h2>Спасибо!</h2></div>}
+        {next && p.after && <div className="hx-tile in"><div><b>{next.name}: {to} из {CELLS}</b><Cells icon={next.icon} from={from} to={to} /></div></div>}
+        {p.gift && <div className={`${tile(1)} gift`}><span className="hx-tile-pic"><Photo id={p.gift.photo} /></span><div><b>{p.gift.name}</b><span>Подарок к этой покупке</span></div></div>}
+        <div className={tile(p.gift ? 2 : 1)}><span className="hx-tile-ic"><Coin size={42} /></span><div><b>+{p.gained} баллов</b><span>Покупка на {fmt(p.total)} ₸</span></div></div>
+        {!p.gift && <div className={tile(2)}><span className="hx-tile-ic"><Fire size={42} /></span><div><b>{p.streakTo} {weeksWord(p.streakTo)} подряд</b>{now > 0 && <span>+{now} % баллов с покупок</span>}</div></div>}
         <div className={tile(3)}><span className="hx-tile-ic"><b className="hx-x2">×2</b></span><div><b>Печь горячая 24 ч</b><span>За победы — вдвое больше</span></div></div>
-        {p.opened && <div className={tile(4)}><span className="hx-tile-pic"><Photo id={p.opened.photo} /></span><div><b>{p.opened.name}</b><span>Новый рецепт</span></div></div>}
       </div>
       <div className={`hx-receipt-go${shown > rows ? " in" : ""}`}>
         <button className="gd-btn" onClick={(e) => { e.stopPropagation(); onDone(); }}>Играть</button>

@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { streakBonusPercent } from "@bakery-os/shared";
-import { daysWord, demoWeeks, fmt, hotLeft, ingredient, playLimit, RECIPES, stepsWord, weeksWord, type DemoCoupon, type DemoState, type Recipe } from "@/components/game/demo-state";
+import { bakeryLevel, daysWord, demoWeeks, fmt, hotLeft, ingredient, levelOf, playLimit, RECIPES, SMALL_GIFTS, STARS_GIFT, weeksWord, type DemoCoupon, type DemoState, type Recipe } from "@/components/game/demo-state";
 import { useBack } from "./back";
 import type { Fx } from "./fx";
-import { Coin, Fire } from "./icons";
+import { Coin, Fire, GiftBox } from "./icons";
+import { Pic } from "./m3/level";
 import { Stand } from "./stand";
 
 // What opens over the bakery: one quiet sheet for all of them, the goods on real photographs.
@@ -46,7 +47,7 @@ export function Recipes({ state, fx, onPick }: { state: DemoState; fx: Fx; onPic
         <div className={open ? "" : "off"}><Photo id={look.photo} big /></div>
         <h3>{look.name}</h3>
         {open && <p className="hx-mix">{look.steps.map((s, i) => <span key={i}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={ingredient(s.icon)} alt="" />{s.name}</span>)}</p>}
-        <p className="hx-line">{open ? <>Подарок за покупки на <b>{fmt(look.cost * look.steps.length)} ₸</b><br />С игрой — на <b>{fmt((look.cost - playLimit(look)) * look.steps.length)} ₸</b></> : look.room ? <>Рецепт откроется, когда терраса будет готова</> : <>Рецепт откроется с первой покупкой · {fmt(look.price)} ₸</>}</p>
+        <p className="hx-line">{open ? <>Подарок за покупки на <b>{fmt(look.cost * look.steps.length)} ₸</b><br />С игрой — на <b>{fmt((look.cost - playLimit(look)) * look.steps.length)} ₸</b></> : look.room ? <>Рецепт откроется, когда пекарня дорастёт до уровня {SMALL_GIFTS.length + 1}</> : <>Рецепт откроется с первой покупкой · {fmt(look.price)} ₸</>}</p>
         {open && !state.bake && <button className="gd-btn" onClick={() => { fx.pop(); onPick(look.id); }}>Печь</button>}
         <button className="gd-link" onClick={() => { fx.tap(); setLook(null); }}>{now ? "Сейчас печётся · к рецептам" : "К рецептам"}</button>
       </div>
@@ -66,18 +67,90 @@ export function Recipes({ state, fx, onPick }: { state: DemoState; fx: Fx; onPic
   );
 }
 
-export function Gifts({ state, fx }: { state: DemoState; fx: Fx }) {
-  const [coupon, setCoupon] = useState<DemoCoupon | null>(state.coupons.length === 1 ? state.coupons[0] : null);
+/** What a small gift can be: the bakery's level opens it, the check decides. `fresh` = the level just reached. */
+function Ladder({ level, fresh = false, all = false, children }: { level: number; fresh?: boolean; /** The closed ones too. */ all?: boolean; children?: React.ReactNode }) {
+  return (
+    <div className="hx-ladder">
+      {SMALL_GIFTS.filter((x) => all || x.level <= level).map((x) => (
+        <div key={x.level} className={`${x.level > level ? "off" : ""}${fresh && x.level === level ? " fresh" : ""}`}>
+          <span><Photo id={x.photo} />{x.level > level && <Lock />}</span>
+          <b>{x.name}</b>
+          <em>{x.level > level ? `уровень ${x.level}` : <>чек от<br />{fmt(x.min)} ₸</>}</em>
+        </div>
+      ))}
+      {children}
+    </div>
+  );
+}
+/** The bakery's level: what it gives now and what it will give. */
+export function Growth({ gifts, hand, recipe }: { gifts: number; hand: number; recipe: Recipe }) {
+  const level = levelOf(gifts), next = SMALL_GIFTS[level]?.from ?? recipe.room!, from = SMALL_GIFTS[level - 1].from, done = gifts >= recipe.room!;
+  return (
+    <>
+      {!done && (
+        <div className="hx-grow-bar">
+          <b>До уровня {level + 1}</b>
+          <span>{Array.from({ length: next - from }, (_, i) => <i key={i} className={from + i < gifts ? "on" : ""}><GiftBox size={30} /></i>)}</span>
+        </div>
+      )}
+      <Ladder level={level} all>
+        <div className={done ? "" : "off"}><span><Photo id={recipe.photo} />{!done && <Lock />}</span><b>{recipe.name}</b><em>{done ? "рецепт открыт" : `уровень ${SMALL_GIFTS.length + 1}`}</em></div>
+      </Ladder>
+      <p className="hx-rule"><b>{STARS_GIFT}</b><Pic name="star" size={28} /><b>=</b><GiftBox size={28} /><span>ещё {Math.max(0, STARS_GIFT - hand)}</span></p>
+    </>
+  );
+}
+/** Ten stars: a gift to the next purchase. A new level of the bakery is told on the same screen. */
+export function Prize({ gifts, fx, onDone }: { gifts: number; fx: Fx; onDone: () => void }) {
+  useBack(onDone);
+  const level = levelOf(gifts), up = levelOf(gifts - 1) < level, recipe = RECIPES.find((x) => x.room === gifts);
+  useEffect(() => { fx.big(); }, [fx]);
+  return (
+    <div className="hx-prize">
+      <div className="gd-rays" />
+      <div className="hx-prize-body">
+        <span className="box"><GiftBox size={116} /></span>
+        <h2>{up || recipe ? "Пекарня выросла!" : "Подарок твой!"}</h2>
+        <p>{up || recipe ? `Уровень ${bakeryLevel(gifts)} и подарок к покупке` : "К следующей покупке"}</p>
+        <div className="card">
+          <Ladder level={level} fresh={up}>{recipe && <div className="fresh"><span><Photo id={recipe.photo} /></span><b>{recipe.name}</b><em>новый рецепт</em></div>}</Ladder>
+        </div>
+      </div>
+      <button className="gd-btn" onClick={onDone}>Забрать</button>
+    </div>
+  );
+}
+
+const QR = ({ value }: { value: string }) => <span className="qr"><QRCodeSVG value={value} size={164} level="M" fgColor="#3c2a1e" /></span>;
+/** What waits in the bakery: the small gifts lie in one pile, each baked dessert by itself. */
+export function Gifts({ state, level, fx }: { state: DemoState; level: number; fx: Fx }) {
+  const small = state.coupons.filter((c) => c.small), big = state.coupons.filter((c) => !c.small);
+  const only = big.length + (small.length ? 1 : 0) === 1;
+  const [coupon, setCoupon] = useState<DemoCoupon | null>(only ? state.coupons[0] : null);
+  const all = !only && <button className="gd-link" onClick={() => { fx.tap(); setCoupon(null); }}>Все подарки</button>;
+  if (coupon?.small) return (
+    <div className="hx-ticket">
+      <QR value="2200071070412" />
+      <Ladder level={level} />
+      <p className="hx-line">Один подарок на чек · 7 дней</p>
+      {all}
+    </div>
+  );
   if (coupon) return (
     <div className="hx-ticket">
       <div><Photo id={coupon.photo} big /></div>
       <b>{coupon.title}</b>
-      <span className="qr"><QRCodeSVG value={`22000${coupon.id.length}70412`} size={164} level="M" fgColor="#3c2a1e" /></span>
+      <QR value={`22000${coupon.id.length}70412`} />
       <p className="hx-line">{coupon.given ? "Отправлен в подарок" : "Покажи на кассе"} · 14 дней</p>
-      {state.coupons.length > 1 && <button className="gd-link" onClick={() => { fx.tap(); setCoupon(null); }}>Все подарки</button>}
+      {all}
     </div>
   );
-  return <>{state.coupons.map((c) => <button className="hx-coupon" key={c.id} onClick={() => { fx.tap(); setCoupon(c); }}><Photo id={c.photo} /><span><b>{c.title}</b>{c.given ? "Отправлен в подарок" : "Ждёт в пекарне"}</span><em>QR</em></button>)}</>;
+  return (
+    <>
+      {small.length > 0 && <button className="hx-coupon" onClick={() => { fx.tap(); setCoupon(small[0]); }}><span className="box"><GiftBox size={52} /></span><span><b>Подарок к покупке</b>{small.length > 1 ? `Их у тебя ${small.length}` : "Ждёт в пекарне"}</span><em>QR</em></button>}
+      {big.map((c) => <button className="hx-coupon" key={c.id} onClick={() => { fx.tap(); setCoupon(c); }}><Photo id={c.photo} /><span><b>{c.title}</b>{c.given ? "Отправлен в подарок" : "Ждёт в пекарне"}</span><em>QR</em></button>)}
+    </>
+  );
 }
 
 export function Flame({ state, left }: { state: DemoState; left: number }) {
@@ -102,18 +175,12 @@ export function Intro({ onDone }: { onDone: () => void }) {
       <div className="hx-intro-in">
         <h2>Играй —<br />и забирай подарки</h2>
         <ol>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <li><span>{["flour", "curd", "cherry"].map((x) => <img key={x} src={ingredient(x)} alt="" />)}</span><b>Покупаешь — подарок печётся</b></li>
-          <li><span><Stand bake={{ id: r.id, done: 3, have: 0, money: 0 }} /></span><b>Играешь — печётся быстрее</b></li>
-          <li><span className="ph"><Photo id={r.photo} /></span><b>Готов — забираешь в пекарне</b></li>
+          <li><span className="stars"><Pic name="star" size={34} /><Pic name="star" size={46} /><Pic name="star" size={34} /></span><b>Побеждаешь — копишь звёзды</b></li>
+          <li><span><GiftBox size={66} /></span><b>{STARS_GIFT} звёзд — подарок к покупке</b></li>
+          <li><span><Stand bake={{ id: r.id, done: 3, have: 0, money: 0 }} /></span><b>Покупаешь — печётся большой десерт</b></li>
         </ol>
         <button className="gd-btn" onClick={onDone}>Начать</button>
       </div>
     </div>
   );
 }
-export const leftSteps = (state: DemoState) => {
-  if (!state.bake) return "";
-  const n = RECIPES.find((r) => r.id === state.bake!.id)!.steps.length - state.bake.done;
-  return `ещё ${n} ${stepsWord(n)}`;
-};

@@ -2799,6 +2799,15 @@ bring any of them back or start another concept unasked. «Три в ряд» wa
   somebody who does not play and never more than `BAKE_SHARE` (5 %) of anybody's; without purchases nothing real comes however much one plays. Energy exists only as a BONUS: a purchase heats the oven for 24 h (`hot`, chip «×2»), stars and
   tenge of a win count twice; nothing ever runs out. The bigger gift is opened by achievement: порционный «Фрамбини» with the finished terrace (`Recipe.room` = 17), no longer with a first purchase. The two percents are a proposal: for the
   real app they need his yes.
+- **The system since 01.01.2027 (owner's yes: «да, собирай так в демо»): stars = small gifts often, cells = the big dessert.** His complaint: the second gift was five months
+  away («почему не каждый день, без ограничений?»). Every win gives 1…3 stars, NEVER spent; every `STARS_GIFT` (10) = one small gift «к покупке» + the next thing in the room, by itself (no «Ремонт» to
+  press, no price). The small gift is a coupon handed over WITH a purchase, one to a check, and the CHECK decides what it is: `SMALL_GIFTS` (`demo-state.ts`) bun from 2 000 ₸, vatrushka 5 000, croissant
+  Nutella 10 000, croissant «Фисташка» 15 000 — ~3 % of the check in raw materials, so wins need no limit; real goods for playing alone would cost without end. The bakery's LEVEL (gifts won: 0 / 4 / 8 / 13) opens
+  the better ones, level 5 (17 gifts, the terrace done) the recipe «Фрамбини»: this is the player's growth, apart from Бронза…Платина (those are for buying). The big dessert (now «Облако», «Фрамбини»; the
+  vatrushka became a small gift) keeps its cells and shares. Guests of the day are REMOVED (code and pictures; `git show 3bd69b7` has them). Both games stay open without a dessert on the stand. Demo state:
+  `gd.m3.v7`, `ar.demo.v9`; it opens at level 2 with 8 of 10 stars, so the first win or two bring a gift. The cinnabon promised to him was swapped for the Nutella croissant: no photo of ours, and dearer. Not on the
+  server; the two costs together (small gifts + 3–5 % at shop prices) are to be counted before a launch and need his yes. After level 5 gifts go on, new rooms do not exist yet.
+  Notes below that speak of guests, the hammer, room prices or `GUEST_CELLS` describe what was before.
 - **No tenge and no minus on a game button (owner, 01.01.2027: «−100 ₸» reads as a charge, «отталкивает»).** The ingredient on its way is ten cells (`CELLS`, `Cells` in `m3/level.tsx`): a win
   fills one (`WIN_CELLS`), a guest two, the hot oven doubles; the buttons say «+1» + the ingredient's picture, the win screen shows the cells filling. The cap is the same 40 % of an ingredient (4 cells;
   a gift never costs more than 5 %), but it is reached in 4 wins instead of ~12; then the buttons promise nothing and the panel says «Остальное — за покупку». `WIN_WORTH` / `GUEST_WORTH` are gone.

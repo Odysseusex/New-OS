@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Finds the number of moves and the star scores of every «Три в ряд» level by playing it with the game's OWN engine
 // (src/app/app/igra/m3/engine.ts, no screen): a player that takes the best move it sees two times out of three and any
-// move otherwise. Writes BALANCE in levels.ts.   node tools/m3-balance.js [games=150] [--dry] [--guests]
+// move otherwise. Writes BALANCE in levels.ts.   node tools/m3-balance.js [games=150] [--dry]
 const fs = require("fs"), path = require("path"), os = require("os");
 const { Worker, isMainThread, workerData, parentPort } = require("worker_threads");
 const DIR = path.join(__dirname, "../src/app/app/igra/m3"), FILE = path.join(DIR, "levels.ts");
@@ -15,9 +15,7 @@ const load = (name) => {
   return exports;
 };
 const L = load("levels"), { Board } = load("engine");
-// --guests: the orders of the guests of the day instead of the road (as many tries as one likes, so a mild one)
-const GUESTS = isMainThread ? process.argv.includes("--guests") : workerData.guests;
-const LEVELS = GUESTS ? L.GUEST_LEVELS : L.LEVELS, TARGET = GUESTS ? () => 0.85 : L.TARGET, NAME = GUESTS ? "GUEST_BALANCE" : "BALANCE";
+const { LEVELS, TARGET } = L, NAME = "BALANCE";
 const SKILL = 0.68, LIMIT = 80;
 
 function play(lv) {
@@ -48,7 +46,7 @@ if (!isMainThread) {
 } else {
   const games = Number(process.argv[2]) || 150, out = [];
   let next = 0;
-  const run = () => { if (next >= LEVELS.length) return Promise.resolve(); const i = next++; return new Promise((ok, no) => { const w = new Worker(__filename, { workerData: { i, games, guests: GUESTS } }); w.on("message", (m) => (out[i] = m)); w.on("error", no); w.on("exit", ok); }).then(run); };
+  const run = () => { if (next >= LEVELS.length) return Promise.resolve(); const i = next++; return new Promise((ok, no) => { const w = new Worker(__filename, { workerData: { i, games } }); w.on("message", (m) => (out[i] = m)); w.on("error", no); w.on("exit", ok); }).then(run); };
   Promise.all(Array.from({ length: Math.max(2, os.cpus().length) }, run)).then(() => {
     out.forEach((m) => console.log(m.error ? `${m.i + 1} ${m.error}` : `${String(m.i + 1).padStart(2)} ходов ${m.moves} побед ${Math.round(m.win * 100)}% усилителей ${m.made.toFixed(1)} перемешиваний ${m.sh.toFixed(2)} звёзды ${m.stars.join(" / ")}`));
     if (out.some((m) => m.error) || process.argv.includes("--dry")) return;

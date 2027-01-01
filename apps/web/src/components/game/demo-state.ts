@@ -6,16 +6,31 @@ import { GAME_STREAK_BONUS, streakBonusPercent } from "@bakery-os/shared";
 // ONE invented customer for the whole design demo: the app (/app/demo) and the game (/app/igra) read the same state, so a
 // figure never differs between two screens. Kept in this browser only — no login, no API.
 //
-// The whole system is ONE thing (27.12.2026, the owner made me its director): the customer bakes a real dessert.
-//   buying  → part of every purchase goes into the dessert: full steps bring its next ingredient
-//   playing → puts the ingredient in (a level won), and the dessert grows on the stand
-//   baked   → the real one is collected in the bakery, or given to somebody
-// What playing is worth (30.12.2026, the owner: the game must bring an advantage, and never take us into the red): every level
-// won fills one of the next ingredient's CELLS (a guest of the day two), a purchase fills as many as it pays for, but playing
-// covers at most PLAY_PART of the road — the rest is bought. So a gift costs BUY_SHARE of the purchases of somebody who
-// does not play and never more than BAKE_SHARE of anybody's; whoever plays day and night without buying gets nothing real,
-// and a score forged on a phone is worth nothing. Levels are free without limits: no lives, no energy to run out of.
-// The other way round a purchase makes the game better, not possible: the oven stays hot for a day, wins count twice.
+// The whole system (owner's yes, 01.01.2027): winning is rewarded OFTEN and small, buying adds up to something BIG.
+//   a level won     → 1…3 stars. They are never spent. Every STARS_GIFT of them = a small gift and a new thing in the bakery
+//   the small gift  → is handed over with a purchase, one to a check; the bigger the check, the better the gift. So whoever plays
+//                     day and night may win as many as they like, and each one still costs us about 3 % of a check in raw materials
+//   the bakery      → grows with the gifts won (SMALL_GIFTS): every level opens a better small gift
+//   the big dessert → its ingredients fill up cell by cell: a purchase fills what it pays for, a win one cell, and playing covers at
+//                     most PLAY_PART of the road. It costs BUY_SHARE of the purchases of somebody who does not play, BAKE_SHARE at most.
+// Playing alone brings nothing real, so a score forged on a phone is worth nothing. Levels are free without limits. A purchase
+// heats the oven for a day: wins count twice.
+
+/** Stars to one small gift: four or five wins. */
+export const STARS_GIFT = 10;
+export interface SmallGift { level: number; /** Gifts won that open it. */ from: number; name: string; photo: string; /** The check it is given with, tenge. */ min: number }
+/** Our cost: 62, 131, 243 and 470 tenge (December 2026). */
+export const SMALL_GIFTS: SmallGift[] = [
+  { level: 1, from: 0, name: "Булочка с посыпкой", photo: "bun-crumb", min: 2000 },
+  { level: 2, from: 4, name: "Ватрушка с вишней", photo: "vatrushka", min: 5000 },
+  { level: 3, from: 8, name: "Круассан Nutella", photo: "cr-nutella", min: 10000 },
+  { level: 4, from: 13, name: "Круассан «Фисташка»", photo: "cr-pistachio", min: 15000 },
+];
+export const levelOf = (gifts: number) => SMALL_GIFTS.filter((x) => gifts >= x.from).length;
+/** The level on the sign: one more once every gift is open, when the big recipe comes. */
+export const bakeryLevel = (gifts: number) => levelOf(gifts) + (RECIPES.some((r) => r.room != null && gifts >= r.room) ? 1 : 0);
+/** What a check of `total` brings with a small gift in hand. */
+export const giftFor = (total: number, level: number) => SMALL_GIFTS.filter((x) => x.level <= level && total >= x.min).pop() ?? null;
 
 export interface BakeStep { icon: string; name: string; add: string; came: string }
 export interface Recipe {
@@ -36,7 +51,6 @@ export const PLAY_PART = 1 - BUY_SHARE / BAKE_SHARE;
  * play button reads as a charge and puts people off). */
 export const CELLS = 10;
 export const WIN_CELLS = 1;
-export const GUEST_CELLS = 2;
 /** A purchase heats the oven for a day. */
 export const HOT_HOURS = 24;
 const S = (icon: string, name: string, acc: string, came: string): BakeStep => ({ icon, name, add: `Добавить ${acc}`, came: `${name} ${came}` });
@@ -45,11 +59,9 @@ const recipe = (id: string, name: string, mine: string, price: number, photo: st
   return { id, name, mine, price, photo, art, steps, room, cost: Math.ceil(raw / round - 0.01) * round };
 };
 export const RECIPES: Recipe[] = [
-  recipe("vatrushka", "Ватрушка с вишней", "Твоя ватрушка", 350, "vatrushka", "va", [S("flour", "Мука", "муку", "приехала"), S("curd", "Творог", "творог", "приехал"), S("cherry", "Вишня", "вишню", "приехала"), S("crumb", "Посыпка", "посыпку", "приехала")]),
   recipe("cloud", "Десерт «Облако»", "Твоё «Облако»", 1200, "cloud", "cl", [S("cocoa", "Какао", "какао", "приехало"), S("butter", "Масло", "масло", "приехало"), S("cream", "Сливки", "сливки", "приехали")]),
   recipe("frambini", "Порционный «Фрамбини»", "Твой «Фрамбини»", 1800, "frambini-slice", "fr", [S("cocoa", "Какао", "какао", "приехало"), S("cream", "Сливки", "сливки", "приехали"), S("jam", "Малина", "малину", "приехала"), S("chocolate", "Шоколад", "шоколад", "приехал"), S("berry", "Ягода", "ягоду", "приехала")], 17),
   recipe("san-sebastian", "Десерт «Сан-Себастьян»", "", 1200, "san-sebastian", null, []),
-  recipe("cr-pistachio", "Круассан «Фисташка»", "", 1100, "cr-pistachio", null, []),
   recipe("trifle-napoleon", "Трайфл «Наполеон»", "", 1300, "trifle-napoleon", null, []),
 ];
 export const recipeOf = (id: string) => RECIPES.find((r) => r.id === id)!;
@@ -59,21 +71,22 @@ export const LEVEL_PERCENT = 3; // the example customer is «Серебро»
 /** `done` steps are in the dessert, `have` ingredients wait to be put in; toward the next one `money` came from purchases and
  * `play` from levels won. */
 export interface Bake { id: string; done: number; have: number; money: number; play?: number }
-export interface DemoCoupon { id: string; title: string; photo: string; given: boolean }
+/** `small` = won with stars: what it is, the check decides. */
+export interface DemoCoupon { id: string; title: string; photo: string; given: boolean; small?: boolean }
 export interface DemoLine { title: string; sub: string; points: number; kind: "buy" | "spend" | "gift" }
 export interface DemoState {
   streak: number; weekDone: boolean; points: number;
   bake: Bake | null; /** Tenge left over from the last dessert, waiting for the next. */ spare: number;
   /** Recipes open: the products this customer has bought at least once. */
   open: string[]; fresh: string | null; baked: Record<string, number>;
-  coupons: DemoCoupon[]; seenCoupons: number;
+  coupons: DemoCoupon[]; seenCoupons: number; /** Demo purchases made. */ bought?: number;
   /** The oven is hot until then (ms): wins count twice. */ hot?: number;
   sound: boolean; intro: boolean; history: DemoLine[];
 }
 export const DEMO_START: DemoState = {
   streak: 3, weekDone: false, points: 1240,
-  bake: { id: "vatrushka", done: 2, have: 1, money: 600 }, spare: 0,
-  open: ["vatrushka", "cloud"], fresh: null, baked: {},
+  bake: { id: "cloud", done: 1, have: 0, money: 9800 }, spare: 0,
+  open: ["cloud"], fresh: null, baked: {},
   coupons: [], seenCoupons: 0, sound: true, intro: false,
   history: [
     { title: "Покупка · 1 300 ₸", sub: "На прошлой неделе", points: 52, kind: "buy" },
@@ -112,12 +125,10 @@ export const hotLeft = (s: DemoState) => Math.max(0, (s.hot ?? 0) - Date.now());
 export const stageArt = (r: Recipe, done: number) => (r.art && done > 0 ? `/site/app/igra/bake/${r.art}${Math.min(done, r.steps.length)}.webp` : null);
 export const ingredient = (icon: string) => `/site/app/igra/bake/${icon}.webp`;
 
-const KEY = "ar.demo.v8", BEFORE = "ar.demo.v7";
+const KEY = "ar.demo.v9";
 function read(): DemoState {
   try {
-    const raw = localStorage.getItem(KEY), old = raw ? null : localStorage.getItem(BEFORE);
-    // what the game is about is told again: it has changed
-    if (old) return { ...DEMO_START, ...(JSON.parse(old) as Partial<DemoState>), intro: false };
+    const raw = localStorage.getItem(KEY);
     if (raw) return { ...DEMO_START, ...(JSON.parse(raw) as Partial<DemoState>) };
   } catch { /* storage refused: the demo starts from its first state */ }
   return DEMO_START;
@@ -126,7 +137,9 @@ function write(s: DemoState) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private window */ }
 }
 
-export interface DemoPurchase { total: number; gained: number; streakTo: number; came: BakeStep[]; before: Bake | null; after: Bake | null; opened: Recipe | null }
+export interface DemoPurchase { total: number; gained: number; streakTo: number; came: BakeStep[]; before: Bake | null; after: Bake | null; gift: SmallGift | null }
+/** Checks the demo button goes through: everyday ones, and now and then a big one. */
+const CHECKS = [5400, 2850, 10600, 3900, 15800];
 
 export function useDemo() {
   const [state, setState] = useState<DemoState>(DEMO_START);
@@ -144,23 +157,22 @@ export function useDemo() {
     });
   }, []);
 
-  /** Pretends a purchase happened, a week after the previous one: always enough for the next ingredient. */
-  const buy = useCallback((): DemoPurchase => {
-    const b = state.bake, step = nextStep(b);
-    const total = b && step ? Math.max(2000, toBuy(b)) : 2000;
+  /** Pretends a purchase happened, a week after the previous one. A small gift in hand goes with it. */
+  const buy = useCallback((level: number): DemoPurchase => {
+    const b = state.bake, n = state.bought ?? 0, total = CHECKS[n % CHECKS.length];
     // the percent of the run the customer CAME with, like the real programme
     const gained = Math.round((total * (LEVEL_PERCENT + streakBonusPercent(state.streak))) / 100);
-    const d = b ? deliver(b, total) : null;
-    const opened = RECIPES.find((r) => r.art && !r.room && !state.open.includes(r.id)) ?? null;
-    const result: DemoPurchase = { total, gained, streakTo: state.streak + 1, came: d?.steps ?? [], before: b, after: d?.bake ?? null, opened };
+    const d = b ? deliver(b, total) : null, paper = state.coupons.find((c) => c.small), gift = paper ? giftFor(total, level) : null;
     patch((s) => ({
-      ...s, hot: Date.now() + HOT_HOURS * 36e5, streak: s.streak + 1, weekDone: true, points: s.points + gained,
+      ...s, bought: n + 1, hot: Date.now() + HOT_HOURS * 36e5, streak: s.streak + 1, weekDone: true, points: s.points + gained,
       bake: d?.bake ?? null, spare: s.spare + (d ? d.spare : total),
-      open: opened ? [...s.open, opened.id] : s.open, fresh: opened?.id ?? s.fresh,
-      history: [{ title: `Покупка · ${fmt(total)} ₸`, sub: "Сегодня", points: gained, kind: "buy" as const }, ...s.history].slice(0, 6),
+      coupons: gift ? s.coupons.filter((c) => c !== paper) : s.coupons, seenCoupons: gift ? Math.max(0, s.seenCoupons - 1) : s.seenCoupons,
+      history: [{ title: `Покупка · ${fmt(total)} ₸`, sub: gift ? `Сегодня · подарок: ${gift.name}` : "Сегодня", points: gained, kind: "buy" as const }, ...s.history].slice(0, 6),
     }));
-    return result;
+    return { total, gained, streakTo: state.streak + 1, came: d?.steps ?? [], before: b, after: d?.bake ?? null, gift };
   }, [state, patch]);
+  /** Ten stars more: a small gift to the next purchase. */
+  const win = useCallback(() => patch((s) => ({ ...s, coupons: [{ id: `small-${Date.now()}`, title: "Подарок к покупке", photo: "bun-crumb", given: false, small: true }, ...s.coupons] })), [patch]);
 
   /** A level is won: the waiting ingredient goes into the dessert. */
   const addStep = useCallback(() => patch((s) => (s.bake && s.bake.have > 0 ? { ...s, bake: { ...s.bake, done: s.bake.done + 1, have: s.bake.have - 1 } } : s)), [patch]);
@@ -186,7 +198,7 @@ export function useDemo() {
     return { ...s, bake: d.bake, spare: d.spare, fresh: null };
   }), [patch]);
   const reset = useCallback(() => patch((s) => ({ ...DEMO_START, sound: s.sound, intro: s.intro })), [patch]);
-  return { state, loaded, patch, buy, closer, openFor, addStep, collect, pick, reset };
+  return { state, loaded, patch, buy, win, closer, openFor, addStep, collect, pick, reset };
 }
 
 /** Three past weeks, this one and the next, with the bonus written on the week it starts from. */

@@ -7,10 +7,9 @@ import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Bell, BellRing, Cake, ChevronRight, CreditCard, Gift, Home, LayoutGrid, MapPin, MessageCircle, Percent, QrCode, ScrollText, Search, Send, ShoppingBag, Sparkles, User, CookingPot, Wallet, X } from "lucide-react";
 import { GAME_STREAK_BONUS, streakBonusPercent } from "@bakery-os/shared";
-import { deliver, fmt, ingredient, LEVEL_PERCENT, nextStep, pointsWord, readyStep, recipeOf, useDemo, weeksWord, type Bake, type DemoState, toBuy } from "@/components/game/demo-state";
+import { deliver, fmt, ingredient, LEVEL_PERCENT, nextStep, pointsWord, readyStep, recipeOf, STARS_GIFT, useDemo, weeksWord, type Bake, type DemoState, toBuy } from "@/components/game/demo-state";
 import { Fire, IconDefs } from "../igra/icons";
-import { guestOf, guestPic, guestsOpen, type Guest } from "../igra/m3/guests";
-import { readProgress, room } from "../igra/m3/progress";
+import { builtOf, inHand, readProgress, room } from "../igra/m3/progress";
 import { Stand } from "../igra/stand";
 import { Sheet } from "./sheet";
 import { PRODUCTS, SECTIONS, SHOWCASE, type Product, type Section } from "./products";
@@ -711,16 +710,17 @@ const cover = (x: number, y: number, w: number, h: number, ox: number, oy: numbe
   const k = Math.max(w / ROOM[0], h / ROOM[1]);
   return { k, x: x + (w - ROOM[0] * k) * ox, y: y + (h - ROOM[1] * k) * oy };
 };
+const StarPic = () => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6 6.600.900-4.800 4.600 1.200 6.500-5.900-3.200-5.900 3.200 1.200-6.500L2.500 9.400l6.600-.900z" fill="#ffc928" stroke="#e08a00" strokeWidth="1.500" strokeLinejoin="round" /></svg>;
 function PlayCard({ state }: { state: DemoState }) {
   const router = useRouter();
   const [built, setBuilt] = useState<number | null>(null);
-  const [guest, setGuest] = useState<Guest | null>(null);
+  const [stars, setStars] = useState(0);
   const [opening, setOpening] = useState<{ card: DOMRect; stand: DOMRect } | null>(null);
   const card = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    const p = readProgress(), g = guestsOpen(p) ? guestOf(p) : null;
-    setBuilt(p.built);
-    setGuest(g && !g.done ? g.guest : null);
+    const p = readProgress();
+    setBuilt(builtOf(p));
+    setStars(Math.min(STARS_GIFT, inHand(p)));
     router.prefetch("/app/igra");
   }, [router]);
   const step = readyStep(state.bake), coming = nextStep(state.bake), r = state.bake ? recipeOf(state.bake.id) : null;
@@ -757,7 +757,7 @@ function PlayCard({ state }: { state: DemoState }) {
         </span>
         <Stand bake={state.bake} className="nx-play__stand" />
         <span className="nx-play__text">
-          <span className="nx-play__facts"><i><Fire size={21} /> {state.streak}</i>{guest && <i><img className="nx-play__guest" src={guestPic(guest)} alt="" /> {guest.name}</i>}</span>
+          <span className="nx-play__facts"><i><Fire size={21} /> {state.streak}</i>{built != null && <i><StarPic /> {stars} из {STARS_GIFT}</i>}</span>
           <b>{r ? r.mine : "Что испечём?"}</b>
           <small>{step ? step.came : r && coming ? `Купи ещё на ${money(toBuy(state.bake!))}` : "Испеки — и забери в пекарне"}</small>
           <span className="nx-play__go">{!r ? "Выбрать" : "Играть"}</span>
