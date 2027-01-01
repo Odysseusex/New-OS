@@ -2837,6 +2837,11 @@ bring any of them back or start another concept unasked. «Три в ряд» wa
     Without `level` the component keeps the old rules for `/game-preview`.
   - Random-tap test idea: taps, moves and the phone's «Back» for a minute on four phone sizes, looking for page errors, sideways scroll and a screen nothing can be done on.
   - A board froze about once in a thousand games (a piece fell out of a cell still under ice and never landed) — fixed in `engine.ts` `gravity`; after any engine change play a few thousand games and look for a board that never comes to rest.
+- **PROPOSED, NOT BUILT: «Township по-нашему» — a bakers' town (01.01.2027, his idea, he asked for an honest yes / no BEFORE any work: «не хочу зря тратить время»).** My answer: a full Township — no
+  (20 people at launch, 130 now); its heart — yes. The player is the FOUNDER of a bakery a town grows around: an order → won in «Три в ряд» / «Башня» → the van takes it → coins → one puts up a building → new orders. The road of
+  gifts, the level star and both games stay; the town takes the place of the single room. Not taken: farming, long timers, a full barn, paying. First step if he says yes: ONE street made completely (people and van moving), shown, then on.
+  Proven on pictures: town `dac93531-781e-4a43-a4d3-7f34c229623e`, the same at its beginning as an EDIT of it `abc80389-bfcc-49f7-aa7f-5c8c28303008` — they lie over one another exactly, so buildings can be put in one by one; a street closer
+  `fb3e36d4-00f1-4e3b-9ec4-72f804673bfc`. Sources: deconstructoroffun.com (Township), app2top.com (Playrix's talk), glotier.com (950 reviews). His word is awaited.
 - **No tenge and no minus on a game button (owner, 01.01.2027: «−100 ₸» reads as a charge, «отталкивает»).** The ingredient on its way is ten cells (`CELLS`, `Cells` in `m3/level.tsx`): a win
   fills one (`WIN_CELLS`), a guest two, the hot oven doubles; the buttons say «+1» + the ingredient's picture, the win screen shows the cells filling. The cap is the same 40 % of an ingredient (4 cells;
   a gift never costs more than 5 %), but it is reached in 4 wins instead of ~12; then the buttons promise nothing and the panel says «Остальное — за покупку». `WIN_WORTH` / `GUEST_WORTH` are gone.
