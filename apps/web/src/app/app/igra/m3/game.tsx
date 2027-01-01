@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fmt, GUEST_WORTH, hotLeft, ingredient, nextStep, playGain, readyStep, recipeOf, RECIPES, toBuy, WIN_WORTH, type BakeStep, type DemoState } from "@/components/game/demo-state";
+import { CELLS, cellsOf, fmt, GUEST_CELLS, hotLeft, ingredient, nextStep, playGain, readyStep, recipeOf, RECIPES, toBuy, WIN_CELLS, type BakeStep, type DemoState } from "@/components/game/demo-state";
 import { LiveMascot } from "@/components/game/parts";
 import type { Fx } from "../fx";
 import { Book, Coin, Fire, GiftBox, Hammer } from "../icons";
@@ -11,7 +11,7 @@ import { Album, GuestSpot } from "../guests";
 import { Panel, Photo } from "../panels";
 import { loadTower, Tower, TOWER_STARS } from "../tower";
 import { Board } from "./engine";
-import { LeaveAsk, LevelEnd, OnTop, Pic, PlayLevel, type Won } from "./level";
+import { Cells, LeaveAsk, LevelEnd, OnTop, Pic, PlayLevel, type Won } from "./level";
 import { isHard, levelAt } from "./levels";
 import { BAKERY, helpMoves, purse, readProgress, room, saveProgress, TASKS, type Progress } from "./progress";
 import { guestLevel, guestOf, guestPic, guestsOpen, serve, type Guest } from "./guests";
@@ -150,16 +150,16 @@ export function Bakery({ fx, state, unseen, onPanel, onAdd, onBaked, onBuy, onCl
   const hard = isHard(index), r = bake ? recipeOf(bake.id) : null;
   const hot = hotLeft(state) > 0;
   /** Once per win: the next ingredient comes closer, twice as much while the oven is hot. */
-  const reward = (worth: number) => {
+  const reward = (cells: number) => {
     if (!playing || paid.current === playing.run) return;
     paid.current = playing.run;
-    const sum = playGain(bake, hot ? worth * 2 : worth), next = nextStep(bake);
-    const left = bake ? toBuy(bake) - sum : 0;
-    setWon(next || hot ? { icon: next?.icon ?? "", name: next?.name ?? "", came: next && left <= 0 ? next.came : null, gain: next ? sum : 0, left, hot } : null);
+    const sum = playGain(bake, hot ? cells * 2 : cells), next = nextStep(bake);
+    const from = bake ? cellsOf(bake) : 0, came = !!bake && toBuy(bake) - sum < 1, to = came ? CELLS : bake ? cellsOf({ ...bake, play: (bake.play ?? 0) + sum }) : 0;
+    setWon(next || hot ? { icon: next?.icon ?? "", name: next?.name ?? "", came: next && came ? next.came : null, from, to: next && sum ? to : from, hot } : null);
     if (sum) onCloser(sum);
   };
   const win = (at: number, tower = false) => (got: number) => {
-    reward(WIN_WORTH);
+    reward(WIN_CELLS);
     change((p) => {
       const next = [...((tower ? p.towers : p.stars) ?? [])], more = Math.max(0, got - (next[at] ?? 0));
       next[at] = (next[at] ?? 0) + more;
@@ -167,7 +167,7 @@ export function Bakery({ fx, state, unseen, onPanel, onAdd, onBaked, onBuy, onCl
     });
   };
   const served = (g: { guest: Guest; day: string }) => (got: number) => {
-    reward(GUEST_WORTH);
+    reward(GUEST_CELLS);
     change((p) => { const s = serve(p, g.guest, g.day, got); return hot ? { ...s, extra: (s.extra ?? 0) + (s.extra ?? 0) - (p.extra ?? 0) } : s; });
   };
   const lose = () => change((p) => ({ ...p, lost: p.lost + 1 }));
@@ -188,7 +188,7 @@ export function Bakery({ fx, state, unseen, onPanel, onAdd, onBaked, onBuy, onCl
   };
   const loseGuest = () => change((p) => ({ ...p, lostGuest: (p.lostGuest ?? 0) + 1 }));
   const closeSheet = () => { fx.tap(); setSheet(null); };
-  const gain = playGain(bake, hot ? WIN_WORTH * 2 : WIN_WORTH);
+  const gain = playGain(bake, hot ? WIN_CELLS * 2 : WIN_CELLS) > 0, full = bake ? cellsOf(bake) : 0;
   const terrace = built > BAKERY, from = built >= BAKERY && task && !first ? BAKERY : 0;
   const prize = RECIPES.find((x) => x.room === built);
   const spot = building != null ? TASKS[building - 1].at : null;
@@ -242,7 +242,8 @@ export function Bakery({ fx, state, unseen, onPanel, onAdd, onBaked, onBuy, onCl
                   <span><Photo id={r.photo} /><i>подарок</i></span>
                   <div>
                     <b>{r.mine}</b>
-                    {step ? <span className="here">{step.came}!</span> : coming && <span key={toBuy(bake)} className="left">Купи ещё на <u>{fmt(toBuy(bake))} ₸</u></span>}
+                    {step ? <span className="here">{step.came}!</span> : coming && <span key={full} className="left">{gain ? <>{coming.name}: <u>{full} из {CELLS}</u></> : <u className="buy">Остальное — за покупку</u>}</span>}
+                    {!step && coming && <Cells icon={coming.icon} from={full} to={full} />}
                   </div>
                 </div>
                 <div className="hx-slots">
@@ -265,9 +266,9 @@ export function Bakery({ fx, state, unseen, onPanel, onAdd, onBaked, onBuy, onCl
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={`/site/app/igra/m3/btn-${pic}.webp?v=1`} alt="" draggable={false} />
                     <span><b>{name}</b>{sub}</span>
-                    {/* what a win brings: the waiting ingredient, or the road shorter by this much */}
+                    {/* what a win brings: the waiting ingredient goes in, or its cells fill */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {step ? <em className="ic">+<img src={ingredient(step.icon)} alt="" /></em> : gain > 0 && <em>−{fmt(gain)} ₸</em>}
+                    {step ? <em className="ic">+<img src={ingredient(step.icon)} alt="" /></em> : gain && coming && <em className="ic">+{hot ? WIN_CELLS * 2 : WIN_CELLS}<img src={ingredient(coming.icon)} alt="" /></em>}
                   </button>
                 ))}
               </div>

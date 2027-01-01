@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Mascot } from "@/components/game/parts";
-import { fmt, ingredient, type BakeStep } from "@/components/game/demo-state";
+import { CELLS, fmt, ingredient, type BakeStep } from "@/components/game/demo-state";
 import type { Fx } from "../fx";
 import { useBack } from "../back";
 import { Fire } from "../icons";
@@ -98,7 +98,17 @@ function CountUp({ to, from = 0, onTick }: { to: number; from?: number; onTick?:
 
 /** The end of a level, the same for both games. `step` = the ingredient this win puts into the dessert. */
 /** What a won level brought besides its stars. */
-export interface Won { /** The ingredient it brought closer, and by how much. */ icon: string; name: string; came: string | null; gain: number; left: number; hot: boolean }
+export interface Won { /** The ingredient it filled, from so many cells to so many. */ icon: string; name: string; came: string | null; from: number; to: number; hot: boolean }
+/** An ingredient on its way: ten cells and the thing itself at the end; the ones just won pop in. */
+export function Cells({ icon, from, to }: { icon: string; from: number; to: number }) {
+  return (
+    <span className="hx-cells">
+      {Array.from({ length: CELLS }, (_, i) => <i key={i} className={i < from ? "on" : i < to ? "on new" : ""} style={i >= from && i < to ? { animationDelay: `${0.7 + (i - from) * 0.16}s` } : undefined} />)}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={ingredient(icon)} alt="" />
+    </span>
+  );
+}
 
 export function LevelEnd({ win, stars, score, tower = false, guest, record = false, step, canBuild, won, fx, onExit }: { /** Taller than ever before. */ record?: boolean; won?: Won | null; win: boolean; stars: number; score: number; tower?: boolean; guest?: Guest; step: BakeStep | null; canBuild: boolean; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
   const go = (how: "leave" | "again" | "next") => () => { fx.tap(); onExit(how); };
@@ -111,14 +121,13 @@ export function LevelEnd({ win, stars, score, tower = false, guest, record = fal
         {guest ? <img className="hx-guest-end" src={guestPic(guest, win)} alt="" /> : <Mascot size={180} mood={win ? "joy" : "worry"} />}
         <h2>{win ? (guest ? "Спасибо!" : record ? "Новый рекорд!" : "Получилось!") : "Почти получилось"}</h2>
         {win ? tower && <p><CountUp to={score} /> этажей</p> : <p>{tower ? `Нужно ${TOWER_GOAL} этажей` : "+3 хода на новую попытку"}</p>}
-        {win && won && (won.gain > 0 || won.hot) && (
+        {win && won && (won.to > won.from || won.hot) && (
           <div className="mx-gain">
             {won.hot && <span className="x2"><b className="hx-x2">×2</b>Печь горячая</span>}
-            {won.gain > 0 && (
-              <span>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={ingredient(won.icon)} alt="" />
-                <span><b>{won.came ? `${won.came}!` : `${won.name} ближе на ${fmt(won.gain)}\u00a0₸`}</b>{!won.came && `Осталось ${fmt(won.left)} ₸`}</span>
+            {won.to > won.from && (
+              <span className="fill">
+                <b>{won.came ? `${won.came}!` : `${won.name}: ${won.to} из ${CELLS}`}</b>
+                <Cells icon={won.icon} from={won.from} to={won.to} />
               </span>
             )}
           </div>

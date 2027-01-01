@@ -11,7 +11,7 @@ import { GAME_STREAK_BONUS, streakBonusPercent } from "@bakery-os/shared";
 //   playing → puts the ingredient in (a level won), and the dessert grows on the stand
 //   baked   → the real one is collected in the bakery, or given to somebody
 // What playing is worth (30.12.2026, the owner: the game must bring an advantage, and never take us into the red): every level
-// won brings the next ingredient closer by WIN_WORTH tenge of purchases (a guest of the day by three times that), but playing
+// won fills one of the next ingredient's CELLS (a guest of the day two), a purchase fills as many as it pays for, but playing
 // covers at most PLAY_PART of the road — the rest is bought. So a gift costs BUY_SHARE of the purchases of somebody who
 // does not play and never more than BAKE_SHARE of anybody's; whoever plays day and night without buying gets nothing real,
 // and a score forged on a phone is worth nothing. Levels are free without limits: no lives, no energy to run out of.
@@ -32,8 +32,11 @@ export const BUY_SHARE = 0.03;
 export const BAKE_SHARE = 0.05;
 /** The part of an ingredient's road that levels may cover. */
 export const PLAY_PART = 1 - BUY_SHARE / BAKE_SHARE;
-export const WIN_WORTH = 100;
-export const GUEST_WORTH = 300;
+/** An ingredient fills up cell by cell; what a win is worth is SHOWN as cells, never as tenge (owner, 01.01.2027: «−100 ₸» on a
+ * play button reads as a charge and puts people off). */
+export const CELLS = 10;
+export const WIN_CELLS = 1;
+export const GUEST_CELLS = 2;
 /** A purchase heats the oven for a day. */
 export const HOT_HOURS = 24;
 const S = (icon: string, name: string, acc: string, came: string): BakeStep => ({ icon, name, add: `Добавить ${acc}`, came: `${name} ${came}` });
@@ -85,7 +88,9 @@ export const nextStep = (b: Bake | null) => (b ? recipeOf(b.id).steps[b.done + b
 export const readyStep = (b: Bake | null) => (b && b.have > 0 ? recipeOf(b.id).steps[b.done] : null);
 /** What is still to be bought for the next ingredient. */
 export const toBuy = (b: Bake) => Math.max(0, recipeOf(b.id).cost - b.money - (b.play ?? 0));
-export const playLimit = (r: Recipe) => Math.round((r.cost * PLAY_PART) / 100) * 100;
+export const playLimit = (r: Recipe) => Math.round(r.cost * PLAY_PART);
+/** Full cells of the ingredient on its way. */
+export const cellsOf = (b: Bake) => Math.min(CELLS, Math.floor(((b.money + (b.play ?? 0)) / recipeOf(b.id).cost) * CELLS + 0.001));
 /** What a purchase of `sum` would bring; what was won by playing shortens the ingredient it was won for. */
 export function deliver(b: Bake, sum: number) {
   const r = recipeOf(b.id), room = r.steps.length - b.done - b.have;
@@ -97,11 +102,11 @@ export function deliver(b: Bake, sum: number) {
   }
   return { steps: r.steps.slice(b.done + b.have, b.done + b.have + got), bake: { ...b, have: b.have + got, money: got === room ? 0 : left, play }, spare: got === room ? left : 0 };
 }
-/** What a won level would add now: nothing when all ingredients are here or playing has given all it may. */
-export function playGain(b: Bake | null, worth: number) {
+/** What a won level would add now, in tenge of the road (`cells` of it): nothing when all ingredients are here or playing has given all it may. */
+export function playGain(b: Bake | null, cells: number) {
   if (!b || !nextStep(b)) return 0;
   const r = recipeOf(b.id);
-  return Math.max(0, Math.min(worth, playLimit(r) - (b.play ?? 0), r.cost - b.money - (b.play ?? 0)));
+  return Math.max(0, Math.min((r.cost * cells) / CELLS, playLimit(r) - (b.play ?? 0), r.cost - b.money - (b.play ?? 0)));
 }
 export const hotLeft = (s: DemoState) => Math.max(0, (s.hot ?? 0) - Date.now());
 export const stageArt = (r: Recipe, done: number) => (r.art && done > 0 ? `/site/app/igra/bake/${r.art}${Math.min(done, r.steps.length)}.webp` : null);
@@ -161,7 +166,7 @@ export function useDemo() {
   const addStep = useCallback(() => patch((s) => (s.bake && s.bake.have > 0 ? { ...s, bake: { ...s.bake, done: s.bake.done + 1, have: s.bake.have - 1 } } : s)), [patch]);
   /** A level is won: the next ingredient is closer, and may even have arrived. */
   const closer = useCallback((sum: number) => patch((s) => {
-    const gain = playGain(s.bake, sum);
+    const gain = sum;
     return s.bake && gain ? { ...s, bake: deliver({ ...s.bake, play: (s.bake.play ?? 0) + gain }, 0).bake } : s;
   }), [patch]);
   /** A finished room opens the recipe that waited for it. */
