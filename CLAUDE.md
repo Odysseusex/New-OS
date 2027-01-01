@@ -2821,10 +2821,15 @@ bring any of them back or start another concept unasked. «Три в ряд» wa
     `GIFT_STARS` stars, a new level = ears for one win (inside `PLAY_PART`). (3) Words over the board are ONE line and short («Вкусно / Вкуснота / Объедение / Шедевр / Победа»). (4) A gift is a card dealt face down that turns over
     (flat `scaleX`, no 3D); the drawn good turning into a photograph looked wrong to him. (5) The tower's top layer vanished when the camera stepped back: what is off the screen depends on the zoom. (6) The coupon shows the whole photograph.
     (7) Win / level screens stand on the blurred bakery with outlined titles instead of a flat orange. The puffy buttons STAY: he weighed plain ones and decided they would spoil a game.
-  - **Level badges, the bright rooms and the levels of «Башня» (01.01.2027).** (1) `Badge` = ONE soft scalloped shape in the title's colour with a white number in Onest (digits only, embedded in `bits.css`), black with a
-    golden number from «Легенда» on. Tried and thrown out by the owner before it: star-shields in metals, drawn emblems with wings and crowns («какие-то в старых играх… сделай красиво, минималистично»). Don't bring shields back.
-    **Nothing gloomy anywhere in the game** (his words about the grey neglected rooms: «психологически отталкивает человека»): a place begins NEW, EMPTY and sunny (`world/o<n>.webp`, job ids in `tools/bake-art/world.py`) and is furnished
-    level by level (`world/p<n>-<1…4>.webp` by `tools/bake-art/steps.py`: a minimum cut leads the border round every thing, so it is there whole or not at all — soft masks left half-transparent furniture); the tower stands in that empty room (`stage()` in `m3/places.ts`). No ruins, dirt, cobwebs, burnt goods (a «burnt cake» trick was removed: «они должны вообще не подозревать, что у нас могут быть подгорелые»).
+  - **Level stars, the rooms and the levels of «Башня» (01.01.2027, third round).** (1) His word: «скопируй шрифт из Clash Royale… какие там значки,
+    такие же, адаптируй под пекарню». `Badge` = a ten-pointed star like Clash Royale's, baked of biscuit, the title's colour is its icing, a thick white number with a dark
+    rim (figures drawn in `bits.tsx`); chocolate with a golden number from «Легенда» on. Supercell's own typeface is proprietary and is NOT used.
+    ONLY the figures on the badge: all words and other numbers stay Nunito — a heavy Clash-like face on the whole game was tried the same day and he stopped it at once. Thrown out by him before: star-shields with
+    wings and crowns, then a flat scalloped badge in Onest.
+    **No dirt and no ruins — but the warm rich light STAYS** («от грязи я бегал, а не от темноты»: pale bright empty rooms were wrong too; «верни, как было»). A place begins as the finished picture
+    without its counter, tables and flowers, in the SAME light, its oven burning (`world/o<n>.webp`, jobs in `tools/bake-art/world.py`); every level puts a thing in (`world/p<n>-<1…4>.webp` by
+    `tools/bake-art/steps.py`: boxes per place + a minimum cut, so a thing is there whole or not at all). The tower stands in one's own bakery as it is now (`stage(place, step)`). No cobwebs, no burnt goods («они должны вообще не
+    подозревать, что у нас могут быть подгорелые»).
     (2) «Башня» has no record any more: 200 levels, then round again (`tower-levels.ts`, pure rules; `tower.tsx` only draws). A level is an order to finish — so many cakes high or so many «Идеально» — with tricks
     met one at a time first: golden cake (gives width back), swing, small cake, swaying tower, changing speed, candlelight; every 5th hard, every 10th a wedding cake in tiers. Stars = how much of the cake is left.
     The pace of every level is found by playing it: after changing a rule or a level run `node tools/tower-balance.js --write` (~30 s; a middling hand wins ~84 %, hard ~65 %, wedding ~72 %). A loss makes the next try slower.

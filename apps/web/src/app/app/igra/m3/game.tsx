@@ -224,7 +224,7 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
       {levelUp != null && <OnTop><LevelUp {...levelUp} fx={fx} onDone={() => { fx.tap(); setLevelUp(null); }} /></OnTop>}
 
       {playing && grown && (playing.tower
-        ? <TowerLevelView key={playing.run} no={playing.index} pace={1 - Math.min(4, progress.lostTower) * 0.08} fx={fx} scene={stage(place)} onLaid={(exact) => exact && change((p) => ({ ...p, day: { ...p.day, exact: (p.day.exact ?? 0) + 1 } }))} row={progress.row} grown={grown} won={won} onWin={win} onLose={lose} onExit={exit} />
+        ? <TowerLevelView key={playing.run} no={playing.index} pace={1 - Math.min(4, progress.lostTower) * 0.08} fx={fx} scene={stage(place, step)} onLaid={(exact) => exact && change((p) => ({ ...p, day: { ...p.day, exact: (p.day.exact ?? 0) + 1 } }))} row={progress.row} grown={grown} won={won} onWin={win} onLose={lose} onExit={exit} />
         : (
           <PlayLevel
             key={playing.run}

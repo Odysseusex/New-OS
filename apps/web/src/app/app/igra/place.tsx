@@ -1,6 +1,6 @@
 "use client";
 
-import { frame, maskOf, REGIONS, STEPS, type Place } from "./m3/places";
+import { frame, maskOf, spotOf, STEPS, type Place } from "./m3/places";
 import "./bits.css";
 
 /** A place of the world built up to `step` (0…STEPS); `opening` = the step being added now, before one's eyes. Everything lies in one box
@@ -11,7 +11,7 @@ export function PlaceView({ place, step, opening }: { place: Place; step: number
     <img key={src + (className ?? "")} className={className} src={src} alt="" draggable={false} style={style} />
   );
   const masked = (n: number) => (n >= STEPS ? undefined : { WebkitMaskImage: maskOf(n), maskImage: maskOf(n) });
-  const spot = opening ? REGIONS[opening - 1] ?? [50, 45, 0, 0] : null, at = spot && { ["--at" as string]: `${spot[0]}% ${spot[1]}%` };
+  const spot = opening ? spotOf(place, opening) : null, at = spot && { ["--at" as string]: `${spot[0]}% ${spot[1]}%` };
   return (
     <div className="pl">
       {img(own ?? (step >= STEPS ? place.to : place.from))}

@@ -493,6 +493,7 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
     .sort((a, b) => b.pts - a.pts || (a.me ? 1 : -1));
   const place = board.findIndex((r) => r.me) + 1;
 
+  const says = !level ? [] : [no === 0 ? "Нажми, когда корж над башней" : level.exact ? `Положи идеально ${level.need} ${level.need < 5 ? "раза" : "раз"}` : level.tiers ? "Свадебный торт" : "", ...level.twists.map((t) => TWIST[t])].filter(Boolean);
   if (level) return (
     <>
       <div className="tw-bg" ref={back} style={scene ? { backgroundImage: `url(${scene})`, backgroundPosition: "50% 0" } : undefined} />
@@ -507,7 +508,7 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
       </div>
       <canvas className="tw-canvas" ref={ref} onPointerDown={(e) => { e.preventDefault(); drop(); }} />
       {level.twists.includes("dark") && <div className="tw-dark" ref={dark} />}
-      {ready && score === 0 && <p className="mx-say tw-say">{[no === 0 ? "Нажми, когда корж над башней" : level.exact ? `Положи идеально ${level.need} ${level.need < 5 ? "раза" : "раз"}` : level.tiers ? "Свадебный торт" : "", ...level.twists.map((t) => TWIST[t])].filter(Boolean).map((x) => <span key={x}>{x}</span>)}</p>}
+      {ready && score === 0 && says.length > 0 && <p className="mx-say tw-say">{says.map((x) => <span key={x}>{x}</span>)}</p>}
     </>
   );
   return (
