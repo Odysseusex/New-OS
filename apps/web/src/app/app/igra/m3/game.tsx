@@ -151,8 +151,8 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
         <header className="hx-hud">
           {back}
           <button className="hx-level" onClick={() => { fx.tap(); setSheet("titles"); }} aria-label={`Уровень ${level}`}>
-            <Badge level={level} size={37} />
-            <span><b>{title.name}</b><Bar from={now.have} need={now.need} /></span>
+            <Badge level={level} size={58} />
+            <span><b className={title.name.length > 9 ? "long" : undefined}>{title.name}</b><Bar from={now.have} need={now.need} /></span>
           </button>
           <button className="hx-chip" onClick={() => { fx.tap(); onPanel("flame"); }} aria-label="Огонёк"><Fire size={27} /><b>{state.streak}</b></button>
           <span className="hx-chip hx-chip--end"><Coin size={26} /><b>{fmt(state.points)}</b></span>

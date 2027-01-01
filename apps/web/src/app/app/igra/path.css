@@ -3,8 +3,8 @@
 
 .gd .hx-level { flex: 1 1 0; min-width: 0; max-width: 176px; display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 12px 0 0; border-radius: 22px; background: linear-gradient(#fffdf6, #ffe9c4); box-shadow: 0 3px 0 #b8793c, 0 6px 12px rgba(40, 15, 0, 0.28); color: #5b3417; text-align: left; }
 .hx-level > span:last-child { flex: 1; min-width: 0; }
-.hx-level b { display: block; font-size: 14.5px; line-height: 1.15; font-weight: 900; white-space: nowrap; }
-.hx-level .hx-badge { margin: 0 5px 0 4px; }
+.hx-level b { display: block; font-size: 14.5px; line-height: 1.15; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hx-level .hx-badge { margin: -5px 3px 0 -9px; }
 
 .gd .hx-side i.hot { background: linear-gradient(#ff9a3d, #e2440f); color: #fff; font-style: normal; font-size: 17px; font-weight: 900; text-shadow: none; }
 .hx-table { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(325px + env(safe-area-inset-bottom)); height: 0; }
@@ -185,7 +185,7 @@
 .hx-intro li > .world { background: url(/site/app/igra/world/d4-s.webp?v=1) 50% 40% / cover; }
 .hx-intro li > .goods > img { width: 50px; height: 50px; object-fit: contain; }
 
-@media (max-width: 380px) { .hx-row { margin-bottom: 14px; } .gd .hx-level { padding-right: 9px; } .hx-hud { gap: 6px; } .gd .hx-chip { padding-right: 9px; font-size: 17px; } }
+@media (max-width: 380px) { .hx-level .hx-badge { width: 52px !important; height: 52px !important; margin-top: -3px; } .hx-level b.long { font-size: 11.5px; letter-spacing: -0.03em; line-height: 1.45; } .hx-row { margin-bottom: 14px; } .gd .hx-level { padding-right: 9px; } .hx-hud { gap: 6px; } .gd .hx-chip { padding-right: 9px; font-size: 17px; } }
 @media (max-width: 350px) { .hx-chip--end { display: none !important; } .gd .hx-level { max-width: none; } .hx-next b { font-size: 14px; letter-spacing: -0.03em; line-height: 1.5; } .hx-page h1 { font-size: 24px; } .rd { padding-left: 42px; } .rd-i > .dot { left: -42px; } .rd-i .card > img { width: 62px; height: 62px; } .rd-i b { font-size: 15.5px; } .rd-i.cake .card > img { width: 100px; height: 100px; } .rd-i.cake b { font-size: 17px; } .hx-tasks div > b { font-size: 15px; } }
 @media (max-height: 700px) {
   .hx-table { bottom: calc(324px + env(safe-area-inset-bottom)); }

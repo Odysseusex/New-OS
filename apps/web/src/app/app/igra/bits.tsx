@@ -25,8 +25,16 @@ export function Bar({ from, to = from, need, gold = false }: { from: number; to?
   );
 }
 
-/** The player's level: for now the bare number. Four badges were thrown out by the owner; the next one is put in only after he has picked it
- * from a picture (01.01.2027: «варианты скинь, потом я сам выберу»). */
-export function Badge({ level, size = 44 }: { level: number; size?: number; metal?: number }) {
-  return <span className={`hx-badge${size > 80 ? " big" : ""}`} style={{ width: size, height: size, fontSize: size * (level > 99 ? 0.44 : 0.56) }} role="img" aria-label={`Уровень ${level}`}>{level}</span>;
+/** The player's level: a soft blue star with its number (the owner's pick from six, 01.01.2027). One shape and one colour for every level, only
+ * the number changes. The star is a picture (`tools/bake-art/level-star.js`), the number is drawn over it in the same 228 units. */
+export function Badge({ level, size = 44 }: { level: number; size?: number }) {
+  const t = { x: 100, textAnchor: "middle" as const, fontSize: level > 999 ? 46 : level > 99 ? 56 : 72 };
+  return (
+    <span className="hx-badge" style={{ width: size, height: size }} role="img" aria-label={`Уровень ${level}`}>
+      <svg viewBox="-14 -10 228 228" aria-hidden>
+        <text {...t} y={(level > 99 ? 124 : 128) + 5} fill="#0c3f97" stroke="#0c3f97" strokeWidth={13}>{level}</text>
+        <text {...t} y={level > 99 ? 124 : 128} fill="#fff" stroke="#0c3f97" strokeWidth={11} paintOrder="stroke">{level}</text>
+      </svg>
+    </span>
+  );
 }

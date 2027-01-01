@@ -81,7 +81,7 @@ export function GiftReady({ good, days, fx, onTake, onGive }: { good: Good; days
 }
 
 const HELPER = { pin: ["pin", "Скалка"], rocket: ["rocketH", "Ракета"], bomb: ["bomb", "Бомба"] } as const;
-/** A new level: the shield, the title if it is a new one, and the place that has opened. */
+/** A new level: the star, the title if it is a new one, and the place that has opened. */
 export function LevelUp({ level, ears, fx, onDone }: { level: number; /** What the level adds to the road of gifts. */ ears: number; fx: Fx; onDone: () => void }) {
   useBack(onDone);
   useEffect(() => { fx.big(); }, [fx]);
@@ -90,7 +90,7 @@ export function LevelUp({ level, ears, fx, onDone }: { level: number; /** What t
     <div className="hx-prize">
       <div className="gd-rays" />
       <div className="hx-prize-body">
-        <span className="box"><Badge level={level} size={place ? 88 : 148} /></span>
+        <span className="box"><Badge level={level} size={place ? 104 : 190} /></span>
         <h2>{fresh ? fresh.name : place ? "Новая пекарня!" : `Уровень ${level}`}</h2>
         {fresh && <p>{fresh.gives}</p>}
         {/* eslint-disable-next-line @next/next/no-img-element */}
