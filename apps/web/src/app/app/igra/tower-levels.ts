@@ -5,7 +5,7 @@ import { random } from "./m3/rand";
 // the tower does; each trick is met alone first, later two at a time. Every tenth is a wedding cake.
 // Only rules here, no drawing: the game (tower.tsx) and the balance (tools/tower-balance.js) play by the same functions.
 
-export type Twist = "gold" | "swing" | "burnt" | "narrow" | "sway" | "rush" | "dark";
+export type Twist = "gold" | "swing" | "narrow" | "sway" | "rush" | "dark";
 export interface TowerLevel {
   /** Cakes to lay… */ need: number;
   /** …or to lay exactly; the height does not matter then. */ exact: boolean;
@@ -18,11 +18,10 @@ export interface TowerLevel {
 export const TWIST: Record<Twist, string> = {
   gold: "Золотой корж чинит торт",
   swing: "Коржи на качелях",
-  burnt: "Подгорелый пропусти",
   narrow: "Маленький торт",
   sway: "Башня качается",
   rush: "Корж меняет скорость",
-  dark: "Свет погас",
+  dark: "Торт при свечах",
 };
 /** Cakes that look well together, light and dark in turn. */
 const CAKES = [[7, 0], [6, 2, 1], [0, 6], [3, 4], [5, 3], [1, 2], [7, 4, 6], [0, 1], [2, 7], [4, 6], [3, 5, 1]];
@@ -30,15 +29,15 @@ const CAKES = [[7, 0], [6, 2, 1], [0, 6], [3, 4], [5, 3], [1, 2], [7, 4, 6], [0,
 type Row = [need: number, twists?: Twist[], exact?: boolean];
 const FIRST: Row[] = [
   [5], [7], [2, [], true], [8, ["gold"]], [9],
-  [6, ["swing"]], [8, ["burnt"]], [3, [], true], [7, ["narrow"]], [0],
-  [7, ["sway"]], [8, ["rush"]], [4, ["gold"], true], [7, ["dark"]], [9, ["swing", "burnt"]],
-  [8, ["gold", "sway"]], [3, ["narrow"], true], [10, ["rush"]], [9, ["burnt", "dark"]], [0, ["gold"]],
+  [6, ["swing"]], [10], [3, [], true], [7, ["narrow"]], [0],
+  [7, ["sway"]], [8, ["rush"]], [4, ["gold"], true], [7, ["dark"]], [9, ["swing", "dark"]],
+  [8, ["gold", "sway"]], [3, ["narrow"], true], [10, ["rush"]], [9, ["gold", "dark"]], [0, ["gold"]],
 ];
-const ALL: Twist[] = ["gold", "swing", "burnt", "narrow", "sway", "rush", "dark"];
+const ALL: Twist[] = ["gold", "swing", "narrow", "sway", "rush", "dark"];
 /** These two together are no fun: one cannot see what the other does. */
 const CLASH: [Twist, Twist][] = [["swing", "sway"], ["swing", "rush"], ["narrow", "sway"], ["narrow", "rush"], ["dark", "sway"]];
 /** The pace of every level in hundredths, found by playing it (node tools/tower-balance.js --write): each is won about as often as TARGET says. */
-const PACE: number[] = [85, 85, 92, 105, 101, 105, 105, 88, 95, 107, 123, 82, 108, 120, 119, 130, 75, 71, 91, 130, 65, 114, 90, 127, 65, 122, 60, 60, 76, 69, 110, 121, 67, 76, 130, 86, 98, 66, 88, 130, 84, 78, 75, 102, 81, 76, 60, 68, 60, 107, 76, 74, 60, 94, 84, 87, 80, 86, 84, 100, 115, 123, 68, 130, 82, 130, 80, 68, 130, 102, 62, 130, 65, 79, 90, 64, 78, 90, 112, 60, 102, 76, 60, 70, 88, 72, 62, 60, 61, 83, 92, 60, 89, 84, 81, 82, 98, 61, 113, 60, 68, 76, 62, 113, 86, 114, 130, 64, 65, 62, 60, 98, 64, 65, 130, 72, 124, 84, 89, 130, 81, 72, 89, 71, 130, 70, 84, 60, 92, 60, 70, 104, 61, 82, 90, 68, 85, 60, 81, 71, 78, 123, 60, 64, 116, 70, 97, 73, 130, 111, 80, 92, 75, 130, 130, 110, 72, 76, 102, 76, 83, 61, 64, 60, 130, 125, 130, 60, 84, 68, 77, 85, 62, 130, 91, 65, 87, 60, 77, 61, 77, 72, 60, 99, 76, 92, 109, 92, 100, 70, 84, 97, 69, 76, 115, 70, 129, 66, 65, 115];
+const PACE: number[] = [85, 85, 95, 105, 100, 105, 105, 91, 98, 108, 128, 82, 109, 118, 101, 130, 75, 72, 130, 130, 64, 114, 90, 113, 130, 70, 84, 61, 76, 111, 108, 117, 68, 68, 130, 84, 75, 66, 89, 123, 82, 79, 78, 105, 81, 75, 61, 60, 61, 107, 75, 72, 60, 92, 83, 114, 78, 74, 107, 102, 111, 88, 67, 130, 113, 76, 80, 68, 130, 77, 63, 130, 64, 125, 78, 60, 79, 90, 100, 60, 92, 74, 60, 60, 61, 71, 60, 60, 74, 126, 92, 119, 76, 130, 81, 84, 130, 60, 119, 61, 70, 75, 60, 111, 84, 130, 101, 66, 66, 64, 60, 95, 64, 60, 130, 64, 123, 85, 89, 130, 80, 69, 90, 89, 130, 70, 82, 62, 91, 60, 74, 101, 60, 79, 76, 66, 77, 60, 84, 70, 76, 130, 60, 79, 113, 71, 130, 62, 130, 78, 110, 92, 64, 130, 130, 110, 70, 76, 102, 68, 117, 74, 66, 60, 94, 84, 130, 60, 81, 69, 98, 75, 60, 130, 80, 72, 71, 60, 64, 130, 60, 68, 68, 98, 75, 86, 90, 74, 102, 72, 85, 64, 70, 77, 130, 71, 128, 60, 71, 111];
 export const COUNT = 200;
 /** Never faster than this, however easy it is: the first ones are for getting used to it. */
 export const TOP = (i: number) => (i < 2 ? 0.85 : i < 9 ? 1.05 : 1.3);
@@ -73,10 +72,8 @@ export function wide(s: TowerLevel, n: number) {
 const nth = (n: number, every: number, from: number) => n >= from && (n - from) % every === 0;
 /** Cake number `n` is a golden one: it brings back what was cut. */
 export const isGold = (s: TowerLevel, n: number) => s.twists.includes("gold") && nth(n, 4, 3);
-/** A burnt one comes before cake number `n`. */
-export const isBurnt = (s: TowerLevel, n: number) => s.twists.includes("burnt") && nth(n, 3, 2);
 /** What each of them is worth, in shares of the whole width. */
-export const GOLD = 0.3, SPOIL = 0.16, EXACT = 0.04;
+export const GOLD = 0.3, EXACT = 0.04;
 /** Stars for what is left of the cake. */
 export const STAR_AT = [0, 0.3, 0.58] as const;
 export const starsFor = (left: number) => STAR_AT.filter((x) => left >= x).length;
@@ -85,29 +82,26 @@ export const NEAR = 7;
 
 /** What moves: `x` is its left edge, `a` the phase of a swing. */
 export interface Mover { x: number; w: number; dir: number; a: number; t: number }
-export function enter(s: TowerLevel | null, n: number, w: number, W: number, burnt = false): Mover {
+export function enter(s: TowerLevel | null, n: number, w: number, W: number): Mover {
   const dir = n % 2 ? 1 : -1;
-  return { x: dir > 0 ? -w * (burnt ? 1 : 0.35) : W - w * (burnt ? 0 : 0.65), w, dir, a: -Math.PI / 2, t: 0 };
+  return { x: dir > 0 ? -w * 0.35 : W - w * 0.65, w, dir, a: -Math.PI / 2, t: 0 };
 }
-/** One step of time. `n`: cakes on the tower already, the first one counted. Returns false once a burnt one has gone by. */
-export function move(s: TowerLevel | null, c: Mover, n: number, dt: number, W: number, pace: number, time: number, burnt = false) {
+/** One step of time. `n`: cakes on the tower already, the first one counted. */
+export function move(s: TowerLevel | null, c: Mover, n: number, dt: number, W: number, pace: number, time: number) {
   c.t += dt;
   let v = (W / 360) * pace * (s ? Math.min(200 + n * 9, 320) * s.pace : Math.min(170 + n * 13, 560) * (n >= 12 ? 1 + 0.22 * Math.sin(time * 2.7) : 1));
-  if (s?.twists.includes("swing") && !burnt) {
+  if (s?.twists.includes("swing")) {
     const A = W / 2 - c.w * 0.15, side = n % 2 ? 1 : -1;
     c.a += (v / A) * 1.18 * dt;
     const x = W / 2 - c.w / 2 + side * A * Math.sin(c.a);
     c.dir = x > c.x ? 1 : -1;
     c.x = x;
-    return true;
+    return;
   }
-  if (s?.twists.includes("rush") && !burnt) v *= 1 + 0.62 * Math.sin(c.t * 4.2);
-  if (burnt) v *= 1.5;
+  if (s?.twists.includes("rush")) v *= 1 + 0.62 * Math.sin(c.t * 4.2);
   c.x += c.dir * v * dt;
   const lo = -c.w * 0.35, hi = W - c.w * 0.65;
-  if (burnt) return c.dir > 0 ? c.x < W + 10 : c.x > -c.w - 10;
   if (c.x < lo) { c.x = lo; c.dir = 1; } else if (c.x > hi) { c.x = hi; c.dir = -1; }
-  return true;
 }
 /** How far cake number `i` leans out at this moment. */
 export const lean = (s: TowerLevel | null, i: number, time: number, W: number) => (s?.twists.includes("sway") ? W * 0.085 * Math.min(1.5, (i / 7) ** 1.2) * Math.sin(time * 1.55) : 0);

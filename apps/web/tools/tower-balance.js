@@ -19,7 +19,6 @@ function play(s, pace = 1) {
   let top = { x: (W - first) / 2, w: first }, n = 1, combo = 0, exact = 0, time = Math.random() * 9, sum = 0;
   const err = (ERR / 1000) * (s.twists.includes("rush") ? 1.25 : 1) * (s.twists.includes("sway") ? 1.2 : 1) * (s.twists.includes("dark") ? 1.25 : 1);
   for (let guard = 0; guard < 60; guard++) {
-    if (T.isBurnt(s, n) && Math.random() < 0.06) { top = { x: top.x, w: top.w - T.SPOIL * FULL }; combo = 0; if (top.w < 12) return 0; }
     const full = T.wide(s, n) * FULL, gold = T.isGold(s, n), w = (top.w / (T.wide(s, n - 1) * FULL)) * full, c = T.enter(s, n, w, W);
     // the moment it stands right over the tower, then the error of the hand
     let prev = null, tap = 0;

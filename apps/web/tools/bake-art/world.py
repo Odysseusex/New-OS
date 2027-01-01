@@ -1,12 +1,14 @@
 """The world of the game: pictures of every place (Higgsfield gpt_image_2_6, 1 credit each, style reference = room8 / room17),
 enlarged by Real-ESRGAN (gen4.pth = realesr-general-x4v3, as in terrace.py) and saved as webp.
     python3 -I world.py <folder with <kind><n>.png and gen4.pth> <out folder> [part/parts]
-kind: d = the finished place by day, o = the same before the repair, n = night, w = winter, s = Nauryz. All are EDITS of the d picture, so
+kind: d = the finished place by day, o = the same just built: empty, bright and new (the first version was a grey ruin; the owner, 01.01.2027: it drives people away), n = night, w = winter, s = Nauryz. All are EDITS of the d picture, so
 they lie over one another exactly and the game opens one over the other region by region (m3/places.ts) — a new place is two
 pictures and one line there. n: 1 Aqtobe (the owner's own city), 2 yurt, 3 Astana, 4 Almaty, 5 Burabay, 6 Aqtau, 7 Silk Road, 8 Istanbul,
 9 Paris, 10 Venice, 11 Alps, 12 Japan, 13 New York, 14 the North, 15 island, 16 airship, 17 Moon, 18 palace, 19 first bakery, 20 terrace.
 Jobs of the d pictures: 1 bd8057bd 2 f709ff89 3 edc4dae5 4 1c068468 5 c4314359 6 3a1f1f45 7 c35b1f21 8 9ac6d3f7 9 79dee4cd 10 9b37d3c3
-11 405a3319 12 28471f39 13 19b1caab 14 54e4f75a 15 021780d3 16 d99a778f 17 5e2cb1c7 18 d4a13548 (01.01.2027).
+11 405a3319 12 28471f39 13 19b1caab 14 54e4f75a 15 021780d3 16 d99a778f 17 5e2cb1c7 18 d4a13548 (01.01.2027), 19 e1b9dc60 20 6b67c03a (= m3/room8, room17).
+Jobs of the o pictures: 1 1126eabd 2 778738f1 3 6b883e6b 4 4f36beba 5 3a371f65 6 a09cdb26 7 1ea5d706 8 9ec8105e 9 8d1b1349 10 ad01aaa2
+11 e9464efd 12 07eae93a 13 3c4a0036 14 1b1e6664 15 e414fe6a 16 b484eecd 17 b2acc547 18 f06f33ca 19 d3e2d657 20 fc2af244.
 """
 import sys, os, glob
 import numpy as np, cv2, torch

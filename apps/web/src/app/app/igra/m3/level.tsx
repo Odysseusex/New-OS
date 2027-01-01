@@ -101,7 +101,7 @@ export function LevelEnd({ win, stars, note, row, grown, won, fx, onExit }: { /*
           <div className="mx-gain">
             {won?.hot && <span className="x2"><b className="hx-x2">×2</b>Печь горячая</span>}
             <div className="hx-grown">
-              <Badge level={grown.level} size={56} />
+              <Badge level={grown.level} size={44} />
               <div><b>{grown.up ? "Новый уровень!" : `До уровня ${grown.level + 1}`}</b><Bar from={grown.from} to={grown.to} need={grown.need} /></div>
               <em>{grown.to}/{grown.need}<Pic name="star" size={20} /></em>
             </div>

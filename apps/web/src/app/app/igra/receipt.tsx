@@ -90,7 +90,7 @@ export function LevelUp({ level, ears, fx, onDone }: { level: number; /** What t
     <div className="hx-prize">
       <div className="gd-rays" />
       <div className="hx-prize-body">
-        <span className="box"><Badge level={level} size={place ? 104 : 190} /></span>
+        <span className="box"><Badge level={level} size={place ? 88 : 148} /></span>
         <h2>{fresh ? fresh.name : place ? "Новая пекарня!" : `Уровень ${level}`}</h2>
         {fresh && <p>{fresh.gives}</p>}
         {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -4,7 +4,7 @@
 .gd .hx-level { flex: 1 1 0; min-width: 0; max-width: 176px; display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 12px 0 0; border-radius: 22px; background: linear-gradient(#fffdf6, #ffe9c4); box-shadow: 0 3px 0 #b8793c, 0 6px 12px rgba(40, 15, 0, 0.28); color: #5b3417; text-align: left; }
 .hx-level > span:last-child { flex: 1; min-width: 0; }
 .hx-level b { display: block; font-size: 14.5px; line-height: 1.15; font-weight: 900; white-space: nowrap; }
-.hx-level .hx-badge { margin: -8px 1px -8px -7px; }
+.hx-level .hx-badge { margin: 0 5px 0 4px; }
 
 .gd .hx-side i.hot { background: linear-gradient(#ff9a3d, #e2440f); color: #fff; font-style: normal; font-size: 17px; font-weight: 900; text-shadow: none; }
 .hx-table { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(325px + env(safe-area-inset-bottom)); height: 0; }

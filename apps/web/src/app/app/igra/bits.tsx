@@ -25,21 +25,21 @@ export function Bar({ from, to = from, need, gold = false }: { from: number; to?
     </span>
   );
 }
-/** The player's level on the emblem of their title (rank/1…12.webp, tools/bake-art/rank.py); past «Легенда» the diamond one. `y`: the
- * middle of the enamel in % of the picture, `s`: the height of two figures. */
-const RANK = [[56, 40], [45, 38], [42, 38], [52, 39], [48, 36], [53, 33], [48, 33], [50, 35], [52.500, 34]];
-const GEMS = 4; // 9…12.webp: the diamond in four colours, one after another for «Легенда II, III…»
+/** The player's level: one soft shape, the colour of the title, a clear number. Nothing else (owner, 01.01.2027: shields and emblems look
+ * like an old game). «Легенда» and above are black with a golden number. */
+const COLORS = [["#c98b5e", "#ab6c40"], ["#7ea3c8", "#567ea8"], ["#f3a53f", "#dc7f14"], ["#ec6a5f", "#c8443e"], ["#4f81f2", "#2f5cd0"], ["#9d70ea", "#7747c8"], ["#2ab889", "#118c66"], ["#35313b", "#16131a"]];
+const SHAPE = (() => {
+  let d = "";
+  for (let i = 0; i < 180; i++) { const t = (i / 90) * Math.PI, r = 45.5 + 2.5 * Math.cos(t * 10); d += `${i ? "L" : "M"}${(50 + r * Math.sin(t)).toFixed(1)} ${(50 - r * Math.cos(t)).toFixed(1)}`; }
+  return `${d}Z`;
+})();
 export function Badge({ level, size = 44, metal }: { level: number; size?: number; metal?: number }) {
-  const id = `n${useId().replace(/:/g, "")}`, i = metal ?? titleNo(level), last = RANK.length - 1, [y, h] = RANK[Math.min(last, i)], s = h * (level > 99 ? 0.8 : level < 10 ? 1.14 : 1), at = { x: 50, y: y + s * 0.345, fontSize: s };
+  const id = `n${useId().replace(/:/g, "")}`, i = Math.min(COLORS.length - 1, metal ?? titleNo(level)), s = level > 99 ? 35 : 43;
   return (
-    <span className="hx-badge" style={{ width: size, height: size }} role="img" aria-label={`Уровень ${level}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/site/app/igra/rank/${i < last ? i + 1 : last + 1 + ((i - last) % GEMS)}.webp?v=1`} alt="" draggable={false} />
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stopColor="#fff" /><stop offset=".95" stopColor="#ffdf9a" /></linearGradient></defs>
-        <text {...at} y={at.y + s * 0.045} fill="#2a0f04" stroke="#2a0f04" strokeWidth={s * (size > 80 ? 0.15 : 0.2)}>{level}</text>
-        <text {...at} fill={`url(#${id})`}>{level}</text>
-      </svg>
-    </span>
+    <svg className="hx-badge" width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={`Уровень ${level}`}>
+      <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop stopColor={COLORS[i][0]} /><stop offset="1" stopColor={COLORS[i][1]} /></linearGradient></defs>
+      <path d={SHAPE} fill={`url(#${id})`} stroke="#fff" strokeWidth={size > 80 ? 5 : 0} strokeLinejoin="round" />
+      <text x="49.5" y={50 + s * 0.352} fontSize={s} fill={i === COLORS.length - 1 ? "#ffd98a" : "#fff"}>{level}</text>
+    </svg>
   );
 }

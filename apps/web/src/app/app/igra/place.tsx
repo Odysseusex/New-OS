@@ -14,7 +14,8 @@ export function PlaceView({ place, step, opening }: { place: Place; step: number
   const spot = opening ? REGIONS[opening - 1] ?? [50, 45, 0, 0] : null, at = spot && { ["--at" as string]: `${spot[0]}% ${spot[1]}%` };
   return (
     <div className="pl">
-      {own ? img(own) : <>{img(step >= STEPS ? place.to : place.from)}{step > 0 && step < STEPS && img(place.to, masked(step), "over")}</>}
+      {img(own ?? (step >= STEPS ? place.to : place.from))}
+      {!own && step > 0 && step < STEPS && img(place.to, masked(step), "over")}
       {opening && at && img(frame(place, opening) ?? place.to, { ...(own ? {} : masked(opening)), ...at }, "opening")}
       {spot && <span className="mx-sparks" style={{ left: `${spot[0]}%`, top: `${spot[1]}%` }}>{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ ["--a" as string]: `${i * 30}deg`, animationDelay: `${(i % 4) * 0.12}s` }} />)}</span>}
     </div>

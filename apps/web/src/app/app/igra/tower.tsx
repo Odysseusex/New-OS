@@ -5,7 +5,7 @@ import type { Fx } from "./fx";
 import { Pic } from "./m3/level";
 import { ATLAS_CELL, loadAtlas, SPRITE } from "./m3/view";
 import { wordPic } from "./m3/word";
-import { enter, isBurnt, isGold, land, lean, move, NEAR, SPOIL, STAR_AT, starsFor, TWIST, wide, type Mover, type TowerLevel } from "./tower-levels";
+import { enter, isGold, land, lean, move, NEAR, STAR_AT, starsFor, TWIST, wide, type Mover, type TowerLevel } from "./tower-levels";
 
 // «Башня торта»: a moving cake layer is dropped on the tower; what hangs over is cut off, so the tower gets narrower, and a
 // layer that misses ends the game. The layers are drawn pictures of cakes (m3/layers.webp, tools/bake-art/tower-layers.py):
@@ -15,10 +15,10 @@ import { enter, isBurnt, isGold, land, lean, move, NEAR, SPOIL, STAR_AT, starsFo
 /** A bar per row in layers.webp, bottom flat. The order alternates light and dark ones. */
 const KINDS = 8, ORDER = [7, 0, 6, 2, 1, 4, 3, 5];
 const CRUMBS = [["#5a2c1c", "#d3123c", "#fff1dc"], ["#eaa23c", "#fff4dc", "#f7c774"], ["#8fb52a", "#fff4e0", "#b30f3a"], ["#f3c13f", "#fff6e6", "#a3122c"], ["#5a2c1c", "#ffe07a", "#fff1dc"], ["#5c2a18", "#f0d9ae", "#dca45a"], ["#ff8fa8", "#fff2dc", "#e6352f"], ["#f7dd92", "#c46a12", "#a9763a"]];
-const enum Look { Plain, Gold, Burnt }
+const enum Look { Plain, Gold }
 type Layer = { x: number; w: number; /** Row in layers.webp. */ c: number; /** Where in the whole cake this piece was cut from. */ off: number; /** How wide the whole cake was. */ fw: number; look: Look; pic: HTMLCanvasElement | null };
 type Piece = Layer & { y: number; vx: number; vy: number; r: number; vr: number };
-type Spark = { x: number; y: number; vx: number; vy: number; life: number; full: number; c: string; size: number; star: boolean; /** Goes up and spreads. */ smoke?: boolean };
+type Spark = { x: number; y: number; vx: number; vy: number; life: number; full: number; c: string; size: number; star: boolean; };
 type Pop = { pic: HTMLCanvasElement; y: number; t: number };
 type Game = {
   phase: "idle" | "play" | "over";
@@ -26,7 +26,7 @@ type Game = {
   stack: Layer[]; cur: (Layer & Mover) | null;
   pieces: Piece[]; sparks: Spark[]; pops: Pop[]; cam: number; zoom: number; combo: number; t: number; land: number; glow: number; shake: number;
   /** Seconds since the tower was finished; below zero = not finished. */ party: number;
-  /** Cakes laid exactly. */ exact: number; /** The burnt one before this cake has gone by. */ passed: number; /** How far the top leans out right now. */ tip: number;
+  /** Cakes laid exactly. */ exact: number; /** How far the top leans out right now. */ tip: number;
 };
 /** The layer hangs this much over the tower. */
 const GAP = 15, FALL = 0.075, FLOOR = 88;
@@ -96,44 +96,25 @@ class Paint {
     const s = this.star.getContext("2d")!, f = s.createRadialGradient(24, 24, 0, 24, 24, 24);
     f.addColorStop(0, "rgba(255,255,255,1)"); f.addColorStop(0.2, "rgba(255,240,170,0.95)"); f.addColorStop(0.5, "rgba(255,205,70,0.35)"); f.addColorStop(1, "rgba(255,190,40,0)");
     s.fillStyle = f; s.fillRect(0, 0, 48, 48);
-    this.dark = canvas(2, 20);
-    const k = this.dark.getContext("2d")!, v = k.createLinearGradient(0, 0, 0, 20);
+    this.dark = canvas(80, 20);
+    const k = this.dark.getContext("2d")!, v = k.createLinearGradient(0, 0, 0, 20), ends = k.createLinearGradient(0, 0, 80, 0);
     v.addColorStop(0, "rgba(60,18,4,1)"); v.addColorStop(1, "rgba(60,18,4,0)");
-    k.fillStyle = v; k.fillRect(0, 0, 2, 20);
+    k.fillStyle = v; k.fillRect(0, 0, 80, 20);
+    // no hard ends: a cut-off shadow left light squares at the corners of a cake
+    for (const [at, a] of [[0, 0], [0.12, 1], [0.88, 1], [1, 0]]) ends.addColorStop(at, `rgba(0,0,0,${a})`);
+    k.globalCompositeOperation = "destination-in"; k.fillStyle = ends; k.fillRect(0, 0, 80, 20);
     const sw2 = full * 1.5;
     this.stand = canvas(sw2 * dpr, sw2 * 0.45 * dpr);
     const t = this.stand.getContext("2d")!;
     t.scale(dpr, dpr);
     drawStand(t, sw2 / 2, (36 * sw2) / 300, sw2);
   }
-  /** A whole cake `fw` wide: the two ends of the drawn one brought together, so nothing is squeezed; the golden and the burnt are painted over. */
+  /** A whole cake `fw` wide: a part of the drawn one, so nothing is squeezed; the golden one is painted over. */
   private cake(c: number, fw: number, look: Look) {
-    const { dpr, full, lh } = this.G, key = `${c}-${Math.round(fw)}-${look}`, have = this.cakes.get(key);
+    const { dpr, lh } = this.G, key = `${c}-${Math.round(fw)}-${look}`, have = this.cakes.get(key);
     if (have) return have;
     const bar = this.bars[c], out = canvas(fw * dpr, lh * dpr), g = out.getContext("2d")!, W = out.width, H = out.height;
     g.drawImage(bar, 0, 0);
-    if (fw < full - 1) {
-      const half = canvas(W, H), h = half.getContext("2d")!, soft = 14 * dpr, f = h.createLinearGradient(W / 2 - soft, 0, W / 2 + soft, 0);
-      h.drawImage(bar, W - bar.width, 0);
-      f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, "#000");
-      h.globalCompositeOperation = "destination-in"; h.fillStyle = f; h.fillRect(0, 0, W, H);
-      g.globalCompositeOperation = "destination-in"; g.fillStyle = "#000"; g.beginPath(); g.rect(0, 0, W / 2 + soft, H); g.fill();
-      g.globalCompositeOperation = "source-over";
-      g.drawImage(half, 0, 0);
-    }
-    if (look === Look.Burnt) {
-      // coal with the heat still in it
-      const f = g.createLinearGradient(0, 0, 0, H);
-      f.addColorStop(0, "rgba(30,18,14,0.93)"); f.addColorStop(0.6, "rgba(20,8,4,0.9)"); f.addColorStop(1, "rgba(214,52,8,0.85)");
-      g.globalCompositeOperation = "source-atop"; g.fillStyle = f; g.fillRect(0, 0, W, H);
-      g.strokeStyle = "#ff8a2a"; g.lineWidth = 1.6 * dpr; g.lineJoin = "round"; g.shadowColor = "#ff4a00"; g.shadowBlur = 7 * dpr;
-      for (let x = W * 0.06, k = 0; x < W; x += W * 0.155, k++) {
-        g.beginPath(); g.moveTo(x, H);
-        for (let y = H * 0.84, q = 0; y > H * (k % 2 ? 0.5 : 0.24); y -= H * 0.17, q++) g.lineTo(x + (q % 2 ? 1 : -1) * H * (0.07 + 0.05 * (k % 3)), y);
-        g.stroke();
-      }
-      g.shadowBlur = 0;
-    }
     if (look === Look.Gold) {
       // the drawing stays, its colours become metal: gold over its light and shade, a gleam along the top, a dark foot
       const shape = canvas(W, H), fill = (how: GlobalCompositeOperation, ...stops: [number, string][]) => {
@@ -224,7 +205,7 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
   const back = useRef<HTMLDivElement>(null);
   const dark = useRef<HTMLDivElement>(null);
   const paint = useRef<Paint | null>(null);
-  const game = useRef<Game>({ phase: "idle", w: 0, h: 0, dpr: 1, full: 180, lh: 40, step: 36, stack: [], cur: null, pieces: [], sparks: [], pops: [], cam: 0, zoom: 1, combo: 0, t: 0, land: 9, glow: 0, shake: 0, party: -1, exact: 0, passed: 0, tip: 0 });
+  const game = useRef<Game>({ phase: "idle", w: 0, h: 0, dpr: 1, full: 180, lh: 40, step: 36, stack: [], cur: null, pieces: [], sparks: [], pops: [], cam: 0, zoom: 1, combo: 0, t: 0, land: 9, glow: 0, shake: 0, party: -1, exact: 0, tip: 0 });
   const [phase, setPhase] = useState<"idle" | "play" | "over">("idle");
   const [score, setScore] = useState(0);
   const [exact, setExact] = useState(0);
@@ -240,11 +221,6 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
   const make = (c: number, off: number, x: number, w: number, fw: number, look = Look.Plain): Layer => ({ c, off, x, w, fw, look, pic: paint.current?.piece(c, off, w, fw, look) ?? null });
   const spawn = (G: Game) => {
     const s = spec.current, top = G.stack[G.stack.length - 1], n = G.stack.length;
-    if (s && G.passed < n && isBurnt(s, n)) {
-      const fw = wideAt(G, n - 1);
-      G.cur = { ...make(kind(n), (fw - top.w) / 2, 0, top.w, fw, Look.Burnt), ...enter(s, n, top.w, G.w, true) };
-      return;
-    }
     const fw = wideAt(G, n), w = (top.w / wideAt(G, n - 1)) * fw;
     G.cur = { ...make(kind(n), (fw - w) / 2, 0, w, fw, s && isGold(s, n) ? Look.Gold : Look.Plain), ...enter(s, n, w, G.w) };
   };
@@ -252,7 +228,7 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
     const G = game.current;
     if (!paint.current) return;
     const w = wideAt(G, 0);
-    Object.assign(G, { phase: "play", stack: [make(kind(0), 0, (G.w - w) / 2, w, w)], pieces: [], sparks: [], pops: [], cam: 0, zoom: 1, combo: 0, land: 9, glow: 0, shake: 0, party: -1, exact: 0, passed: 0 });
+    Object.assign(G, { phase: "play", stack: [make(kind(0), 0, (G.w - w) / 2, w, w)], pieces: [], sparks: [], pops: [], cam: 0, zoom: 1, combo: 0, land: 9, glow: 0, shake: 0, party: -1, exact: 0 });
     spawn(G);
     setScore(0); setExact(0); setLeft(1); setRecord(false); setPhase("play");
     live.current.fx.tap();
@@ -293,21 +269,6 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
       live.current.onScore?.(n - 1);
       setTimeout(() => { setRecord(isRecord); setPhase("over"); if (isRecord && n - 1 > 0) live.current.fx.big(); }, 750);
     };
-    // a burnt one was not let by: it takes a piece of the tower with it
-    if (s && c.look === Look.Burnt) {
-      const w = top.w - SPOIL * G.full;
-      G.pieces.push({ ...c, y: y - GAP, vx: c.dir * 150, vy: -120, r: 0, vr: c.dir * 3 });
-      crumbs(G, c.c, top.x + at, top.w, y + G.lh, 14);
-      G.combo = 0; G.passed = n; G.shake = 0.25;
-      if (w < 12) { G.stack.pop(); G.pieces.push({ ...top, x: top.x + at, y: y + G.step, vx: -60, vy: 0, r: 0, vr: -2 }); return fail(); }
-      G.pieces.push({ ...make(top.c, top.off + w, top.x + w + at, top.w - w, top.fw, top.look), y: y + G.step, vx: 70, vy: -30, r: 0, vr: 2.6 });
-      G.stack[n - 1] = make(top.c, top.off, top.x, w, top.fw, top.look);
-      say(G, "Подгорел!", y - 58);
-      live.current.fx.hit(0);
-      setLeft(share(w, n - 1));
-      spawn(G);
-      return;
-    }
     const gold = c.look === Look.Gold, r = land(top, { x: c.x - at, w: c.w }, c.fw, s ? (NEAR * G.w) / 360 : Math.max(6, G.w * 0.02), G.combo, gold, G.full, !!s);
     if (!r) {
       G.pieces.push({ ...c, y: y - GAP, vx: c.dir * 90, vy: 0, r: 0, vr: c.dir * 2.4 });
@@ -382,14 +343,10 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
       last = now;
       G.t += dt;
       const n = G.stack.length;
-      if (G.phase === "play" && G.cur && !live.current.paused) {
-        const burnt = G.cur.look === Look.Burnt;
-        if (!move(S, G.cur, n, dt, G.w, live.current.pace, G.t, burnt)) { G.passed = n; spawn(G); }
-        else if (burnt && Math.random() < dt * 26) G.sparks.push({ x: G.cur.x + Math.random() * G.cur.w, y: G.h - FLOOR - n * G.step - GAP - G.lh, vx: -G.cur.dir * 20, vy: -55 - Math.random() * 30, life: 0.95, full: 0.95, c: "rgba(64,54,54,0.42)", size: 5 + Math.random() * 5, star: false, smoke: true });
-      }
+      if (G.phase === "play" && G.cur && !live.current.paused) move(S, G.cur, n, dt, G.w, live.current.pace, G.t);
       for (const p of G.pieces) { p.vy += 1500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; }
       G.pieces = G.pieces.filter((p) => p.y < G.h + 400);
-      for (const s of G.sparks) { if (s.smoke) s.size += 14 * dt; else s.vy += (s.star ? 160 : 620) * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; }
+      for (const s of G.sparks) { s.vy += (s.star ? 160 : 620) * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; }
       G.sparks = G.sparks.filter((s) => s.life > 0);
       for (const p of G.pops) p.t += dt;
       G.pops = G.pops.filter((p) => p.t < 0.95);
@@ -488,7 +445,7 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
             g.globalAlpha = 1;
           }
           const bottom = topY - GAP + Math.sin(G.t * 5) * 1.2;
-          if (S?.twists.includes("swing") && c.look !== Look.Burnt) {
+          if (S?.twists.includes("swing")) {
             // level over the tower, higher and tilted at the sides
             const off = (c.x + c.w / 2 - G.w / 2) / (G.w / 2), y = bottom - off * off * 26;
             drawCords(g, c.x, y - G.lh + 4, c.w, G.w / 2);

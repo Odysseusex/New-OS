@@ -19,7 +19,7 @@ import { towerLevel, type TowerLevel } from "../tower-levels";
 import type { Power } from "./engine";
 import { LeaveAsk, LevelEnd, OnTop, Pic, PlayLevel, type Grown, type Won } from "./level";
 import { isHard, levelAt } from "./levels";
-import { frame, pictures, placeAt, placeOf, STEPS } from "./places";
+import { pictures, placeAt, placeOf, STEPS, stage } from "./places";
 import { bar, CHOOSER, GIFT_STARS, helperOf, helpMoves, keepDays, levelOf, power, readProgress, ready, saveProgress, starsAll, TASKS_ALL, tasksOf, titleAt, titleNo, withStars, type Helper, type Progress } from "./progress";
 import { Sound } from "./sound";
 import { loadAtlas } from "./view";
@@ -151,7 +151,7 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
         <header className="hx-hud">
           {back}
           <button className="hx-level" onClick={() => { fx.tap(); setSheet("titles"); }} aria-label={`Уровень ${level}`}>
-            <Badge level={level} size={58} />
+            <Badge level={level} size={37} />
             <span><b>{title.name}</b><Bar from={now.have} need={now.need} /></span>
           </button>
           <button className="hx-chip" onClick={() => { fx.tap(); onPanel("flame"); }} aria-label="Огонёк"><Fire size={27} /><b>{state.streak}</b></button>
@@ -224,7 +224,7 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
       {levelUp != null && <OnTop><LevelUp {...levelUp} fx={fx} onDone={() => { fx.tap(); setLevelUp(null); }} /></OnTop>}
 
       {playing && grown && (playing.tower
-        ? <TowerLevelView key={playing.run} no={playing.index} pace={1 - Math.min(4, progress.lostTower) * 0.08} fx={fx} scene={frame(place, step) ?? (step > 2 ? place.to : place.from)} onLaid={(exact) => exact && change((p) => ({ ...p, day: { ...p.day, exact: (p.day.exact ?? 0) + 1 } }))} row={progress.row} grown={grown} won={won} onWin={win} onLose={lose} onExit={exit} />
+        ? <TowerLevelView key={playing.run} no={playing.index} pace={1 - Math.min(4, progress.lostTower) * 0.08} fx={fx} scene={stage(place)} onLaid={(exact) => exact && change((p) => ({ ...p, day: { ...p.day, exact: (p.day.exact ?? 0) + 1 } }))} row={progress.row} grown={grown} won={won} onWin={win} onLose={lose} onExit={exit} />
         : (
           <PlayLevel
             key={playing.run}
