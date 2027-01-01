@@ -1,6 +1,7 @@
 /* The game's home: the player's own bakery fills the screen; panels, the cup and the reward after a purchase share one
    look with the match-3 board (cream, chocolate, gold). Moving things use transform and opacity only. */
-.gd .hx { background: #5d3a26; overflow: hidden; }
+/* clip, not only hidden: a hidden box can still be scrolled sideways by a focus */
+.gd .hx { background: #5d3a26; overflow: hidden; overflow: clip; }
 html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-ic { display: block; flex: none; }
 .hx .gd-btn { display: flex; align-items: center; justify-content: center; gap: 8px; position: relative; overflow: hidden; min-height: 58px; border-radius: 20px; text-transform: none; font-size: 20px; letter-spacing: 0; background: linear-gradient(#ffb347, #ee7413) !important; box-shadow: 0 5px 0 #a8430a, inset 0 2px 0 rgba(255, 255, 255, 0.6); text-shadow: 0 1.5px 0 rgba(120, 40, 0, 0.45); }
@@ -9,7 +10,7 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx .gd-btn.white { background: linear-gradient(#fff, #ffeccb) !important; color: #6b3d1c !important; text-shadow: none; box-shadow: 0 5px 0 rgba(90, 40, 0, 0.45); }
 .hx .gd-btn small { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; margin: 0; font-size: 14px; letter-spacing: 0; opacity: 0.8; }
 
-.hx-scene { position: absolute; inset: 0; overflow: hidden; isolation: isolate; background: #5d3a26; }
+.hx-scene { position: absolute; inset: 0; overflow: hidden; overflow: clip; isolation: isolate; background: #5d3a26; }
 .hx-scene::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(rgba(50, 20, 5, 0.5), rgba(50, 20, 5, 0) 17%, rgba(50, 20, 5, 0) 62%, rgba(50, 20, 5, 0.62)); }
 .gd-app:has(.mx-level) > .hx-scene { visibility: hidden; }
 .gd-app:has(.mx-level) > .hx-scene * { animation-play-state: paused !important; }
