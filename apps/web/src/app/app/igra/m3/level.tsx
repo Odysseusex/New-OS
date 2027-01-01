@@ -234,7 +234,7 @@ export function PlayLevel({ index, won, grown, row, fx, sound, flame, help, boos
             b.rush();
             finish();
           };
-          if (b.moves > 0) v!.praise("Сладкий финал!");
+          if (b.moves > 0) v!.praise("Победа!");
           window.setTimeout(() => {
             if (!dead && phase.current === "finale" && !b.finale()) finish();
           }, 650);

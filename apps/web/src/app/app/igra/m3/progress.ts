@@ -65,6 +65,8 @@ export const titleNo = (level: number) => { let i = 0; while (titleAt(i + 1).fro
 export const power = (level: number) => 2 + titleNo(level);
 export const CHOOSER = 2; // «Пекарь» and above choose the gift themselves
 export const keepDays = (level: number) => (titleNo(level) >= 3 ? 30 : 14);
+/** The two roads feed each other (owner, 01.01.2027: «это как две разные миры?»): a gift received brings stars, a level reached brings ears. */
+export const GIFT_STARS = 3;
 /** Every level brings a helper, in turn. */
 export const helperOf = (level: number): Helper => (["rocket", "bomb", "pin"] as const)[level % 3];
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import "./bits.css";
 
 // Small things every screen of the game shares.
@@ -9,10 +10,16 @@ export const Ear = ({ size = 22 }: { size?: number }) => (
 );
 /** How far one has come; the part just won runs in after the rest. */
 export function Bar({ from, to = from, need, gold = false }: { from: number; to?: number; need: number; gold?: boolean }) {
-  const a = Math.min(1, from / need), b = Math.min(1, to / need);
+  const b = Math.min(1, to / need), [full, setFull] = useState(false), a = full ? b : Math.min(1, from / need);
+  useEffect(() => {
+    setFull(false);
+    if (to <= from) return;
+    const t = window.setTimeout(() => setFull(true), 1750);
+    return () => clearTimeout(t);
+  }, [from, to]);
   return (
     <span className={`hx-bar${gold ? " gold" : ""}`}>
-      {b > a && <i className="new" style={{ width: `${b * 100}%` }} />}
+      {b > Math.min(1, from / need) && <i className="new" style={{ width: `${b * 100}%` }} />}
       <i style={{ width: `${a * 100}%` }} />
     </span>
   );

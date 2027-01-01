@@ -323,10 +323,8 @@ export class View {
   private say(text: string, size = 38) {
     const face = getComputedStyle(this.live).fontFamily;
     let px = size * this.dpr;
-    // never wider than the screen, the jump of the first moment included: two lines first, smaller letters after that
-    const room = (this.w * this.dpr - 16 * this.dpr) / 1.12;
-    let lines = [text];
-    if (wordWidth(lines, px, face) > room && text.includes(" ")) lines = [text.slice(0, text.lastIndexOf(" ")), text.slice(text.lastIndexOf(" ") + 1)];
+    // always one line (owner, 01.01.2027), never wider than the screen, the jump of the first moment included: the words are short ones
+    const room = (this.w * this.dpr - 16 * this.dpr) / 1.12, lines = [text];
     px = Math.min(px, (px * room) / wordWidth(lines, px, face));
     const pic = wordPic(lines, px, face);
     this.words = [{ pic, x: this.bx + (this.board.cols * this.s) / 2, y: this.by + this.board.rows * this.s * 0.4, t: 0 }];
@@ -422,7 +420,7 @@ export class View {
         break;
       case "match":
         this.sound.pop(e.chain);
-        if (e.chain >= 3) this.say(e.chain >= 7 ? "Пальчики оближешь!" : e.chain >= 5 ? "Объедение!" : e.chain === 4 ? "Очень вкусно!" : "Вкусно!");
+        if (e.chain >= 3) this.say(e.chain >= 7 ? "Шедевр!" : e.chain >= 5 ? "Объедение!" : e.chain === 4 ? "Вкуснота!" : "Вкусно!");
         break;
       case "swap":
         this.sound.play("swap", 0.6);

@@ -19,7 +19,7 @@ import type { Power } from "./engine";
 import { LeaveAsk, LevelEnd, OnTop, Pic, PlayLevel, type Grown, type Won } from "./level";
 import { isHard, levelAt } from "./levels";
 import { frame, pictures, placeAt, placeOf, STEPS } from "./places";
-import { bar, CHOOSER, helperOf, helpMoves, keepDays, levelOf, power, readProgress, ready, saveProgress, starsAll, TASKS_ALL, tasksOf, titleAt, titleNo, withStars, type Helper, type Progress } from "./progress";
+import { bar, CHOOSER, GIFT_STARS, helperOf, helpMoves, keepDays, levelOf, power, readProgress, ready, saveProgress, starsAll, TASKS_ALL, tasksOf, titleAt, titleNo, withStars, type Helper, type Progress } from "./progress";
 import { Sound } from "./sound";
 import { loadAtlas } from "./view";
 import "./m3.css";
@@ -51,7 +51,7 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
   const [playing, setPlaying] = useState<{ index: number; run: number; tower: boolean; bar: { have: number; need: number }; boost: Power[]; level: number } | null>(null);
   /** The level being opened now: the bakery changes before one's eyes. */
   const [opening, setOpening] = useState(false);
-  const [levelUp, setLevelUp] = useState<number | null>(null);
+  const [levelUp, setLevelUp] = useState<{ level: number; ears: number } | null>(null);
   /** When the last level was left: its arrow stands where the arrow out of the game does, and a double tap hit both. */
   const leftAt = useRef(0);
   const sound = useRef<Sound>();
@@ -90,7 +90,10 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
     window.setTimeout(() => {
       change((p) => ({ ...p, level: p.level + 1, kit: { ...p.kit, [helperOf(p.level + 1)]: p.kit[helperOf(p.level + 1)] + 1 } }));
       setOpening(false);
-      setLevelUp(level + 1);
+      // within what playing may cover of this gift
+      const ears = Math.min(playRoom(state.road), power(level + 1));
+      if (ears) onPlay(ears);
+      setLevelUp({ level: level + 1, ears });
     }, 2300);
   };
   const openNow = useRef(openLevel);
@@ -216,8 +219,8 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
             }} /></Panel>}
         </OnTop>
       )}
-      {gift && <OnTop><GiftReady key={gift.id} good={gift.good} days={keepDays(level)} fx={fx} onTake={() => onShown(gift.id)} onGive={() => onGive(gift.id)} /></OnTop>}
-      {levelUp != null && <OnTop><LevelUp level={levelUp} fx={fx} onDone={() => { fx.tap(); setLevelUp(null); }} /></OnTop>}
+      {gift && <OnTop><GiftReady key={gift.id} good={gift.good} days={keepDays(level)} fx={fx} onTake={() => { onShown(gift.id); change((p) => withStars(p, GIFT_STARS)); }} onGive={async () => { const sent = await onGive(gift.id); if (sent) change((p) => withStars(p, GIFT_STARS)); return sent; }} /></OnTop>}
+      {levelUp != null && <OnTop><LevelUp {...levelUp} fx={fx} onDone={() => { fx.tap(); setLevelUp(null); }} /></OnTop>}
 
       {playing && grown && (playing.tower
         ? <TowerLevel key={playing.run} pace={Math.max(0.75, Math.min(1.35, 1 + Math.floor(playing.index / 3) * 0.05) - progress.lostTower * 0.1)} fx={fx} scene={frame(place, step) ?? (step > 2 ? place.to : place.from)} best={progress.tower} onScore={(n) => change((p) => ({ ...p, tower: Math.max(p.tower, n), day: { ...p.day, tower: Math.max(p.day.tower, n) } }))} row={progress.row} grown={grown} won={won} onWin={win} onLose={lose} onExit={exit} />

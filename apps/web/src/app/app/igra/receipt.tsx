@@ -8,8 +8,8 @@ import { useBack } from "./back";
 import type { Fx } from "./fx";
 import { Coin, Fire } from "./icons";
 import { Pic } from "./m3/level";
-import { helperOf, titleAt, titleNo } from "./m3/progress";
-import { placeAt, placeOf } from "./m3/places";
+import { GIFT_STARS, helperOf, titleAt, titleNo } from "./m3/progress";
+import { isle, placeAt, placeOf } from "./m3/places";
 import { GoodPic } from "./panels";
 
 /** What one purchase brought, on ONE screen: first how far it went along the road of gifts, then the rest. */
@@ -47,26 +47,30 @@ export function Receipt({ p, fx, onDone }: { p: DemoPurchase; fx: Fx; onDone: ()
   );
 }
 
-/** A gift is reached: the oven's light, and the drawn one turns into the real photograph. */
+/** A gift is reached: a card is dealt face down and turns over to the photograph. A tap turns it at once. */
 export function GiftReady({ good, days, fx, onTake, onGive }: { good: Good; days: number; fx: Fx; onTake: () => void; onGive: () => Promise<boolean> }) {
   useBack(onTake);
   const [real, setReal] = useState(false);
   useEffect(() => {
     fx.pop();
-    const t = window.setTimeout(() => { setReal(true); fx.big(); }, 1300);
+    const t = window.setTimeout(() => setReal(true), 1350);
     return () => clearTimeout(t);
   }, [fx]);
+  useEffect(() => { if (real) fx.big(); }, [real, fx]);
   return (
-    <div className={`hx-ready${real ? " real" : ""}${good.drawn ? " art" : ""}`}>
+    <div className={`hx-ready${real ? " real" : ""}`} onClick={() => setReal(true)}>
       <div className="gd-rays" />
       <div className="hx-ready-body">
         <div className="hx-ready-pic">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="drawn" src={goodArt(good.id)} alt="" />
-          {!good.drawn && <span className="photo"><GoodPic good={good} big /></span>}
+          <div className="hx-ready-card">
+            <span className="front"><GoodPic good={good} big /></span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <span className="back"><img src="/site/app/igra/goods/card-back.webp?v=1" alt="" draggable={false} /></span>
+          </div>
         </div>
         <h2>Подарок твой!</h2>
         <p>{good.name}<br />ждёт в пекарне {days} дней</p>
+        <span className="hx-ready-plus"><Pic name="star" size={26} />+{GIFT_STARS} к уровню</span>
       </div>
       <div className="hx-ready-go">
         <button className="gd-btn" onClick={() => { fx.tap(); onTake(); }}>Заберу</button>
@@ -78,7 +82,7 @@ export function GiftReady({ good, days, fx, onTake, onGive }: { good: Good; days
 
 const HELPER = { pin: ["pin", "Скалка"], rocket: ["rocketH", "Ракета"], bomb: ["bomb", "Бомба"] } as const;
 /** A new level: the shield, the title if it is a new one, and the place that has opened. */
-export function LevelUp({ level, fx, onDone }: { level: number; fx: Fx; onDone: () => void }) {
+export function LevelUp({ level, ears, fx, onDone }: { level: number; /** What the level adds to the road of gifts. */ ears: number; fx: Fx; onDone: () => void }) {
   useBack(onDone);
   useEffect(() => { fx.big(); }, [fx]);
   const no = titleNo(level), fresh = titleNo(level - 1) < no ? titleAt(no) : null, { index, step } = placeOf(level), place = step === 0 ? placeAt(index) : null, h = HELPER[helperOf(level)];
@@ -86,12 +90,12 @@ export function LevelUp({ level, fx, onDone }: { level: number; fx: Fx; onDone: 
     <div className="hx-prize">
       <div className="gd-rays" />
       <div className="hx-prize-body">
-        <span className="box"><Badge level={level} size={place ? 112 : 148} /></span>
-        <h2>{fresh ? fresh.name : `Уровень ${level}`}</h2>
+        <span className="box"><Badge level={level} size={place ? 88 : 148} /></span>
+        <h2>{fresh ? fresh.name : place ? "Новая пекарня!" : `Уровень ${level}`}</h2>
         {fresh && <p>{fresh.gives}</p>}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {place && <div className="new-place"><img src={place.thumb} alt="" /><span><small>Новая пекарня</small><b>{place.name}</b></span></div>}
-        <div className="hx-got"><Pic name={h[0]} size={52} /><b>+1 {h[1]}</b></div>
+        {place && <div className="new-isle"><img src={isle(place)} alt="" /><span className="wd-plate now"><b>{place.name.split(" · ")[0]}</b></span></div>}
+        <div className="hx-gots"><span><Pic name={h[0]} size={46} /><b>+1</b></span>{ears > 0 && <span><Ear size={42} /><b>+{ears}</b></span>}</div>
       </div>
       <button className="gd-btn" onClick={onDone}>{place ? "Открыть пекарню" : "Дальше"}</button>
     </div>

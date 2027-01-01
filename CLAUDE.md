@@ -2815,6 +2815,13 @@ bring any of them back or start another concept unasked. «Три в ряд» wa
     flies from the app into the game). Pictures: `public/site/app/igra/world/`, `goods/` (`tools/bake-art/world.py`, job ids there). Cinnabon, muffin and coffee are drawn only — no photograph yet.
   - Perks named in the titles (new goods first, a cake with one's name, a place of one's own, a name on the wall) and the gifts themselves must be kept by the shop: his word before real customers see them. No chance, no lottery
     (an ИП may not hold one), no hidden price of a win — children play.
+  - **His remarks after playing it (01.01.2027: «сейчас я что-то вижу»), all done the same day.** (1) THE WORLD is a climb through the sky from island to island, like Clash Royale's arenas (`world.tsx`, `isle()` / `skyOf()` in
+    `m3/places.ts`, 62 pictures `public/site/app/igra/isle/`, `tools/bake-art/isles.py`, style reference = the yurt, job `9c1f62e9-b6a7-4b3e-a1e1-4ecf8e717872`; night / winter / Nauryz are edits of the day picture). Only TEN places ahead are shown
+    («не надо все показывать»), clouds «Новые земли» above them; the road of gifts shows this six and the next. Both still have no end. (2) The two roads feed each other (he asked whether they were «две разные миры»): a gift received =
+    `GIFT_STARS` stars, a new level = ears for one win (inside `PLAY_PART`). (3) Words over the board are ONE line and short («Вкусно / Вкуснота / Объедение / Шедевр / Победа»). (4) A gift is a card dealt face down that turns over
+    (flat `scaleX`, no 3D); the drawn good turning into a photograph looked wrong to him. (5) The tower's top layer vanished when the camera stepped back: what is off the screen depends on the zoom. (6) The coupon shows the whole photograph.
+    (7) Win / level screens stand on the blurred bakery with outlined titles instead of a flat orange. The puffy buttons STAY: he weighed plain ones and decided they would spoil a game.
+  - Random-tap test idea: taps, moves and the phone's «Back» for a minute on four phone sizes, looking for page errors, sideways scroll and a screen nothing can be done on.
   - A board froze about once in a thousand games (a piece fell out of a cell still under ice and never landed) — fixed in `engine.ts` `gravity`; after any engine change play a few thousand games and look for a board that never comes to rest.
 - **No tenge and no minus on a game button (owner, 01.01.2027: «−100 ₸» reads as a charge, «отталкивает»).** The ingredient on its way is ten cells (`CELLS`, `Cells` in `m3/level.tsx`): a win
   fills one (`WIN_CELLS`), a guest two, the hot oven doubles; the buttons say «+1» + the ingredient's picture, the win screen shows the cells filling. The cap is the same 40 % of an ingredient (4 cells;

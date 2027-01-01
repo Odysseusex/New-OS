@@ -3,19 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import { CHAPTER, earsOf, earsTo, earsWord, fmt, giftAt, goodArt, isCake, otherGifts, playRoom, type Road } from "@/components/game/demo-state";
 import { Bar, Ear } from "./bits";
+import { GiftBox } from "./icons";
 import type { Fx } from "./fx";
 import { OnTop } from "./m3/level";
 import { Panel } from "./panels";
 
 /** The road of gifts: everything that will be given, in order, as far as one cares to scroll. */
 export function RoadView({ road, chooser, fx, onSwap }: { road: Road; /** May choose the gifts. */ chooser: boolean; fx: Fx; onSwap: (i: number, id: string) => void }) {
-  const [shown, setShown] = useState(road.i + 14), [change, setChange] = useState<number | null>(null);
+  /** This six and the next: what is further comes into sight with the way (owner, 01.01.2027: «не надо все показывать»). */
+  const shown = (Math.floor(road.i / CHAPTER) + 2) * CHAPTER, [change, setChange] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null), here = useRef<HTMLDivElement>(null);
   useEffect(() => { if (box.current && here.current) box.current.scrollTop = road.i ? (here.current.previousElementSibling as HTMLElement).offsetTop + (here.current.parentElement as HTMLElement).offsetTop - 84 : 0; }, []);
   const first = Math.max(0, road.i - 2), now = earsOf(road);
   let far = -now;
   return (
-    <div className="hx-page" ref={box} onScroll={(e) => { const b = e.currentTarget; if (b.scrollHeight - b.scrollTop - b.clientHeight < 900) setShown((n) => Math.min(n + 12, road.i + 2000)); }}>
+    <div className="hx-page" ref={box}>
       <h1>Дорога подарков</h1>
       <div className="rd">
         {Array.from({ length: shown - first }, (_, k) => {
@@ -38,6 +40,7 @@ export function RoadView({ road, chooser, fx, onSwap }: { road: Road; /** May ch
             </div>
           );
         })}
+        <div className="rd-i more"><i className="dot">…</i><div className="card"><GiftBox size={54} /><b>Дальше новые подарки</b></div></div>
       </div>
       {change != null && (
         <OnTop><Panel title="Что хочешь?" onClose={() => { fx.tap(); setChange(null); }}>

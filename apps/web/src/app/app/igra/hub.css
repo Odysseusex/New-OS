@@ -71,8 +71,7 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-coupon b { display: block; margin-bottom: 3px; font-size: 18px; line-height: 1.15; font-weight: 900; color: #5b3417; }
 .hx-coupon em { padding: 9px 14px; border-radius: 14px; background: #f07a16; color: #fff; font-style: normal; font-size: 14px; font-weight: 900; }
 .hx-ticket { display: grid; justify-items: center; gap: 12px; text-align: center; }
-.hx-ticket > div { width: 100%; }
-.hx-ticket > div > img { display: block; width: 100%; height: clamp(168px, 28dvh, 240px); object-fit: cover; border-radius: 26px; }
+.hx-ticket > div > img { display: block; width: clamp(168px, 33dvh, 280px); aspect-ratio: 1; object-fit: cover; border-radius: 30px; }
 .hx-ticket > b { font-size: 25px; line-height: 1.1; font-weight: 900; }
 .hx-ticket .qr { padding: 16px; border-radius: 24px; background: #fff; }
 .hx-ticket .qr svg { display: block; }
@@ -142,14 +141,24 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-ready.real .gd-rays { opacity: 1; }
 .hx-ready-body { position: relative; flex: 1; min-height: 0; display: grid; align-content: center; justify-items: center; text-align: center; }
 .hx-ready-pic { position: relative; width: min(82vw, 44dvh, 380px); aspect-ratio: 1; }
-.hx-ready-pic .drawn { position: absolute; left: 50%; top: 50%; max-width: 78%; max-height: 78%; translate: -50% -50%; animation: hx-oven 1.5s ease-in-out both; transition: opacity 0.3s; }
-@keyframes hx-oven { 0% { transform: scale(0.7); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 55% { transform: scale(1.03, 0.99); } 80% { transform: scale(0.98, 1.05); } 100% { transform: scale(1.16); } }
-.hx-ready-pic .photo { position: absolute; inset: 0; border-radius: 40px; overflow: hidden; box-shadow: 0 0 0 7px #fff8ea, 0 26px 44px rgba(50, 12, 0, 0.55); opacity: 0; transform: scale(0.72) rotate(-5deg); }
-.hx-ready-pic .photo img { width: 100%; height: 100%; object-fit: cover; }
-.hx-ready-pic .photo::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent); transform: skewX(-18deg); }
-.real .hx-ready-pic .drawn { opacity: 0; }
-.real .hx-ready-pic .photo { opacity: 1; transform: none; transition: transform 0.6s cubic-bezier(0.2, 1.5, 0.4, 1), opacity 0.2s; }
-.real .hx-ready-pic .photo::after { left: 130%; transition: left 0.9s 0.45s ease-in; }
+/* one card, face down, that turns over (flat, by its width: no 3D, the same in every browser) */
+.hx-ready-card { position: absolute; inset: 0; animation: hx-dealt 0.75s cubic-bezier(0.2, 1.25, 0.35, 1) both, hx-tremble 0.5s 0.75s ease-in-out both; }
+@keyframes hx-dealt { from { transform: translateY(-110%) rotate(-16deg) scale(0.6); } to { transform: none; } }
+@keyframes hx-tremble { 20% { transform: rotate(-2.5deg) scale(1.02); } 45% { transform: rotate(2.5deg) scale(1.03); } 70% { transform: rotate(-1.5deg) scale(1.03); } 100% { transform: none; } }
+.hx-ready-card > span { position: absolute; inset: 0; border-radius: 40px; overflow: hidden; box-shadow: 0 0 0 7px #fff8ea, 0 26px 44px rgba(50, 12, 0, 0.55); }
+.hx-ready-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hx-ready-card .back img { transform: scale(1.035); }
+.hx-ready-card .back { box-shadow: 0 0 0 7px #f2b63f, 0 26px 44px rgba(50, 12, 0, 0.55); transition: transform 0.19s ease-in; }
+.hx-ready-card .front { background: radial-gradient(#fff6e2, #ffdca0); transform: scaleX(0); }
+.hx-ready-card .front img.drawn { object-fit: contain; padding: 11%; }
+.hx-ready-card .front::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: -70%; width: 44%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent); transform: skewX(-18deg); }
+.real .hx-ready-card { animation: hx-turned 0.62s cubic-bezier(0.3, 0, 0.3, 1) both; }
+@keyframes hx-turned { 35% { transform: translateY(-16px) scale(1.07); } 75% { transform: translateY(2px) scale(0.99); } 100% { transform: none; } }
+.real .hx-ready-card .back { transform: scaleX(0); }
+.real .hx-ready-card .front { transform: none; transition: transform 0.34s 0.19s cubic-bezier(0.2, 1.35, 0.4, 1); }
+.real .hx-ready-card .front::after { left: 130%; transition: left 0.9s 0.6s ease-in; }
+.hx-ready-plus { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 5px 16px 6px 9px; border-radius: 19px; background: #fffaf0; color: #5b3417; font-size: 16px; font-weight: 900; box-shadow: 0 4px 0 rgba(70, 15, 0, 0.45); opacity: 0; transform: scale(0.6); }
+.real .hx-ready-plus { opacity: 1; transform: none; transition: opacity 0.2s 1s, transform 0.4s 1s cubic-bezier(0.2, 1.7, 0.4, 1); }
 .hx-ready h2 { margin: 26px 0 4px; font-size: 40px; line-height: 1; font-weight: 900; text-shadow: 0 3px 0 rgba(90, 20, 0, 0.5); }
 .hx-ready p { margin: 0; font-size: 17px; font-weight: 800; }
 .hx-ready h2, .hx-ready p, .hx-ready-go { opacity: 0; transform: translateY(18px); }
@@ -249,3 +258,11 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 @media (max-width: 380px) { .hx-road b { font-size: 16.5px; } .hx-road .mix img { width: 21px; height: 21px; } }
 @media (max-width: 350px) { .hx-road { gap: 9px; } .hx-road b { font-size: 15px; } .hx-road .pic, .hx-road .pic img { width: 46px; height: 46px; } .hx-cells.star .mx-pic { zoom: 0.8; } .hx-ladder b { font-size: 14.5px; } .hx-ladder em { font-size: 12.5px; } .hx-prize h2 { font-size: 27px; } }
 @media (max-height: 700px) { .hx-bake .hx-games { margin-top: 22px; } .hx-road + .hx-road { margin-top: 9px; } .gd .hx-road + .hx-road { padding-top: 9px; } .hx-prize h2 { margin-top: 2px; } .hx-prize p { margin-bottom: 10px; } .hx-ladder { gap: 6px; } .hx-prize .hx-ladder span, .hx-prize .hx-ladder img { width: 44px; height: 44px; } }
+
+/* a win is celebrated in the bakery itself, not on a flat colour: the room behind, out of focus, light falling from above */
+.gd .gd-over.mx-win, .hx-prize, .hx-receipt { background: radial-gradient(90% 52% at 50% 30%, rgba(255, 226, 120, 0.96) 0%, rgba(252, 158, 52, 0.82) 46%, rgba(146, 48, 12, 0.86) 100%), url(/site/app/igra/m3/bg.webp?v=2) 50% 30% / cover; }
+.gd-over.mx-win h2, .hx-prize h2, .hx-ready h2, .hx-receipt h2 { text-shadow: 2.5px 0 #7c2c08, -2.5px 0 #7c2c08, 0 2.5px #7c2c08, 0 -2.5px #7c2c08, 1.8px 1.8px #7c2c08, -1.8px 1.8px #7c2c08, 1.8px -1.8px #7c2c08, -1.8px -1.8px #7c2c08, 0 5px 0 rgba(90, 25, 0, 0.55); letter-spacing: 0.01em; }
+.mx-gain { animation-delay: 0.4s; }
+.mx-gain .hx-grown { animation: gd-up 0.45s 0.45s both; }
+.mx-gain .hx-grown + .hx-grown { animation-delay: 0.62s; }
+.mx-gain .hx-grown > em { animation: hx-beat 0.5s 1.75s ease-in-out both; }

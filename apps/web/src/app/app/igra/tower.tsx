@@ -362,9 +362,11 @@ export function Tower({ fx, tries, best, onStart, onScore, onBuy, goal, scene, p
           g.drawImage(P.dark, x0, y - 2, x1 - x0, 10);
           g.globalAlpha = 1;
         };
+        /** The highest place still on the screen: the camera stepping back at the end shows more than one screen of the tower. */
+        const seen = G.h - G.h / G.zoom;
         for (let i = 0; i < n; i++) {
           const bottom = floor - i * G.step;
-          if (bottom + G.cam < -20 || bottom + G.cam - G.lh > G.h + 20) continue;
+          if (bottom + G.cam < seen - 20 || bottom + G.cam - G.lh > G.h + 20) continue;
           const l = G.stack[i], last = i === n - 1 && i > 0;
           if (i > 0) under(l, G.stack[i - 1], bottom, 0.5);
           if (last && G.land < FALL) put(l, bottom - GAP * (1 - (G.land / FALL) ** 2));
