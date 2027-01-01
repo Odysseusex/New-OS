@@ -752,7 +752,7 @@ function PlayCard({ state }: { state: DemoState }) {
         </span>
         <Stand road={road} className="nx-play__stand" />
         <span className="nx-play__text">
-          <span className="nx-play__facts">{level != null && <i className="lv"><Badge level={level} size={26} /> уровень</i>}<i><Fire size={21} /> {state.streak}</i></span>
+          <span className="nx-play__facts">{level != null && <i className="lv"><Badge level={level} size={34} /> уровень</i>}<i><Fire size={21} /> {state.streak}</i></span>
           <b>{gift.name}</b>
           <small>{have} из {need}<Ear size={17} /></small>
           <Bar gold from={have} need={need} />

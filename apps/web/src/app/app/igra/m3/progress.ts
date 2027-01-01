@@ -18,13 +18,11 @@ export interface Progress {
   lostTower: number;
   /** Lessons already shown. */
   taught: string[];
-  /** The tallest tower so far. */
-  tower: number;
   /** Wins in a row: the next level begins with power-ups on the board. */
   row: number;
   /** Helpers in store, besides the one of each that every level gives. */
   kit: Record<Helper, number>;
-  day: { key: string; wins: number; tower: number; made: number; stars: number; taken: number[]; all: boolean };
+  day: { key: string; wins: number; /** Cakes laid exactly in «Башня». */ exact?: number; made: number; stars: number; taken: number[]; all: boolean };
   week: { key: string; stars: number; league: number };
 }
 
@@ -76,10 +74,10 @@ const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; 
 export interface Task { name: string; have: number; need: number; gives: number; pic: "star" | "bomb" | "tower" | "match" }
 export function tasksOf(p: Progress): Task[] {
   const h = hash(p.day.key), pick = <T,>(a: T[], k: number) => a[(h >>> k) % a.length];
-  const wins = pick([3, 4, 5], 2), made = pick([8, 12, 16], 5), tower = pick([7, 9, 11], 8), stars = pick([6, 8, 10], 11);
+  const wins = pick([3, 4, 5], 2), made = pick([8, 12, 16], 5), exact = pick([6, 8, 10], 8), stars = pick([6, 8, 10], 11);
   const list: Task[] = [
     { name: `Победи ${wins} ${wins === 5 ? "раз" : "раза"}`, have: p.day.wins, need: wins, gives: 3, pic: "match" },
-    { name: `Башня в ${tower} этажей`, have: p.day.tower, need: tower, gives: 3, pic: "tower" },
+    { name: `«Идеально» в башне ${exact} раз`, have: p.day.exact ?? 0, need: exact, gives: 3, pic: "tower" },
     h % 2 ? { name: `Сделай ${made} усилителей`, have: p.day.made, need: made, gives: 3, pic: "bomb" } : { name: `Собери ${stars} звёзд`, have: p.day.stars, need: stars, gives: 3, pic: "star" },
   ];
   return list.map((t) => ({ ...t, have: Math.min(t.have, t.need) }));
@@ -108,11 +106,11 @@ export const rankOf = (week: Progress["week"], part?: number) => table(week, par
 
 /* ── kept in the browser ── */
 const KEY = "gd.m3.v8";
-const freshDay = (): Progress["day"] => ({ key: dayKey(), wins: 0, tower: 0, made: 0, stars: 0, taken: [], all: false });
+const freshDay = (): Progress["day"] => ({ key: dayKey(), wins: 0, exact: 0, made: 0, stars: 0, taken: [], all: false });
 /** The demo opens in Aqtobe, the second city of the road, a win or two from the next level and one win from a gift: whoever judges it
  * sees at once how it works (owner, 31.12.2026). A real newcomer starts at level 1 with nothing. */
 const SHOWN = 13;
-const start = (): Progress => ({ stars: [], towers: [], extra: below(SHOWN) + starsFor(SHOWN) - 3, level: SHOWN, lost: 0, lostTower: 0, taught: [], tower: 0, row: 1, kit: { pin: 1, rocket: 2, bomb: 1 }, day: freshDay(), week: { key: weekKey(), stars: 19, league: 1 } });
+const start = (): Progress => ({ stars: [], towers: [], extra: below(SHOWN) + starsFor(SHOWN) - 3, level: SHOWN, lost: 0, lostTower: 0, taught: [], row: 1, kit: { pin: 1, rocket: 2, bomb: 1 }, day: freshDay(), week: { key: weekKey(), stars: 19, league: 1 } });
 export function readProgress(): Progress {
   let p = start();
   try {

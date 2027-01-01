@@ -2821,6 +2821,12 @@ bring any of them back or start another concept unasked. «Три в ряд» wa
     `GIFT_STARS` stars, a new level = ears for one win (inside `PLAY_PART`). (3) Words over the board are ONE line and short («Вкусно / Вкуснота / Объедение / Шедевр / Победа»). (4) A gift is a card dealt face down that turns over
     (flat `scaleX`, no 3D); the drawn good turning into a photograph looked wrong to him. (5) The tower's top layer vanished when the camera stepped back: what is off the screen depends on the zoom. (6) The coupon shows the whole photograph.
     (7) Win / level screens stand on the blurred bakery with outlined titles instead of a flat orange. The puffy buttons STAY: he weighed plain ones and decided they would spoil a game.
+  - **Emblems and the levels of «Башня» (01.01.2027, owner: the old shields looked cheap; «человек физический не может постоянно свой рекорд пробивать»).** (1) `Badge` = a drawn emblem per title
+    (`public/site/app/igra/rank/1…12.webp`, job ids in `tools/bake-art/rank.py`; 9–12 = «Легенда II…», the diamond in four colours) with the number in Lilita One (digits only, embedded in `bits.css`).
+    (2) «Башня» has no record any more: 200 levels, then round again (`tower-levels.ts`, pure rules; `tower.tsx` only draws). A level is an order to finish — so many cakes high or so many «Идеально» — with tricks
+    met one at a time first: golden cake (gives width back), swing, burnt one (let it pass), small cake, swaying tower, changing speed, lights out; every 5th hard, every 10th a wedding cake in tiers. Stars = how much of the cake is left.
+    The pace of every level is found by playing it: after changing a rule or a level run `node tools/tower-balance.js --write` (~30 s; a middling hand wins ~84 %, hard ~65 %, wedding ~72 %). A loss makes the next try slower.
+    Without `level` the component keeps the old rules for `/game-preview`.
   - Random-tap test idea: taps, moves and the phone's «Back» for a minute on four phone sizes, looking for page errors, sideways scroll and a screen nothing can be done on.
   - A board froze about once in a thousand games (a piece fell out of a cell still under ice and never landed) — fixed in `engine.ts` `gravity`; after any engine change play a few thousand games and look for a board that never comes to rest.
 - **No tenge and no minus on a game button (owner, 01.01.2027: «−100 ₸» reads as a charge, «отталкивает»).** The ingredient on its way is ten cells (`CELLS`, `Cells` in `m3/level.tsx`): a win

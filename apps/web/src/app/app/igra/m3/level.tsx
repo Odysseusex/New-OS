@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Mascot } from "@/components/game/parts";
-import { fmt, goodArt, type Good } from "@/components/game/demo-state";
+import { goodArt, type Good } from "@/components/game/demo-state";
 import type { Fx } from "../fx";
 import { useBack } from "../back";
 import { Fire, GiftBox } from "../icons";
@@ -42,8 +42,6 @@ export function Stars({ got, size }: { got: number; size: number }) {
   );
 }
 
-/** Layers that win a tower level (TOWER_STARS[0]). */
-const TOWER_GOAL = 5;
 export const HELPERS = [
   { id: "pin", pic: "pin", name: "Скалка", aim: "Разбей любую клетку" },
   { id: "rocket", pic: "rocketH", name: "Ракета", aim: "Выбери ряд" },
@@ -81,21 +79,6 @@ export function LeaveAsk({ onStay, onLeave }: { onStay: () => void; onLeave: () 
 }
 
 export interface LevelResult { stars: number; score: number }
-/** Counts up to `to` once it is on the screen. */
-function CountUp({ to, from = 0, onTick }: { to: number; from?: number; onTick?: () => void }) {
-  const [n, setN] = useState(from);
-  const tick = useRef(onTick);
-  tick.current = onTick;
-  useEffect(() => {
-    const steps = Math.min(16, Math.max(1, Math.abs(to - from)));
-    const timers = Array.from({ length: steps }, (_, i) => window.setTimeout(() => {
-      setN(Math.round(from + ((to - from) * (i + 1)) / steps));
-      tick.current?.();
-    }, 450 + i * 55));
-    return () => timers.forEach(clearTimeout);
-  }, [to, from]);
-  return <>{fmt(n)}</>;
-}
 
 /** What a won level brought besides its stars: how far along the road of gifts it moved the player. */
 export interface Won { good: Good; add: number; from: number; need: number; /** It was the last of them. */ got: boolean; hot: boolean }
@@ -103,22 +86,22 @@ export interface Won { good: Good; add: number; from: number; need: number; /** 
 export interface Grown { level: number; from: number; to: number; need: number; up: boolean }
 
 /** The end of a level, the same for both games: the stars, and the two things they move. */
-export function LevelEnd({ win, stars, score, tower = false, record = false, row, grown, won, fx, onExit }: { /** Taller than ever before. */ record?: boolean; /** Wins in a row. */ row: number; won: Won | null; win: boolean; stars: number; score: number; tower?: boolean; grown: Grown; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
+export function LevelEnd({ win, stars, note, row, grown, won, fx, onExit }: { /** One line about how it went. */ note?: string; /** Wins in a row. */ row: number; won: Won | null; win: boolean; stars: number; score?: number; grown: Grown; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
   const go = (how: "leave" | "again" | "next") => () => { fx.tap(); onExit(how); };
-  const gift = !!won?.got, more = tower ? "Ещё раз" : "Следующий уровень";
+  const gift = !!won?.got;
   return (
     <div className={`gd-over ${win ? "card mx-win" : "m3-lose"}`}>
       {win && <div className="gd-rays" />}
       <div className="gd-over-body">
         {win && <div className="mx-end-stars">{[0, 1, 2].map((s) => <Pic key={s} name="star" size={s === 1 ? 104 : 84} className={s < stars ? "on" : "off"} />)}</div>}
         <Mascot size={win ? (won?.hot ? 112 : 138) : 180} mood={win ? "joy" : "worry"} />
-        <h2>{win ? (record ? "Новый рекорд!" : row > 2 ? `${row} подряд!` : "Получилось!") : "Почти получилось"}</h2>
-        {win ? tower && <p><CountUp to={score} /> этажей</p> : <p>{tower ? `Нужно ${TOWER_GOAL} этажей` : "+3 хода на новую попытку"}</p>}
+        <h2>{win ? (row > 2 ? `${row} подряд!` : "Получилось!") : "Почти получилось"}</h2>
+        {note && <p>{note}</p>}
         {win && (
           <div className="mx-gain">
             {won?.hot && <span className="x2"><b className="hx-x2">×2</b>Печь горячая</span>}
             <div className="hx-grown">
-              <Badge level={grown.level} size={46} />
+              <Badge level={grown.level} size={56} />
               <div><b>{grown.up ? "Новый уровень!" : `До уровня ${grown.level + 1}`}</b><Bar from={grown.from} to={grown.to} need={grown.need} /></div>
               <em>{grown.to}/{grown.need}<Pic name="star" size={20} /></em>
             </div>
@@ -136,8 +119,8 @@ export function LevelEnd({ win, stars, score, tower = false, record = false, row
       {!win && <button className="gd-btn" onClick={go("again")}>Ещё раз</button>}
       {win && (gift ? <button className="gd-btn" onClick={go("leave")}><GiftBox size={34} />Открыть подарок</button>
         : grown.up ? <button className="gd-btn" onClick={go("leave")}>Открыть уровень {grown.level + 1}</button>
-          : <button className="gd-btn" onClick={go("next")}>{tower ? "Ещё раз" : "Дальше"}</button>)}
-      {win && (gift || grown.up) ? <button className="m3-end-map" onClick={go("next")}>{more}</button> : <button className="m3-end-map" onClick={go("leave")}>В пекарню</button>}
+          : <button className="gd-btn" onClick={go("next")}>Дальше</button>)}
+      {win && (gift || grown.up) ? <button className="m3-end-map" onClick={go("next")}>Следующий уровень</button> : <button className="m3-end-map" onClick={go("leave")}>В пекарню</button>}
     </div>
   );
 }
@@ -401,7 +384,7 @@ export function PlayLevel({ index, won, grown, row, fx, sound, flame, help, boos
         )}
 
         {ask && !end && <LeaveAsk onStay={() => { fx.tap(); setAsk(false); }} onLeave={() => { fx.tap(); onExit("leave"); }} />}
-        {end && <LevelEnd {...end} row={row} grown={grown} won={won} fx={fx} onExit={onExit} />}
+        {end && <LevelEnd {...end} note={end.win ? undefined : "+3 хода на новую попытку"} row={row} grown={grown} won={won} fx={fx} onExit={onExit} />}
         {flame > 0 && ready && <span className="mx-flame"><Fire size={18} /> +{flame} хода</span>}
       </div>
     </OnTop>

@@ -36,11 +36,11 @@ export function Titles({ level, have, need }: { level: number; have: number; nee
   const now = titleNo(level);
   return (
     <>
-      <div className="hx-grown flat"><Badge level={level + 1} size={42} /><div><b>До уровня {level + 1}</b><Bar from={have} need={need} /></div><em>{have}/{need}<Pic name="star" size={20} /></em></div>
+      <div className="hx-grown flat"><Badge level={level + 1} size={58} /><div><b>До уровня {level + 1}</b><Bar from={have} need={need} /></div><em>{have}/{need}<Pic name="star" size={20} /></em></div>
       <div className="hx-titles">
         {Array.from({ length: now + 5 }, (_, i) => i).slice(Math.max(0, now - 1)).map((i) => {
           const t = titleAt(i);
-          return <div key={i} className={i === now ? "on" : i > now ? "off" : ""}><Badge level={t.from} metal={i} size={46} /><div><b>{t.name}</b><span>{t.gives}</span></div>{i < now && <em>✓</em>}</div>;
+          return <div key={i} className={i === now ? "on" : i > now ? "off" : ""}><Badge level={t.from} metal={i} size={68} /><div><b>{t.name}</b><span>{t.gives}</span></div>{i < now && <em>✓</em>}</div>;
         })}
       </div>
     </>

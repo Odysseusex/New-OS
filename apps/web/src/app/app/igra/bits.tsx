@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import "./bits.css";
+import { titleNo } from "./m3/progress";
 
 // Small things every screen of the game shares.
 export const Ear = ({ size = 22 }: { size?: number }) => (
@@ -24,18 +25,21 @@ export function Bar({ from, to = from, need, gold = false }: { from: number; to?
     </span>
   );
 }
-/** The player's level on a shield that changes its metal with the titles. */
-const METAL = [["#f2b07a", "#a9572a"], ["#dfe9f2", "#7f93a8"], ["#ffe07a", "#d98a08"], ["#ffb199", "#cf3b1f"], ["#9fe3ff", "#1f7fc4"], ["#d9b3ff", "#7a35c9"], ["#a8f0b8", "#1f9a52"], ["#fff0a0", "#e0480f"]];
+/** The player's level on the emblem of their title (rank/1…12.webp, tools/bake-art/rank.py); past «Легенда» the diamond one. `y`: the
+ * middle of the enamel in % of the picture, `s`: the height of two figures. */
+const RANK = [[56, 40], [45, 38], [42, 38], [52, 39], [48, 36], [53, 33], [48, 33], [50, 35], [52.500, 34]];
+const GEMS = 4; // 9…12.webp: the diamond in four colours, one after another for «Легенда II, III…»
 export function Badge({ level, size = 44, metal }: { level: number; size?: number; metal?: number }) {
-  const [a, b] = METAL[(metal ?? [5, 10, 20, 30, 45, 60, 80].filter((x) => level >= x).length) % METAL.length], id = `bg-${a.slice(1)}`;
+  const id = `n${useId().replace(/:/g, "")}`, i = metal ?? titleNo(level), last = RANK.length - 1, [y, h] = RANK[Math.min(last, i)], s = h * (level > 99 ? 0.8 : level < 10 ? 1.14 : 1), at = { x: 50, y: y + s * 0.345, fontSize: s };
   return (
-    <span className="hx-badge" style={{ width: size, height: size, fontSize: size * (level > 99 ? 0.32 : 0.42) }}>
-      <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
-        <defs><linearGradient id={id} x1=".2" y1="0" x2=".7" y2="1"><stop offset="0" stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient></defs>
-        <path d="M32 3l8 5 10-1 3 10 8 6-3 10 2 10-9 5-4 9-10 0-5 5-5-5-10 0-4-9-9-5 2-10-3-10 8-6 3-10 10 1z" fill={`url(#${id})`} stroke="#6b3410" strokeWidth="3" strokeLinejoin="round" />
-        <circle cx="32" cy="31" r="18.500" fill="#fff8ea" fillOpacity=".95" stroke="#6b3410" strokeOpacity=".35" strokeWidth="2" />
+    <span className="hx-badge" style={{ width: size, height: size }} role="img" aria-label={`Уровень ${level}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/site/app/igra/rank/${i < last ? i + 1 : last + 1 + ((i - last) % GEMS)}.webp?v=1`} alt="" draggable={false} />
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stopColor="#fff" /><stop offset=".95" stopColor="#ffdf9a" /></linearGradient></defs>
+        <text {...at} y={at.y + s * 0.045} fill="#2a0f04" stroke="#2a0f04" strokeWidth={s * (size > 80 ? 0.15 : 0.2)}>{level}</text>
+        <text {...at} fill={`url(#${id})`}>{level}</text>
       </svg>
-      <b>{level}</b>
     </span>
   );
 }

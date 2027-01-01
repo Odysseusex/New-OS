@@ -14,7 +14,8 @@ import { PlaceView } from "../place";
 import { RoadView } from "../road";
 import { WorldView } from "../world";
 import { LeagueView } from "../league";
-import { loadTower, Tower, TOWER_STARS } from "../tower";
+import { loadTower, Tower, type TowerEnd } from "../tower";
+import { towerLevel, type TowerLevel } from "../tower-levels";
 import type { Power } from "./engine";
 import { LeaveAsk, LevelEnd, OnTop, Pic, PlayLevel, type Grown, type Won } from "./level";
 import { isHard, levelAt } from "./levels";
@@ -107,7 +108,7 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
 
   const { index: at, step } = placeOf(level), place = placeAt(at), index = progress.stars.length, now = bar(progress);
   const flame = state.streak >= 2 ? FLAME_MOVES : 0, hot = hotLeft(state) > 0, road = state.road, next = giftAt(road.i, road.swap), need = earsTo(road.i, road.swap), ears = earsOf(road);
-  const title = titleAt(titleNo(level)), gain = Math.min(playRoom(road), power(level) * (hot ? 2 : 1)), todo = ready(progress);
+  const title = titleAt(titleNo(level)), tower = towerLevel(progress.towers.length), gain = Math.min(playRoom(road), power(level) * (hot ? 2 : 1)), todo = ready(progress);
   const start = (tower: boolean, i?: number) => {
     sound.current!.wake();
     fx.pop();
@@ -150,7 +151,7 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
         <header className="hx-hud">
           {back}
           <button className="hx-level" onClick={() => { fx.tap(); setSheet("titles"); }} aria-label={`Уровень ${level}`}>
-            <Badge level={level} size={48} />
+            <Badge level={level} size={58} />
             <span><b>{title.name}</b><Bar from={now.have} need={now.need} /></span>
           </button>
           <button className="hx-chip" onClick={() => { fx.tap(); onPanel("flame"); }} aria-label="Огонёк"><Fire size={27} /><b>{state.streak}</b></button>
@@ -184,8 +185,8 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
                 {BOOSTS.map((b, i) => <i key={b} className={i < progress.row ? "on" : ""}><Pic name={b} size={30} /></i>)}
               </div>
               <div className="hx-games">
-                {([[false, "match", "Три в ряд", isHard(index) ? "трудный уровень" : `уровень ${index + 1}`], [true, "tower", "Башня", progress.tower ? `рекорд ${progress.tower}` : "на рекорд"]] as const).map(([tower, pic, name, sub]) => (
-                  <button key={pic} className={`hx-game ${pic}`} onClick={() => start(tower)}>
+                {([[false, "match", "Три в ряд", isHard(index) ? "трудный уровень" : `уровень ${index + 1}`], [true, "tower", "Башня", tower.tiers ? "свадебный торт" : tower.hard ? "трудный уровень" : `уровень ${progress.towers.length + 1}`]] as const).map(([isTower, pic, name, sub]) => (
+                  <button key={pic} className={`hx-game ${pic}`} onClick={() => start(isTower)}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={`/site/app/igra/m3/btn-${pic}.webp?v=1`} alt="" draggable={false} />
                     <span><b>{name}</b>{sub}</span>
@@ -211,7 +212,7 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
       {sheet && (
         <OnTop>
           {sheet === "titles"
-            ? <Panel title={title.name} mark={<Badge level={level} size={44} />} onClose={closeSheet}><Titles level={level} have={now.have} need={now.need} /></Panel>
+            ? <Panel title={title.name} onClose={closeSheet}><Titles level={level} have={now.have} need={now.need} /></Panel>
             : <Panel title="Сегодня" onClose={closeSheet}><Tasks progress={progress} onTake={(i) => {
               fx.win();
               const t = tasksOf(progress)[i];
@@ -223,7 +224,7 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
       {levelUp != null && <OnTop><LevelUp {...levelUp} fx={fx} onDone={() => { fx.tap(); setLevelUp(null); }} /></OnTop>}
 
       {playing && grown && (playing.tower
-        ? <TowerLevel key={playing.run} pace={Math.max(0.75, Math.min(1.35, 1 + Math.floor(playing.index / 3) * 0.05) - progress.lostTower * 0.1)} fx={fx} scene={frame(place, step) ?? (step > 2 ? place.to : place.from)} best={progress.tower} onScore={(n) => change((p) => ({ ...p, tower: Math.max(p.tower, n), day: { ...p.day, tower: Math.max(p.day.tower, n) } }))} row={progress.row} grown={grown} won={won} onWin={win} onLose={lose} onExit={exit} />
+        ? <TowerLevelView key={playing.run} no={playing.index} pace={1 - Math.min(4, progress.lostTower) * 0.08} fx={fx} scene={frame(place, step) ?? (step > 2 ? place.to : place.from)} onLaid={(exact) => exact && change((p) => ({ ...p, day: { ...p.day, exact: (p.day.exact ?? 0) + 1 } }))} row={progress.row} grown={grown} won={won} onWin={win} onLose={lose} onExit={exit} />
         : (
           <PlayLevel
             key={playing.run}
@@ -250,26 +251,15 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
   );
 }
 
-/** «Башня»: five layers win it, thirteen bring all three stars, and it goes on up for the record until a layer misses. */
-function TowerLevel({ fx, scene, best, onScore, pace, row, grown, won, onWin, onLose, onExit }: { fx: Fx; scene?: string; best: number; onScore: (layers: number) => void; pace: number; row: number; grown: Grown; won: Won | null; onWin: (stars: number) => void; onLose: () => void; onExit: (how: "leave" | "again" | "next") => void }) {
-  const [end, setEnd] = useState<{ win: boolean; stars: number; score: number } | null>(null);
+/** «Башня», one of its levels: an order to finish (tower-levels.ts). */
+function TowerLevelView({ no, fx, scene, pace, row, grown, won, onLaid, onWin, onLose, onExit }: { no: number; fx: Fx; scene?: string; pace: number; row: number; grown: Grown; won: Won | null; onLaid: (exact: boolean) => void; onWin: (stars: number) => void; onLose: () => void; onExit: (how: "leave" | "again" | "next") => void }) {
+  const [end, setEnd] = useState<TowerEnd | null>(null);
   const [ask, setAsk] = useState(false);
-  const [speed] = useState(pace), [was] = useState(best);
-  const layers = useRef(0), over = useRef(false);
-  const starsOf = (n: number) => TOWER_STARS.filter((x) => n >= x).length;
-  const done = (n: number) => {
-    if (over.current) return;
-    over.current = true;
-    const stars = starsOf(n);
-    if (stars) onWin(stars); else onLose();
-    setAsk(false);
-    setEnd({ win: stars > 0, stars, score: n });
-  };
+  // both belong to this run: a loss changes the pace of the next one only
+  const [speed] = useState(pace), [spec] = useState(() => towerLevel(no));
+  const laid = useRef(0);
   const leave = () => {
-    if (end) return onExit("leave");
-    // the fifth layer has won it already: leaving takes what is built
-    if (starsOf(layers.current)) return done(layers.current);
-    if (layers.current > 0) setAsk(true); else onExit("leave");
+    if (end || !laid.current) onExit("leave"); else setAsk(true);
   };
   useBack(leave);
   return (
@@ -281,23 +271,26 @@ function TowerLevel({ fx, scene, best, onScore, pace, row, grown, won, onWin, on
         <Tower
           fx={fx}
           scene={scene}
-          goal={done}
+          level={spec}
+          no={no}
           pace={speed}
           paused={ask || !!end}
-          tries={1}
-          best={was}
-          onStart={noop}
-          onScore={(n) => {
-            layers.current = n;
-            onScore(n);
-            if (TOWER_STARS.some((x) => x === n)) onWin(starsOf(n));
+          onLaid={(exact) => { laid.current++; onLaid(exact); }}
+          onEnd={(e) => {
+            if (e.win) onWin(e.stars); else onLose();
+            setAsk(false);
+            setEnd(e);
           }}
-          onBuy={noop}
         />
         {ask && !end && <LeaveAsk onStay={() => { fx.tap(); setAsk(false); }} onLeave={() => { fx.tap(); onExit("leave"); }} />}
-        {end && <LevelEnd {...end} tower record={was > 0 && end.score > was} row={row} grown={grown} won={won} fx={fx} onExit={onExit} />}
+        {end && <LevelEnd win={end.win} stars={end.stars} score={0} note={towerNote(end, spec)} row={row} grown={grown} won={won} fx={fx} onExit={onExit} />}
       </div>
     </OnTop>
   );
 }
-const noop = () => undefined;
+/** One fact about how it went. */
+function towerNote(e: TowerEnd, s: TowerLevel) {
+  if (e.win) return e.left > 0.995 ? "Торт целый" : `Уцелело ${Math.round(e.left * 100)}% торта`;
+  const n = e.missing;
+  return s.exact ? `Не хватило ${n} «Идеально»` : `Не хватило ${n} ${n === 1 ? "этажа" : "этажей"}`;
+}
