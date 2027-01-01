@@ -2821,11 +2821,10 @@ bring any of them back or start another concept unasked. «Три в ряд» wa
     `GIFT_STARS` stars, a new level = ears for one win (inside `PLAY_PART`). (3) Words over the board are ONE line and short («Вкусно / Вкуснота / Объедение / Шедевр / Победа»). (4) A gift is a card dealt face down that turns over
     (flat `scaleX`, no 3D); the drawn good turning into a photograph looked wrong to him. (5) The tower's top layer vanished when the camera stepped back: what is off the screen depends on the zoom. (6) The coupon shows the whole photograph.
     (7) Win / level screens stand on the blurred bakery with outlined titles instead of a flat orange. The puffy buttons STAY: he weighed plain ones and decided they would spoil a game.
-  - **Level stars, the rooms and the levels of «Башня» (01.01.2027, third round).** (1) His word: «скопируй шрифт из Clash Royale… какие там значки,
-    такие же, адаптируй под пекарню». `Badge` = a ten-pointed star like Clash Royale's, baked of biscuit, the title's colour is its icing, a thick white number with a dark
-    rim (figures drawn in `bits.tsx`); chocolate with a golden number from «Легенда» on. Supercell's own typeface is proprietary and is NOT used.
-    ONLY the figures on the badge: all words and other numbers stay Nunito — a heavy Clash-like face on the whole game was tried the same day and he stopped it at once. Thrown out by him before: star-shields with
-    wings and crowns, then a flat scalloped badge in Onest.
+  - **Level badges, the rooms and the levels of «Башня» (01.01.2027, fourth round).** (1) `Badge` = a flat baker's HAT in the title's colour with a white number (Nunito Black, digits embedded in `bits.css`);
+    chocolate with gold from «Легенда» on. Thrown out by him before, in this order: star-shields with wings and crowns («какие-то в старых играх»), a flat scalloped badge, a puffy ten-pointed biscuit star after Clash
+    Royale («напыщенный»). A heavy Clash-like face on the whole game was stopped at once: texts stay Nunito. Shown beside the hat on a picture, his pick awaited: a dark circle with a coloured rim, a thin ring, a rounded square.
+    Never a picture of a pastry as the badge: one would take it for a gift.
     **No dirt and no ruins — but the warm rich light STAYS** («от грязи я бегал, а не от темноты»: pale bright empty rooms were wrong too; «верни, как было»). A place begins as the finished picture
     without its counter, tables and flowers, in the SAME light, its oven burning (`world/o<n>.webp`, jobs in `tools/bake-art/world.py`); every level puts a thing in (`world/p<n>-<1…4>.webp` by
     `tools/bake-art/steps.py`: boxes per place + a minimum cut, so a thing is there whole or not at all). The tower stands in one's own bakery as it is now (`stage(place, step)`). No cobwebs, no burnt goods («они должны вообще не
