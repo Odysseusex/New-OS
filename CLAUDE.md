@@ -2852,12 +2852,22 @@ bring any of them back or start another concept unasked. «Три в ряд» wa
     Without `level` the component keeps the old rules for `/game-preview`.
   - Random-tap test idea: taps, moves and the phone's «Back» for a minute on four phone sizes, looking for page errors, sideways scroll and a screen nothing can be done on.
   - A board froze about once in a thousand games (a piece fell out of a cell still under ice and never landed) — fixed in `engine.ts` `gravity`; after any engine change play a few thousand games and look for a board that never comes to rest.
-- **PROPOSED, NOT BUILT: «Township по-нашему» — a bakers' town (01.01.2027, his idea, he asked for an honest yes / no BEFORE any work: «не хочу зря тратить время»).** My answer: a full Township — no
-  (20 people at launch, 130 now); its heart — yes. The player is the FOUNDER of a bakery a town grows around: an order → won in «Три в ряд» / «Башня» → the van takes it → coins → one puts up a building → new orders. The road of
-  gifts, the level star and both games stay; the town takes the place of the single room. Not taken: farming, long timers, a full barn, paying. First step if he says yes: ONE street made completely (people and van moving), shown, then on.
-  Proven on pictures: town `dac93531-781e-4a43-a4d3-7f34c229623e`, the same at its beginning as an EDIT of it `abc80389-bfcc-49f7-aa7f-5c8c28303008` — they lie over one another exactly, so buildings can be put in one by one; a street closer
-  `fb3e36d4-00f1-4e3b-9ec4-72f804673bfc`. Sources: deconstructoroffun.com (Township), app2top.com (Playrix's talk), glotier.com (950 reviews).
-  Then he asked «построили всё — потом что? включай скептика»: three independent critics broke version 1, my «yes, now» became **LATER**: first the present game for real customers, then ONE town without coins. All of it: `docs/TOWN-PROJECT.md`.
+- **«Township по-нашему» — the bakers' town, BUILT in the demo on 02.01.2027** (owner: «Давай сделать тауншип… тотальная свобода… ты режиссер»; before it I had advised «later», he overruled it). It IS the first screen of
+  `/app/igra`: three big buttons «Печём» / «Три в ряд» / «Башня», «Строить», the next real gift, tabs Город · Подарки · Мир · Лига. All of it is `igra/town/` (localStorage `gd.town.v1`; demo only, no server). Design: `docs/town/GDD.md`,
+  overridden by `docs/town/DIRECTOR.md`; picture jobs `docs/town/picture-jobs.tsv` (style references: bakery `cc53370b-…`, «Слоёная» `ee6f4731-…`; block models in DIRECTOR.md).
+  - **His wishes, each of which must stay:** houses, trees, roads moved FREELY with the finger; suppliers one drives to (mill, farm with cows to feed, berry garden, station); ingredients seen falling into the bowl; OUR goods made by
+    hand; guests who buy; the three games feed each other but none needs another; one grows; real gifts come only through the ears.
+  - **A day** = morning (three carts, choose one) → three times [counter: who wants what, one van place = one kind of crate, the riddle is to please everybody in one trip → road → kitchen → selling] → evening (suns become stars, lunches
+    go to the builders). No energy, no timers, nothing can be lost. Town money = honey tiles «жетоны» (never a ₸ sign).
+  - **Money rule:** the town creates NO new real cost: all games together pay at most `PLAY_PART` of a gift's ears. A gift received stands in the town as a dated monument.
+  - Files: pure rules `rules.ts`, `waves.ts`, `goods.ts`, `catalog.ts`, `place.ts`, `layout.ts`, `start.ts`, `mend.ts` (broken and old saves); map engine of our own, WebGL2 with a 2D fallback, `view.ts`, `gl.ts`, `hand.ts`, `camera.ts`,
+    `map.tsx`; scenes `morning / counter / road / kitchen (show.ts, theatre.ts) / serve / evening.tsx`, joined by `run.tsx` / `day.tsx`; `home.tsx` = the screen, `build.tsx` = «Строить»; `early.ts` + `sky-screen.tsx` = the sky while
+    it loads; `warm.ts` = what a scene loads ahead (a new picture must be named there or it appears late). Words only in `words.ts`.
+  - After ANY change of rules, goods or catalogue: `node tools/town-sim.js` from apps/web (~35 s, every line must be «ok»; `--full` 2.5 min). Pictures are packed by `tools/town-art/*` (names carry a hash; the scenes' own pictures carry `?v=`).
+  - Goods up to level 30 and two-storey homes are open (`RELEASE` in `goods.ts`); six buildings without a picture wait in `LATER` (`catalog.ts`).
+  - The demo buttons under the tabs: «заново» (grown town, level 12), «с нуля» (a newcomer), «полный колос», «покупка».
+  - Not proven when this was written: any real phone (smoothness, heat, sound on an iPhone), whether the riddle is fun for people. Not built: «Мастерство», the town in the league, «Мир» showing one's own town.
+  - `/app/demo`'s card shows a still of the town (`public/site/app/demo/town.webp`), it grows into the game's first screen; take a new still if the grown town's look changes.
 - **No tenge and no minus on a game button (owner, 01.01.2027: «−100 ₸» reads as a charge, «отталкивает»).** The ingredient on its way is ten cells (`CELLS`, `Cells` in `m3/level.tsx`): a win
   fills one (`WIN_CELLS`), a guest two, the hot oven doubles; the buttons say «+1» + the ingredient's picture, the win screen shows the cells filling. The cap is the same 40 % of an ingredient (4 cells;
   a gift never costs more than 5 %), but it is reached in 4 wins instead of ~12; then the buttons promise nothing and the panel says «Остальное — за покупку». `WIN_WORTH` / `GUEST_WORTH` are gone.

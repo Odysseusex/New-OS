@@ -291,3 +291,7 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 @media (max-height: 610px) {
   .hx-ready-pic { width: min(66vw, 35dvh); } .hx-ready h2 { margin-top: 18px; font-size: 31px; } .hx-ready p { font-size: 15px; line-height: 1.25; } .hx-ready-plus { margin-top: 8px; font-size: 14.5px; } .hx-ready-go { gap: 9px; } .hx .hx-ready .gd-btn { min-height: 48px; }
 }
+/* a tablet: the win, the gift and the new level are as large there as on a phone held close, their buttons do not run from edge to edge */
+@media (min-width: 700px) and (min-height: 700px) {
+  .gd .gd-over, .gd .hx-ready, .gd .hx-prize:not(:has(.tn-f-news)) { zoom: 1.4; padding-left: max(18px, calc(50% - 200px)); padding-right: max(18px, calc(50% - 200px)); }
+}
