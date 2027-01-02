@@ -1,0 +1,47 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="robots" content="noindex"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#0277c9"><title>Дорога уровней</title>
+<link rel="preload" href="img/nunito-25.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="img/nunito-27.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=4"></head><body>
+<main id="app">
+ <img id="stagebg" src="img/stage.webp" alt=""><div id="rc"><canvas id="rays" width="640" height="640"></canvas></div>
+
+ <section id="match" class="scr">
+  <div class="hud" id="m-hud"><div class="goals" id="goals"></div><div class="moves"><b id="moves">18</b><small>ходов</small></div></div>
+  <div id="board"><canvas id="field"></canvas><div id="tiles"></div><h1 id="say"></h1></div>
+  <div id="helps">
+   <button class="help" data-h="pin" aria-label="Скалка"><img src="img/pin.webp" alt=""><i class="dot green">3</i></button>
+   <button class="help" data-h="bag" aria-label="Мешок с кремом"><img src="img/bag.webp" alt=""><i class="dot green">3</i></button>
+   <button class="help" data-h="bomb" aria-label="Бомба"><img src="img/bomb.webp" alt=""><i class="dot green">2</i></button>
+   <button class="help gear" data-sheet="pause" aria-label="Пауза"><img src="img/gear-w.webp" alt=""></button>
+  </div>
+ </section>
+
+ <section id="tower" class="scr">
+  <div id="stage"><div id="cam"><i id="psh"></i><img id="plate" src="img/plate.webp" alt=""><div id="layers"></div></div><div id="swing"><div id="sw"><img src="img/lifter.webp" alt=""><div id="held"></div></div></div></div>
+  <div class="chip big" id="t-chip"><img src="img/em-tower.webp" alt=""><b><span id="t-n">6</span>/12</b></div>
+  <button class="ib" id="t-gear" data-sheet="pause" aria-label="Пауза"><img src="img/gear-w.webp" alt=""></button>
+ </section>
+
+ <section id="win" class="scr"><div class="col"><h1>Вкуснота!</h1>
+   <div class="stars"><img src="img/gold.webp" alt=""><img src="img/gold.webp" alt=""><img src="img/gold.webp" alt=""></div>
+   <div class="prize"><img src="img/prize.webp" alt=""></div>
+   <div class="bar"><span><i id="fill"></i></span><img src="img/ear.webp" alt=""><b><span id="w-n"></span>/<span id="w-m"></span></b></div>
+   <button class="btn pink wide" id="w-go"><span class="pl"><b>Дальше</b></span></button></div></section>
+
+ <section id="gift" class="scr"><canvas id="conf"></canvas><div class="col"><h1>Ваш подарок</h1><h2>Банан в шоколаде</h2>
+   <div class="prize"><img src="img/prize.webp" alt=""><img class="sp s1" src="img/spark.webp" alt=""><img class="sp s2" src="img/spark.webp" alt=""></div>
+   <button class="btn pink wide" id="g-go"><span class="pl"><b>Забрать</b></span></button></div></section>
+
+ <section id="home" class="scr">
+  <div id="scroll"><div id="track"><div class="place" id="pl1"><div class="pic"><img alt=""></div><div class="objs"></div></div><div class="place" id="pl0"><div class="pic"><img alt=""></div><div class="objs"></div></div></div></div>
+  <button class="ib" id="h-gear" data-sheet="set" aria-label="Настройки"><img src="img/gear-w.webp" alt=""></button>
+  <button class="ib" id="h-tasks" data-sheet="tasks" aria-label="Задания"><img src="img/tasks.webp" alt=""><i class="dot red">3</i></button>
+  <div id="play">
+   <button class="btn pink" data-go="match"><img class="em" src="img/em-match.webp" alt=""><span class="pl"><b>Три в ряд</b></span></button>
+   <button class="btn blue" data-go="tower"><img class="em tw" src="img/em-tower.webp" alt=""><span class="pl"><b>Башня</b></span></button>
+  </div>
+ </section>
+
+ <div id="sheet" aria-hidden="true"><div id="dim"></div><div id="panel"><h2 id="p-h"></h2><div id="p-b"></div></div></div>
+ <div id="veil"></div>
+</main>
+<script src="sfx.js?v=4"></script><script src="app.js?v=4"></script></body></html>

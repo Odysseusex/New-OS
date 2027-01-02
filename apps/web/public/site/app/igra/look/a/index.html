@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Магазин на улице</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#2a90f6"><meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="style.css?v=4"></head>
+<body>
+<div id="app">
+  <div id="scene"><div id="world"></div></div>
+  <div id="veil"><i class="rays"></i><img class="cl c0" src="img/cloud1.webp" alt=""><img class="cl c1" src="img/cloud2.webp" alt=""></div>
+
+  <section id="home" class="scr">
+    <div class="chip lvl" data-tap data-sheet="level"><i class="fill"></i><b class="ic star"><img src="img/level.webp" alt=""><em>14</em></b></div>
+    <div class="chip coin" data-tap data-sheet="coins"><img class="ic" src="img/coin.webp" alt=""><span>1 240</span></div>
+    <div id="table">
+      <img class="tb" src="img/table.webp" alt="">
+      <button class="hero" data-tap data-sheet="gifts"><i class="csh"></i><img class="ck" src="img/hero.webp" alt="Королевский торт"></button>
+      <div class="road" data-tap data-sheet="gifts"><i class="fill"></i><img class="ic" src="img/ear.webp" alt=""><span><b>416</b>/420</span></div>
+    </div>
+    <div class="play">
+      <button class="btn g" data-tap data-go="match"><i><img class="em m" src="img/em-match.webp" alt=""><span>Три в ряд</span></i></button>
+      <button class="btn r" data-tap data-go="tower"><i><img class="em t" src="img/em-tower.webp" alt=""><span>Башня</span></i></button>
+    </div>
+    <nav class="tabs"><i class="orn"></i>
+      <a class="on" data-tap data-here><i></i><img src="img/shop.webp" alt=""><b>Пекарня</b></a>
+      <a data-tap data-sheet="gifts"><img src="img/gift.webp" alt="Подарки"></a><a data-tap data-sheet="tasks"><img src="img/tasks.webp" alt="Задания"></a>
+      <a data-tap data-sheet="set"><img src="img/gear2.webp" alt="Настройки"></a>
+    </nav>
+  </section>
+
+  <section id="match" class="scr game">
+    <div class="bg wall"></div><i class="shade"></i>
+    <div class="hud"><div class="awn"></div>
+      <div class="pan goal"><h3>Цель</h3><div class="gs"><span><img src="img/p-red.webp" alt=""><em id="g0">8</em></span><span><img src="img/box.webp" alt=""><em id="g1">6</em></span></div></div>
+      <div class="port"><img class="ck" src="img/hero.webp" alt=""></div>
+      <div class="pan num"><h3>Ходы</h3><strong id="moves">18</strong></div>
+    </div>
+    <div class="field"><div id="board"></div></div>
+    <div class="help"><button class="rnd" data-tap data-help="pin"><img src="img/pin.webp" alt="Скалка"><em>3</em></button><button class="rnd" data-tap data-help="bag"><img src="img/bag.webp" alt="Крем"><em>2</em></button><button class="rnd" data-tap data-help="whisk"><img src="img/whisk.webp" alt="Венчик"><em>1</em></button><button class="rnd cool" data-tap data-go="home"><img src="img/back.webp" alt="Назад"></button></div>
+  </section>
+
+  <section id="tower" class="scr game">
+    <div class="bg sky"></div><img class="cl c0" src="img/cloud1.webp" alt=""><img class="cl c1" src="img/cloud2.webp" alt="">
+    <div id="tw"></div>
+    <div class="hud"><div class="awn"></div>
+      <div class="pan num now"><h3>Слои</h3><strong id="tn">5</strong></div>
+      <div class="port"><img class="ck" src="img/hero.webp" alt=""></div>
+      <div class="pan num"><h3>Цель</h3><strong>10</strong></div>
+    </div>
+    <button class="rnd cool away" data-tap data-go="home"><img src="img/back.webp" alt="Назад"></button>
+  </section>
+
+  <section id="prize" class="scr over">
+    <h1>Отлично!</h1><h1 class="t2">Ваш подарок</h1>
+    <div class="stars"><img src="img/star.webp" alt=""><img src="img/star.webp" alt=""><img src="img/star.webp" alt=""></div>
+    <div class="cake"><img class="ck" src="img/hero.webp" alt="Королевский торт"><img class="ck cut" src="img/hero-cut.webp" alt=""><i class="flash"></i></div>
+    <div class="road big"><i class="fill"></i><img class="ic" src="img/ear.webp" alt=""><span><b>420</b>/420</span></div><h2>Королевский торт</h2>
+    <button class="btn g" data-tap data-go="gift"><i><span>Дальше</span></i></button><button class="btn r" data-tap data-take><i><span>Забрать</span></i></button>
+  </section>
+
+  <div id="dim"></div>
+  <div id="sheet"><div class="in"><h3></h3><div class="bd"></div><button class="x" data-tap data-close><img src="img/close.webp" alt="Закрыть"></button></div></div>
+  <canvas id="fx"></canvas>
+</div>
+<script src="sound.js?v=4"></script>
+<script src="app.js?v=4"></script>
+</body></html>
