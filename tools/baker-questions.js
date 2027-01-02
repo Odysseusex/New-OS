@@ -22,6 +22,12 @@
 // Run with NODE_PATH=/opt/node22/lib/node_modules (photos are cropped and shrunk in Chromium).
 const fs = require("fs");
 
+// Node's fetch goes past the session's proxy (and so without the key) unless it is told at start.
+if ((process.env.HTTPS_PROXY || process.env.https_proxy) && !process.env.NODE_USE_ENV_PROXY) {
+  const { status } = require("child_process").spawnSync(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, NODE_USE_ENV_PROXY: "1", NODE_NO_WARNINGS: "1" } });
+  process.exit(status ?? 1);
+}
+
 const API = process.env.BAKER_API || "https://bakery-os-api.onrender.com/api";
 const TOKEN = process.env.BAKER_TOKEN || "x"; // the session's proxy puts the real key in
 const MAX_CHARS = 880_000;
