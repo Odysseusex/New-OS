@@ -492,10 +492,14 @@ export function settle(t0: Town, c: Now): Step {
 }
 /** The box at the door is emptied with one tap. */
 export const takeBox = (t: Town): [Town, number] => { const n = t.doorBox ?? 0; return n ? [{ ...t, doorBox: 0, tokens: t.tokens + n }, n] : [t, 0]; };
-/** A quarter of the homes, two at least, takes to a new good in place of the oldest it loves. Changes the list. */
+/** A quarter of the homes, two at least, takes to a new good in place of the oldest it loves that somebody else loves too. Changes the list. */
 export function takeTo(homes: Home[], id: Id) {
   const age = (h: Home) => Math.max(0, ...h.likes.map((x) => good(x).lvl)), love = homes.map((_, i) => i).filter((i) => !homes[i].likes.includes(id)).sort((a, b) => age(homes[a]) - age(homes[b]) || a - b);
-  for (const i of love.slice(0, Math.max(2, Math.ceil(homes.length / 4)))) homes[i] = { ...homes[i], likes: [...(homes[i].likes.length > 3 ? homes[i].likes.slice(1) : homes[i].likes), id] };
+  for (const i of love.slice(0, Math.max(2, Math.ceil(homes.length / 4)))) {
+    const likes = homes[i].likes.slice();
+    if (likes.length > 3) likes.splice(Math.max(0, likes.findIndex((x) => homes.some((h, j) => j !== i && h.likes.includes(x)))), 1);
+    homes[i] = { ...homes[i], likes: [...likes, id] };
+  }
 }
 /** The town hears that the player has grown: new houses stand under a bow, a quarter of the homes takes to the new good. */
 export function levelUp(t: Town, level: number): Step {

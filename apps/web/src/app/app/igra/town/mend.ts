@@ -44,7 +44,7 @@ function dayOf(d: unknown, homes: number): Day | null {
   if ((day.phase === "road" || day.phase === "bake" || day.phase === "serve") && !day.chosen.some((id) => at.guests.some((g) => !g.got && (g.dream === id || g.or === id)))) return null;
   if (day.phase === "counter" && at.guests.every((g) => g.got)) return null;
   if (day.phase === "evening" && (day.waves as Wave[]).some((w) => w.guests.some((g: Guest) => !g.got))) return null;
-  return { ...day, n: nat(d.n), first: flag(d.first), hint: flag(d.hint), cowsFed: flag(d.cowsFed) };
+  return { ...day, n: nat(d.n), first: flag(d.first), hint: flag(d.hint), cowsFed: flag(d.cowsFed), ...(day.hands === undefined ? {} : { hands: list(d.hands).filter(ours) }) };
 }
 /** Null = no town at all. */
 export function mend(raw: unknown, now: number): Town | null {

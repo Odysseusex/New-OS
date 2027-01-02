@@ -100,8 +100,6 @@ html:has(.gd .tn-scene), body:has(.gd .tn-scene) { background: #6ea834; }
 @keyframes tn-f-m1 { 0%, 75% { opacity: 0; transform: translateY(-5px); } 77% { opacity: 1; transform: translateY(1px) scale(1.02, 0.97); } 79%, 99.9% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @keyframes tn-f-m2 { 0%, 83% { opacity: 0; transform: translateY(-5px); } 85% { opacity: 1; transform: translateY(1px) scale(1.02, 0.97); } 87%, 99.9% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @keyframes tn-f-done { 0%, 68% { opacity: 1; transform: none; } 70% { opacity: 0; transform: none; } 90% { opacity: 0; transform: translateY(-7px); } 92% { opacity: 1; transform: translateY(2px) scale(1.05, 0.95); } 94%, 100% { opacity: 1; transform: none; } }
-.gd .tn-f-window .make .choc { opacity: 1; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 170'%3E%3Cpath d='M0 0H100V98.2L98.0 105.5V114.9A5.0 5.0 0 0 1 88.0 114.9V115.2A3.0 3.0 0 0 0 82.0 115.2V139.6A5.0 5.0 0 0 1 72.0 139.6V120.9A3.0 3.0 0 0 0 66.0 120.9V134.2A4.0 4.0 0 0 1 58.0 134.2V122.1A2.2 2.2 0 0 0 53.5 122.1V150.5A5.5 5.5 0 0 1 42.5 150.5V121.9A2.5 2.5 0 0 0 37.5 121.9V128.4A4.0 4.0 0 0 1 29.5 128.4V119.6A2.8 2.8 0 0 0 24.0 119.6V137.1A5.0 5.0 0 0 1 14.0 137.1V112.6A2.2 2.2 0 0 0 9.5 112.6V114.5A4.5 4.5 0 0 1 0.5 114.5V101.2H0z'/%3E%3C/svg%3E") 0 -143px / 84px 143px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 170'%3E%3Cpath d='M0 0H100V98.2L98.0 105.5V114.9A5.0 5.0 0 0 1 88.0 114.9V115.2A3.0 3.0 0 0 0 82.0 115.2V139.6A5.0 5.0 0 0 1 72.0 139.6V120.9A3.0 3.0 0 0 0 66.0 120.9V134.2A4.0 4.0 0 0 1 58.0 134.2V122.1A2.2 2.2 0 0 0 53.5 122.1V150.5A5.5 5.5 0 0 1 42.5 150.5V121.9A2.5 2.5 0 0 0 37.5 121.9V128.4A4.0 4.0 0 0 1 29.5 128.4V119.6A2.8 2.8 0 0 0 24.0 119.6V137.1A5.0 5.0 0 0 1 14.0 137.1V112.6A2.2 2.2 0 0 0 9.5 112.6V114.5A4.5 4.5 0 0 1 0.5 114.5V101.2H0z'/%3E%3C/svg%3E") 0 -143px / 84px 143px no-repeat; animation: tn-f-pour 9s linear infinite; }
-@keyframes tn-f-pour { 0%, 73% { opacity: 0; -webkit-mask-position: 0 -62px; mask-position: 0 -62px; } 75% { opacity: 1; -webkit-mask-position: 0 -58px; mask-position: 0 -58px; } 89%, 100% { opacity: 1; -webkit-mask-position: 0 0; mask-position: 0 0; } }
 .gd .tn-f-window .steam { position: absolute; inset: 0; display: grid; place-items: center; }
 .gd .tn-f-window .guest { position: absolute; z-index: 2; right: -30px; bottom: -9px; width: 54px; height: 54px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 40% 30%, #eaf8ff, #9fd6f7); box-shadow: 0 0 0 3px #fff7e4, 0 4px 8px rgba(50, 25, 0, 0.4); animation-delay: -0.5s; }
 .gd .tn-f-window .guest img { margin: 3px 0 0 2px; }
@@ -231,7 +229,6 @@ html:has(.gd .tn-scene), body:has(.gd .tn-scene) { background: #6ea834; }
   .gd .tn-f-deck { max-width: 640px; }
   .gd .tn-f-hud { left: 18px; right: 18px; }
 }
-@media (prefers-reduced-motion: reduce) { .gd .tn-f-window .choc { -webkit-mask: none; mask: none; } }
 
 /* ── in the cards of the other screens ── */
 .tn-f-guard { position: absolute; inset: 0; }

@@ -162,7 +162,7 @@ function corners() {
     n++; if (a?.home !== big.home || d.waves[2].rule !== "birthday" || !d.waves[2].guests.some((g) => g.candle && g.home === big.home)) wrong++;
   }
   check("1.3 the birthday comes to the home that had the cake in its window", !wrong && n > 0, `${n} times`);
-  let seen = 0, tries = 0; for (let k = 0; k < 60; k++) { let t = { ...grown(12, k), tokens: 1e6 }; t = R.newDay(t, { now: NOW, level: 12 }); t = { ...t, day: null, days: t.days + 1 }; const h = t.homes.length; const b = R.buyHome(t, 13, 0); t = b[0]; const d = R.newDay(t, { now: NOW, level: 13 }).day; tries++; seen += d.waves.some((w) => w.guests.some((g) => g.home === h)); }
+  let seen = 0, tries = 0; for (let k = 0; k < 300; k++) { let t = { ...grown(12, k), tokens: 1e6 }; t = R.newDay(t, { now: NOW, level: 12 }); t = { ...t, day: null, days: t.days + 1 }; const h = t.homes.length; const b = R.buyHome(t, 13, 0); t = b[0]; const d = R.newDay(t, { now: NOW, level: 13 }).day; tries++; seen += d.waves.some((w) => w.guests.some((g) => g.home === h)); }
   check("7.1 an invited family comes to the door the next day", seen / tries > 0.9, pct(seen / tries));
   let more = 0, bad1 = 0; for (let l = 5; l <= 18; l++) { const t = R.feast({ ...grown(l, l), tokens: 600 }, l), d = R.newDay(t, { now: NOW, level: l }).day; d.waves.forEach((w, i) => { if (w.guests.length !== Math.min(6, C.guestsAt(l, i) + 2)) more++; for (const o of d.offer.length ? d.offer : [null]) if (!W.oneTrip(w, o).length) bad1++; }); if (!t.box.some((x) => x.kind === "flags" && x.date)) more++; }
   check("7.2 «Праздник»: more guests at every wave, still one trip, dated flags remain", !more && !bad1);

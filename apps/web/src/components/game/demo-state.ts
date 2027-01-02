@@ -59,7 +59,8 @@ export const playPart = (i: number, swap?: Record<number, string>) => Math.round
 export const playRoom = (r: Road) => Math.max(0, Math.min(playPart(r.i, r.swap) - r.play, earsTo(r.i, r.swap) - r.buy - r.play));
 /** All played ears lie on this gift up to its part, the rest waits. */
 const settled = (r: Road): Road => {
-  const all = r.play + (r.spare ?? 0), play = Math.min(all, playPart(r.i, r.swap)), { spare: _, ...rest } = r;
+  const all = r.play + (r.spare ?? 0), play = Math.min(all, playPart(r.i, r.swap)), rest: Road = { ...r };
+  delete rest.spare;
   return all > play ? { ...rest, play, spare: all - play } : { ...rest, play };
 };
 /** Goes along the road and passes as many gifts as the ears allow. Only bought ears go on into the next gift. */

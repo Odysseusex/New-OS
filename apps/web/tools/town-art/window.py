@@ -6,7 +6,7 @@ K = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/site/
 STAGES = {
     "patyr": "patyr-disc patyr-pressed patyr-seeds patyr", "bun-crumb": "bun-crumb-raw bun-crumb-strewn bun-crumb", "baguette": "baguette-raw baguette-cut baguette", "borodinsky": "borodinsky-raw borodinsky",
     "village": "village-raw village-cut village", "vatrushka": "vatrushka-pressed vatrushka-curd vatrushka-filled vatrushka", "cr-nutella": "croissant-raw croissant croissant-nuts", "cr-pistachio": "croissant-raw croissant croissant-pist",
-    "cr-banoffee": "croissant-raw croissant croissant-banoffee", "cloud": "cloud-base cloud", "norwegian": "norwegian-low norwegian-fill norwegian", "banana": "banana-cream banana-choc banana", "frambini": "frambini-white frambini-smooth frambini-done",
+    "cr-banoffee": "croissant-raw croissant croissant-banoffee", "cloud": "cloud-base cloud", "norwegian": "norwegian-low norwegian-fill norwegian", "banana": "frambini-sponge banana-choc banana", "frambini": "frambini-sponge frambini-cream frambini-done",
     "meringue-roll": "meringue-roll-plain meringue-roll", "tiramisu": "tiramisu-cream tiramisu", "three-choc": "three-choc-white three-choc", "pistachio-dessert": "pistachio-dessert-bare pistachio-dessert", "san-sebastian": "san-sebastian-bare san-sebastian",
 }
 W, H = 180, 200
