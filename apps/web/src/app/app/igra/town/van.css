@@ -1,0 +1,8 @@
+/* The van from the side (van.tsx), shared by the counter and the road. */
+.gd .tn-van { position: relative; flex: none; pointer-events: none; }
+.gd .tn-van img { display: block; max-width: none; }
+.gd .tn-van__trailer { position: absolute; top: 0; }
+.gd .tn-van__body { position: absolute; inset: 0; }
+.gd .tn-van__body > img { position: absolute; left: 0; top: 0; }
+.gd .tn-van__place, .gd .tn-van__sack { position: absolute; }
+.gd .tn-van__wheel { position: absolute; }

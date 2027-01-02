@@ -1,0 +1,122 @@
+/* The road (road.tsx). Moves by transform and opacity only. */
+.gd .tn-road { position: absolute; inset: 0; z-index: 14; overflow: hidden; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: linear-gradient(#56adf8, #8ecdfc calc(var(--hz) * 0.72), #d6f0fb var(--hz), #9ccb56 0); }
+.gd .tn-road.morning { background: linear-gradient(#63b2f7, #a9dcf8 calc(var(--hz) * 0.5), #ffe6c6 calc(var(--hz) * 0.86), #ffd3ad var(--hz), #9ccb56 0); }
+.gd .tn-road.gold { background: linear-gradient(#5aaaf0, #a9d6ee calc(var(--hz) * 0.36), #ffe3a4 calc(var(--hz) * 0.72), #ffb45c var(--hz), #9ccb56 0); }
+.gd .tn-road > * { opacity: 0; transition: opacity 0.22s; }
+.gd .tn-road.on > * { opacity: 1; }
+.gd .tn-road img { display: block; max-width: none; pointer-events: none; -webkit-user-drag: none; }
+.gd .tn-rd-sky { position: absolute; inset: 0; will-change: transform; }
+.gd .tn-rd-sky img { position: absolute; opacity: 0.9; height: auto; }
+.gd .tn-rd-sky .balloon { position: absolute; animation: tn-rd-float 5s ease-in-out infinite alternate; }
+.gd .tn-rd-sky .balloon img { position: static; width: 100%; height: 100%; opacity: 1; }
+@keyframes tn-rd-float { from { transform: translate(-6px, 4px) rotate(-1.5deg); } to { transform: translate(8px, -6px) rotate(1.5deg); } }
+.gd .tn-rd-strip { position: absolute; left: 0; will-change: transform; }
+.gd .tn-rd-near { position: absolute; inset: 0; z-index: 7; }
+.gd .tn-rd-group { position: absolute; left: 0; top: 0; will-change: transform; }
+.gd .tn-rd-at { position: absolute; display: block; }
+.gd .tn-rd-at > img { width: 100%; height: 100%; }
+.gd .tn-rd-van { position: absolute; left: 0; will-change: transform; z-index: 8; }
+.gd .tn-rd-van .shade { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(70, 36, 8, 0.72), rgba(70, 36, 8, 0.3) 62%, rgba(70, 36, 8, 0)); }
+.gd .tn-rd-van .tn-van__body { transform-origin: 50% 88%; will-change: transform; }
+.gd .tn-rd-van .tn-van__wheel { will-change: transform; }
+.gd .tn-rd-layer { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.gd .tn-road .tn-flying, .gd .tn-road .tn-bit { position: absolute; left: 0; top: 0; will-change: transform; }
+
+/* what is still to be fetched stands in the van as a pale wish */
+.gd .tn-road .tn-van__place, .gd .tn-road .tn-van__sack { opacity: 0.5; transform-origin: 50% 97%; }
+.gd .tn-road .tn-van__place:not(.have) img { filter: brightness(1.45) saturate(0.85); }
+.gd .tn-road .tn-van__sack { opacity: 0; scale: 1.34; translate: 0 -7%; }
+.gd .tn-road .tn-van__place.have, .gd .tn-road .tn-van__sack.have, .gd .tn-road .tn-van__place.cat { opacity: 1; }
+.gd .tn-road .tn-van__place.gone, .gd .tn-road .tn-van__sack.gone { opacity: 0; }
+
+/* the mill */
+.gd .tn-rd-hub { transform: matrix(0.9, 0.3, 0, 1, 0, 0); }
+.gd .tn-rd-sails { position: absolute; will-change: transform; }
+/* the farm */
+.gd .tn-rd-cow img { position: absolute; left: 0; bottom: 0; width: auto; visibility: hidden; transform-origin: 40% 100%; }
+.gd .tn-rd-cow:not([data-m]) .m-look, .gd .tn-rd-cow[data-m="half"] .m-half, .gd .tn-rd-cow[data-m="eats"] .m-eats, .gd .tn-rd-cow[data-m="glad"] .m-glad { visibility: inherit; }
+.gd .tn-rd-cow[data-m="eats"] .m-eats { animation: tn-rd-munch 0.3s ease-in-out infinite alternate; }
+.gd .tn-rd-cow[data-m="glad"] .m-glad { animation: tn-rd-chew 0.34s ease-in-out infinite alternate; }
+.gd .tn-rd-cow:not([data-m]) .m-look { animation: tn-rd-chew 1.4s ease-in-out infinite alternate; }
+@keyframes tn-rd-munch { to { transform: scale(1.02, 0.965); } }
+@keyframes tn-rd-chew { to { transform: scale(1.012, 0.984); } }
+.gd .tn-rd-cow i { position: absolute; left: 4%; right: 2%; top: -14%; bottom: -46%; }
+.gd .tn-rd-bran { transform: translateY(6%) scaleY(0); transform-origin: 50% 100%; transition: transform 0.36s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.gd .tn-rd-bran.full { transform: none; }
+.gd .tn-rd-pipe { position: absolute; left: 0; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.gd .tn-rd-pipe .rim { stroke: #4f8fb4; stroke-width: 18; }
+.gd .tn-rd-pipe .glass { stroke: #a4d6f2; stroke-width: 14.5; }
+.gd .tn-rd-pipe .brass { fill: #f2b33a; stroke: #a5660f; stroke-width: 1.5; }
+.gd .tn-rd-pipe .milk { stroke: #fffaf0; stroke-width: 10; stroke-dasharray: 1 1.2; stroke-dashoffset: 1; transition: stroke-dashoffset 0.34s ease-out; }
+.gd .tn-rd-pipe .shine { stroke: #fff; stroke-width: 2.4; transform: translate(-3.4px, -2.4px); opacity: 0.85; }
+.gd .tn-rd-churn { transform-origin: 50% 100%; }
+.gd .tn-rd-churn.works { animation: tn-rd-churn 0.24s ease-in-out 4 alternate; }
+@keyframes tn-rd-churn { from { transform: rotate(-2.4deg) scale(1.03, 0.96); } to { transform: rotate(2.4deg) scale(0.98, 1.04); } }
+/* empty until the milk runs */
+.gd .tn-rd-churn .dry { position: absolute; left: 16%; top: 11%; width: 68%; height: 19%; border-radius: 50%; background: radial-gradient(#4f260b, #7a4217); transition: opacity 0.4s 0.15s; }
+.gd .tn-rd-churn.full .dry { opacity: 0; }
+.gd .tn-rd-shade { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(38, 70, 8, 0.42), rgba(38, 70, 8, 0)); }
+.gd .tn-rd-leg { position: absolute; border-radius: 0 0 4px 4px; background: linear-gradient(90deg, #7c4214, #c67a34 40%, #8a4a18); }
+/* the garden */
+.gd .tn-rd-tap { position: absolute; }
+.gd .tn-rd-rain i { position: absolute; left: calc(var(--s) * -2); width: calc(var(--s) * 4); height: calc(var(--s) * 6.5); border-radius: 50%; background: linear-gradient(#fff, #8fd6ff); opacity: 0; }
+.gd .tn-rd-group.garden .tn-rd-rain i { animation: tn-rd-drop 1s linear var(--d) infinite; }
+/* thrown up and aside, falls in a bow */
+@keyframes tn-rd-drop {
+  0% { transform: none; opacity: 0; } 6% { opacity: 1; }
+  20% { transform: translate(calc(var(--s) * var(--a) * 0.2), calc(var(--s) * -27)); }
+  40% { transform: translate(calc(var(--s) * var(--a) * 0.4), calc(var(--s) * -38)); }
+  60% { transform: translate(calc(var(--s) * var(--a) * 0.6), calc(var(--s) * -33)); }
+  80% { transform: translate(calc(var(--s) * var(--a) * 0.8), calc(var(--s) * -12)); opacity: 0.95; }
+  100% { transform: translate(calc(var(--s) * var(--a)), calc(var(--s) * 25)); opacity: 0; }
+}
+.gd .tn-rd-fly { position: absolute; z-index: 2; animation: tn-rd-roam 3.8s ease-in-out infinite alternate; }
+.gd .tn-rd-fly.f1 { animation-duration: 4.6s; animation-delay: -2s; } .gd .tn-rd-fly.f2 { animation-duration: 5.2s; animation-delay: -3s; }
+.gd .tn-rd-fly svg { position: absolute; top: 0; right: 0; transform-origin: 100% 50%; animation: tn-rd-flap-l 0.17s linear infinite alternate; }
+.gd .tn-rd-fly svg:last-child { animation-name: tn-rd-flap-r; }
+.gd .tn-rd-fly .wing { fill: #ff9a2e; stroke: #7a3208; stroke-width: 1.1; } .gd .tn-rd-fly .vein { fill: none; stroke: #ffe08a; stroke-width: 1.5; stroke-linecap: round; }
+.gd .tn-rd-fly.f1 .wing { fill: #fff; stroke: #5f84b8; } .gd .tn-rd-fly.f1 .vein { stroke: #9fd0ff; }
+.gd .tn-rd-fly.f2 .wing { fill: #ff7fb0; stroke: #96285a; }
+@keyframes tn-rd-flap-l { from { transform: rotate(14deg); } to { transform: rotate(14deg) scaleX(0.42); } }
+@keyframes tn-rd-flap-r { from { transform: rotate(14deg) scaleX(-1); } to { transform: rotate(14deg) scaleX(-0.42); } }
+@keyframes tn-rd-roam { 0% { transform: translate(-16px, 8px); } 30% { transform: translate(14px, -22px); } 60% { transform: translate(40px, 2px); } 100% { transform: translate(64px, -26px); } }
+/* the train comes down its rails */
+.gd .tn-rd-rails { position: absolute; fill: none; overflow: visible; }
+.gd .tn-rd-train { position: absolute; inset: 0; opacity: 0; transform: translate(calc(var(--s) * -124), calc(var(--s) * -72)) scale(0.5); }
+.gd .train .tn-rd-train { opacity: 1; transform: none; transition: transform 0.78s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.16s; }
+
+/* who sells and what is sold */
+.gd .tn-rd-seller { position: absolute; z-index: 5; transform-origin: 50% 100%; }
+.gd .tn-rd-seller img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.gd .tn-rd-seller .glad { opacity: 0; }
+.gd .tn-rd-seller.paid .glad { opacity: 1; }
+.gd .tn-rd-crate { position: absolute; z-index: 8; transform-origin: 50% 97%; }
+.gd .tn-rd-crate > img { position: relative; width: 100%; height: 100%; }
+.gd [data-crate] { visibility: hidden; }
+.gd [data-crate].out { visibility: inherit; }
+.gd .tn-rd-crate.gone { visibility: hidden; }
+.gd .tn-rd-crate .hit { position: absolute; left: 0; right: 0; top: -62%; bottom: -62%; }
+.gd .tn-rd-glow { position: absolute; z-index: 7; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 252, 214, 1) 30%, rgba(255, 236, 130, 0.85) 52%, rgba(255, 226, 90, 0)); opacity: 0; transition: opacity 0.2s; }
+.gd .ask-crates .tn-rd-glow:not(.gone) { opacity: 1; animation: tn-rd-glow 0.7s ease-in-out infinite alternate; }
+@keyframes tn-rd-glow { from { transform: scale(0.86); } to { transform: scale(1.06); } }
+.gd .tn-rd-crate .tag { position: absolute; left: 50%; bottom: -7%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 1px 7px 1px 3px; border-radius: 99px; background: linear-gradient(#fffdf5, #ffe9c2); box-shadow: 0 0 0 1.5px #b9783a, 0 2px 4px rgba(60, 24, 0, 0.4); color: #6b3a17; font-weight: 900; line-height: 1.35; }
+/* the bakery takes everything in */
+.gd .tn-rd-bakery { transform-origin: 50% 92%; }
+.gd .tn-rd-bakery .inside { position: absolute; left: 63.4%; top: 56%; width: 9.6%; height: 17%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 240, 170, 0.95), rgba(255, 196, 70, 0.6) 50%, rgba(255, 180, 50, 0)); opacity: 0; transform: scale(0.5); transition: opacity 0.2s, transform 0.3s; }
+.gd .tn-rd-bakery .inside.open { opacity: 1; transform: scale(2.1); }
+.gd .tn-rd-bakery .smoke, .gd .tn-rd-engine .smoke { position: absolute; left: 65.5%; top: 9%; width: 7%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0)); animation: tn-rd-smoke 3.3s linear infinite; }
+/* the same smoke, quicker, over the engine's chimney */
+.gd .tn-rd-engine .smoke { left: 62%; top: 10%; width: 16%; animation-duration: 1.5s; }
+@keyframes tn-rd-smoke { 0% { transform: scale(0.5); opacity: 0; } 15% { opacity: 0.85; } 100% { transform: translate(60%, -260%) scale(2.6); opacity: 0; } }
+
+.gd .tn-rd-light { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.gd .tn-road.morning .tn-rd-light { background: linear-gradient(rgba(255, 196, 150, 0) 22%, rgba(255, 186, 120, 0.17) 46%, rgba(255, 170, 110, 0.1)); }
+.gd .tn-road.gold .tn-rd-light { background: linear-gradient(rgba(255, 166, 70, 0) 10%, rgba(255, 158, 50, 0.24) 46%, rgba(255, 130, 30, 0.17)); }
+.gd .tn-rd-finger { position: absolute; z-index: 31; pointer-events: none; }
+.gd .tn-road.on > .tn-rd-finger { opacity: 0; animation: tn-rd-finger 1.5s ease-in-out 0.5s infinite; }
+.gd .tn-rd-finger img { width: 100%; height: 100%; filter: drop-shadow(0 3px 3px rgba(60, 20, 0, 0.35)); }
+@keyframes tn-rd-finger { 0% { transform: translate3d(var(--a), 12px, 0) scale(1.15); opacity: 0; } 14% { transform: translate3d(var(--a), 0, 0); opacity: 1; } 72% { transform: translate3d(var(--b), 0, 0); opacity: 1; } 88%, 100% { transform: translate3d(var(--b), 14px, 0) scale(1.1); opacity: 0; } }
+.gd .tn-rd-word { position: absolute; z-index: 31; pointer-events: none; overflow: visible; }
+.gd .tn-rd-word text { font: 900 39px var(--font-gd), system-ui, sans-serif; text-anchor: middle; fill: #fff; stroke: #8a4213; stroke-width: 9; paint-order: stroke; stroke-linejoin: round; }
+.gd .tn-road.on > .tn-rd-word { animation: tn-rd-word 1.5s ease-out both; }
+@keyframes tn-rd-word { 0% { transform: scale(0.3); opacity: 0; } 16% { transform: scale(1.12); opacity: 1; } 26%, 74% { transform: none; opacity: 1; } 100% { transform: translateY(-22px); opacity: 0; } }

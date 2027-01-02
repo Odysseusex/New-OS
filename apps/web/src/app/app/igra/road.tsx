@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CHAPTER, earsOf, earsTo, earsWord, fmt, giftAt, goodArt, isCake, otherGifts, playRoom, type Road } from "@/components/game/demo-state";
+import { CHAPTER, earsOf, earsTo, earsWord, fmt, giftAt, goodArt, isCake, otherGifts, playRoom, swapped, type Road } from "@/components/game/demo-state";
 import { Bar, Ear } from "./bits";
 import { GiftBox } from "./icons";
 import type { Fx } from "./fx";
@@ -46,7 +46,7 @@ export function RoadView({ road, chooser, fx, onSwap }: { road: Road; /** May ch
         <OnTop><Panel title="Что хочешь?" onClose={() => { fx.tap(); setChange(null); }}>
           <div className="rd-pick">
             {otherGifts(change).map((g) => {
-              const n = earsTo(change, { ...road.swap, [change]: g.id }), on = giftAt(change, road.swap).id === g.id, off = change === road.i && n <= road.buy + road.play && !on;
+              const n = earsTo(change, { ...road.swap, [change]: g.id }), on = giftAt(change, road.swap).id === g.id, off = !on && !swapped(road, change, g.id);
               return (
                 <button key={g.id} className={on ? "on" : ""} disabled={off} onClick={() => { fx.pop(); onSwap(change, g.id); setChange(null); }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}

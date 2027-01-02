@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { GAME_STREAK_BONUS, streakBonusPercent } from "@bakery-os/shared";
+import { TOWN } from "@/app/app/igra/m3/switch";
 
 // ONE invented customer for the whole design demo: the app (/app/demo) and the game (/app/igra) read the same state, so a
 // figure never differs between two screens. Kept in this browser only — no login, no API.
@@ -50,20 +51,34 @@ const need = (i: number, g: Good) => (i < CHAPTER && giftAt(i).id === g.id ? FIR
 export const earsTo = (i: number, swap?: Record<number, string>) => need(i, giftAt(i, swap));
 
 /** Where the customer stands: gift `i` is next, `buy` and `play` ears have been gathered for it. */
-export interface Road { i: number; buy: number; play: number; swap?: Record<number, string> }
+export interface Road { i: number; buy: number; play: number; swap?: Record<number, string>; /** Played ears above what playing may cover of this gift (a cheaper one was chosen): they wait for the next. */ spare?: number }
 export const earsOf = (r: Road) => Math.min(earsTo(r.i, r.swap), r.buy + r.play);
-/** What a win adds now. Nothing when playing has covered its part of this gift: the rest of it is bought. */
-export const playRoom = (r: Road) => Math.max(0, Math.round(earsTo(r.i, r.swap) * PLAY_PART) - r.play);
-/** Goes along the road and passes as many gifts as the ears allow. */
+/** How many ears of a gift may be played. */
+export const playPart = (i: number, swap?: Record<number, string>) => Math.round(earsTo(i, swap) * PLAY_PART);
+/** What playing may still add now: never more than its part of this gift, never more than is missing. Nothing = the rest is bought. */
+export const playRoom = (r: Road) => Math.max(0, Math.min(playPart(r.i, r.swap) - r.play, earsTo(r.i, r.swap) - r.buy - r.play));
+/** All played ears lie on this gift up to its part, the rest waits. */
+const settled = (r: Road): Road => {
+  const all = r.play + (r.spare ?? 0), play = Math.min(all, playPart(r.i, r.swap)), { spare: _, ...rest } = r;
+  return all > play ? { ...rest, play, spare: all - play } : { ...rest, play };
+};
+/** Goes along the road and passes as many gifts as the ears allow. Only bought ears go on into the next gift. */
 export function walk(r: Road, add: { buy?: number; play?: number }): { road: Road; won: Good[] } {
-  const road: Road = { ...r, buy: r.buy + (add.buy ?? 0), play: r.play + Math.min(add.play ?? 0, playRoom(r)) }, won: Good[] = [];
+  let road: Road = { ...r, play: r.play + Math.min(Math.max(0, add.play ?? 0), playRoom(r)) };
+  road.buy += add.buy ?? 0;
+  const won: Good[] = [];
   for (let n = earsTo(road.i, road.swap); road.buy + road.play >= n; n = earsTo(road.i, road.swap)) {
     won.push(giftAt(road.i, road.swap));
-    road.buy = Math.max(0, road.buy + road.play - n);
-    road.play = 0;
-    road.i++;
+    road = settled({ ...road, i: road.i + 1, buy: Math.max(0, road.buy - (n - road.play)), play: 0 });
   }
   return { road, won };
+}
+/** Another good for gift `i`; null = it would be passed at once (the last ear is still to be earned). */
+export function swapped(r: Road, i: number, id: string): Road | null {
+  const swap = { ...r.swap, [i]: id };
+  if (i !== r.i) return { ...r, swap };
+  const road = settled({ ...r, swap });
+  return road.buy + road.play < earsTo(i, swap) ? road : null;
 }
 
 export const LEVEL_PERCENT = 3; // the example customer's card is «Серебро»
@@ -79,7 +94,8 @@ export interface DemoState {
 }
 export const DEMO_START: DemoState = {
   streak: 3, weekDone: false, points: 1240,
-  road: { i: 1, buy: 31, play: 10 },
+  // with the town: four ears short of «Норвежский, порционный», and a day of the town brings four
+  road: TOWN ? { i: 3, buy: 96, play: 50 } : { i: 1, buy: 31, play: 10 },
   coupons: [], seenCoupons: 0, sound: true, intro: false,
   history: [
     { title: "Покупка · 1 300 ₸", sub: "На прошлой неделе", points: 52, kind: "buy" },
@@ -149,11 +165,10 @@ export function useDemo() {
   const shown = useCallback((id: string, given: boolean) => patch((s) => ({ ...s, coupons: s.coupons.map((c) => (c.id === id ? { ...c, fresh: false, given } : c)) })), [patch]);
   /** Another good for a gift still ahead. */
   const swap = useCallback((i: number, id: string) => patch((s) => {
-    const road = { ...s.road, swap: { ...s.road.swap, [i]: id } };
-    // a cheaper one chosen with the ears already there: the last ear is still to be earned
-    return earsTo(i, road.swap) > road.buy + road.play || i > road.i ? { ...s, road } : s;
+    const road = swapped(s.road, i, id);
+    return road ? { ...s, road } : s;
   }), [patch]);
-  const reset = useCallback(() => patch((s) => ({ ...DEMO_START, sound: s.sound, intro: s.intro })), [patch]);
+  const reset = useCallback((road: Road = DEMO_START.road) => patch((s) => ({ ...DEMO_START, road, sound: s.sound, intro: s.intro })), [patch]);
   return { state, loaded, patch, buy, play, shown, swap, reset };
 }
 

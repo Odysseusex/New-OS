@@ -82,19 +82,20 @@ export function GiftReady({ good, days, fx, onTake, onGive }: { good: Good; days
 
 const HELPER = { pin: ["pin", "Скалка"], rocket: ["rocketH", "Ракета"], bomb: ["bomb", "Бомба"] } as const;
 /** A new level: the star, the title if it is a new one, and the place that has opened. */
-export function LevelUp({ level, ears, fx, onDone }: { level: number; /** What the level adds to the road of gifts. */ ears: number; fx: Fx; onDone: () => void }) {
+export function LevelUp({ level, ears, news, fx, onDone }: { level: number; /** What the town brings at this level, in pictures: it takes the place of the new bakery of «Мир». */ news?: React.ReactNode; /** What the level adds to the road of gifts. */ ears: number; fx: Fx; onDone: () => void }) {
   useBack(onDone);
   useEffect(() => { fx.big(); }, [fx]);
-  const no = titleNo(level), fresh = titleNo(level - 1) < no ? titleAt(no) : null, { index, step } = placeOf(level), place = step === 0 ? placeAt(index) : null, h = HELPER[helperOf(level)];
+  const no = titleNo(level), fresh = titleNo(level - 1) < no ? titleAt(no) : null, { index, step } = placeOf(level), place = step === 0 && !news ? placeAt(index) : null, h = HELPER[helperOf(level)];
   return (
     <div className="hx-prize">
       <div className="gd-rays" />
       <div className="hx-prize-body">
-        <span className="box"><Badge level={level} size={place ? 104 : 190} /></span>
+        <span className="box"><Badge level={level} size={place ? 104 : news ? 132 : 190} /></span>
         <h2>{fresh ? fresh.name : place ? "Новая пекарня!" : `Уровень ${level}`}</h2>
         {fresh && <p>{fresh.gives}</p>}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {place && <div className="new-isle"><img src={isle(place)} alt="" /><span className="wd-plate now"><b>{place.name.split(" · ")[0]}</b></span></div>}
+        {news}
         <div className="hx-gots"><span><Pic name={h[0]} size={46} /><b>+1</b></span>{ears > 0 && <span><Ear size={42} /><b>+{ears}</b></span>}</div>
       </div>
       <button className="gd-btn" onClick={onDone}>{place ? "Открыть пекарню" : "Дальше"}</button>
