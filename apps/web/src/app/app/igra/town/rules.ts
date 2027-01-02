@@ -1,10 +1,10 @@
-import { power } from "../m3/progress";
+import { helperOf, power } from "../m3/progress";
 import {
   DECOR, FEAST, FEAST_FROM, FIRST_HOMES, FOUND, GARDEN, ONCE, PAY, PLEASED, PLOTS, PUBLIC, READY, RULES, STOREY, YARD_STEPS,
   homePrice, homesAt, isFixedPlot, isOpen, kind, netAt, newsAt, plotCell, plotNeed, type News,
 } from "./catalog";
-import { CRATE, FLOUR_PRICE, GOODS, RELEASE, YARDS, dreamPays, good, isGood, isSweet, newestGood, openGoods, standOf } from "./goods";
-import { layStreets, niceSpot, path, planLand, spotFor } from "./layout";
+import { CRATE, FLOUR_PRICE, RELEASE, YARDS, dreamPays, good, isGood, isSweet, newestGood, openGoods, standOf } from "./goods";
+import { layStreets, niceSpot, path, paths, planLand, spotFor } from "./layout";
 import { ROAD, canPlace, cellOf, middle, put, taken } from "./place";
 import { random } from "../m3/rand";
 import { SEASON, SEASON_DAYS, TILES, gift, hash, hint, makeDay, oneTrip, plan, planOf, seasonHomes, seats, shuffle, takes, wave, wished } from "./waves";
@@ -35,7 +35,7 @@ export type Did =
   | { t: "built"; id: number; kind: Id; i: number; j: number } | { t: "land"; plot: number; found: Id } | { t: "storey"; home: number; storey: number }
   | { t: "tiles"; n: number; why: "held" | "help" | "lunch" | "work" | "door" }
   | { t: "help"; good: Id | "any"; from: Game | "shop" }
-  | { t: "helper" }
+  | { t: "helper"; what: NonNullable<Pay["helper"]> }
   | { t: "flower"; n: number }
   | { t: "big"; begun: 0 | 1 | 2; home?: number }
   | { t: "arrived"; what: 0 | 1 | 2; kind?: Id; home?: number }
@@ -58,8 +58,9 @@ const has = (t: Town, id: Id) => t.things.some((x) => x.kind === id) || t.box.so
 
 /* ════ the day ════ */
 /** «Печём»: the day goes on where it was left, or a new one begins. */
-export function newDay(t: Town, c: Now): Town {
-  if (t.day) return t;
+export function newDay(t0: Town, c: Now): Town {
+  if (t0.day) return t0;
+  const t = rollDay(t0, c);
   const old = t.season.homes.length === 0 || t.days - t.season.from >= SEASON_DAYS || (t.season.homes.length < SEASON && t.homes.length > t.season.homes.length);
   const s = old ? { ...t, season: { from: t.days, homes: seasonHomes(t, t.days, c.level) } } : t;
   return { ...s, day: makeDay(s, s.days, c.level) };
@@ -120,8 +121,9 @@ export function arrived(t: Town): Town {
 }
 /** The good that lies ready for the hand: the newest one without its lace, else a cake, else the newest. */
 export function byHand(t: Town): Id | null {
-  const a = (t.day?.chosen ?? []).map(good).sort((x, y) => y.lvl - x.lvl);
-  return (a.find((g) => standOf(t.goods[g.id]?.clean ?? 0) === 0) ?? a.find((g) => isSweet(g.id)) ?? a[0])?.id ?? null;
+  // not the same one again on the same day while another is in the order
+  const mine = t.day?.hands ?? [], all = (t.day?.chosen ?? []).map(good).sort((x, y) => y.lvl - x.lvl), other = all.filter((g) => !mine.includes(g.id)), a = other.length ? other : all;
+  return (a.find((g) => standOf(t.goods[g.id]?.clean ?? 0) === 0) ?? a.find((g) => g.family === "cake") ?? a.find((g) => isSweet(g.id)) ?? a[0])?.id ?? null;
 }
 export interface Made { good: Id; clean: boolean; line?: number[] }
 /** Everything is out of the oven. `hand` = what was made with the finger. */
@@ -133,7 +135,7 @@ export function baked(t: Town, hand: Made | null): Town {
     const g = goods[id] ?? { made: 0, clean: 0 }, mine = hand?.good === id ? hand : null, line = mine?.line?.slice(0, 64);
     goods[id] = { ...g, made: g.made + 1, clean: g.clean + (mine?.clean ? 1 : 0), ...(line ? { first: g.first ?? line, last: line } : {}) };
   }
-  return withDay({ ...t, goods }, { phase: "serve" });
+  return withDay({ ...t, goods }, { phase: "serve", ...(hand ? { hands: [...(d.hands ?? []), hand.good] } : {}) });
 }
 
 export interface Served {
@@ -227,18 +229,21 @@ function flower(t: Town, c: Now, did: Did[]): Town {
   did.push({ t: "flower", n: t.gift.flowers + 1 });
   return { ...t, gift: { ...t.gift, flowers: t.gift.flowers + 1 } };
 }
+/** In these first days even clouded suns pay in full: every one of them ends with something new to bake. */
+const quick = (day: number) => day > 0 && day < 5;
 /** The day is over: suns become stars, lunch goes to the builders. `Pay` is everything the day brings. */
 export function evening(t0: Town, c: Now): [Town, Pay, Did[]] {
   const d = t0.day, did: Did[] = [];
   if (d?.phase !== "evening") return [t0, { stars: 0, ears: 0, quarters: 0, tokens: 0, opened: [] }, did];
   let t = rollDay(t0, c);
-  const gold = d.suns.filter((x) => x === 1).length, suns = Math.max(1, gold) * (c.hot ? 2 : 1), ears = c.full ? 0 : Math.min(c.room ?? Infinity, power(c.level) * (c.hot ? 2 : 1)), had = t.tokens, waiting = t.waiting.length;
+  const gold = d.suns.filter((x) => x === 1).length, suns = Math.max(quick(t.days) ? 3 : 1, gold) * (c.hot ? 2 : 1), ears = c.full ? 0 : Math.min(c.room ?? Infinity, power(c.level) * (c.hot ? 2 : 1)), had = t.tokens, waiting = t.waiting.length;
   d.suns.forEach((x, w) => did.push({ t: "sun", wave: w as 0 | 1 | 2, gold: x === 1 }));
   did.push({ t: "stars", n: suns, why: "suns" });
   if (ears) did.push({ t: "ears", n: ears });
   const r = work(t, "town", c, did);
   t = r.t;
-  if (gold === 3 && !t.today.helper) { did.push({ t: "helper" }); t = { ...t, today: { ...t.today, helper: true } }; }
+  const helper = gold === 3 && !t.today.helper ? helperOf(d.n) : undefined;
+  if (helper) { did.push({ t: "helper", what: helper }); t = { ...t, today: { ...t.today, helper: true } }; }
   did.push({ t: "lunch", quarters: r.quarters });
   t = feed({ ...t, lunches: t.lunches + r.quarters }, c.level, did);
   t = flower(t, c, did);
@@ -251,7 +256,7 @@ export function evening(t0: Town, c: Now): [Town, Pay, Did[]] {
     t = { ...t, today: { ...t.today, big: true }, next: what, nextFrom: t.today.key, nextHome: home, begun: (t.begun ?? 0) + 1 };
   }
   t = { ...t, day: null, days: t.days + 1 };
-  return [t, { stars: suns + r.stars, ears, quarters: r.quarters, tokens: t.tokens - had, opened: t.waiting.slice(waiting) }, did];
+  return [t, { stars: suns + r.stars, ears, quarters: r.quarters, tokens: t.tokens - had, opened: t.waiting.slice(waiting), ...(helper ? { helper } : {}) }, did];
 }
 /** A level of «Три в ряд» or «Башня» is won. Its own stars and ears are paid by that game as before: `Pay` holds only what the
  * town adds (the day's first win, «Дело дня», lamps, lunch, tiles). `board` = goods that lay on that board. */
@@ -312,11 +317,15 @@ export function needOf(t: Town, s: Pick<Site, "kind" | "ref">): number {
   return 4 * (s.kind === "building" ? kind(s.ref as Id).lunches ?? 1 : s.kind === "plot" ? plotNeed(plotsWon(t)) : STOREY[t.homes[s.ref as number]?.storey ? 1 : 0]);
 }
 /** «Строить здесь». Lunches eaten at a site that is left go back on the table. What lies there is eaten at once. */
-export function chooseSite(t: Town, s: Pick<Site, "kind" | "ref" | "i" | "j" | "flip">, level: number): Step | null {
+export function chooseSite(t: Town, s: Pick<Site, "kind" | "ref" | "i" | "j" | "flip">, level: number, /** Nobody eats yet: the place is still being looked for (`feedSite`). */ wait = false): Step | null {
   const did: Did[] = [], b = buildable(t, level), free: Town = { ...t, lunches: t.lunches + (t.site?.fed ?? 0), site: null };
   const ok = s.kind === "building" ? b.buildings.some((k) => k.id === s.ref) && s.i != null && s.j != null && canPlace(free, s.ref as Id, s.i, s.j, undefined, s.flip) : s.kind === "plot" ? b.plots.includes(s.ref as number) : b.storeys.includes(s.ref as number);
-  return ok ? [feed({ ...free, site: { ...s, fed: 0, need: needOf(t, s) } }, level, did), did] : null;
+  if (!ok) return null;
+  const next: Town = { ...free, site: { ...s, fed: 0, need: needOf(t, s) } };
+  return [wait ? next : feed(next, level, did), did];
 }
+/** The place has been found: what lies on the table is eaten. */
+export function feedSite(t: Town, level: number): Step { const did: Did[] = []; return [feed(t, level, did), did]; }
 /** The three shared pictures of a growing building, and the flags on it inside a stage. */
 export const siteStage = (s: Site): 1 | 2 | 3 => (s.fed * 3 < s.need ? 1 : s.fed * 3 < s.need * 2 ? 2 : 3);
 /** The builders eat what lies on their table. */
@@ -464,7 +473,8 @@ export function settle(t0: Town, c: Now): Step {
     if (n > (t.doorBox ?? 0)) t = { ...t, doorBox: n };
   }
   if (t.seen !== c.now) t = { ...t, seen: c.now };
-  if (t.next !== null && t.nextFrom && t.nextFrom < key) {
+  // any other day: a clock that was wrong and has been put right must not make it wait
+  if (t.next !== null && t.nextFrom !== key) {
     const what = t.next;
     const home = t.nextHome;
     t = { ...t, next: null, nextFrom: undefined, nextHome: undefined };
@@ -482,15 +492,17 @@ export function settle(t0: Town, c: Now): Step {
 }
 /** The box at the door is emptied with one tap. */
 export const takeBox = (t: Town): [Town, number] => { const n = t.doorBox ?? 0; return n ? [{ ...t, doorBox: 0, tokens: t.tokens + n }, n] : [t, 0]; };
+/** A quarter of the homes, two at least, takes to a new good in place of the oldest it loves. Changes the list. */
+export function takeTo(homes: Home[], id: Id) {
+  const age = (h: Home) => Math.max(0, ...h.likes.map((x) => good(x).lvl)), love = homes.map((_, i) => i).filter((i) => !homes[i].likes.includes(id)).sort((a, b) => age(homes[a]) - age(homes[b]) || a - b);
+  for (const i of love.slice(0, Math.max(2, Math.ceil(homes.length / 4)))) homes[i] = { ...homes[i], likes: [...(homes[i].likes.length > 3 ? homes[i].likes.slice(1) : homes[i].likes), id] };
+}
 /** The town hears that the player has grown: new houses stand under a bow, a quarter of the homes takes to the new good. */
 export function levelUp(t: Town, level: number): Step {
   const did: Did[] = [];
   for (let l = (t.level ?? 0) + 1; l <= level; l++) {
     const news = newsAt(l), homes = t.homes.slice(), waiting = t.waiting.slice();
-    for (const g of GOODS.filter((x) => news.goods.includes(x.id))) {
-      const age = (h: Home) => Math.max(0, ...h.likes.map((id) => good(id).lvl)), love = homes.map((_, i) => i).filter((i) => !homes[i].likes.includes(g.id)).sort((a, b) => age(homes[a]) - age(homes[b]) || a - b);
-      for (const i of love.slice(0, Math.max(2, Math.ceil(homes.length / 4)))) homes[i] = { ...homes[i], likes: [...(homes[i].likes.length > 3 ? homes[i].likes.slice(1) : homes[i].likes), g.id] };
-    }
+    for (const id of news.goods) takeTo(homes, id);
     for (const k of READY) if (k.lvl === l && isOpen(k, l) && !has({ ...t, waiting }, k.id)) { waiting.push(k.id); did.push({ t: "bow", kind: k.id }); }
     if (news.decor) { waiting.push(news.decor); did.push({ t: "bow", kind: news.decor }); }
     t = { ...t, homes, waiting, level: l };
@@ -506,9 +518,14 @@ export const griffinOn = (t: Town) => t.griffin === "on" || (t.griffin === "auto
 const isHouse = (id: Id) => ["work", "public", "home"].includes(kind(id).group);
 /** For whoever plays only the other games: after a win ONE thing happens in the town. Null = nothing to do. What stands is never moved. */
 export function griffin(t: Town, c: Now): [Town, Act] | null {
-  if (!griffinOn(t)) return null;
+  const r = griffinOn(t) ? build(t, c) : null;
+  return r && [paths(r[0]), r[1]];
+}
+function build(t: Town, c: Now): [Town, Act] | null {
+  // while there is land to open, houses stand only where a street can reach them
+  const b = buildable(t, c.level), street = b.plots.length > 0 || t.site?.kind === "plot";
   const stand = (x: [Town, Thing] | null): [Town, Act] | null => {
-    const s = x && spotFor(x[0], x[1].kind), r = s && put(x![0], x![1].id, s.i, s.j, s.flip, false);
+    const s = x && spotFor(x[0], x[1].kind, street), r = s && put(x![0], x![1].id, s.i, s.j, s.flip, false);
     return r ? [isHouse(x![1].kind) ? path(r[0], { kind: x![1].kind, ...s! }) : r[0], { t: "put", kind: x![1].kind, id: x![1].id, home: x![1].home, i: s!.i, j: s!.j, did: [] }] : null;
   };
   const first = <T,>(list: T[], f: (x: T) => [Town, Act] | null) => { for (const x of list) { const r = f(x); if (r) return r; } return null; };
@@ -518,10 +535,9 @@ export function griffin(t: Town, c: Now): [Town, Act] | null {
   if (house) return house;
   const price = nextHomePrice(t, c.level);
   // something waits and finds no room: land first
-  const stuck = rest.length > 0 || t.waiting.some(isHouse), crowded = stuck || (price !== null && t.tokens >= price && !spotFor(t, "home"));
-  const b = buildable(t, c.level), built = t.things.filter((x) => kind(x.kind).lunches).length;
+  const stuck = rest.length > 0 || t.waiting.some(isHouse), crowded = stuck || (price !== null && t.tokens >= price && !spotFor(t, "home", street)), built = t.things.filter((x) => kind(x.kind).lunches).length;
   if (!t.site && !stuck && !(crowded && plotsWon(t) <= 1 + 2 * built)) {
-    const r = first(b.buildings, (k) => { const s = spotFor(t, k.id), y = s && chooseSite(t, { kind: "building", ref: k.id, ...s }, c.level); return y ? [path(y[0], { kind: k.id, ...s! }), { t: "site", kind: k.id, i: s!.i, j: s!.j, did: y[1] }] : null; });
+    const r = first(b.buildings, (k) => { const s = spotFor(t, k.id, street), y = s && chooseSite(t, { kind: "building", ref: k.id, ...s }, c.level); return y ? [path(y[0], { kind: k.id, ...s! }), { t: "site", kind: k.id, i: s!.i, j: s!.j, did: y[1] }] : null; });
     if (r) return r;
   }
   // people before land and storeys while the town is thinly settled

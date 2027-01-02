@@ -57,3 +57,23 @@ for n in ("stand", "mat"):  # wide things: no empty rows above and below
 # the place of a sun not yet earned: its outline, cream, half seen
 s = Image.open(f"{OUT}/counter/sun.webp").convert("RGBA"); a = np.array(s)[..., 3] > 120; e = a & ~nd.binary_erosion(a, iterations=9)
 f = np.zeros((*a.shape, 4), np.float32); f[..., :3] = (255, 246, 220); f[..., 3] = np.maximum(nd.gaussian_filter(e.astype(np.float32), 1.2) * 235, a * 70); save(Image.fromarray(f.clip(0, 255).astype(np.uint8)), "counter/sun-place", 90)
+# ── the meadow at the edge of the town where the builders work in the evening
+if os.path.exists(f"{RAW}/c-evening-site.png"):
+    im = load("c-evening-site").convert("RGB"); save(im.resize((1344, round(1344 * im.height / im.width)), Image.LANCZOS), "counter/meadow-dusk", 84)
+# ── the cash box with a few, many and heaps of tiles in it (box-1 … box-3)
+def boxes():
+    box, tile = (Image.open(f"{OUT}/counter/{n}.webp").convert("RGBA") for n in ("box", "tile"))
+    # (x, y of the middle, size, turn), from the back to the front
+    low = [(62, 176, 58, -14), (112, 180, 60, 10), (160, 177, 58, -8), (204, 181, 56, 16)]
+    mid = [(52, 158, 58, 12), (98, 154, 60, -10), (146, 157, 60, 14), (194, 155, 60, -12)] + [(74, 176, 62, -6), (124, 174, 62, 8), (174, 177, 62, -9), (212, 180, 54, 12)]
+    top = [(84, 128, 58, -12), (134, 120, 62, 9), (178, 131, 58, -8)] + mid
+    for n, heap in enumerate((low, mid, top), 1):
+        lay = Image.new("RGBA", box.size)
+        for x, y, s, a in heap:
+            t = small(tile, s, s).rotate(a, Image.BICUBIC, expand=True); lay.alpha_composite(t, (x - t.width // 2, y - t.height // 2))
+        a = np.array(lay); yy, xx = np.mgrid[:256, :256]
+        # the front wall hides what is below its edge, the side walls lean outwards
+        edge = 24 - (yy - 134) * 0.12
+        a[..., 3] = np.where((yy > 192) | (xx < edge) | (xx > 256 - edge), 0, a[..., 3])
+        out = box.copy(); out.alpha_composite(Image.fromarray(a)); save(out, f"counter/box-{n}", 88)
+boxes()

@@ -75,7 +75,8 @@ export class Sound {
         };
         bake();
       }
-      if (this.ctx.state === "suspended") void this.ctx.resume();
+      // «interrupted» is what an iPhone says after a call or another app
+      if (this.ctx.state !== "running") void this.ctx.resume().catch(() => undefined);
     } catch { /* no sound here: the game goes on silently */ }
   }
   /** The town's sounds, one after another while nothing else is to be done; whichever is asked for earlier is made at once. */

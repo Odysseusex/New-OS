@@ -5,6 +5,7 @@ import type { Fx } from "./fx";
 import { toX, toY } from "./iso";
 import { Item, SITE_ID } from "./item";
 import { OPAQUE, fade, rgba, type Painter } from "./paint";
+import { signsOf } from "./rules";
 import { BITS_FILE, art, bit, type Region, type Textures } from "./textures";
 import { TH, TW, type Home, type Id, type Sprite } from "./types";
 import { Plant } from "./wild";
@@ -19,8 +20,14 @@ const SMOKE: Record<Id, [number, number, number, number]> = { bakery: [0.55, 1.0
 /** Who belongs to a house: figure, u, v, mirrored. Drawn with it, from the back to the front. */
 type Guest = [pic: string, u: number, v: number, mirror?: boolean];
 const COWS: Guest[] = [["a-cow-0", 2.72, 0.98], ["a-cow-1", 2.28, 2.62, true], ["a-cow-2", 3.3, 2.1]];
+const MOUTH = [15, 5], HAY = "crates/hay.webp";
 const BELONG: Record<Id, Guest[]> = { farm: COWS, bakery: [["g-stand", 3.42, 3.02]], stage: [["p-dombra", 1.55, 1.45]] };
+/** A family pleased often enough (rules.ts `signsOf`): a cat on the porch, then somebody on a bench before the house, then its good over the door. */
+const CAT: Guest = ["a-cat-sit", 2.02, 0.62], BENCH: Guest = ["d-bench", 1.42, 1.82], REST = ["p-sit", "p-eat", "p-read"];
+/** What grows round a plinth: along the two front edges, from the corners to the middle. */
+const BLOOM = ["d-lilac", "d-barrel", "d-lilac"];
 const SITTERS = ["p-eat", "p-read", "p-sit", "p-dombra"];
+const signFile = (h: Home) => `goods/${h.likes[0]}-s.webp`;
 const DARK = (a: number) => rgba(0.07, 0.13, 0.05, a);
 
 interface Bird { x: number; y: number; vx: number; vy: number; t: number; s: number }
@@ -31,12 +38,17 @@ export class Props {
   private nextBirds = 3500;
   private flies: Fly[] = Array.from({ length: 7 }, (_, k) => ({ i: 14 + ((k * 37) % 20), j: 12 + ((k * 23) % 18), a: k, c: k % 3, w: 0 }));
   homes: Home[] = [];
+  /** Flowers played round the next gift's plinth. */
+  private flowers = 0;
+  /** See Frame.own: what grows on land not yet won steps back with it. */
+  own = 0;
   /** Fences: cell of every piece, to know its neighbours. */
   private fence = new Map<number, Id>();
   constructor(private fx: Fx) {}
   files(): string[] { return ["a-bird-fly", "s-bow-2", "m-cloth"].map((n) => art[n]?.file).filter(Boolean); }
-  town(items: readonly Item[], homes: Home[]) {
+  town(items: readonly Item[], homes: Home[], flowers: number) {
     this.homes = homes;
+    this.flowers = flowers;
     this.fence.clear();
     for (const x of items) if ((x.kind === "wattle" || x.kind === "fence") && !x.carried) this.fence.set(x.thing.i * 64 + x.thing.j, x.kind);
   }
@@ -45,16 +57,23 @@ export class Props {
     const r: string[] = [], add = (n: string) => { const s = art[n]; if (s) r.push(s.file); };
     for (const [p] of BELONG[x.kind] ?? []) add(p);
     if (x.kind === "bench") SITTERS.forEach(add);
+    if (x.kind === "mill") add("b-mill-sails");
     if (x.kind === "carousel") { add("b-carousel-base"); add("b-carousel-top:0"); }
     if (x.kind === "swing") { add("s-swing-back"); add("s-swing-seat:4"); add("s-swing-front"); add("s-swing-child"); }
     if (x.id === SITE_ID) { add("c-hammer"); add("c-eat"); }
     if (x.kind === "wattle") add("d-wattle:0");
     if (x.kind === "fence") add("d-fence:0");
-    const g = this.garden(x);
+    const g = this.garden(x), h = this.family(x), n = h ? signsOf(h) : 0;
     if (g) add(g);
+    if (n > 0) add("a-cat-sit:0");
+    if (n > 1) { add("d-bench"); add(REST[x.thing.home! % 3]); }
+    if (h && n > 2) r.push(signFile(h));
+    if (this.blooms(x)) BLOOM.forEach(add);
     return r;
   }
-  private garden(x: Item): string | null { const h = x.thing.home == null ? undefined : this.homes[x.thing.home]; return h?.garden ? `y-${h.look + 1}-${h.garden}` : null; }
+  private family(x: Item): Home | undefined { return x.thing.home == null ? undefined : this.homes[x.thing.home]; }
+  private blooms(x: Item): number { return x.kind === "plinth" ? this.flowers : x.kind === "monument" ? Math.min(12, x.thing.grown ?? 0) : 0; }
+  garden(x: Item): string | null { const h = x.thing.home == null ? undefined : this.homes[x.thing.home]; return h?.garden ? `y-${h.look + 1}-${h.garden}` : null; }
   /** The picture a thing shows now, when it is not its usual one. */
   face(x: Item, time: number): string {
     if (x.kind === "wattle" || x.kind === "fence") {
@@ -79,6 +98,9 @@ export class Props {
     const n = x.size, X = (toX(u, v) - toX(n, n)) * x.turn, Y = toY(u, v) - toY(n, n) - up * TH;
     return [x.bx + X, x.by - x.z + Y * x.grow];
   }
+  inside(x: Item, u: number, v: number, up: number) { return this.spot(x, u, v, up); }
+  /** Where the cows' mouths are when they eat, in the order of COWS. */
+  mouths(x: Item): [number, number][] { return COWS.map(([, u, v, m]) => { const [a, b] = this.spot(x, u, v, 0), side = !!m !== x.turn < 0 ? -1 : 1; return [a + MOUTH[0] * side, b + MOUTH[1]] as [number, number]; }); }
   private named(x: Item, name: string): [number, number] | null {
     const s = art[x.pic], a = s?.at?.[name];
     if (!s || !a) return null;
@@ -102,7 +124,7 @@ export class Props {
       else if (x.kind === "birch" || x.kind === "cherry") { if (Math.random() < 0.12) this.fx.leaves(x.cx, x.cy - 60, 1, x.kind === "cherry" ? "petal" : "leaf"); x.beat = 2200; }
     }
     const e = train[0];
-    if (e && e.i < 60) { e.wait -= dt; if (e.wait <= 0) { e.wait = trainMoves ? 190 : 900; this.fx.smoke(toX(e.i + 0.42, e.j), toY(e.i + 0.42, e.j) - 74, trainMoves ? 1.15 : 0.6); } }
+    if (e && e.i < 60) { e.wait -= dt; if (e.wait <= 0) { e.wait = trainMoves ? 105 : 900; this.fx.smoke(toX(e.i + 0.42, e.j), toY(e.i + 0.42, e.j) - 74, trainMoves ? 1.5 + Math.random() * 0.8 : 0.6); } }
     this.nextBirds -= dt;
     if (this.nextBirds <= 0 && !this.birds.length) {
       this.nextBirds = 9000 + Math.random() * 9000;
@@ -149,7 +171,7 @@ export class Props {
       const k = x.half > 1 ? (x.pic === "o-hill" ? 0 : 1.6) : (SWAY[x.pic.slice(2)] ?? 0);
       const r = tex.region(art[x.pic].file), age = r ? (performance.now() - r.born) / 420 : 0;
       if (!r) return;
-      this.put(p, tex, x.pic, x.x, x.y, x.scale, x.mirror, age < 1 ? fade(age) : OPAQUE, k ? (Math.sin(time * 1.2 - x.x * 0.008 + x.phase) + 0.3 * Math.sin(time * 2.7 + x.phase * 9)) * k : 0);
+      this.put(p, tex, x.pic, x.x, x.y, x.scale, x.mirror, age < 1 ? fade(age) : this.own > 0.01 ? rgba(1 - 0.12 * this.own, 1 - 0.1 * this.own, 1 - 0.09 * this.own, 1) : OPAQUE, k ? (Math.sin(time * 1.2 - x.x * 0.008 + x.phase) + 0.3 * Math.sin(time * 2.7 + x.phase * 9)) * k : 0);
       return;
     }
     const a = Math.max(0, Math.min(1, x.alpha)), col = a < 1 ? fade(a) : OPAQUE, t = time * 1000 + x.phase;
@@ -162,6 +184,14 @@ export class Props {
     const d = 1 / s.density, sx = x.sx * x.grow * x.turn, sy = x.sy * x.grow;
     p.quad(r, s.x ?? 0, s.y ?? 0, s.w, s.h, x.bx - s.ax * d * sx, x.by - x.z - s.ay * d * sy, s.w * d * sx, 0, 0, s.h * d * sy, OPAQUE, 0, x.white, x.cx, x.cy);
   }
+  /** The family's favourite good on a round board over its door. */
+  private sign(p: Painter, tex: Textures, bits: Region, x: Item, h: Home) {
+    const at = this.named(x, "door"), r = tex.region(signFile(h)), b = bit.disc;
+    if (!at || !r) return;
+    const X = at[0], Y = at[1] - 37 * x.grow, lay = (w: number, col: ReturnType<typeof rgba>) => p.quad(bits, b[0], b[1], b[2], b[3], X - w / 2, Y - w / 2, w, 0, 0, w, col, 0, x.white, x.cx, x.cy), g = 25 * x.grow;
+    lay(37 * x.grow, rgba(0.45, 0.24, 0.1, 1)); lay(31 * x.grow, rgba(1, 0.95, 0.83, 1));
+    p.quad(r, 0, 0, r.w, r.h, X - g / 2, Y - g / 2, g, 0, 0, g, OPAQUE, 0, x.white, x.cx, x.cy);
+  }
   /** What belongs to a thing and moves: drawn right after its picture. */
   on(p: Painter, tex: Textures, x: Item, s: Sprite, Y: number, h: number, dusk: number, time: number) {
     const bits = tex.region(BITS_FILE);
@@ -171,31 +201,49 @@ export class Props {
       if (!has(name)) return;
       const [a, b] = this.spot(x, u, v, 0), cow = name[0] === "a";
       this.blot(p, bits, a, b, (cow ? 52 : 25) * x.grow, 0.5, x.cx, x.cy);
-      const glad = x.merry > 0 && cow, f = glad ? `${name}:${Math.floor(time * 5 + k) % 2 ? 3 : 0}` : frameAt(name, t + k * 2900);
-      this.put(p, tex, f, a, b - (glad ? Math.abs(Math.sin(time * 8 + k)) * 4 : 0), x.grow, !!m !== mir, OPAQUE, 0, 1 + 0.012 * Math.sin(time * 2 + k * 2), x.cx, x.cy, x.white);
+      const eats = cow && x.eats > 0, glad = x.merry > 0 && cow && !eats, f = eats ? `${name}:${x.eats > 2450 ? 1 : 2}` : glad ? `${name}:${Math.floor(time * 5 + k) % 2 ? 3 : 0}` : frameAt(name, t + k * 2900);
+      this.put(p, tex, f, a, b - (glad ? Math.abs(Math.sin(time * 8 + k)) * 4 : 0), x.grow, !!m !== mir, OPAQUE, 0, 1 + (eats ? 0.03 * Math.sin(time * 17 + k * 2) : 0.012 * Math.sin(time * 2 + k * 2)), x.cx, x.cy, x.white);
+      if (!eats) return;
+      // the heap before it grows smaller as it eats
+      const r = tex.region(HAY), q = Math.min(1, x.eats / 1900) ** 0.6, w = 32 * q, side = !!m !== mir ? -1 : 1;
+      if (r && q > 0.1) { const h1 = (w * r.h) / r.w; p.quad(r, 0, 0, r.w, r.h, a + MOUTH[0] * side - w / 2, b + MOUTH[1] - h1 * 0.72, w, 0, 0, h1, OPAQUE, 0, 0, x.cx, x.cy); }
     };
     if (x.kind === "mill") {
       const at = this.named(x, "hub");
       if (at) {
-        // the wheel stands upright in the plane of the left wall: one side runs down-right, the other straight up
-        const R = 1.72 * x.grow, a = time * 0.75 + (x.merry > 0 ? Math.sin((1 - x.merry / 2600) * Math.PI) * 0.0 : 0) + this.spin(x), c = Math.cos(a), n = Math.sin(a), ux = (TW / 2) * R * x.turn, uy = (TH / 2) * R, vy = TH * R;
-        const ax = c * ux, ay = c * uy + n * vy, bx = -n * ux, by = -n * uy + c * vy, b = bit.sails;
-        p.quad(bits, b[0], b[1], b[2], b[3], at[0] - (ax + bx), at[1] - (ay + by), ax * 2, ay * 2, bx * 2, by * 2, OPAQUE, 0, x.white, x.cx, x.cy);
+        // drawn flat from the front, turned, then laid onto the left wall
+        const w = art["b-mill-sails"], r = w && tex.region(w.file);
+        if (w?.skew && r) {
+          const a = time * 0.75 + this.spin(x), c = Math.cos(a), n = Math.sin(a), [A, B, C, D] = w.skew, gx = (x.grow * x.sx * x.turn) / w.density, gy = (x.grow * x.sy) / w.density;
+          const ux = (A * c + C * n) * gx, uy = (B * c + D * n) * gy, vx = (-A * n + C * c) * gx, vy = (-B * n + D * c) * gy;
+          p.quad(r, 0, 0, w.w, w.h, at[0] - ux * w.ax - vx * w.ay, at[1] - uy * w.ax - vy * w.ay, ux * w.w, uy * w.w, vx * w.h, vy * w.h, OPAQUE, 0, x.white, x.cx, x.cy);
+        }
       }
     } else if (x.kind === "monument" && x.thing.good) {
-      const r = tex.region(`../goods/${x.thing.good}.webp`), lift = this.named(x, "top");
+      const r = tex.region(`goods/${x.thing.good}-m.webp`), lift = this.named(x, "top");
       if (r) { const q = 92 * x.grow, k = (q * r.h) / r.w, cx = lift ? lift[0] : x.cx, cy = (lift ? lift[1] : x.cy - x.z - 24) + 12; p.quad(r, 0, 0, r.w, r.h, cx - (q / 2) * x.sx, cy - k * x.sy, q * x.sx, 0, 0, k * x.sy, OPAQUE, 0, x.white, x.cx, x.cy); }
     } else if (x.kind === "plinth") this.over(p, tex, x, "m-cloth");
     else if (x.kind === "present") {
       const at = this.named(x, "bow"), b = art["s-bow-2"], r = b && tex.region(b.file);
       if (at && b && r) { const d = x.grow / b.density, q = 1 + 0.03 * Math.sin(time * 3); p.quad(r, b.x ?? 0, b.y ?? 0, b.w, b.h, at[0] - b.ax * d * q, at[1] - b.ay * d * q, b.w * d * q, 0, 0, b.h * d * q, OPAQUE, 0, x.white, x.cx, x.cy); }
     } else if (x.kind === "swing" && art["s-swing-back"]) {
-      const a = Math.sin(time * 1.75), n = Math.round(4 + 4 * a);
-      this.over(p, tex, x, `s-swing-seat:${n}`);
+      const a = Math.sin(time * 1.75), n = Math.round(4 + 4 * a), c = art[`s-swing-child:${Math.cos(time * 1.75) > 0 ? 0 : 1}`], r = c && tex.region(c.file);
+      if (x.carried || !c || !r) this.over(p, tex, x, `s-swing-seat:${n}`);
+      else {
+        // a girl on the plank, turned about the middle of the beam
+        const q = ((2.5 + 7.5 * a) * Math.PI) / 180, d = x.grow / c.density, co = Math.cos(q) * d, si = Math.sin(q) * d, m = x.turn, hy = c.ay - (TH * c.density) / 2;
+        const ux = co * m * x.sx, uy = si * x.sy, vx = -si * m * x.sx, vy = co * x.sy, X = x.cx - 6 * m, Y0 = x.cy - x.z - 56 * x.grow * x.sy;
+        p.quad(r, c.x ?? 0, c.y ?? 0, c.w, c.h, X - ux * c.ax - vx * hy, Y0 - uy * c.ax - vy * hy, ux * c.w, uy * c.w, vx * c.h, vy * c.h, OPAQUE, 0, x.white, x.cx, x.cy);
+      }
       this.over(p, tex, x, "s-swing-front");
     } else if (x.kind === "carousel" && art["b-carousel-base"]) this.over(p, tex, x, `b-carousel-top:${Math.floor((time + this.spin(x)) * 7) % 12}`);
-    const g = this.garden(x);
+    const g = this.garden(x), own = this.family(x), signs = own && !x.carried ? signsOf(own) : 0;
     if (g) this.over(p, tex, x, g);
+    if (own && signs > 2) this.sign(p, tex, bits, x, own);
+    if (signs > 1) { guest(BENCH, 0); guest([REST[x.thing.home! % 3], 1.42, 1.86], 1); }
+    if (signs > 0) guest(CAT, 2);
+    // outer ones first, the middle one stands nearest to the eye
+    for (let k = this.blooms(x) - 1; k >= 0; k--) { const q = 2.02 - 0.3 * (k >> 1), side = k % 2, [a, b] = this.spot(x, side ? q : 2.02, side ? 2.02 : q, 0); this.put(p, tex, BLOOM[k % 3], a, b, 0.4 * x.grow, k % 4 > 1, OPAQUE, 0, 1, x.cx, x.cy, x.white); }
     if (!x.carried || x.size > 2) {
       (BELONG[x.kind] ?? []).forEach(guest);
       if (x.kind === "bench" && !x.carried) {

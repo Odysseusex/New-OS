@@ -134,7 +134,9 @@ export function seasonHomes(t: Town, n: number, level: number): number[] {
   return [...r9, ...twins].slice(0, SEASON);
 }
 export function comers(t: Town, level: number): Comer[] {
-  const list: Comer[] = t.season.homes.filter((i) => t.homes[i]).map((i) => ({ home: i, who: t.homes[i].who, likes: t.homes[i].likes })), r = random(hash(`${t.seed}:train:${t.season.from}:${level}`)), open = openGoods(level).map((g) => g.id), newest = open.at(-1)!;
+  const r = random(hash(`${t.seed}:train:${t.season.from}:${level}`)), open = openGoods(level).map((g) => g.id), newest = open.at(-1)!;
+  // nobody asks for what the level cannot bake yet
+  const list: Comer[] = t.season.homes.filter((i) => t.homes[i]).map((i) => { const likes = t.homes[i].likes.filter((id) => open.includes(id)); return { home: i, who: t.homes[i].who, likes: likes.length ? likes : [open[0]] }; });
   let love = Math.max(0, 2 - list.filter((c) => c.likes.includes(newest)).length);
   while (list.length < SEASON) {
     const likes = shuffle(open, r).slice(0, 4);
@@ -216,7 +218,7 @@ export function makeDay(t: Town, n: number, level: number): Day {
   const r = random(hash(`${t.seed}:day:${n}:${level}`)), fam = comers(t, level), have = new Set(fam.flatMap((c) => c.likes).filter((id) => openGoods(level).some((g) => g.id === id)).flatMap((id) => good(id).crates));
   const offer = level >= MORNING_FROM ? (["farm", "garden", "station"] as Yard[]).flatMap((y) => { const a = CRATES.filter((c) => CRATE[c].yard === y && have.has(c)); return a.length ? [pick(a, r)] : []; }) : [];
   const fresh = !t.goods[newestGood(level).id]?.made, party = t.party !== undefined && t.homes[t.party] && level >= 6 ? t.party : undefined;
-  const list = party !== undefined && !fam.some((c) => c.home === party) ? [{ home: party, who: t.homes[party].who, likes: t.homes[party].likes }, ...fam.slice(1)] : fam;
+  const list = party !== undefined && !fam.some((c) => c.home === party) ? [{ home: party, who: t.homes[party].who, likes: t.homes[party].likes.filter((id) => openGoods(level).some((g) => g.id === id)) }, ...fam.slice(1)] : fam;
   const waves = ([0, 1, 2] as const).map((w) => makeWave(level, w, list, offer, w === 2 ? (party !== undefined ? "birthday" : ruleOf(level, n)) : undefined, fresh && w < 2, r, party, t.today.feast ? 2 : 0));
   // at noon somebody holds a thing for the town: only a guest whose dream fits a full answer, whichever crate stands at the door
   const noon = waves[1], full = (offer.length ? offer : [null]).map((d) => oneTrip(noon, d)), can = noon.guests.filter((g) => full.every((a) => a.some((s) => s.includes(g.dream))));

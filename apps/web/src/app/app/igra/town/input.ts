@@ -112,7 +112,7 @@ export class Input {
   /** Called every frame: the hold is counted here, in frames, so a slow moment never turns a tap into a hold. */
   step(dt: number) {
     if (this.what !== "wait" || this.spent) return;
-    const t = (this.rested += Math.min(dt, 34)), p = this.ps.values().next().value as P | undefined;
+    const t = (this.rested += Math.min(dt, 60)), p = this.ps.values().next().value as P | undefined;
     if (!p) return;
     if (t > 110) this.g.holding(p.x, p.y, Math.min(1, (t - 110) / (HOLD - 110)));
     if (t >= HOLD) { this.spent = true; if (this.g.hold(p.x, p.y)) this.what = "carry"; this.g.holding(0, 0, -1); }

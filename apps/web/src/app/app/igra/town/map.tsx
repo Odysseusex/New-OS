@@ -29,12 +29,14 @@ export interface TownMapProps {
   /** The three buttons of the hand are drawn by the map itself; where they stand above the lower edge, css px. */
   lift?: number;
   plain?: boolean;
+  /** One step back. Given = a small arrow offers it for a few seconds after something was moved by hand in "look". */
+  onUndo?: () => void;
   onEvent?: (e: MapEvent) => void;
 }
 export interface TownMapHandle {
   view: TownView;
   /** Takes a thing in hand by its number: from the map, or from the box (then it comes to the middle of the view). */
-  take(id: number): boolean;
+  take(id: number, at?: { i: number; j: number }): boolean;
   drop(): boolean;
   cancel(): void;
   flyTo: TownView["flyTo"];
@@ -46,11 +48,13 @@ export interface TownMapHandle {
 }
 interface InHand { id: number; kind: Id; ok: boolean; turns: boolean; fresh: boolean }
 
-export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap({ town, mode = "look", road = 2, light = 0.5, paused = false, top = 0, bottom = 0, camera, lift = 24, plain, onEvent }, ref) {
+export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap({ town, mode = "look", road = 2, light = 0.5, paused = false, top = 0, bottom = 0, camera, lift = 24, plain, onUndo, onEvent }, ref) {
   const host = useRef<HTMLDivElement>(null), view = useRef<TownView | null>(null), tell = useRef(onEvent), boxBtn = useRef<HTMLButtonElement>(null);
   tell.current = onEvent;
   const [hand, setHand] = useState<InHand | null>(null);
   const [ready, setReady] = useState(false);
+  const [moved, setMoved] = useState(0), watch = useRef(mode);
+  watch.current = mode;
   const first = useRef({ camera, light, town });
 
   useLayoutEffect(() => {
@@ -61,13 +65,15 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     v.light(first.current.light, true);
     const off = v.listen((e) => {
       if (e.type === "hand") setHand({ id: e.id, kind: e.kind, ok: e.ok, turns: e.turns, fresh: e.fresh });
+      else if ((e.type === "put" || e.type === "box") && watch.current === "look") setMoved(Date.now());
       else if (e.type === "empty") setHand(null);
       else if (e.type === "ready") setReady(true);
       tell.current?.(e);
     });
     if (process.env.NODE_ENV !== "production") (window as unknown as { __town: TownView }).__town = v;
-    return () => { off(); v.stop(); view.current = null; };
+    return () => { off(); if (v.inHand) tell.current?.({ type: "empty", back: true }); v.stop(); view.current = null; };
   }, [plain]);
+  useEffect(() => { if (!moved) return; const t = setTimeout(() => setMoved(0), 5000); return () => clearTimeout(t); }, [moved]);
   useLayoutEffect(() => { view.current?.inset(top, bottom); }, [top, bottom, plain]);
   useLayoutEffect(() => { view.current?.set(town); }, [town, plain]);
   useEffect(() => { const v = view.current; if (!v) return; if (mode !== v.mode) v.cancel(); v.mode = mode; v.road = road; }, [mode, road, plain]);
@@ -75,7 +81,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
   useEffect(() => { const v = view.current; if (!v) return; if (paused || mode === "away") v.pause(); else v.play(); }, [paused, mode, plain]);
   useImperativeHandle(ref, () => ({
     get view() { return view.current!; },
-    take: (id) => view.current?.lift(id) ?? false,
+    take: (id, at) => view.current?.lift(id, at) ?? false,
     drop: () => view.current?.drop() ?? true,
     cancel: () => view.current?.cancel(),
     flyTo: (...a) => view.current?.flyTo(...a) ?? Promise.resolve(),
@@ -92,7 +98,9 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
   return (
     <div className="tn-map" data-ready={ready || undefined}>
       <div className="tn-map-host" ref={host} />
+      {onUndo && moved > 0 && !hand && mode === "look" && <button type="button" className="tn-hb tn-hb-back" aria-label="Вернуть" style={{ bottom: bottom + 10 }} onClick={() => { setMoved(0); onUndo(); }}><BackIcon /></button>}
       <div className="tn-hand" data-on={hand ? "" : undefined} style={{ bottom: lift }} aria-hidden={!hand}>
+        {!hand?.fresh && <button type="button" className="tn-hb tn-hb-box" aria-label="Вернуть" onClick={() => view.current?.cancel()}><BackIcon /></button>}
         <button ref={boxBtn} type="button" className="tn-hb tn-hb-box" aria-label="Ящик" disabled={!hand || hand.id === SITE_ID} onClick={box}><BoxIcon /></button>
         <button type="button" className="tn-hb tn-hb-turn" aria-label="Повернуть" disabled={!hand?.turns} onClick={() => view.current?.turn()}><TurnIcon /></button>
         <button type="button" className="tn-hb tn-hb-ok" aria-label="Готово" data-no={hand && !hand.ok ? "" : undefined} onClick={() => view.current?.drop()}><TickIcon /></button>
@@ -140,6 +148,7 @@ const TurnIcon = () => (
     <path d="M39.6 11.4v11.4H28.2z" fill="#fff" stroke="#fff" strokeWidth="2.6" strokeLinejoin="round" /><path d="M8.4 36.6V25.2h11.4z" fill="#fff" stroke="#fff" strokeWidth="2.6" strokeLinejoin="round" />
   </svg>
 );
+const BackIcon = () => <svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="#7a4216" strokeWidth="5.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19h17a9.5 9.5 0 0 1 0 19h-8" /><path d="M20 10.500 11.500 19 20 27.500" /></g></svg>;
 const BoxIcon = () => (
   <svg viewBox="0 0 48 48" aria-hidden="true">
     <path d="M7 24h34v14.5a3.5 3.5 0 0 1-3.5 3.5h-27A3.5 3.5 0 0 1 7 38.5z" fill="#c77a35" /><path d="M7 24h34v6.5H7z" fill="#a75f24" /><path d="M7 32.2h34" stroke="#a75f24" strokeWidth="1.6" /><path d="M7 20.5a2.5 2.5 0 0 1 2.5-2.5h29a2.5 2.5 0 0 1 2.5 2.5V26H7z" fill="#e7a257" /><path d="M9.5 20h29" stroke="#ffd9a3" strokeWidth="1.8" strokeLinecap="round" />

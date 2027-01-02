@@ -27,7 +27,9 @@ const ROWS: Row[] = [
   ["wheat", 1, "decor", { price: 200 }], ["icecream", 2, "decor", { price: 200, lvl: 20 }],
   ["pond", 2, "decor", { price: 400 }], ["yurt", 2, "decor", { price: 400 }], ["balloon", 2, "decor", { price: 400 }],
 ];
-export const KINDS: Kind[] = ROWS.map(([id, size, group, more]) => ({ id, name: KIND_NAMES[id], size, group, ...more }));
+/** Not drawn yet: they are in no list, nothing speaks of them. Take a name out of here when its `b-…` is in art.json. */
+const LATER: string[] = ["hall", "cinema", "museum", "lookout", "music", "green"];
+export const KINDS: Kind[] = ROWS.filter(([id]) => !LATER.includes(id)).map(([id, size, group, more]) => ({ id, name: KIND_NAMES[id], size, group, ...more }));
 const byId = new Map(KINDS.map((k) => [k.id, k]));
 export const isKind = (id: Id) => byId.has(id);
 export const kind = (id: Id): Kind => { const k = byId.get(id); if (!k) throw new Error(`no such kind: ${id}`); return k; };

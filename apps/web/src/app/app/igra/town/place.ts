@@ -136,6 +136,7 @@ export function middle(t: Town): { i: number; j: number } {
 export function walkWay(t: Town, from: Cell, to: Cell): Cell[] {
   const m = taken(t), cost = new Float64Array(SIZE * SIZE).fill(Infinity), back = new Int32Array(SIZE * SIZE).fill(-1), done = new Uint8Array(SIZE * SIZE), heap: [number, Cell][] = [[0, from]];
   const [ti, tj] = cellAt(to), small = new Set(t.things.filter((x) => kind(x.kind).size === 1).map((x) => x.id));
+  const own = new Set(t.plots.filter((p) => !isFixedPlot(p)));
   cost[from] = 0;
   while (heap.length) {
     let b = 0;
@@ -149,6 +150,8 @@ export function walkWay(t: Town, from: Cell, to: Cell): Cell[] {
     for (const [x, y] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) {
       if (!inside(x, y)) continue;
       const n = cellOf(x, y), on = m.get(n);
+      // nobody strolls over the river or a meadow nobody has opened; the rails are crossed at the station only
+      if (n !== to && !t.roads[n] && !own.has(plotAt(x, y)) && !(y >= 8 && y < 12 && x >= 16 && x < 23)) continue;
       if (done[n] || (on !== undefined && on !== ROAD && n !== to && !yardCell(t, on, x, y) && !small.has(on))) continue;
       const w = cost[c] + (on === undefined ? 3 : on !== ROAD && small.has(on) ? 14 : 1);
       if (w < cost[n]) { cost[n] = w; back[n] = c; heap.push([w + Math.abs(x - ti) + Math.abs(y - tj), n]); }

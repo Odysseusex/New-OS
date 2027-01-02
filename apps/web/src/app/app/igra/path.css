@@ -195,3 +195,6 @@
   .hx-came .ears b { font-size: 46px; }
   .hx-came .ears img { width: 54px !important; height: 54px !important; }
 }
+
+/* on a narrow phone a long name takes two lines: nothing is ever cut off */
+@media (max-width: 380px) { .hx-grown b { white-space: normal; font-size: 14px; line-height: 1.08; } .hx-grown { gap: 8px; padding-right: 10px; } .hx-grown > em { font-size: 14px; } }

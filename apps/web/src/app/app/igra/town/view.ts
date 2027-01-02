@@ -6,6 +6,7 @@ import { Fx } from "./fx";
 import { GlPainter } from "./gl";
 import { Hand } from "./hand";
 import { Input, type Gestures } from "./input";
+import { get } from "./early";
 import { cellOf, inWorld, toI, toJ, toX, toY } from "./iso";
 import { Item, SITE_ID } from "./item";
 import { Land } from "./land";
@@ -34,6 +35,8 @@ export type MapEvent =
   /** The hand is empty; `back` = it returned to where it was (or into the box). */
   | { type: "empty"; back: boolean }
   | { type: "paint"; cells: Cell[]; road: Road }
+  /** How much of the first view is here, 0..1. */
+  | { type: "load"; q: number }
   | { type: "ready" };
 /** Small shows with the camera on them. `id` = a thing of the town. */
 export type Act =
@@ -47,9 +50,13 @@ const GRADES: [number, Grade][] = [
   [0, { mul: [1.06, 0.965, 0.87], add: [0.035, 0.012, 0.0] }],
   [0.5, { mul: [1.03, 1.02, 0.98], add: [0, 0, 0] }],
   [0.8, { mul: [1.06, 0.9, 0.74], add: [0.02, 0.005, 0.01] }],
-  [1, { mul: [0.7, 0.7, 0.82], add: [0.06, 0.018, 0.05] }],
+  [1, { mul: [0.82, 0.78, 0.84], add: [0.07, 0.03, 0.035] }],
 ];
-const ASLEEP: Grade = { mul: [0.6, 0.62, 0.8], add: [0.06, 0.05, 0.115] };
+/** Before the sun comes: a rosy dawn, never night. */
+const ASLEEP: Grade = { mul: [0.9, 0.72, 0.74], add: [0.1, 0.045, 0.055] };
+/** What a supplier sends to the bakery when it is touched. */
+const GIVES: Record<Id, string> = { farm: "crates/milk.webp", mill: "crates/flour.webp", garden: "crates/berries.webp", station: "crates/sugar.webp" };
+const HAY = "crates/hay.webp", HEART = "counter/heart.webp", EATS = 2600;
 const ARROWS: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p); } catch { /* not allowed here */ } };
 const outBack = (q: number) => 1 + 2.2 * Math.pow(q - 1, 3) + 1.2 * Math.pow(q - 1, 2);
@@ -88,6 +95,7 @@ export class TownView implements Gestures {
   private sunTo = 0.5;
   private wave: [number, number, number] = [0, 0, -1];
   private time = 0;
+  private own = 0;
   private last = 0;
   private raf = 0;
   private busyTill = 0;
@@ -103,6 +111,11 @@ export class TownView implements Gestures {
   private ready = false;
   private groundPic: ImageBitmap | HTMLImageElement | null = null;
   private groundBlob: Blob | null = null;
+  private groundIn = () => {};
+  private grounded = new Promise<void>((go) => { this.groundIn = go; });
+  private openIt = () => {};
+  /** The town is on the screen: what was not needed for it may come now. */
+  private opened = new Promise<void>((go) => { this.openIt = go; });
   private moving = false;
   /** Test pictures: never lower the quality by itself. */
   fixed = false;
@@ -161,13 +174,25 @@ export class TownView implements Gestures {
   }
   private async loadGround() {
     try {
-      this.groundBlob ??= await (await fetch(`${ROOT}ground.webp?v=6`)).blob();
+      if (!this.groundBlob) {
+        // a quarter of its weight first: enough to open the town on
+        const small = await (await get(`${ROOT}ground-s.webp?v=1`)).blob();
+        if (this.stopped) return;
+        await this.lay(small);
+        await this.opened;
+        this.groundBlob = await (await get(`${ROOT}ground.webp?v=6`, true)).blob();
+      }
       if (this.stopped) return;
+      await this.lay(this.groundBlob);
+    } catch { /* the lawn stays plain */ }
+    this.groundIn();
+  }
+  private async lay(b: Blob) {
       let pic: ImageBitmap | HTMLImageElement;
-      try { pic = await createImageBitmap(this.groundBlob); } catch { const i = new Image(), u = URL.createObjectURL(this.groundBlob); i.src = u; await i.decode(); URL.revokeObjectURL(u); pic = i; }
+      try { pic = await createImageBitmap(b); } catch { const i = new Image(), u = URL.createObjectURL(b); i.src = u; await i.decode(); URL.revokeObjectURL(u); pic = i; }
       if (this.stopped) return;
       this.groundPic = pic;
-    } catch { /* the lawn stays plain */ }
+      this.groundIn();
   }
   private measure() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
@@ -178,7 +203,7 @@ export class TownView implements Gestures {
     this.poke();
     if (this.running && !this.raf) this.go();
   }
-  inset(top: number, bottom: number) { this.cam.top = top; this.cam.bottom = bottom; this.cam.moved = true; this.poke(); }
+  inset(top: number, bottom: number) { this.cam.inset(top, bottom, !this.ready); this.poke(); }
 
   play() { this.running = true; this.go(); }
   pause() { this.running = false; this.halt(); }
@@ -214,6 +239,8 @@ export class TownView implements Gestures {
       const moved = it.thing.i !== x.i || it.thing.j !== x.j || it.thing.flip !== x.flip, pic = it.pic;
       it.thing = x;
       it.dress(t.homes);
+      // the cloth of a present flew away: what was under it is there now
+      if (pic !== it.pic && it.hidden) { it.hidden = false; it.alpha = it.sx = it.sy = 1; it.z = it.lean = 0; }
       if (pic !== it.pic) { this.fetch(it); if (!first) this.squash(it, 0.22); }
       if (this.hand?.item === it) continue;
       if (moved && (it.i !== x.i || it.j !== x.j)) this.slide(it);
@@ -227,36 +254,65 @@ export class TownView implements Gestures {
       if (!has || has.kind !== th.kind) { const n = new Item(th, t.homes, s); this.keep(n); this.fetch(n); if (!first) this.appear(n); }
       else { const pic = has.pic; has.thing = th; has.site = s; has.dress(t.homes); if (pic !== has.pic) { this.fetch(has); this.squash(has, 0.2); } if (this.hand?.item !== has && (has.i !== th.i || has.j !== th.j)) this.slide(has); }
     }
+    const h = this.hand;
+    if (h && !seen.has(h.item.id) && !(h.fresh && t.box.some((b) => b.id === h.item.id))) {
+      // what was in hand is no longer the player's: an undo took it back, another game has changed it
+      this.hand = null;
+      h.item.carried = false;
+      this.tell({ type: "empty", back: true });
+    } else if (h) { h.renew(t); this.tellHand(); }
     for (const it of this.list.slice()) if (!seen.has(it.id) && this.hand?.item !== it) { this.forget(it.id); if (!first) this.vanish(it); }
     this.stroke = null;
-    this.props.town(this.list, t.homes);
+    const home = this.list.find((x) => x.kind === "bakery");
+    if (home) this.hearth = [home.cx, home.cy];
+    const r = (this.cam.reach = [SIZE, SIZE, 0, 0]);
+    for (const p of t.plots) { const i = Math.floor(p / 10) * 4, j = (p % 10) * 4; r[0] = Math.min(r[0], i); r[1] = Math.min(r[1], j); r[2] = Math.max(r[2], i + 4); r[3] = Math.max(r[3], j + 4); }
+    const yards = first ? null : this.list.map((x) => this.props.garden(x));
+    this.props.town(this.list, t.homes, t.gift.flowers);
+    // a front garden grows: its picture belongs to the family, not to the house
+    this.list.forEach((x, n) => { this.fetch(x); const g = this.props.garden(x); if (yards && g && yards[n] && g !== yards[n]) { this.squash(x, 0.1); this.fx.sparks(x.cx, x.cy - 10, 12, 60); this.fx.leaves(x.cx, x.cy - 30, 8, "petal"); } });
     this.relay();
     if (first) {
       this.actors.settle(t);
-      for (const x of this.list) this.fetch(x);
-      this.tex.need(BITS_FILE, -2);
-      for (const f of this.wild.files()) this.tex.need(f, 300);
-      for (const f of this.actors.files()) this.tex.need(f, 250);
-      for (const f of this.props.files()) this.tex.need(f, 260);
+      this.askAll();
       void this.firstView();
     } else { const m = taken(t); this.actors.rebuilt(t, (c) => { const x = m.get(c); return x !== undefined && x > 0 && !this.yards().includes(c); }); }
     this.poke();
   }
+  private askAll() {
+    this.tex.need(BITS_FILE, -2);
+    for (const x of this.list) this.fetch(x);
+    const green: Live[] = [], c = this.cam;
+    this.wild.gather(green, this.land, c.toWorldX(0), c.toWorldX(c.w), c.toWorldY(0), c.toWorldY(c.h));
+    for (const x of green) { const s = art[x.pic]; if (s) this.tex.need(s.file, 45); }
+    for (const f of this.wild.files()) this.tex.need(f, 300);
+    for (const f of this.actors.files()) this.tex.need(f, 250);
+    for (const f of this.props.files()) this.tex.need(f, 260);
+  }
+  private squeezed = -1e9;
   private async firstView() {
-    const near = this.list.filter((x) => x.size > 1 && this.onScreen(x)).map((x) => art[x.pic]?.file).filter(Boolean) as string[];
-    await this.tex.whenReady([BITS_FILE, ...near]);
+    const seen = this.list.filter((x) => x.size > 1 && this.onScreen(x)), file = (x: Item) => art[x.pic]?.file, near = seen.map(file).filter(Boolean) as string[], heart = this.find("bakery");
+    const must = [BITS_FILE, ...(heart && file(heart) ? [file(heart)!] : [])], all = [...must, ...near], t0 = performance.now();
+    const look = window.setInterval(() => this.tell({ type: "load", q: (0.97 * all.filter((f) => this.tex.region(f)).length) / all.length }), 150);
+    // on a slow net nobody waits for every house: the bakery stands, the others spring up as they arrive
+    await Promise.all([this.grounded, this.tex.whenReady(must)]);
+    await Promise.race([this.tex.whenReady(all), new Promise((go) => setTimeout(go, Math.max(700, 2600 - (performance.now() - t0))))]);
+    clearInterval(look);
     if (this.stopped || this.ready) return;
     this.ready = true;
+    if (!this.painter.lost) this.draw();
+    // then everything else that is seen, the ground in its full sharpness, and only after that whatever is not the town
+    void Promise.race([this.tex.whenReady([...all, ...this.list.filter((x) => this.onScreen(x)).flatMap((x) => [file(x), ...this.props.picsOf(x)]).filter((f): f is string => !!f)]), new Promise((go) => setTimeout(go, 8000))]).then(() => { this.openIt(); this.tell({ type: "load", q: 1 }); });
     this.tell({ type: "ready" });
   }
   private see = (x: Item) => this.onScreen(x);
   private onScreen(x: Item) { const sx = this.cam.toScreenX(x.cx), sy = this.cam.toScreenY(x.cy), m = x.size * 40 * this.cam.zoom; return sx > -m && sy > -m && sx < this.cam.w + m && sy < this.cam.h + m * 2; }
   private fetch(x: Item) {
-    const s = art[x.pic], near = Math.hypot(x.cx - this.cam.x, x.cy - this.cam.y) / 20;
+    const s = art[x.pic], near = Math.hypot(x.cx - this.cam.x, x.cy - this.cam.y) / 20 + (x.size > 1 || this.ready ? 0 : 12);
     if (!s) return;
     this.tex.need(s.file, near);
     if (s.glow) this.tex.need(s.glow, near + 200, true);
-    if (x.thing.good) this.tex.need(`../goods/${x.thing.good}.webp`, near + 1, true);
+    if (x.thing.good) this.tex.need(`goods/${x.thing.good}-m.webp`, near + 0.5);
     for (const p of this.props.picsOf(x)) this.tex.need(p, near + 2);
   }
   private yards(): Cell[] {
@@ -308,7 +364,7 @@ export class TownView implements Gestures {
   private settle(x: Item, power = 1) {
     const n = x.size;
     this.squash(x, (n === 1 ? 0.2 : 0.15) * power + 0.02);
-    this.fx.dust(x.cx, x.cy, (n * TW) / 2, (n * TH) / 2, 7 + n * 5);
+    this.fx.dust(x.cx, x.cy, (n * TW) / 2, (n * TH) / 2, 8 + n * 6);
     if (power > 0.9) {
       for (const o of this.list) {
         if (o === x || o.carried) continue;
@@ -354,8 +410,46 @@ export class TownView implements Gestures {
     if (!it) { this.handle = null; this.tell({ type: "tap", thing: null, cell: inWorld(i, j) ? cellOf(i, j) : -1, x, y }); if (inWorld(i, j)) this.fx.ring(wx, wy, 14, [1, 1, 0.85], 300); return; }
     if (this.mode === "build" && this.canMove(it)) { this.take(it, false); return; }
     this.answer(it);
-    this.handle = this.canMove(it) && it.kind !== "bakery" ? { item: it, t: 2200 } : null;
+    const gives = GIVES[it.kind];
+    if (gives) void this.treat(it, gives);
+    this.handle = this.canMove(it) && it.kind !== "bakery" && !gives ? { item: it, t: 2200 } : null;
     this.tell({ type: "tap", thing: it.thing, cell: cellOf(it.thing.i, it.thing.j), x, y });
+  }
+  private treated = new Set<number>();
+  /** A touched supplier works at once: the cows eat, the mill grinds, and what it makes hops over to the bakery. */
+  private async treat(x: Item, pic: string) {
+    if (this.treated.has(x.id)) return;
+    this.treated.add(x.id);
+    const wait = (ms: number) => this.run(ms, () => {}), h = (art[x.pic]?.h ?? 150) / (art[x.pic]?.density ?? 2), z = this.cam.zoom;
+    for (const f of [pic, HAY, HEART]) this.tex.need(f, -1);
+    if (x.kind === "farm") {
+      const mouths = this.props.mouths(x);
+      await Promise.race([this.tex.whenReady([HAY]), wait(700)]);
+      mouths.forEach(([a, b], k) => this.fx.fly({ pic: HAY, file: HAY, w: 46 * z, x0: x.cx + 20, y0: x.cy - h * 0.55, mx: (x.cx + a) / 2, my: x.cy - h - 30, x1: a, y1: b - 4, d: 520, spin: 2.4, land: () => { sfx("strew", k); this.fx.dust(a, b, 12, 7, 5); if (k === 0) x.eats = EATS; } }, k * 130));
+      await wait(EATS - 200);
+      await Promise.race([this.tex.whenReady([HEART]), wait(300)]);
+      mouths.forEach(([a, b], k) => this.fx.fly({ pic: HEART, file: HEART, w: 30 * z + 6, x0: a, y0: b - 42, mx: a + (k - 1) * 14, my: b - 80, x1: a + (k - 1) * 8, y1: b - 112, d: 950, spin: 0.25 }, k * 110));
+      sfx("moo");
+      x.merry = 1800;
+    } else if (x.kind === "mill") {
+      const [a, b] = this.props.inside(x, 2.3, 2.5, 0.5);
+      for (let k = 0; k < 5; k++) this.run(0, () => this.fx.smoke(a + (Math.random() - 0.5) * 26, b, 1.5), k * 130);
+      await wait(700);
+    } else if (x.kind === "garden") { this.fx.leaves(x.cx, x.cy - 26, 9); this.fx.sparks(x.cx, x.cy - 14, 10, 50, [1, 0.3, 0.3]); await wait(650); } else await wait(650);
+    const t = this.find("bakery");
+    if (t && !this.stopped) {
+      await this.tex.whenReady([pic]);
+      sfx("crate");
+      this.squash(x, 0.08);
+      const y0 = x.cy - h * 0.35, y1 = t.cy - 46, far = Math.hypot(t.cx - x.cx, t.cy - x.cy);
+      await new Promise<void>((done) => { this.fx.fly({ pic, file: pic, w: 58 * z + 8, x0: x.cx, y0, mx: (x.cx + t.cx) / 2, my: Math.min(y0, y1) - 120, x1: t.cx, y1, d: 620 + far * 0.5, spin: 0.5, land: done }); this.poke(1500); });
+      this.squash(t, 0.1);
+      t.merry = 2200;
+      this.fx.sparks(t.cx, t.cy - 60, 9, 60);
+      sfx("put", 3);
+    }
+    await wait(300);
+    this.treated.delete(x.id);
   }
   canMove(x: Item) { return x.id === SITE_ID || movable(x.thing); }
   holding(x: number, y: number, q: number) {
@@ -413,13 +507,20 @@ export class TownView implements Gestures {
     const h = this.hand;
     if (!h) return;
     // a thing that the finger would hide slips out from under it as it is pulled
-    const gap = this.cam.toScreenY(h.gy) - y, want = [-46, -32, -14, -4][h.size - 1];
+    const gap = this.cam.toScreenY(h.gy) - y, want = [-62, -58, -50, -44][h.size - 1];
     if (gap > want && Math.abs(this.cam.toScreenX(h.gx) - x) < 90) dy -= Math.min(gap - want, Math.hypot(dx, dy) * this.cam.zoom * 0.55) / this.cam.zoom;
     if (h.by(dx, dy)) this.tick();
   }
   private step_ = 0;
   private tick() { sfx("tick", this.step_++ % 3, 0.8); buzz(6); this.tellHand(); this.poke(); }
   private tellHand() { const h = this.hand; if (h) this.tell({ type: "hand", id: h.item.id, kind: h.item.kind, ok: h.ok, turns: h.turns, fresh: h.fresh }); }
+  /** Fetches the picture of something that comes into the hand in a moment, with its moving parts (`b-carousel-top`, `s-swing-seat`). */
+  warm(name: string): Promise<void> {
+    if (!this.tex) return Promise.resolve();
+    const files = Array.from(new Set(Object.keys(art).filter((k) => k === name || (!name.startsWith("h-") && k.startsWith(`${name}-`))).map((k) => art[k].file)));
+    for (const f of files) this.tex.need(f, -1);
+    return this.tex.whenReady(files);
+  }
   private take(x: Item, direct: boolean, fresh = false) {
     if (this.hand) this.cancel();
     if (!this.town) return;
@@ -435,7 +536,7 @@ export class TownView implements Gestures {
     this.poke(3000);
   }
   /** Takes a thing by its number, from the map or from the box: then it appears in the middle of the view. */
-  lift(id: number): boolean {
+  lift(id: number, want?: { i: number; j: number }): boolean {
     const t = this.town;
     if (!t) return false;
     const it = this.items.get(id);
@@ -443,7 +544,7 @@ export class TownView implements Gestures {
     const b = t.box.find((x) => x.id === id);
     if (!b) return false;
     const mi = toI(this.cam.x, this.cam.y), mj = toJ(this.cam.x, this.cam.y), s = freeSpot(t, b.kind, { i: mi, j: mj }), n = kindOf(b.kind).size;
-    const at = s && Math.hypot(s.i + n / 2 - mi, s.j + n / 2 - mj) < 9 ? s : { i: clamp(Math.round(mi - n / 2), 0, SIZE - n), j: clamp(Math.round(mj - n / 2), 0, SIZE - n) };
+    const at = want ?? (s && Math.hypot(s.i + n / 2 - mi, s.j + n / 2 - mj) < 9 ? s : { i: clamp(Math.round(mi - n / 2), 0, SIZE - n), j: clamp(Math.round(mj - n / 2), 0, SIZE - n) });
     const x = new Item({ ...b, i: at.i, j: at.j }, t.homes);
     this.keep(x);
     this.fetch(x);
@@ -467,9 +568,10 @@ export class TownView implements Gestures {
     if (!h.ok) { this.refuse(); return false; }
     const x = h.item, z = x.z, i = x.i, j = x.j, t0 = x.turn, lean = x.lean, t1 = h.flip ? -1 : 1;
     this.hand = null;
-    const { flip: _f, ...rest } = x.thing;
-    x.thing = { ...rest, i: h.i, j: h.j, ...(h.flip ? { flip: 1 as const } : {}) };
-    void this.run(130, (q) => { const e = q * q; x.z = z * (1 - e); x.i = i + (h.i - i) * q; x.j = j + (h.j - j) * q; x.turn = t0 + (t1 - t0) * q; x.lean = lean * (1 - q); x.box(); }).then(() => {
+    x.thing = { ...x.thing, i: h.i, j: h.j };
+    if (h.flip) x.thing.flip = 1; else delete x.thing.flip;
+    const big = x.big;
+    void this.run(130, (q) => { const e = q * q; x.big = big + (1 - big) * q; x.z = z * (1 - e); x.i = i + (h.i - i) * q; x.j = j + (h.j - j) * q; x.turn = t0 + (t1 - t0) * q; x.lean = lean * (1 - q); x.box(); }).then(() => {
       if (this.hand?.item === x) return;
       x.z = 0; x.carried = false; x.lean = 0; x.turn = t1; x.i = h.i; x.j = h.j; x.box();
       this.settle(x); sfx("put", x.size); buzz(x.size > 2 ? 22 : 14);
@@ -477,6 +579,12 @@ export class TownView implements Gestures {
     });
     this.tell({ type: "empty", back: false });
     this.tell({ type: "put", id: x.id, i: h.i, j: h.j, ...(h.flip ? { flip: 1 as const } : {}) });
+    // the town has the last word: a place it did not take is given back
+    window.setTimeout(() => {
+      const t = this.town, y = t?.things.find((q) => q.id === x.id);
+      if (this.stopped || !y || this.hand?.item === x || x.thing === y || (x.thing.i === y.i && x.thing.j === y.j && !x.thing.flip === !y.flip)) return;
+      x.thing = y; this.slide(x);
+    }, 700);
     return true;
   }
   /** Back to where it was. */
@@ -484,9 +592,10 @@ export class TownView implements Gestures {
     const h = this.hand;
     if (!h) return;
     this.hand = null;
-    const x = h.item;
+    const x = h.item, big = x.big;
     x.lean = 0;
-    if (h.fresh) { this.forget(x.id); this.vanish(x); } else { x.thing = { ...x.thing, i: h.was!.i, j: h.was!.j }; this.slide(x); if (kindOf(x.kind).forecourt) this.relay(); }
+    if (big !== 1) void this.run(200, (q) => { x.big = big + (1 - big) * q; });
+    if (h.fresh) { this.forget(x.id); this.vanish(x); } else { this.slide(x); if (kindOf(x.kind).forecourt) this.relay(); }
     sfx("undo");
     this.tell({ type: "empty", back: true });
   }
@@ -596,10 +705,14 @@ export class TownView implements Gestures {
       if (!f || !t || !this.town) return;
       const pic = a.pic ?? "crates/milk.webp", van = f.thing, d = doorOf(van), x = Math.floor(d / SIZE) + 0.5, y = (d % SIZE) + 0.5;
       this.tex.need(pic, -1);
+      const files = [pic, ...[f, t].map((y) => art[y.pic]?.file), ...this.actors.vanFiles].filter(Boolean) as string[];
+      for (const y of this.actors.vanFiles) this.tex.need(y, -1);
+      await this.tex.whenReady(files);
+      if (this.stopped) return;
       f.merry = 2600;
       this.actors.busy = true;
       this.actors.park(d);
-      await Promise.all([this.tex.whenReady([pic]), this.run(500, () => {})]);
+      await this.run(500, () => {});
       await this.tiles({ do: "tiles", from: { x: this.cam.toScreenX(f.cx), y: this.cam.toScreenY(f.cy) }, to: { x: this.cam.toScreenX(toX(x, y)), y: this.cam.toScreenY(toY(x, y) - 20) }, n: 1, pic, wide: 46 * this.cam.zoom + 10 });
       await this.actors.drive(this.town, d, doorOf(t.thing), 3, true);
       this.actors.busy = false;
@@ -667,6 +780,8 @@ export class TownView implements Gestures {
     this.last = now; this.drawnAt = now;
     if (this.painter.lost) return;
     this.step(dt);
+    // under the sky nobody sees it: the phone has pictures to unpack
+    if (!this.ready) return;
     this.draw();
     const c = performance.now() - t0;
     this.cost.push(c); if (this.cost.length > 240) this.cost.shift();
@@ -686,28 +801,33 @@ export class TownView implements Gestures {
   private step(dt: number) {
     this.time += dt / 1000;
     this.input.step(dt);
+    if (this.tex.full && this.time - this.squeezed > 90) { this.squeezed = this.time; this.tex.clear(); this.askAll(); }
     if (this.tex.step(this.ready ? 3 : 14) && !this.ready) this.poke(300);
     if (this.groundPic) { this.painter.ground(this.groundPic); if ("close" in this.groundPic && this.painter.kind === "gl") this.groundPic.close(); this.groundPic = null; }
     this.painter.land(this.land);
     this.moving = this.cam.step(dt, this.input.held);
     if (this.moving) this.poke(200);
     const f = this.input.finger;
-    if (f) { const [gx, gy] = this.cam.glide(f.x, f.y, dt); if (gx || gy) { if (this.hand) { if (this.hand.by(gx, gy)) this.tick(); } else { const wx = this.cam.toWorldX(f.x), wy = this.cam.toWorldY(f.y); this.brush(Math.floor(toI(wx, wy)), Math.floor(toJ(wx, wy))); } } }
+    if (f) { const [gx, gy] = this.hand ? this.cam.glide(f.x, f.y, dt, 0, 0) : this.cam.glide(f.x, f.y, dt, this.cam.top, this.cam.bottom); if (gx || gy) { if (this.hand) { if (this.hand.by(gx, gy)) this.tick(); } else { const wx = this.cam.toWorldX(f.x), wy = this.cam.toWorldY(f.y); this.brush(Math.floor(toI(wx, wy)), Math.floor(toJ(wx, wy))); } } }
     const d = this.sunTo - this.sun;
-    if (Math.abs(d) > 0.001) { this.sun += Math.sign(d) * Math.min(Math.abs(d), dt / 3600); this.poke(100); }
+    if (Math.abs(d) > 0.001) { this.sun += Math.sign(d) * Math.min(Math.abs(d), dt / 5200); this.poke(100); }
     if (this.tweens.length) {
       const done: Tween[] = [];
       for (const t of this.tweens) { t.t += dt; if (t.t < 0) continue; const q = Math.min(1, t.t / t.d); t.f(q); if (q >= 1) done.push(t); }
       if (done.length) { this.tweens = this.tweens.filter((t) => !done.includes(t)); for (const t of done) t.done?.(); }
     }
+    const own = this.hand || this.mode === "roads" ? 1 : 0;
+    if (own !== this.own) { this.own += Math.sign(own - this.own) * Math.min(Math.abs(own - this.own), dt / 220); this.poke(100); }
+    this.props.own = this.own;
     this.hand?.step(dt);
     if (this.handle && (this.handle.t -= dt) <= 0) this.handle = null;
     for (const x of this.list) {
       if (x.merry > 0) x.merry -= dt;
+      if (x.eats > 0) x.eats -= dt;
       const s = art[x.pic];
       if (x.shown < 1 && s && this.tex.region(s.file)) x.shown = this.ready ? Math.min(1, x.shown + dt / 320) : 1;
     }
-    if (this.town) this.actors.step(dt, this.town);
+    if (this.town) { this.actors.eye[0] = toI(this.cam.x, this.cam.y); this.actors.eye[1] = toJ(this.cam.x, this.cam.y); this.actors.step(dt, this.town); }
     this.props.step(dt, this.list, this.actors.train, this.actors.trainMoves, this.see, this.cam);
     this.fx.step(dt);
     if (this.fx.flights.length) this.poke(200);
@@ -721,11 +841,14 @@ export class TownView implements Gestures {
     }
     return GRADES[GRADES.length - 1][1];
   }
+  /** In the evening the lamps go on from the bakery outwards. */
+  private lamps(x: Item) { const q = clamp((this.sun - 0.62 - 0.2 * Math.min(1, Math.hypot(x.cx - this.hearth[0], (x.cy - this.hearth[1]) * 1.7) / 1300)) / 0.12, 0, 1); return q * q * (3 - 2 * q); }
+  private hearth = [0, 0];
   get dusk() { const q = clamp((this.sun - 0.62) / 0.33, 0, 1); return q * q * (3 - 2 * q); }
 
   private draw() {
     const p = this.painter, cam = this.cam, dusk = this.dusk, z = cam.zoom;
-    p.begin({ cam, time: this.time, awake: this.grade(), asleep: ASLEEP, wave: this.wave, dusk });
+    p.begin({ cam, time: this.time, awake: this.grade(), asleep: ASLEEP, wave: this.wave, dusk, own: this.own });
     const L = cam.toWorldX(0) - 30, R = cam.toWorldX(cam.w) + 30, T = cam.toWorldY(0) - 20, B = cam.toWorldY(cam.h) + 20, v = this.visible;
     v.length = 0;
     for (const x of this.list) {
@@ -744,7 +867,7 @@ export class TownView implements Gestures {
     const bits = this.tex.region(BITS_FILE);
     if (bits) for (const x of this.sorted) this.props.shadow(p, bits, x, this.tex);
     for (const x of this.sorted) {
-      if (x instanceof Item) this.item(x, dusk);
+      if (x instanceof Item) this.item(x, dusk > 0 ? this.lamps(x) : 0);
       else this.props.live(p, this.tex, x, this.time);
     }
     for (const x of this.leaving) this.item(x, dusk);
@@ -753,12 +876,14 @@ export class TownView implements Gestures {
     if (bits) this.props.above(p, this.tex, bits, cam, dusk);
     if (bits && this.hand) {
       const h = this.hand, x = h.item;
+      p.top?.();
       this.props.shadow(p, bits, x, this.tex);
       this.plates(h, bits);
-      this.arrows(x, bits, false, 1);
       this.item(x, dusk);
-      this.arrows(x, bits, true, 1);
-    } else if (bits && this.handle) { const x = this.handle.item, a = clamp(Math.min(this.handle.t / 200, (2200 - this.handle.t) / 160), 0, 1); this.arrows(x, bits, false, a); this.item(x, dusk); this.arrows(x, bits, true, a); }
+      // while the finger pulls, the thing itself is looked at
+      this.shownArrows += ((h.dragging ? 0 : 1) - this.shownArrows) * 0.2;
+      if (this.shownArrows > 0.02) this.arrows(x, bits, this.shownArrows);
+    } else if (bits && this.handle) { const x = this.handle.item, a = clamp(Math.min(this.handle.t / 200, (2200 - this.handle.t) / 160), 0, 1); this.arrows(x, bits, a); }
     if (bits && this.ring) this.holdRing(bits, this.ring, z);
     this.fx.drawFlights(p, cam);
     p.end();
@@ -771,8 +896,8 @@ export class TownView implements Gestures {
   private item(x: Item, dusk: number) {
     const s = art[this.props.face(x, this.time)], r = s && this.tex.region(s.file);
     if (!s || !r) return;
-    const g = x.grow * (x.shown < 1 ? outBack(x.shown) : 1), d = 1 / s.density, sway = this.props.sway(x, this.time) + x.lean, sx = x.sx * g * x.turn, sy = x.sy * g;
-    const w = s.w * d * sx, h = s.h * d * sy, bx = x.bx, by = x.by - x.z, X = bx - s.ax * d * sx + (sway * s.ay) / s.h, Y = by - s.ay * d * sy, col = this.hand?.item === x && !this.hand.ok ? rgba(1, 0.72, 0.68, 0.8) : x.alpha < 1 ? fade(x.alpha) : OPAQUE, fx = x.cx, fy = x.cy, p = this.painter;
+    const g = x.grow * x.big * (x.shown < 1 ? outBack(x.shown) : 1), d = 1 / s.density, sway = this.props.sway(x, this.time) + x.lean, sx = x.sx * g * x.turn, sy = x.sy * g;
+    const w = s.w * d * sx, h = s.h * d * sy, bx = x.bx, by = x.by - x.z, X = bx - s.ax * d * sx + (sway * s.ay) / s.h, Y = by - s.ay * d * sy, col = this.hand?.item === x && !this.hand.ok ? rgba(1, 0.86, 0.82, 0.86) : x.alpha < 1 ? fade(x.alpha) : OPAQUE, fx = x.cx, fy = x.cy, p = this.painter;
     p.quad(r, s.x ?? 0, s.y ?? 0, s.w, s.h, X, Y, w, 0, -sway, h, col, 0, x.white, fx, fy);
     this.props.on(p, this.tex, x, s, Y, h, dusk, this.time);
     if (dusk > 0.01 && s.glow) {
@@ -784,15 +909,15 @@ export class TownView implements Gestures {
     const b = bit.plate, pulse = 0.88 + 0.1 * Math.sin(this.time * 5);
     for (const [c, ok] of h.cells) {
       const [i, j] = h.at(c), x = toX(i, j) - TW / 2, y = toY(i, j);
-      this.painter.quad(bits, b[0], b[1], b[2], b[3], x, y, TW, 0, 0, TH, ok ? rgba(0.5, 1, 0.24, pulse) : rgba(1, 0.2, 0.14, pulse), 1, 0, x, y);
+      this.painter.quad(bits, b[0], b[1], b[2], b[3], x, y, TW, 0, 0, TH, ok ? rgba(0.3, 0.98, 0.1, pulse) : rgba(1, 0.2, 0.14, pulse), 1, 0, x, y);
     }
   }
-  /** Four arrows on the ground round its square. `near` = the two in front, drawn over it. */
-  private arrows(x: Item, bits: ReturnType<Textures["region"]> & object, near: boolean, alpha: number) {
-    const n = x.size / 2, ci = x.i + n, cj = x.j + n, k = clamp(0.62 / this.cam.zoom, 0.72, 1.35), push = 0.07 * Math.sin(this.time * 6);
-    ARROWS.forEach(([a, b], t) => {
-      if (near !== t < 2) return;
-      const o = n + 0.52 * k + push, i = ci + a * o, j = cj + b * o, L = 0.98 * k;
+  /** Four arrows on the ground round its square. */
+  private shownArrows = 1;
+  private arrows(x: Item, bits: ReturnType<Textures["region"]> & object, alpha: number) {
+    const n = x.size / 2, ci = x.i + n, cj = x.j + n, small = x.size === 1, k = clamp(0.74 / this.cam.zoom, 0.9, 1.5) * (small ? 0.7 : 1), push = 0.07 * Math.sin(this.time * 6);
+    ARROWS.forEach(([a, b]) => {
+      const o = n + 0.52 * k + push + (small ? 0.85 : 0), i = ci + a * o, j = cj + b * o, L = 0.98 * k;
       // the arrow's own right = along (a, b), its down = the other axis; both lie on the ground
       const ax = toX(a, b) * L, ay = toY(a, b) * L, qx = toX(-b, a) * L, qy = toY(-b, a) * L, X = toX(i, j) - (ax + qx) / 2, Y = toY(i, j) - (ay + qy) / 2;
       for (const [name, up] of [["arrow-under", 0], ["arrow", 4 * k]] as const) { const c = bit[name]; this.painter.quad(bits, c[0], c[1], c[2], c[3], X, Y - up, ax, ay, qx, qy, fade(alpha), 1, 0, X, Y); }

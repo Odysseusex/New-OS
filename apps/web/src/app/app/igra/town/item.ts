@@ -23,6 +23,10 @@ export class Item implements Box {
   carried = false;
   /** Runs its own small life faster for a while after a touch (ms left). */
   merry = 0;
+  /** It was given something to eat: ms left. */
+  eats = 0;
+  /** Drawn larger while it is carried, so a small thing is seen from under a finger. */
+  big = 1;
   /** Its own place in time, so neighbours never move alike. */
   readonly phase: number;
   /** Time of the next puff, hop or moo. */

@@ -14,7 +14,7 @@ const BOWL = { y: 34, rim: [0, -30, 130, 96] as const };
 const OVEN = { w: 430, h: 415.4, door: [23.1, 92.5], flap: [-4.3, 307.5], hinge: 343, top: 158, low: 292, mid: [215, 205] as P2 };
 /** How a good is made: what comes out of the bowl, then the pictures it goes through. `act` = the finger's one gesture, `tool` what it holds. */
 interface Plan {
-  from: "ball" | "envelope" | "tin-1" | "tin-2"; /** The colour in the bowl. */ batter: string;
+  from: "ball" | "envelope" | "tin-1" | "tin-2" | "tin-3" | "tin-4"; /** The colour in the bowl. */ batter: string;
   act: "ring" | "roll" | "zigzag" | "flow" | "trace" | "strew" | "press" | "crack";
   /** Bread: laid out raw, and after the gesture. Cakes: as it stands before the gesture, and after. */
   before: string; after: string;
@@ -24,6 +24,8 @@ interface Plan {
   /** What falls while it is worked, and how often it sounds. */ bits?: string[];
   /** Things that fall on it at the end, cut out of the finished picture: outlines in its own px. */ parts?: P2[][];
   dough?: string;
+  /** A cake put together on its stand: `<good>-low` out of the oven, `-fill` on it, `-lid` on that; together they are `before`. */
+  layers?: "berries" | "cream" | "balls";
 }
 const KR: P2[] = [[125, 150], [215, 105], [318, 82], [245, 150], [172, 222], [290, 165], [415, 132], [325, 210], [235, 292], [375, 240], [505, 215], [410, 290], [315, 368], [450, 325], [588, 322], [490, 400], [390, 465], [530, 430], [668, 432], [575, 500], [485, 562], [610, 548], [705, 600]];
 const path = (name: string, p: P2[]) => p.map(([x, y]) => packed(name, x, y));
@@ -41,10 +43,10 @@ export const PLANS: Record<Id, Plan> = {
   "cr-nutella": { from: "envelope", batter: DOUGH, act: "roll", before: "croissant-raw", after: "croissant", done: "croissant-nuts" },
   "cr-pistachio": { from: "envelope", batter: DOUGH, act: "zigzag", before: "croissant-raw", after: "croissant", done: "croissant-pist", tool: "bag", r: 25, bits: ["pist", "pist2"], way: () => path("croissant-pist", KR) },
   "cr-banoffee": { from: "envelope", batter: DOUGH, act: "zigzag", before: "croissant-raw", after: "croissant", done: "croissant-banoffee", tool: "bag", r: 46, bits: ["banana"], way: () => path("croissant-banoffee", [[170, 110], [300, 190], [400, 300], [500, 420], [610, 520], [700, 640]]) },
-  frambini: { from: "tin-1", batter: DARK, act: "flow", before: "frambini-white", after: "frambini-smooth", done: "frambini-done" },
-  norwegian: { from: "tin-2", batter: VANILLA, act: "crack", before: "norwegian-whole", after: "norwegian", done: "norwegian" },
-  cloud: { from: "tin-1", batter: DARK, act: "trace", before: "cloud-base", after: "cloud", done: "cloud", tool: "bag", r: 47, way: () => { const [x, y, a, b] = (marks("cloud").swirl ?? [0, 0, 1, 1]) as number[]; return Array.from({ length: 40 }, (_, i) => { const k = i / 39, r = 0.86 * (1 - k * 0.92), w = Math.PI * 0.85 - k * 12.2; return [x + Math.cos(w) * a * r, y + Math.sin(w) * b * r - 62 * k * k] as P2; }); } },
-  tiramisu: { from: "tin-2", batter: VANILLA, act: "strew", before: "tiramisu-cream", after: "tiramisu-cocoa", done: "tiramisu", tool: "sieve", parts: [[[470, 20], [560, 10], [585, 60], [600, 130], [575, 205], [500, 245], [430, 235], [385, 165], [390, 90]]] },
+  frambini: { from: "tin-1", batter: DARK, act: "flow", before: "frambini-sponge", after: "frambini-smooth", done: "frambini-done" },
+  norwegian: { from: "tin-2", batter: VANILLA, act: "crack", before: "norwegian-whole", after: "norwegian", done: "norwegian", layers: "berries" },
+  cloud: { from: "tin-3", batter: DARK, layers: "balls", act: "trace", before: "cloud-base", after: "cloud", done: "cloud", tool: "bag", r: 47, way: () => { const [x, y, a, b] = (marks("cloud").swirl ?? [0, 0, 1, 1]) as number[]; return Array.from({ length: 40 }, (_, i) => { const k = i / 39, r = 0.86 * (1 - k * 0.92), w = Math.PI * 0.85 - k * 12.2; return [x + Math.cos(w) * a * r, y + Math.sin(w) * b * r - 62 * k * k] as P2; }); } },
+  tiramisu: { from: "tin-4", batter: VANILLA, layers: "cream", act: "strew", before: "tiramisu-cream", after: "tiramisu-cocoa", done: "tiramisu", tool: "sieve", parts: [[[470, 20], [560, 10], [585, 60], [600, 130], [575, 205], [500, 245], [430, 235], [385, 165], [390, 90]]] },
   "meringue-roll": { from: "tin-2", batter: "#fbf3e2", act: "trace", before: "meringue-roll-plain", after: "meringue-roll-cream", done: "meringue-roll", tool: "bag", r: 54, way: () => way("meringue-roll", "-spine") },
   "san-sebastian": { from: "tin-2", batter: "#f7e9c6", act: "trace", before: "san-sebastian-bare", after: "san-sebastian", done: "san-sebastian", tool: "pan", r: 42, bits: ["crumb"], way: () => over("san-sebastian", 4) },
   "three-choc": { from: "tin-1", batter: DARK, act: "flow", before: "three-choc-milk", after: "three-choc-white", done: "three-choc" },
@@ -53,7 +55,7 @@ export const PLANS: Record<Id, Plan> = {
 };
 const SLICE = "/site/app/igra/goods/frambini-slice.webp";
 const OWN: Record<string, string[]> = {
-  patyr: ["patyr-pressed", "patyr-cut", "patyr-torn", "patyr-piece"], vatrushka: ["vatrushka-pressed"],
+  patyr: ["patyr-pressed", "patyr-cut", "patyr-torn", "patyr-piece"], vatrushka: ["vatrushka-pressed", "vatrushka-curd"],
   envelope: ["ball", "layers-1", "layers-2", "layers-3", "triangle", "roll-1", "roll-2", "roll-3"],
   "cr-nutella": ["croissant-choc", "open-1", "open-2"],
   frambini: ["frambini-sponge", "frambini-cream", "frambini", "frambini-open", "frambini-piece", SLICE],
@@ -63,12 +65,12 @@ export const canMake = (id: Id) => id in PLANS;
 /** Pictures of a show: what the bowl needs comes first, the rest may arrive while it is being filled. */
 export const needs = (id: Id, stand: number): { first: string[]; rest: string[] } => {
   const p = PLANS[id], first = ["bowl", "heaps", "bits", "tools", p.from === "envelope" ? "ball" : p.from, ...recipeOf(id).filter((r) => r.id !== "sesame").map((r) => crateSrc(crateOf(r.id)))];
-  return { first, rest: Array.from(new Set(["hand", "tray", "oven", "oven-door", "oven-flap", p.from, p.before, p.after, p.done, ...(OWN[p.from] ?? []), ...(OWN[id] ?? []), `stand-${stand + 1}`])).filter((n) => !first.includes(n)) };
+  return { first, rest: Array.from(new Set(["hand", "tray", "oven", "oven-door", "oven-flap", p.from, p.before, p.after, p.done, ...(OWN[p.from] ?? []), ...(OWN[id] ?? []), ...(p.layers ? [`${id}-low`, `${id}-fill`, `${id}-lid`] : []), `stand-${stand + 1}`])).filter((n) => !first.includes(n)) };
 };
 
 export interface ShowResult { clean: boolean; line?: number[] }
 export interface Mate { id: Id; /** Its place in the dock, css px. */ x: number; y: number; size: number; raw: Pic; baked: Pic; slot: { baked: boolean; away: boolean; pop: number } }
-export interface ShowOptions { stand: 0 | 1 | 2 | 3; /** The first time: the hand shows the stroke. */ first: boolean; /** 1 the whole show … 2 a short one. */ pace: number; mates: Mate[]; /** The line of ingredients: where each stands, css px. */ line: { x: number; y: number; size: number; gone: number }[]; /** The rest of the pictures. */ ready: Promise<unknown>; onPhase?(p: "bowl" | "shape" | "oven" | "finish" | "end"): void }
+export interface ShowOptions { stand: 0 | 1 | 2 | 3; /** The first time: the hand shows the stroke. */ first: boolean; /** 1 the whole show … 2 a short one. */ pace: number; mates: Mate[]; /** The line of ingredients: where each stands, css px. */ line: { x: number; y: number; size: number; gone: number; name: string }[]; /** The letters of the names. */ face: string; /** The rest of the pictures. */ ready: Promise<unknown>; onPhase?(p: "bowl" | "shape" | "oven" | "finish" | "end"): void }
 
 export class Show {
   private clean = false; private line: number[] | undefined; private dish!: Dish; private p: Plan;
@@ -113,10 +115,10 @@ export class Show {
       if (ball && spin.mix > 0 && !spin.out) { const k = mix(0.34, 0.62, spin.mix); g.globalAlpha = clamp(spin.mix * 3); g.translate(Math.cos(spin.a) * 12 * (1 - spin.mix), 10 - BOWL.y); g.drawImage(softs().shade, -150 * k, 26 * k, 300 * k, 120 * k); g.rotate(spin.a * 0.5 * (1 - spin.mix)); put(g, ball, 0, 0, k); }
       g.restore();
     } });
-    await t.tween(this.quick ? 200 : 300, (v) => { actor.y = mix(-260, BOWL.y, v); actor.sy = 1 + 0.1 * (1 - v); }, drop);
-    void t.squash(actor, 0.07, 300); sfx("put"); t.puff(0, 130, 5, 90, 14, "table");
-    const PLACE: [number, number, number][] = [[0, 2, 176], [-52, -14, 104], [50, -12, 104], [2, -34, 98], [0, 14, 94], [-30, 18, 84]];
-    const stagger = 1050 / Math.max(3.4, n), jobs: Promise<void>[] = [];
+    // it stands there as the door opens, the first crate is on its way
+    actor.y = BOWL.y; void t.squash(actor, 0.05, 300); sfx("put");
+    const PLACE: [number, number, number][] = [[0, 2, 176], [46, -14, 106], [-50, -12, 106], [30, -38, 96], [-18, 16, 96], [30, 20, 86]];
+    const stagger = 1220 / Math.max(3.4, n), jobs: Promise<void>[] = [];
     for (let i = 0; i < n; i++) { jobs.push(this.tip(list[i].id, i, actor, () => { const [x, y, w] = PLACE[i], h = { id: list[i].id, x, y, w, k: 0, r: 0 }; heaps.push(h); void t.tween(300, (v) => { h.k = v; }, back); })); if (i < n - 1) await t.wait(stagger); }
     await Promise.all(jobs);
     // the whisk
@@ -136,9 +138,9 @@ export class Show {
   }
   /** Cakes: the bowl rises, tips, and the batter spreads in the tin. */
   private async fill(bowl: Thing) {
-    const { t } = this, d = this.dish, q = this.quick, c = this.p.batter, s = { r: 0, on: 0, end: 0 }, CY = -10, RX = 121, RY = 89;
+    const { t } = this, d = this.dish, q = this.quick, c = this.p.batter, s = { r: 0, on: 0, end: 0 }, CY = -10, inner = marks(this.p.from).inner as P2[] | undefined, RX = inner ? 150 : 121, RY = inner ? 112 : 89;
     d.show(pic(this.p.from), 44); d.thing.a = 0; bowl.foot = 0;
-    d.paint((g) => { if (s.r >= 1.05) return; g.beginPath(); g.ellipse(0, 44 + CY, RX, RY, 0, 0, TAU); g.ellipse(-s.on * 20 * (1 - s.r), 44 + CY + 4 * (1 - s.r), RX * s.r, RY * s.r, 0, 0, TAU, true); const f = g.createRadialGradient(-30, 34, 20, 0, 44, RX * 1.05); f.addColorStop(0, "#e6e0d8"); f.addColorStop(0.55, "#b9b1a9"); f.addColorStop(0.86, "#968d86"); f.addColorStop(1, "#6f6660"); g.fillStyle = f; g.fill(); });
+    d.paint((g) => { if (s.r >= 1.05) return; g.beginPath(); if (inner) { inner.forEach(([x, y], i) => (i ? g.lineTo(x, y + 44) : g.moveTo(x, y + 44))); g.closePath(); g.clip(); g.beginPath(); g.rect(-200, -200, 400, 400); } else g.ellipse(0, 44 + CY, RX, RY, 0, 0, TAU); g.ellipse(-s.on * 20 * (1 - s.r), 44 + CY + 4 * (1 - s.r), RX * s.r, RY * s.r, 0, 0, TAU, true); const f = g.createRadialGradient(-30, 34, 20, 0, 44, RX * 1.05); f.addColorStop(0, "#e6e0d8"); f.addColorStop(0.55, "#b9b1a9"); f.addColorStop(0.86, "#968d86"); f.addColorStop(1, "#6f6660"); g.fillStyle = f; g.fill(); });
     const stream = t.add({ z: 55, draw: (g) => { if (!s.on) return; const x = -16, X = x - 14, y0 = mix(-92, 30, s.end), y1 = mix(-92, 34, s.on), w = 11 + Math.sin(t.time / 60); const f = g.createLinearGradient(x - w, 0, x + w, 0); f.addColorStop(0, c); f.addColorStop(0.35, lighten(c, 0.32)); f.addColorStop(1, c); g.fillStyle = f; g.beginPath(); g.moveTo(X - w * 1.1, y0); g.quadraticCurveTo(x - w * 0.8, mix(y0, y1, 0.3), x - w * 1.1, y1); g.quadraticCurveTo(x, y1 + 9, x + w * 1.1, y1); g.quadraticCurveTo(x + w * 0.7, mix(y0, y1, 0.3), X + w * 1.1, y0); g.fill(); } });
     bowl.z = 54; t.things.sort((a, b) => a.z - b.z);
     await t.tween(q ? 200 : 300, (v) => { bowl.x = -74 * v; bowl.y = mix(BOWL.y, -150, v); bowl.sx = bowl.sy = mix(1, 0.56, v); d.thing.a = clamp(v * 2); d.thing.y = 60 * (1 - v); }, io);
@@ -153,28 +155,36 @@ export class Show {
     const X = t.cx + side * 74 * S, Y = t.cy - 150 * S, big = (104 * S) / size;
     const box = t.add({ room: "px", z: 82, x: from?.x ?? X, y: from?.y ?? 0, draw: (g) => { if (img) g.drawImage(img.img, -size / 2, -size / 2, size, size); } });
     if (from) { from.gone = 1; box.y = from.y; }
+    const name = from?.name ?? "", word = t.add({ room: "px", z: 84, a: 0, x: X + side * 6 * S, y: Y + 1 * S, draw: (g) => { const px = clamp(21 * S, 17, 38), y = -64 * S; g.font = `900 ${px}px ${o.face}`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.strokeStyle = "#fff6e4"; g.lineWidth = px * 0.36; g.strokeText(name, 0, y); g.lineWidth = px * 0.56; g.globalAlpha *= 0.999; g.strokeText(name, 0, y); g.fillStyle = "#7c3a12"; g.fillText(name, 0, y); } });
     sfx("crate", i);
-    await t.tween(300, (v) => { box.x = mix(from?.x ?? X, X, v); box.y = mix(from?.y ?? 0, Y, v) - Math.sin(v * Math.PI) * 26; box.sx = box.sy = mix(1, big, v); }, io);
+    await t.tween(300, (v) => { box.x = mix(from?.x ?? X, X, v); box.y = mix(from?.y ?? 0, Y, v) - Math.sin(v * Math.PI) * 26; box.sx = box.sy = mix(1, big, v); word.a = clamp(v * 3 - 1.6); }, io);
     const liquid = id === "milk" || id === "cream" || id === "starter", dust = id === "flour" || id === "rye" || id === "sugar", tone = id === "rye" ? "#d9c8b4" : "#fffdf6";
     const stream = { k: 0, end: 0 }, sx = side * 31, sy = -134, ty = 40;
     const pour = t.add({ room: "table", z: 55, draw: (g) => {
       if (!stream.k || (!liquid && !dust)) return;
-      const y0 = mix(sy, ty, stream.end), y1 = mix(sy, ty, stream.k), w = dust ? 26 : 9, q = Math.sin(t.time / 40) * 1.5;
-      const f = g.createLinearGradient(sx - w - side * 8, 0, sx + w - side * 8, 0); if (liquid) { f.addColorStop(0, "#efe3cf"); f.addColorStop(0.4, "#ffffff"); f.addColorStop(1, "#e6d6bd"); } else { f.addColorStop(0, "rgba(255,252,244,0)"); f.addColorStop(0.3, tone); f.addColorStop(0.7, tone); f.addColorStop(1, "rgba(255,252,244,0)"); }
-      g.globalAlpha = dust ? 0.82 : 1; g.fillStyle = f; g.beginPath(); g.moveTo(sx - w * 0.5, y0); g.quadraticCurveTo(sx - w * 0.5 - side * 5, (y0 + y1) / 2, sx - side * 12 - w * (dust ? 0.95 : 0.42) + q, y1); g.lineTo(sx - side * 12 + w * (dust ? 0.95 : 0.42) + q, y1); g.quadraticCurveTo(sx + w * 0.5 - side * 3, (y0 + y1) / 2, sx + w * 0.5, y0); g.fill();
+      const y0 = mix(sy, ty, stream.end), y1 = mix(sy, ty, stream.k), X = (y: number) => sx - side * 14 * ((y - sy) / (ty - sy)) ** 0.7, q = Math.sin(t.time / 40) * 1.5;
+      if (dust) { // a soft fall of flour, widening, with grains in it
+        const far = softs().dust, step = id === "sugar" ? 5 : 7, off = (t.time / 9) % step;
+        for (let y = y0 + off; y < y1; y += step) { const k = (y - sy) / (ty - sy), n = Math.sin(y * 12.9 + Math.floor(t.time / 60)), r = (id === "sugar" ? 7 : 11) + 11 * k; g.globalAlpha = 0.5 * clamp((y - y0) / 16) * clamp((y1 - y) / 20); g.drawImage(far, X(y) + n * 3 - r, y - r * 1.25, 2 * r, 2.5 * r); }
+        g.fillStyle = tone; for (let i = 0; i < 16; i++) { const k = ((i * 0.618 + t.time / 330) % 1), y = mix(y0, y1, k), n = Math.sin(i * 57.3); g.globalAlpha = 0.95; g.beginPath(); g.arc(X(y) + n * (4 + 13 * k), y, 1.1 + (i % 3) * 0.5, 0, TAU); g.fill(); }
+        return;
+      }
+      const w = 9, f = g.createLinearGradient(sx - w - side * 8, 0, sx + w - side * 8, 0); f.addColorStop(0, "#efe3cf"); f.addColorStop(0.4, "#ffffff"); f.addColorStop(1, "#e6d6bd");
+      g.strokeStyle = f; g.lineCap = "round"; g.lineWidth = w + q * 0.5; g.beginPath(); g.moveTo(sx, y0); g.quadraticCurveTo(sx - side * 4, mix(y0, y1, 0.35), X(y1) + q * 0.4, y1); g.stroke();
+      if (stream.k > 0.9 && stream.end < 0.9) { g.fillStyle = "#fffdf8"; g.beginPath(); g.ellipse(X(ty), ty, 15 + q, 7, 0, 0, TAU); g.fill(); }
     } });
     sfx(liquid ? "milk" : dust ? "flour" : "strew", i);
     const BITS: Record<string, string[]> = { choc: ["dark", "milkchoc"], nuts: ["nut", "nut2"], berries: ["raspberry", "cherry"], butter: ["butter"], curd: ["curd"], banana: ["banana"] };
     let thrown = 0, filled = false;
     await t.tween(330, (v) => {
-      box.rot = -side * 1.95 * out(clamp(v * 1.5)); stream.k = clamp(v * 2.6 - 0.5); stream.end = clamp(v * 2.4 - 1.4);
+      box.rot = -side * 1.95 * out(clamp(v * 1.5)); stream.k = clamp(v * 2.6 - 0.5); stream.end = clamp(v * 2.4 - 1.4); word.a = 1 - clamp(v * 4 - 2.3);
       if (v > 0.42 && !filled) { filled = true; full(); sfx("string", i); void t.squash(bowl, 0.035, 260); }
       if (BITS[id] && v > 0.18 && thrown < 7 && v * 9 > thrown) { const b = BITS[id][thrown++ % BITS[id].length]; t.speck({ kind: "bit", room: "table", sheet: "bits", c: b, x: sx + rnd(16, -16), y: sy, vx: -side * rnd(70, 20), vy: 120, g: 900, vr: rnd(9, -9), size: 34, life: 400, floor: 40, over: () => undefined }); }
       if (id === "egg" && v > 0.2 && thrown < 3 && v * 4 > thrown) { thrown++; t.speck({ kind: "bit", room: "table", sheet: "heaps", c: "egg", x: sx + rnd(14, -14), y: sy, vx: -side * 50, vy: 100, g: 900, size: 40, life: 400, floor: 40, over: () => undefined }); }
       if (dust && Math.random() < 0.55) t.speck({ kind: "puff", room: "table", x: rnd(70, -70), y: 20, vx: rnd(40, -40), vy: -rnd(70, 20), size: 26, grow: 50, life: 460 });
     }, lin);
     t.remove(pour);
-    void t.tween(200, (v) => { box.x = X + side * 60 * S * v; box.y = Y - 30 * S * v; box.a = 1 - v; box.sx = box.sy = big * (1 - 0.35 * v); }, inn).then(() => t.remove(box));
+    void t.tween(200, (v) => { box.x = X + side * 60 * S * v; box.y = Y - 30 * S * v; box.a = 1 - v; box.sx = box.sy = big * (1 - 0.35 * v); }, inn).then(() => t.remove(box, word));
   }
 
   /* ── 2. bread ── */
@@ -186,7 +196,7 @@ export class Show {
     t.puff(0, 30, 10, 120, 32); d.show(pic(p.before)); d.thing.rot = 0;
     await t.tween(260, (v) => { d.thing.sx = mix(0.9, 1, v); d.thing.sy = mix(long ? 0.9 : 0.84, 1, v); }, back);
     if (p.act === "ring") return this.patyr();
-    const after = pic(p.after)!, wet = this.id === "borodinsky" ? tint(after, "rgba(120,46,4,.3)", 0.85) : null, r = new Reveal(wet ?? after, this.px(after.w));
+    const after = pic(p.after)!, wet = this.id === "borodinsky" ? tint(after, "rgba(92,32,2,.36)", 0.34) : null, r = new Reveal(wet ?? after, this.px(after.w));
     if (p.act === "trace") { d.over(r); await this.trace(p.way!(), p.r!, r, p.tool!); }
     else if (p.act === "press") { r.free(); await this.press("vatrushka-pressed", marks("vatrushka").well as number[], true); await this.filling(); }
     else { d.over(r); await this.strew(marks(this.id).top as number[], r, wet ? "wet" : "crumb"); }
@@ -215,13 +225,16 @@ export class Show {
   }
   /** Ватрушка: curd, cherries and the crumble fall into place by themselves. */
   private async filling() {
-    const { t } = this, d = this.dish, q = this.quick, f = this.reveal("vatrushka-filled")!, [cx, cy, rx, ry] = marks("vatrushka").well as number[], rain = async (list: string[], n: number, ms: number, at: (i: number) => P2, size: number, r: number) => { let i = 0; await t.tween(ms, (v) => { while (i < n * v) { const [x, y] = at(i++); t.speck({ kind: "bit", sheet: "bits", c: list[i % list.length], x: x + rnd(8, -8), y: y - 150, vy: 260, g: 1300, vr: rnd(7, -7), size: size * rnd(1.15, 0.85), life: 700, floor: y, over: () => f.stamp(x, y, r) }); } }, lin); };
+    const { t } = this, d = this.dish, q = this.quick, [cx, cy, rx, ry] = marks("vatrushka").well as number[];
+    let f = this.reveal("vatrushka-curd")!; const rain = async (list: string[], n: number, ms: number, at: (i: number) => P2, size: number, r: number) => { let i = 0; const o = f; await t.tween(ms, (v) => { while (i < n * v) { const k = i++, [x, y] = at(k); t.speck({ kind: "bit", sheet: "bits", c: list[k % list.length], x: x + rnd(8, -8), y: y - 150, vy: 260, g: 1300, vr: rnd(7, -7), size: size * rnd(1.15, 0.85), life: 700, floor: y, over: () => { o.stamp(x, y, r); if (k % 3 === 0) sfx("tick", k / 3, 0.5); } }); } }, lin); };
     d.over(f); sfx("strew");
-    await rain(["curd"], q ? 10 : 18, q ? 200 : 340, (i) => { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 18) * 0.95; return [cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]; }, 40, 27);
-    await t.wait(170); sfx("strew", 2);
-    void rain(["cherry", "raspberry"], q ? 5 : 7, q ? 150 : 260, (i) => [cx - 8 + Math.cos(i * 2.2) * 30, cy + Math.sin(i * 2.2) * 24], 30, 24);
-    await rain(["crumb", "crumb2"], q ? 24 : 40, q ? 220 : 380, (i) => { const a = i * 2.4; return [cx + Math.cos(a) * rx * 1.38, cy + 4 + Math.sin(a) * ry * 1.42]; }, 20, 32);
-    await t.wait(230); void d;
+    await rain(["curd"], q ? 14 : 22, q ? 220 : 380, (i) => { const a = i * 2.4, r = Math.sqrt((i + 0.5) / (q ? 14 : 22)) * 0.95; return [cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]; }, 42, 30);
+    await t.wait(230); d.show(pic("vatrushka-curd")); d.clear(); void t.squash(d.thing, 0.05, 260);
+    f = this.reveal("vatrushka-filled")!; d.over(f); sfx("strew", 2);
+    const cherry = path("vatrushka-filled", [[475, 228], [355, 262], [500, 372], [328, 322], [420, 414], [395, 292], [422, 346]]);
+    await rain(["cherry"], 7, q ? 200 : 360, (i) => cherry[i], 34, 21);
+    await rain(["crumb", "crumb2"], q ? 24 : 40, q ? 220 : 400, (i) => { const a = i * 2.4; return [cx + Math.cos(a) * rx * 1.38, cy + 4 + Math.sin(a) * ry * 1.42]; }, 20, 32);
+    await t.wait(230);
   }
   /** Something strewn or smoothed by the finger over a region: an ellipse, or four corners. */
   private async strew(region: number[] | number[][], over: Reveal, kind: "crumb" | "cocoa" | "wet") {
@@ -298,7 +311,7 @@ export class Show {
     // butter in an envelope: four corners fold over it
     await t.tween(150, (v) => { d.thing.sy = 1 - 0.34 * v; d.thing.sx = 1 + 0.3 * v; }, inn);
     t.puff(0, 20, 10, 120, 32); sfx("dough", 1);
-    const fold = [0, 0, 0, 0], L = 0.283, R = 0.698, W = env.w, H = env.h, X = (v: number) => (v - 0.5) * W, Y = (v: number) => (v - 0.5) * H;
+    const fold = [0, 0, 0, 0], L = 0.25, R = 0.75, W = env.w, H = env.h, X = (v: number) => (v - 0.5) * W, Y = (v: number) => (v - 0.5) * H;
     const corner = (g: CanvasRenderingContext2D, i: number, k: number) => {
       // the corner outside the butter's edge, turned about that edge: k 0 lies flat … 1 folded over
       const s = 1 - 2 * k; if (Math.abs(s) < 0.02) return;
@@ -312,15 +325,15 @@ export class Show {
     for (let i = 0; i < 4; i++) { sfx("dough", i); await t.tween(q ? 70 : 105, (v) => { fold[i] = Math.max(0.001, v); d.thing.sx = d.thing.sy = 1 + 0.4 * ((i + v) / 4); }, io); }
     // the pin goes over it: three layers, nine, twenty-seven
     const pin = t.add({ z: 60, a: 0, draw: (g) => { g.drawImage(softs().shade, -150, 4, 300, 44); bit(g, "tools", "pin", 0, 0, 330); } });
-    await t.tween(q ? 150 : 210, (v) => { pin.a = clamp(v * 5); pin.y = mix(110, -90, v); d.thing.sy = 1.4 - 0.8 * v; d.thing.sx = 1.4 + 0.3 * v; }, io);
+    await t.tween(q ? 150 : 210, (v) => { pin.a = clamp(v * 5); pin.y = mix(110, -44, v); d.thing.sy = 1.4 - 0.8 * v; d.thing.sx = 1.4 + 0.3 * v; }, io);
     t.puff(0, 10, 9, 120, 28);
     for (let i = 1; i <= 3; i++) {
       d.show(pic(`layers-${i}`)); d.thing.sx = 0.9; d.thing.sy = 1.9;
       void t.tween(q ? 90 : 150, (v) => { pin.a = 1 - v; }); sfx("pull", i); t.puff(0, 50, 5, 110, 20);
       await t.tween(q ? 130 : 220, (v) => { d.thing.sx = mix(0.9, 1.04, v); d.thing.sy = mix(1.9, 1.3, v); }, back); d.thing.y = 16;
       await t.wait(q ? 20 : 110);
-      pin.y = -74;
-      await t.tween(q ? 100 : 170, (v) => { pin.a = clamp(v * 4); pin.y = mix(-74, -30, v); d.thing.sy = mix(1.3, 0.62, v); d.thing.sx = mix(1.04, 1.16, v); }, io);
+      pin.y = -106;
+      await t.tween(q ? 100 : 170, (v) => { pin.a = clamp(v * 4); pin.y = mix(-106, 12, v); d.thing.sy = mix(1.3, 0.62, v); d.thing.sx = mix(1.04, 1.16, v); }, io);
     }
     // …and out of it comes the long triangle
     d.show(pic("triangle")); d.thing.y = 0; t.puff(0, 30, 10, 120, 30); sfx("flour");
@@ -414,8 +427,9 @@ export class Show {
   /* ── 4. cakes ── */
   private async cake() {
     const { t, p } = this, d = this.dish, q = this.quick, before = pic(p.before)!, top = marks(this.id).top;
-    await this.bake(before, true);
-    await this.serve(d.ground - (top && !Array.isArray(top[0]) ? (top as number[])[3] : 74), d.ground - 4);
+    await this.bake(p.layers ? pic(`${this.id}-low`) : before, true, p.layers ? (this.id === "norwegian" ? 8 : 24) : 0);
+    const ground = d.ground + d.off; await this.serve(ground - (top && !Array.isArray(top[0]) ? (top as number[])[3] : 92), ground - 4, !!p.layers);
+    if (p.layers) await this.layers(p.layers);
     if (p.act === "flow") await this.flow();
     else if (p.act === "crack") await this.crack(top as number[]);
     else {
@@ -427,6 +441,50 @@ export class Show {
     if (p.after !== p.done) await this.crown();
     await t.wait(q ? 40 : 140);
     await this.end();
+  }
+  /** Cream on the first layer, what belongs into it, and the second layer on top. */
+  private async layers(kind: "berries" | "cream" | "balls") {
+    const { t, p } = this, d = this.dish, q = this.quick, id = this.id, lid = pic(`${id}-lid`), r = this.reveal(`${id}-fill`)!;
+    if (kind === "berries") await this.berries(r, packed(`${id}-fill`, 420, 452), 121, 84, packed(`${id}-fill`, 420, 400), ["cherry", "raspberry"]);
+    else {
+      d.over(r); const bag = t.add({ z: 60, a: 0, draw: (g) => { g.drawImage(softs().shade, -10, -8, 60, 30); bit(g, "tools", "bag", 52, -66, 150); } });
+      const [L, N, R, F] = (kind === "balls" ? [[22, 592], [574, 716], [834, 540], [418, 372]] : [[15, 470], [318, 630], [822, 438], [540, 228]]).map(([x, y]) => packed(`${id}-fill`, x, y)), at = (u: number, v: number): P2 => [0, 1].map((i) => (1 - v) * ((1 - u) * L[i] + u * F[i]) + v * ((1 - u) * N[i] + u * R[i])) as P2;
+      if (kind === "balls") { // one after another, from the back to us
+        const spots: P2[] = []; for (let i = 3; i >= 0; i--) for (let j = 0; j < 4; j++) spots.push(at((i + 0.5) / 4, (j + 0.5) / 4)); let n = 0;
+        await t.tween(q ? 380 : 760, (v) => { const k = Math.min(15, Math.floor(v * 16)), s = spots[k]; bag.a = clamp(v * 9) * clamp((1 - v) * 9); bag.x = s[0]; bag.y = s[1] - 14 - 8 * Math.abs(Math.sin(v * 16 * Math.PI)); while (n <= k) { const [x, y] = spots[n++]; r.pen((g) => { g.beginPath(); g.ellipse(x, y, 26, 23, 0, 0, TAU); g.fill(); }); if (n % 2) sfx("tick", n / 2); } }, lin);
+      } else { sfx("pour", 1); await t.tween(q ? 320 : 620, (v) => { const u = 0.5 + 0.46 * Math.sin(v * Math.PI * 7 - 1.5), s = at(u, mix(0.03, 0.97, v)); bag.a = clamp(v * 9) * clamp((1 - v) * 9); bag.x = s[0]; bag.y = s[1]; for (let i = 0; i < 5; i++) { const [x, y] = at(i / 4, v); r.stamp(x, y + 4, 27 + 9 * v); } }, lin); }
+      t.remove(bag);
+    }
+    d.show(pic(`${id}-fill`)); d.clear();
+    await this.lid(lid, 0, () => pic(p.before));
+  }
+  /** Cream runs to the edge, berries fall into it: `real` opens under them. */
+  private async berries(real: Reveal, [CX, CY]: P2, rx: number, ry: number, [BX, BY]: P2, list: string[], RY = 0) {
+    const { t } = this, d = this.dish, q = this.quick, cream = { r: 0, a: 0 };
+    const edge = (g: CanvasRenderingContext2D, m: number, dy: number) => { g.beginPath(); for (let i = 0; i < 90; i++) { const a = (i / 90) * TAU, k = cream.r * m * (1 + 0.03 * Math.sin(a * 7 + 1) + 0.018 * Math.sin(a * 11 + cream.a * 0.3)); g.lineTo(CX + Math.cos(a) * rx * k, CY + dy + Math.sin(a) * ry * k); } g.closePath(); };
+    d.paint((g) => {
+      if (cream.r <= 0.02) return; const f = g.createRadialGradient(CX - 40, CY - 34, 8, CX, CY, rx * 1.05); f.addColorStop(0, "#ffffff"); f.addColorStop(0.7, "#fbf3e6"); f.addColorStop(1, "#ecdcc4");
+      edge(g, 1.01, 9); g.fillStyle = "rgba(90,44,14,.32)"; g.fill(); edge(g, 1, 5); g.fillStyle = "#dcc8a6"; g.fill(); edge(g, 1, 0); g.fillStyle = f; g.fill(); g.clip();
+      // the ridges the bag leaves
+      g.lineCap = "round"; for (const [w, c, o] of [[11, "rgba(205,180,140,.35)", 3], [4, "rgba(255,255,255,.8)", -2]] as [number, string, number][]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let a = 0; a < 17.5 * cream.r; a += 0.2) { const k = a / 18.5; g.lineTo(CX + Math.cos(a) * rx * k * 0.96, CY + o + Math.sin(a) * ry * k * 0.96); } g.stroke(); }
+    });
+    const bag = t.add({ z: 60, a: 0, draw: (g) => bit(g, "tools", "bag", 46, -62, 150) }); sfx("pour", 1);
+    await t.tween(q ? 320 : 600, (v) => { cream.r = 1.03 * v; cream.a = v * 18.5; bag.a = clamp(v * 8) * clamp((1 - v) * 8); bag.x = CX + Math.cos(cream.a) * rx * v * 0.9; bag.y = CY + Math.sin(cream.a) * ry * v * 0.9; }, lin);
+    t.remove(bag);
+    const shown = { on: true }; d.paint((g) => { if (shown.on) real.draw(g, 0, RY); });
+    const N = q ? 16 : 26; let n = 0;
+    await t.tween(q ? 260 : 480, (v) => { while (n < v * N) { const a = n * 2.399, r = Math.sqrt((n + 0.5) / N) * 0.92, x = BX + Math.cos(a) * rx * r, y = BY + Math.sin(a) * ry * r, i = n++; t.speck({ kind: "bit", sheet: "bits", c: list[i % list.length], x: x + rnd(10, -10), y: y - 170, vy: 260, g: 1300, vr: rnd(5, -5), size: 34, life: 800, floor: y, over: () => { real.stamp(x, y - RY, 31); if (i % 4 === 0) sfx("tick", i / 4); } }); } }, lin);
+    await t.wait(260); real.pen((g) => g.fillRect(-300, -300, 600, 600)); await t.wait(q ? 30 : 110);
+  }
+  /** The next layer comes down and sits. */
+  private async lid(p: Pic | null, at: number, then?: () => Pic | null) {
+    const { t } = this, d = this.dish, q = this.quick, s = { y: -290, on: true };
+    d.paint((g) => { if (s.on) put(g, p, 0, at + s.y); });
+    await t.tween(q ? 170 : 260, (v) => { s.y = mix(-290, 0, v); }, inn);
+    if (then) { d.show(then()); s.on = false; }
+    sfx("put", 1); void t.squash(d.thing, 0.11, 420);
+    for (let i = 0; i < 16; i++) { const a = rnd(3.1, 0.04); t.speck({ kind: "dot", c: this.p.batter === DARK ? (i % 2 ? "#5b2a16" : "#7a3d22") : i % 2 ? "#f0b452" : "#d98f2e", x: Math.cos(a) * 118, y: 6 + Math.sin(a) * 62, vx: Math.cos(a) * rnd(150, 50), vy: -rnd(120, 20), g: 760, size: rnd(2.8, 1.2), life: 520, floor: d.ground }); }
+    await t.wait(q ? 60 : 200);
   }
   /** What crowns it falls down, cut out of the finished picture; the rest of the finish opens as it lands. */
   private async crown() {
@@ -447,7 +505,7 @@ export class Show {
     d.over(r); d.paint((g) => lines.forEach((l) => { const k = clamp((t.time - l.t) / 120), a = 1 - clamp((t.time - l.t - 160) / 240); if (a <= 0) return; g.globalAlpha = a; g.lineCap = "round"; g.beginPath(); l.pts.slice(0, Math.max(2, Math.ceil(k * l.pts.length))).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = "#8a4b1c"; g.lineWidth = 3.4; g.stroke(); g.strokeStyle = "#fff8e6"; g.lineWidth = 1.2; g.stroke(); }));
     const SPOT: P2[] = [[-0.42, -0.1], [0.46, -0.24], [0.06, 0.42]], hit = (x: number, y: number) => {
       const e = Math.hypot((x - cx) / rx, (y - cy) / ry), m = e > 0.86 ? 0.86 / e : 1, X = cx + (x - cx) * m, Y = cy + (y - cy) * m; n++; last = t.time; sfx("cut", n + 2); void t.squash(d.thing, 0.06, 240);
-      for (let i = 0; i < 7; i++) { const a = i * 0.9 + rnd(0.5), pts: P2[] = [[X, Y]]; for (let j = 1; j < 6; j++) { const q = pts[j - 1]; pts.push([q[0] + Math.cos(a + rnd(0.9, -0.9)) * 17, q[1] + Math.sin(a + rnd(0.9, -0.9)) * 12]); } lines.push({ pts, t: t.time }); }
+      for (let i = 0; i < 7; i++) { const a = i * 0.9 + rnd(0.5), pts: P2[] = [[X, Y]]; for (let j = 1; j < 6; j++) { const q = pts[j - 1]; const x = q[0] + Math.cos(a + rnd(0.9, -0.9)) * 17, y = q[1] + Math.sin(a + rnd(0.9, -0.9)) * 12; if (Math.hypot((x - cx) / rx, (y - cy) / ry) > 0.93) break; pts.push([x, y]); } lines.push({ pts, t: t.time }); }
       for (let i = 0; i < 10; i++) t.speck({ kind: "bit", sheet: "bits", c: "curd", x: X + rnd(30, -30), y: Y, vx: rnd(150, -150), vy: -rnd(230, 80), g: 900, vr: rnd(9, -9), size: rnd(12, 5), life: 560, floor: d.ground });
       t.speck({ kind: "puff", x: X, y: Y - 10, vy: -30, size: 24, grow: 70, life: 420 });
       void t.wait(90).then(() => t.tween(200, (v) => r.stamp(X, Y, 20 + 66 * v)));
@@ -492,28 +550,10 @@ export class Show {
     await this.bake(pic("frambini-sponge"), true, LOW);
     await this.serve(49, 134);
     const C: P2 = raw("frambini", 510, 352), rx = 432 * k, ry = 297 * k;
-    // cream runs to the edge of the first sponge, berries fall into it
-    const white = pic("frambini-white")!, cream = { r: 0 }, CY = C[1] + 52, CX = C[0];
-    d.paint((g) => { if (cream.r <= 0) return; const r = cream.r; g.save(); g.beginPath(); for (let a = 0; a < TAU; a += 0.15) g.lineTo(CX + Math.cos(a) * rx * r * (1 + 0.035 * Math.sin(a * 7 + 1)), CY + Math.sin(a) * ry * r * (1 + 0.035 * Math.sin(a * 7 + 1))); g.closePath(); g.save(); g.translate(0, 7); g.fillStyle = "#d9c4a0"; g.fill(); g.restore(); g.clip(); put(g, white, 0, 52); g.restore(); });
-    const spoon = t.add({ z: 60, a: 0, draw: (g) => bit(g, "tools", "bag", 46, -62, 150) });
-    sfx("pour", 1);
-    await t.tween(q ? 300 : 520, (v) => { cream.r = 1.03 * v; const a = v * 15; spoon.a = clamp(v * 8) * clamp((1 - v) * 8); spoon.x = CX + Math.cos(a) * rx * v * 0.8; spoon.y = CY + Math.sin(a) * ry * v * 0.8; }, io);
-    t.remove(spoon);
-    const real = this.reveal("frambini-cream")!, RY = 134.5 - real.pic.h / 2 + 3.2, shown = { on: true };
-    d.paint((g) => { if (shown.on) real.draw(g, 0, RY); });
-    const N = q ? 16 : 26; let n = 0;
-    await t.tween(q ? 260 : 480, (v) => { while (n < v * N) { const a = n * 2.399, r = Math.sqrt((n + 0.5) / N) * 0.92, x = CX + Math.cos(a) * rx * r, y = CY + Math.sin(a) * ry * r, i = n++; t.speck({ kind: "bit", sheet: "bits", c: "raspberry", x: x + rnd(10, -10), y: y - 170, vy: 260, g: 1300, vr: rnd(5, -5), size: 34, life: 800, floor: y, over: () => { real.stamp(x, y - RY, 31); if (i % 4 === 0) sfx("tick", i / 4); } }); } }, lin);
-    await t.wait(260); real.pen((g) => g.fillRect(-300, -300, 600, 600));
-    // the second sponge lands on them
-    const lid = { y: -290 };
-    d.paint((g) => { if (lid.y < 900) put(g, sponge, 0, -LOW - 8 + lid.y); });
-    await t.tween(q ? 170 : 260, (v) => { lid.y = mix(-290, 0, v); }, inn);
-    sfx("put", 1); void t.squash(d.thing, 0.11, 420); t.puff(0, 60, 7, 120, 16);
-    await t.wait(q ? 60 : 170);
-    // coated in cream
-    const coat = new Flow("frambini-white", [C[0], C[1], rx, ry], 134.5, false); d.paint((g) => coat.draw(g)); sfx("pour", 2);
-    await t.tween(q ? 320 : 520, (v) => { coat.r = clamp(v * 1.9); coat.fall = clamp(v * 2.1 - 1); }, lin);
-    d.show(pic("frambini-white")); d.clear(); shown.on = false; lid.y = 999; void t.squash(d.thing, 0.05, 280);
+    const real = this.reveal("frambini-cream")!;
+    await this.berries(real, [C[0], C[1] + 52], rx, ry, C, ["raspberry"], 134.5 - real.pic.h / 2 + 3.2);
+    // the second sponge lands on them, and the chocolate runs over cake, cream and berries
+    await this.lid(sponge, -LOW - 1);
     await this.flow();
     // the comb draws the spiral
     const comb = this.reveal("frambini")!; d.over(comb); sfx("cut", 2);
@@ -560,12 +600,12 @@ export class Show {
     // the tray slides under it
     const metal = pic("tray"), under = d.ground - 88, tray = t.add({ z: 19, a: 0, y: 90, draw: (g) => put(g, metal, 0, under, 0.98) }); d.tray = tray;
     await t.tween(q ? 120 : 190, (v) => { tray.a = v; tray.y = mix(90, 0, v); d.thing.y = -Math.sin(v * Math.PI) * 26; }, out); sfx("put");
-    const base = d.thing.z, [rx, ry] = at(215, OVEN.low), k1 = Math.min((126 * K) / d.h, (230 * K) / 330), to = { x: 0, y: 0, k: 1, fy: 1 };
+    const base = d.thing.z, [rx, ry] = at(215, OVEN.low), k1 = Math.min((108 * K) / d.h, (230 * K) / 330), to = { x: 0, y: 0, k: 1, fy: 1 };
     const place = () => { for (const th of [d.thing, tray]) { th.x = to.x; th.y = to.y; } d.scale = to.k; tray.sx = to.k; tray.sy = to.k * to.fy; };
     d.thing.foot = tray.foot = 0;
     const foot = d.ground; // the product's bottom stands on the rack
     sfx("oven");
-    mates.forEach((m, i) => { m.slot.away = true; const n = mates.length, w = Math.min(46 * K, (340 * K) / n), [x1, y1] = at(215 + (i - (n - 1) / 2) * (340 / Math.max(n, 5)), OVEN.top), x0 = t.ux(m.x), y0 = t.uy(m.y), s0 = m.size / t.S; const f = t.add({ z: 62, draw: (g) => { const p = m.raw, s = s0 / Math.max(p.pw, p.ph); g.drawImage(p.img, (-p.pw * s) / 2, (-p.ph * s) / 2, p.pw * s, p.ph * s); } });
+    mates.forEach((m, i) => { m.slot.away = true; const n = mates.length, w = Math.min(46 * K, (340 * K) / n), [x1, y1] = at(215 + (i - (n - 1) / 2) * (340 / Math.max(n, 5)), OVEN.top), x0 = t.ux(m.x), y0 = t.uy(m.y), s0 = m.size / t.S; const f = t.add({ z: 18, draw: (g) => { const p = m.raw, s = s0 / Math.max(p.pw, p.ph); g.drawImage(p.img, (-p.pw * s) / 2, (-p.ph * s) / 2, p.pw * s, p.ph * s); } });
       void t.wait(i * 45).then(() => t.tween(q ? 300 : 420, (v) => { f.x = mix(x0, x1, v); f.y = mix(y0, y1 - w * 0.4, v) - Math.sin(v * Math.PI) * 60; f.sx = f.sy = mix(1, w / s0, v); }, io)).then(() => { t.remove(f); inside.push({ m, x: x1, y: y1, w, baked: false }); sfx("tick", i); }); });
     t.cam.fx = t.cx; t.cam.fy = t.cy + my * t.S;
     d.sink = 0;
@@ -585,18 +625,18 @@ export class Show {
     void t.tween(q ? 130 : 200, (v) => { st.door = 1 - v; }, io); t.steam(mx, at(0, 250)[1], 12, 130 * K, "oven", 40 * K);
     await t.wait(q ? 70 : 130);
     d.thing.z = 61; tray.z = 60; t.things.sort((a, b) => a.z - b.z);
-    mates.forEach((m, i) => { const i0 = inside.findIndex((f) => f.m === m); void t.wait(40 + i * 45).then(() => { const f0 = inside[i0]; if (!f0) return; f0.w = 0; const w = Math.min(46 * K, (340 * K) / mates.length), s0 = m.size / t.S, x1 = t.ux(m.x), y1 = t.uy(m.y), f = t.add({ z: 62, draw: (g) => { const p = m.baked, s = s0 / Math.max(p.pw, p.ph); g.drawImage(p.img, (-p.pw * s) / 2, (-p.ph * s) / 2, p.pw * s, p.ph * s); } });
+    mates.forEach((m, i) => { const i0 = inside.findIndex((f) => f.m === m); void t.wait(40 + i * 45).then(() => { const f0 = inside[i0]; if (!f0) return; f0.w = 0; const w = Math.min(46 * K, (340 * K) / mates.length), s0 = m.size / t.S, x1 = t.ux(m.x), y1 = t.uy(m.y), f = t.add({ z: 59, draw: (g) => { const p = m.baked, s = s0 / Math.max(p.pw, p.ph); g.drawImage(p.img, (-p.pw * s) / 2, (-p.ph * s) / 2, p.pw * s, p.ph * s); } });
       void t.tween(q ? 320 : 460, (v) => { f.x = mix(f0.x, x1, v); f.y = mix(f0.y - w * 0.4, y1, v) - Math.sin(v * Math.PI) * 70; f.sx = f.sy = mix(w / s0, 1, v); }, io).then(() => { t.remove(f); m.slot.away = false; m.slot.baked = true; m.slot.pop = t.time; sfx("string", i); t.steam(x1, y1 - 16, 2, 10, "free", 12); }); }); });
     await t.tween(q ? 320 : 460, (v) => { t.cam.x = 1 - v; t.cam.zoom = 1.16 - 0.16 * v; to.x = mix(rx, 0, v); to.k = mix(k1, 1, v); to.fy = mix(0.55, 1, v); to.y = mix(ry - foot * k1, 0, v) - Math.sin(v * Math.PI) * 30; place(); }, io);
     t.remove(room, food, front); d.thing.z = base; tray.z = 19; t.things.sort((a, b) => a.z - b.z);
     o.onPhase?.("finish");
   }
   /** Off the tray and onto its stand. */
-  private async serve(y: number, foot: number) {
-    const { t, o } = this, d = this.dish, tray = d.tray, stand = pic(`stand-${o.stand + 1}`);
+  private async serve(y: number, foot: number, /** Back to the middle of its frame on the way. */ level = false) {
+    const { t, o } = this, d = this.dish, tray = d.tray, from = d.off, stand = pic(`stand-${o.stand + 1}`);
     const plate = t.add({ z: 12, a: 0, y: 120, foot: y, draw: (g) => { g.drawImage(softs().shade, -185, y - 30, 370, 178); put(g, stand, 0, y); } });
     d.thing.foot = foot; sfx("lift");
-    await t.tween(this.quick ? 170 : 250, (v) => { d.thing.y = -54 * v; if (tray) { tray.y = 190 * v; tray.a = 1 - v; } plate.a = clamp(v * 2); plate.y = mix(120, 0, v); }, io);
+    await t.tween(this.quick ? 170 : 250, (v) => { d.thing.y = -54 * v; if (level) d.off = from * (1 - v); if (tray) { tray.y = 190 * v; tray.a = 1 - v; } plate.a = clamp(v * 2); plate.y = mix(120, 0, v); }, io);
     if (tray) t.remove(tray);
     await t.tween(this.quick ? 120 : 170, (v) => { d.thing.y = -54 * (1 - v); }, inn);
     sfx("put", 4); void t.squash(d.thing, 0.1, 420); void t.squash(plate, 0.035, 300);
@@ -607,7 +647,9 @@ export class Show {
     const glow = t.add({ z: 11, a: 0, draw: (g, time) => { const r = 250 + Math.sin(time / 240) * 8; g.drawImage(softs().light, -r, -r * 0.8 + 20, 2 * r, 1.6 * r); } });
     void t.tween(300, (v) => { glow.a = v; });
     sfx("chord", this.clean ? 2 : 1); t.stars(0, -10, this.clean ? 14 : 8, 150, 120);
-    await t.wait(this.quick ? 420 : 820);
+    // however it was hurried along, the finished good stands for a whole second
+    t.rate = t.hurry = 1; t.calm = true;
+    await t.wait(1050);
   }
   /** A gesture that is only one half of the good's own: judged, but the other half says more. */
   private async askPart(g: Gesture, ok: () => boolean) { const touched = await this.t.gesture(g, this.o.first, this.o.first ? 1050 : this.quick ? 500 : 800); this.part = !touched || ok(); }
@@ -634,6 +676,7 @@ class Dish {
   /** Its lowest point, units from its middle. */
   get ground() { return (this.base?.h ?? 270) / 2 + this.oy - 9; }
   show(p: Pic | null, oy?: number) { this.base = p; if (oy !== undefined) this.oy = oy; this.paints = []; }
+  get off() { return this.oy; } set off(v: number) { this.oy = v; }
   lay(x: number, y: number) { this.ox = x; this.oy = y; }
   over(r: Reveal) { this.overs.push(r); }
   paint(f: (g: CanvasRenderingContext2D) => void) { this.paints.push(f); }
@@ -643,28 +686,40 @@ class Dish {
 /** Something thick running from a point to the rim of a round cake and down its side, with a glossy lip. `r` 1 = at the rim, `fall` 1 = all covered. */
 class Flow {
   r = 0; fall = 0; /** The lip sinks back into the rest. */ hush = 0; at: P2;
-  /** Where it runs down, how far and how broad: u 0 … 1 along the front of the rim. */
-  private drips = [[0.02, 0.5, 0.06], [0.11, 0.86, 0.05], [0.2, 0.42, 0.045], [0.29, 1, 0.055], [0.39, 0.6, 0.05], [0.48, 0.92, 0.055], [0.58, 0.46, 0.05], [0.67, 1.04, 0.055], [0.77, 0.62, 0.05], [0.87, 0.94, 0.055], [0.97, 0.5, 0.06]];
-  private drip(u: number) { let m = 0.16; for (const [at, l, w] of this.drips) { const e = Math.abs(u - at) / w; if (e < 1.35) m = Math.max(m, 0.16 + (l - 0.16) * (e < 1 ? Math.sqrt(1 - e * e * 0.72) : 0.53 * (1 - (e - 1) / 0.35) ** 2)); } return m; }
+  /** Where it runs down, how far, how broad and how late: u 0 … 1 along the front of the rim. */
+  private drips = [[0.03, 0.62, 0.05, 0.1], [0.12, 0.95, 0.042, 0], [0.205, 0.5, 0.036, 0.22], [0.29, 1, 0.046, 0.05], [0.385, 0.66, 0.04, 0.16], [0.475, 1, 0.047, 0], [0.57, 0.54, 0.038, 0.24], [0.66, 1, 0.046, 0.08], [0.755, 0.7, 0.038, 0.18], [0.86, 0.96, 0.044, 0.02], [0.965, 0.6, 0.05, 0.12]];
+  /** How far down it has come at u: a curtain and round drops before it. */
+  private down(u: number, spill: number, H: number) {
+    const f = this.fall, base = spill * 7 + (H + 54) * clamp(f * 1.25 - 0.25) ** 1.7; let sum = base ** 3;
+    for (const [at, l, w, late] of this.drips) { const e = Math.abs(u - at) / (w * (1 + 0.5 * f)); if (e < 1) { const k = clamp((f - late * 0.5) / (1 - late * 0.5)), len = (spill * 20 * l + (H + 30) * l * (1 - (1 - k) ** 2)) * (1 - e ** 2.6) ** 0.5; sum += len ** 3; } }
+    return Math.min(H + 46, Math.cbrt(sum));
+  }
   private c: P2; private rx: number; private ry: number;
   constructor(private name: string, top: number[], /** The lowest point of its side. */ private base: number, private dark: boolean) { this.c = [top[0], top[1]]; this.rx = top[2]; this.ry = top[3]; this.at = [top[0], top[1]]; }
   private rim(a: number, k: number): P2 { return [this.c[0] + Math.cos(a) * this.rx * k, this.c[1] + Math.sin(a) * this.ry * k]; }
   draw(g: CanvasRenderingContext2D) {
-    const { r, fall, at, rx, base } = this, p = pic(this.name); if (r <= 0.01 || !p) return;
-    const N = 72, top: P2[] = [];
-    for (let i = 0; i < N; i++) { const a = (i / N) * TAU, e = this.rim(a, 1.015), wob = 1 + (0.055 * Math.sin(a * 3 + 1.2 + at[0]) + 0.03 * Math.sin(a * 5 + 2 + r * 2) + 0.014 * Math.sin(a * 11 + r * 5)) * (1.1 - Math.min(1, r) * 0.5), k = Math.min(1, r * wob); top.push([mix(at[0], e[0], k), mix(at[1], e[1], k)]); }
-    const spill = clamp((r - 0.94) / 0.2), H = base - (this.c[1] + this.ry) + 8, side: P2[] = [];
-    if (spill > 0 || fall > 0) for (let i = 0; i <= 104; i++) { const a = (i / 104) * Math.PI, e = this.rim(a, 1.02), w = this.drip(i / 104), len = Math.min(H + 30, (spill * 15 + fall * (H + 46)) * mix(w, 1.05, fall * fall)); side.push([e[0], e[1] + len]); }
+    const { r, fall, at, rx, ry, base } = this, p = pic(this.name); if (r <= 0.01 || !p) return;
+    const N = 120, top: P2[] = [];
+    for (let i = 0; i < N; i++) { const a = (i / N) * TAU, e = this.rim(a, 1.015), q = r * (1 + (0.05 * Math.sin(a * 3 + 1.2) + 0.03 * Math.sin(a * 5 + 2 + r * 2)) * clamp(1.25 - r)), k = q < 0.9 ? q : 0.9 + 0.1 * Math.tanh((q - 0.9) / 0.1); top.push([mix(at[0], e[0], k), mix(at[1], e[1], k)]); }
+    const spill = clamp((r - 0.94) / 0.2), H = base - (this.c[1] + ry) + 8, side: P2[] = [], M = 170;
+    if (spill > 0 || fall > 0) for (let i = 0; i <= M; i++) { const u = i / M, e = this.rim(u * Math.PI, 1.02); side.push([e[0], e[1] + this.down(u, spill, H)]); }
     const body = () => { g.beginPath(); top.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); if (side.length) { const a = this.rim(0, 1.02), b = this.rim(Math.PI, 1.02); g.moveTo(a[0], a[1]); side.forEach(([x, y]) => g.lineTo(x, y)); g.lineTo(b[0], b[1]); g.closePath(); } };
-    const lip = (dx: number, dy: number) => { g.beginPath(); if (!side.length) { top.forEach(([x, y], i) => (i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy))); g.closePath(); } else side.forEach(([x, y], i) => (i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy))); };
-    const fade = Math.min(1 - clamp(fall * 5 - 3.6), 1 - clamp(this.hush * 2 - 0.6)), ink = this.dark ? "64,26,10" : "176,136,84";
+    const lip = (dx: number, dy: number, from = 0, to = 1) => { const l = side.length ? side : top, n = l.length, a = Math.floor(from * n), b = Math.ceil(to * n); g.beginPath(); for (let i = a; i < b; i++) { const [x, y] = l[i]; if (i > a) g.lineTo(x + dx, y + dy); else g.moveTo(x + dx, y + dy); } if (!side.length && from === 0 && to === 1) g.closePath(); };
+    const fade = Math.min(1 - clamp(fall * 4 - 3), 1 - clamp(this.hush * 2 - 0.6)), ink = this.dark ? "46,16,6" : "168,128,78", shine = this.dark ? "255,214,178" : "255,255,255";
     g.save(); g.lineJoin = "round"; g.lineCap = "round";
     // the cake alone carries the shadow and the lip: nothing beyond its outline
-    g.beginPath(); g.ellipse(this.c[0], this.c[1], rx * 1.03, this.ry * 1.03, 0, Math.PI, TAU); g.lineTo(this.c[0] + rx * 1.03, base - this.ry); g.ellipse(this.c[0], base - this.ry * 0.98, rx * 1.03, this.ry, 0, 0, Math.PI); g.closePath(); g.clip();
-    g.strokeStyle = `rgba(150,92,44,${0.3 * fade})`; g.lineWidth = 7; lip(1, 4); g.stroke();
+    g.beginPath(); g.ellipse(this.c[0], this.c[1], rx * 1.03, ry * 1.03, 0, Math.PI, TAU); g.lineTo(this.c[0] + rx * 1.03, base - ry); g.ellipse(this.c[0], base - ry * 0.98, rx * 1.03, ry, 0, 0, Math.PI); g.closePath(); g.clip();
+    for (const [w, a, y] of [[15, 0.1, 5], [9, 0.16, 4], [4, 0.22, 3]]) { g.strokeStyle = `rgba(40,14,4,${a * fade})`; g.lineWidth = w; lip(0.5, y); g.stroke(); }
     g.save(); body(); g.clip(); put(g, p);
-    g.strokeStyle = `rgba(${ink},${0.34 * fade})`; g.lineWidth = 17; lip(0, 0); g.stroke(); g.strokeStyle = `rgba(${ink},${0.55 * fade})`; g.lineWidth = 8; lip(0, 0); g.stroke();
-    g.strokeStyle = this.dark ? `rgba(255,206,166,${0.62 * fade})` : `rgba(255,255,255,${0.9 * fade})`; g.lineWidth = 2.6; lip(-1.2, -6.5); g.stroke();
+    // its edge is thick and round: darker and darker outwards, and light lies along the swelling
+    for (const [w, a] of [[24, 0.07], [17, 0.1], [11, 0.15], [6, 0.24], [2.6, 0.4]]) { g.strokeStyle = `rgba(${ink},${a * fade})`; g.lineWidth = w; lip(0, 0); g.stroke(); }
+    const light = (w: number, a: number) => { g.strokeStyle = `rgba(${shine},${a * fade})`; g.lineWidth = w; };
+    if (!side.length) for (const [w, a] of [[6, 0.12], [3.4, 0.2], [1.4, 0.42]]) { light(w, a); lip(0, -7, 0.1, 0.4); g.stroke(); light(w, a * 0.7); lip(3, 5.5, 0.58, 0.76); g.stroke(); }
+    else {
+      light(7, 0.12); lip(-1, -9, 0.04, 0.96); g.stroke();
+      // a glint in every drop
+      for (const [u, l, w] of this.drips) { const e = this.rim(u * Math.PI, 1.02), y = this.down(u, spill, H), x = e[0] - w * rx * 0.42, z = Math.min(y * 0.45, 16 + 10 * l); if (y < 9) continue; for (const [b, a] of [[4.6, 0.2], [2, 0.62]]) { light(b, a * Math.min(1, (y - 9) / 12)); g.beginPath(); g.moveTo(x, e[1] + y - 8 - z); g.quadraticCurveTo(x - 0.6, e[1] + y - 9, x + 3, e[1] + y - 6.5); g.stroke(); } }
+    }
     g.restore(); g.restore();
   }
 }

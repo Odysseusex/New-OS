@@ -1,10 +1,9 @@
 import PLAN from "./plan.json";
-import { isKind, kind, plotAt } from "./catalog";
-import { isGood } from "./goods";
+import { kind, plotAt } from "./catalog";
 import { dayKey } from "./rules";
 import { STREETS, layStreets, path } from "./layout";
 import { cellOf, doorOf, footprint } from "./place";
-import { TILES, comers, makeDay, makeWave, seasonHomes } from "./waves";
+import { comers, makeDay, makeWave, seasonHomes } from "./waves";
 import { random } from "../m3/rand";
 import type { Crate, Home, Id, Thing, Town, Wave } from "./types";
 
@@ -15,9 +14,10 @@ import type { Crate, Home, Id, Thing, Town, Wave } from "./types";
 export const SHOWN = { level: 12, short: 3, road: { i: 3, buy: 96, play: 50 } } as const;
 export const CAP = { level: 12, short: 3, road: { i: 3, buy: 20, play: 60 } } as const;
 /** Opening view: the cell in the middle of the free part of the screen, and the zoom on a phone and on a tablet. */
-export const CAMERA = { i: PLAN.camera.i, j: PLAN.camera.j, zoom: PLAN.camera.zoom, tablet: 0.72 };
+export const CAMERA = { i: PLAN.camera.i, j: PLAN.camera.j, zoom: PLAN.camera.zoom, tablet: 0.86 };
 
-const empty = (seed: string, now: number): Town => ({
+/** A town before anything stands in it. */
+export const empty = (seed: string, now: number): Town => ({
   v: 1, seed, born: dayKey(now), things: [], box: [], nextId: 1, roads: {}, plots: [], homes: [], season: { from: 0, homes: [] }, site: null, lunches: 0, waiting: [], tokens: 0,
   yards: { mill: 0, farm: 0, garden: 0, station: 0 }, day: null, days: 0, goods: {}, runs: {}, today: { key: dayKey(now), work: 0, taken: 0, won: {}, held: false, feast: false, big: false },
   lamps: [], helps: [], next: null, gift: { monuments: [], flowers: 0 }, griffin: "auto", placed: 0, seen: now, taught: {}, level: 1, given: 0, begun: 0,
@@ -44,7 +44,8 @@ export function shownTown(now: number): Town {
   let h = 0, m = 0, b = 0;
   for (const x of PLAN.buildings) {
     if (x.id === "market") { t.site = { kind: "building", ref: "market", fed: 12, need: 16, i: x.i, j: x.j }; continue; }
-    if (x.id.startsWith("home")) { add(t, "home", x.i, x.j, { home: h }); t.homes.push(FAMILIES[h++]); } else add(t, x.id, x.i, x.j);
+    // the last house by the river looks at the water: before its other door the land is not opened
+    if (x.id.startsWith("home")) { add(t, "home", x.i, x.j, { home: h, ...(x.i >= 34 ? { flip: 1 } : {}) }); t.homes.push(FAMILIES[h++]); } else add(t, x.id, x.i, x.j);
   }
   for (const x of PLAN.fixed) add(t, x.id, x.i, x.j);
   for (const x of PLAN.spots) { const g = x.id === "monument" ? MONUMENTS[m++] : null; add(t, x.id, x.i, x.j, g ? { good: g[0], date: g[1], grown: g[2] } : {}); }
@@ -72,18 +73,20 @@ export function shownTown(now: number): Town {
   const day = makeDay(t, 24, SHOWN.level), g = noon.guests.findIndex((x) => x.home >= 0);
   noon.guests[Math.max(0, g)] = { ...noon.guests[Math.max(0, g)], holds: "lamp" };
   t.day = { ...day, offer, door: "butter", waves: [first, noon, late], phase: "counter" };
-  return t;
+  // a fresh object: what was remembered of it while it was being built (`taken`) is no longer true
+  return { ...t };
 }
 /** «полный колос»: the same town at its evening, the played part of the gift's road already full. */
 export function capTown(now: number): Town {
   const t = shownTown(now), d = t.day!;
   return { ...t, gift: { ...t.gift, flowers: 7 }, day: { ...d, wave: 2, suns: [1, 1, 1], chosen: [], phase: "evening", waves: d.waves.map((w) => ({ ...w, guests: w.guests.map((g) => ({ ...g, got: g.dream })) })) } };
 }
+/** Open from the first day: room for everything the first levels bring, the three baking houses, the garden, the café. */
+export const FIRST_PLOTS = [33, 34, 35, 43, 44, 45, 46, 47, 53, 54, 55, 56, 57, 63, 64, 65, 74, 75];
 /** «с нуля»: a meadow, four suppliers' yards and two homes stand; the bakery lies in the box, to be put down first. */
 export function newcomer(now: number): Town {
   const t = empty(`n${now.toString(36)}`, now), at = (id: Id) => PLAN.buildings.find((x) => x.id === id)!;
-  // room for everything the first levels bring: the three baking houses, the garden, the café
-  t.plots = [33, 34, 35, 43, 44, 45, 46, 47, 53, 54, 55, 56, 57, 63, 64, 65, 74, 75];
+  t.plots = FIRST_PLOTS.slice();
   for (const id of ["mill", "farm"]) add(t, id, at(id).i, at(id).j);
   for (const x of PLAN.fixed) add(t, x.id, x.i, x.j);
   t.homes = [home(0, 0, 3, "patyr bun-crumb"), home(1, 1, 0, "bun-crumb patyr")];
@@ -97,23 +100,7 @@ export function newcomer(now: number): Town {
   for (const [k, i, j] of SMALL) if (["birch", "cherry", "lilac"].includes(k) && t.plots.includes(plotAt(i, j))) add(t, k, i, j);
   t.box.push({ id: t.nextId++, kind: "bakery", i: at("bakery").i, j: at("bakery").j });
   t.doorBox = 40;
-  return t;
+  return { ...t };
 }
 /** «Где встанет пекарня?»: the bakery still lies in the box. Its `i, j` is a free place to begin from. */
 export const bakeryToPlace = (t: Town): Thing | null => (t.things.some((x) => x.kind === "bakery") ? null : t.days === 0 ? t.box.find((x) => x.kind === "bakery") ?? null : null);
-
-/** A town kept in the browser since an earlier version: what this one does not know is left out, what it misses is added. A day with an
- * unknown good begins anew. Null = no town at all. */
-export function mend(raw: unknown, now: number): Town | null {
-  const x = raw as Town | null;
-  if (!x || x.v !== 1 || !Array.isArray(x.things) || !Array.isArray(x.homes)) return null;
-  const e = empty(x.seed ?? "town", now), t: Town = { ...e, level: x.level, ...x, yards: { ...e.yards, ...x.yards }, today: { ...e.today, ...x.today }, gift: { ...e.gift, ...x.gift } };
-  const stands = (y: Thing) => isKind(y.kind) && (y.kind !== "home" || !!t.homes[y.home ?? -1]), known = (id?: Id) => id === undefined || isGood(id);
-  const homes = t.homes.map((h) => (h.likes.every(isGood) ? h : { ...h, likes: h.likes.filter(isGood).length ? h.likes.filter(isGood) : ["patyr"] })), s = t.site;
-  const day = t.day && t.day.waves?.every((w) => w.guests.every((g) => isGood(g.dream) && known(g.or) && known(g.got) && (!g.holds || g.holds === TILES || isKind(g.holds)))) && t.day.chosen.every(isGood) ? t.day : null;
-  return {
-    ...t, homes, day, things: t.things.filter(stands), box: (t.box ?? []).filter(stands), waiting: t.waiting.filter(isKind), helps: t.helps.filter((h) => h.good === "any" || isGood(h.good)),
-    season: { ...t.season, homes: t.season.homes.filter((i) => homes[i]) }, goods: Object.fromEntries(Object.entries(t.goods).filter(([id]) => isGood(id))),
-    site: s && (s.kind === "building" ? isKind(s.ref as Id) : s.kind === "plot" || !!homes[s.ref as number]) ? s : null,
-  };
-}

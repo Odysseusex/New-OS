@@ -15,4 +15,6 @@
 .gd .tn-hb-ok[data-no] { background: linear-gradient(#e6e0d2, #c5bca8); border-color: #fbf7ee; box-shadow: 0 5px 0 #a0967f, 0 9px 14px rgba(40, 30, 10, 0.25); }
 .gd .tn-hb-turn { background: linear-gradient(#6fcaff, #2b9cf0); border: 3px solid #eaf7ff; box-shadow: 0 5px 0 #1a6fb4, 0 9px 14px rgba(20, 40, 60, 0.3); }
 .gd .tn-hb-box { background: linear-gradient(#fffaf0, #f6e2bd); border: 3px solid #fffdf7; box-shadow: 0 5px 0 #c99d5f, 0 9px 14px rgba(60, 40, 10, 0.28); }
+.gd .tn-hb-back { position: absolute; right: calc(14px + env(safe-area-inset-right)); z-index: 3; width: 56px; height: 56px; background: linear-gradient(#fffaf0, #f6e2bd); border: 3px solid #fffdf7; box-shadow: 0 5px 0 #c99d5f, 0 9px 14px rgba(60, 40, 10, 0.28); animation: tn-back 0.32s cubic-bezier(0.2, 1.5, 0.4, 1); }
+@keyframes tn-back { from { transform: scale(0.3); opacity: 0; } }
 @media (max-width: 340px) { .gd .tn-hand { gap: 9px; } .gd .tn-hb { width: 56px; height: 56px; } .gd .tn-hb-ok { width: 66px; height: 66px; } }

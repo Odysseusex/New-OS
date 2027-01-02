@@ -116,7 +116,7 @@ export interface Day {
   /** False once the trailer has been needed in this wave. */
   first: boolean;
   hint: boolean;
-  cowsFed: boolean;
+  cowsFed: boolean; /** What was made by hand today. */ hands?: Id[];
   phase: Phase;
 }
 export type Game = "town" | "m3" | "tower";
@@ -176,6 +176,8 @@ export interface Pay {
   quarters: number;
   tokens: number;
   opened: Id[];
+  /** Three suns: a helper for «Три в ряд». */
+  helper?: "pin" | "rocket" | "bomb";
 }
 
 /** One packed picture. ax, ay = the bottom corner of its plot inside the picture, in its own pixels; density = its pixels to a css px at zoom 1. */

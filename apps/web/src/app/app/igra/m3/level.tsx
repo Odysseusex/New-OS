@@ -6,6 +6,7 @@ import { Mascot } from "@/components/game/parts";
 import { goodArt, type Good } from "@/components/game/demo-state";
 import type { Fx } from "../fx";
 import { useBack } from "../back";
+import { hush } from "../hush";
 import { Fire, GiftBox } from "../icons";
 import { Bar, Badge, Ear } from "../bits";
 import { Board, type Power } from "./engine";
@@ -85,14 +86,15 @@ export interface Won { good: Good; add: number; from: number; need: number; /** 
 /** The player's level before this game and now; `up` = the next one is reached. */
 export interface Grown { level: number; from: number; to: number; need: number; up: boolean }
 
-const TownGot = ({ n, good, amount }: { n?: string; good?: string; amount: number }) => (
+const TownGot = ({ n, good, src, amount }: { n?: string; good?: string; /** Any other picture. */ src?: string; amount: number }) => (
   // eslint-disable-next-line @next/next/no-img-element
-  amount > 0 ? <span><img src={good ? `/site/app/igra/town/goods/${good}-s.webp?v=1` : `/site/app/igra/town/counter/${n}.webp?v=1`} alt="" />{amount === 1 ? "" : amount < 1 ? "¼" : `+${amount}`}</span> : null
+  amount > 0 ? <span><img src={src ? src : good ? `/site/app/igra/town/goods/${good}-s.webp?v=1` : `/site/app/igra/town/counter/${n}.webp?v=1`} alt="" />{amount === 1 ? "" : amount < 1 ? "¼" : `+${Math.floor(amount)}${["", "¼", "½", "¾"][Math.round((amount % 1) * 4)]}`}</span> : null
 );
 /** The end of a level, the same for both games: the stars, and the two things they move. */
 export function LevelEnd({ win, stars, note, row, grown, won, home = "В пекарню", fx, onExit }: { home?: string; /** One line about how it went. */ note?: string; /** Wins in a row. */ row: number; won: Won | null; win: boolean; stars: number; score?: number; grown: Grown; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
   const go = (how: "leave" | "again" | "next") => () => { fx.tap(); onExit(how); };
   const gift = !!won?.got;
+  useEffect(() => hush(700), []);
   return (
     <div className={`gd-over ${win ? "card mx-win" : "m3-lose"}`}>
       {win && <div className="gd-rays" />}
@@ -121,7 +123,7 @@ export function LevelEnd({ win, stars, note, row, grown, won, home = "В пек�
               <div className="hx-grown hx-totown">
                 <TownGot n="basket" amount={won.town.lunch / 4} />
                 <TownGot n="tile" amount={won.town.tiles} />
-                {won.town.help && (won.town.help === "any" ? <TownGot n="heart" amount={1} /> : <TownGot good={won.town.help} amount={1} />)}
+                {won.town.help && (won.town.help === "any" ? <TownGot src="/site/app/igra/m3/btn-tower.webp?v=1" amount={1} /> : <TownGot good={won.town.help} amount={1} />)}
               </div>
             )}
           </div>

@@ -1,7 +1,7 @@
 import { LO, Q, RES, type Land } from "./land";
 import type { Frame, Painter } from "./paint";
 import type { Region } from "./textures";
-import { toI, toJ } from "./iso";
+import { toI, toJ, toX, toY } from "./iso";
 
 // The map for a phone without WebGL2: the same orders carried out on a plain canvas. The ground is painted in squares, a few
 // milliseconds a frame, by a short copy of the shader; water, clouds and the morning circle stand still here.
@@ -20,7 +20,11 @@ export class Canvas2dPainter implements Painter {
   private l: Land | null = null;
   private chunks = new Map<string, Chunk>();
   private tinted = new Map<string, HTMLCanvasElement>();
+  private ids = new WeakMap<Region, number>();
+  private last = 0;
   private late: Late[] = [];
+  private over = false;
+  top() { this.over = true; }
   private f!: Frame;
   private k = 1; private ox = 0; private oy = 0;
   stat = { calls: 0, pics: 0 };
@@ -29,7 +33,7 @@ export class Canvas2dPainter implements Painter {
   ground(pic: ImageBitmap | HTMLImageElement) {
     const c = document.createElement("canvas"); c.width = c.height = N;
     const g = c.getContext("2d", { willReadFrequently: true })!;
-    this.tiles = Array.from({ length: 9 }, (_, k) => { g.drawImage(pic, 0, k * 512, 512, 512, 0, 0, N, N); return g.getImageData(0, 0, N, N).data; });
+    this.tiles = Array.from({ length: 9 }, (_, k) => { g.drawImage(pic, 0, k * pic.width, pic.width, pic.width, 0, 0, N, N); return g.getImageData(0, 0, N, N).data; });
     c.width = c.height = 1;
     this.chunks.forEach((x) => (x.old = true));
   }
@@ -88,7 +92,7 @@ export class Canvas2dPainter implements Painter {
   }
   begin(f: Frame) {
     const { g } = this, cam = f.cam;
-    this.f = f; this.late.length = 0; this.stat.calls = this.stat.pics = 0;
+    this.f = f; this.late.length = 0; this.over = false; this.stat.calls = this.stat.pics = 0;
     const k = (this.k = cam.zoom * this.dpr);
     this.ox = cam.cx * this.dpr - cam.x * k; this.oy = cam.cy * this.dpr - cam.y * k;
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
@@ -109,9 +113,18 @@ export class Canvas2dPainter implements Painter {
       g.drawImage(c.pic, a, b, Math.ceil((cx + 1) * C * k + this.ox) - a + 1, Math.ceil((cy + 1) * C * k + this.oy) - b + 1);
       this.stat.calls++;
     }
+    if (f.own > 0.01) {
+      // everything but the land one owns, as one shape with holes
+      const path = new Path2D(), at = (i: number, j: number): [number, number] => [toX(i, j) * k + this.ox, toY(i, j) * k + this.oy];
+      path.rect(0, 0, this.canvas.width, this.canvas.height);
+      for (const p of this.l.plots) { const i = Math.floor(p / 10) * 4, j = (p % 10) * 4; [[i, j], [i + 4, j], [i + 4, j + 4], [i, j + 4]].forEach(([a, b], n) => (n ? path.lineTo(...at(a, b)) : path.moveTo(...at(a, b)))); path.closePath(); }
+      g.globalAlpha = f.own; g.fillStyle = "rgba(20,40,50,.13)"; g.fill(path, "evenodd"); g.globalAlpha = 1;
+    }
   }
   private tint(r: Region, sx: number, sy: number, sw: number, sh: number, rgb: number): HTMLCanvasElement {
-    const id = `${r.w}x${r.h}:${sx},${sy}:${rgb}`;
+    let own = this.ids.get(r);
+    if (!own) this.ids.set(r, (own = ++this.last));
+    const id = `${own}:${sx},${sy}:${rgb}`;
     let c = this.tinted.get(id);
     if (!c) {
       if (this.tinted.size > 160) { this.tinted.forEach((x) => (x.width = 1)); this.tinted.clear(); }
@@ -133,7 +146,7 @@ export class Canvas2dPainter implements Painter {
     let pic: CanvasImageSource = r.bmp, px = sx, py = sy;
     if (rgb !== 0xffffff) { pic = this.tint(r, sx, sy, sw, sh, rgb); px = py = 0; }
     const o: Late = [pic, px, py, sw, sh, x, y, ax, ay, bx, by, a, glow];
-    if (own > 0.5) this.late.push(o); else this.lay(o);
+    if (own > 0.5 || this.over) this.late.push(o); else this.lay(o);
   }
   private lay([pic, sx, sy, sw, sh, x, y, ax, ay, bx, by, a, glow]: Late) {
     const { g, k } = this;

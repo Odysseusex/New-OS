@@ -7,7 +7,9 @@ import { SIZE, type Cell, type Id, type Thing, type Town } from "./types";
 // place with air around it, its door to a street, hiding as little as possible of what stands behind. He lays the path to the door too.
 
 interface Built { id: string; i: number; j: number; w: number; order: number }
-const BUILT = (PLAN.buildings as Built[]).slice().sort((a, b) => a.order - b.order);
+/** Not in the shown town yet: the carousel, clear of the mill's sails on the screen. */
+const LATER: Built[] = [{ id: "carousel", i: 8, j: 21, w: 3, order: 13 }];
+const BUILT = [...(PLAN.buildings as Built[]), ...LATER].sort((a, b) => a.order - b.order);
 /** The plan's streets; the mill's path is led on to the main street. */
 export const STREETS: [number, number, 1 | 2 | 3][] = ([...PLAN.roads, [24, 17], [25, 17]] as [number, number][])
   .map(([i, j]) => [i, j, j === 17 && i < 26 ? 1 : (i === 26 && j >= 18 && j <= 25) || (j === 24 && i >= 20 && i <= 29) ? 3 : 2]);
@@ -69,18 +71,18 @@ function keeps(t: Town, but?: Id): Set<Cell> {
   for (const [i, j] of STREETS) kept.add(cellOf(i, j));
   return kept;
 }
-/** The best free place for it, null = no room at all. */
-export function niceSpot(t: Town, id: Id, near?: { i: number; j: number }): Spot | null {
+/** The best free place for it, null = no room at all. `street`: a house only where a path to a street can be laid. */
+export function niceSpot(t: Town, id: Id, near?: { i: number; j: number }, street = false): Spot | null {
   const k = kind(id), n = k.size, m = taken(t), mid = middle(t), plan = BUILT.find((x) => same(x.id, id) && !t.things.some((y) => y.i === x.i && y.j === x.j)), at = near ?? (plan && !k.id.startsWith("home") ? { i: plan.i + n / 2, j: plan.j + n / 2 } : mid);
   const stand = [...t.things.filter((x) => big(x)).map((x) => ({ kind: x.kind, i: x.i, j: x.j, flip: x.flip })), ...(t.site?.kind === "building" ? [{ kind: t.site.ref as Id, i: t.site.i!, j: t.site.j!, flip: t.site.flip }] : [])].map((x) => ({ ...x, n: kind(x.kind).size as number }));
   const bits = t.things.filter((x) => !big(x)), far = toStreet(t), doors = new Set<Cell>(), before = new Set<Cell>(), kept = keeps(t, id);
   for (const x of stand) { const c = doorOf(x), [i, j] = cellAt(c); doors.add(c); before.add(x.flip ? cellOf(i, Math.min(SIZE - 1, j + 1)) : cellOf(Math.min(SIZE - 1, i + 1), j)); }
-  const found: { s: number; at: Spot }[] = [];
+  const found: { s: number; at: Spot; steps: number }[] = [];
   for (let i = 0; i <= SIZE - n; i++) for (let j = 0; j <= SIZE - n; j++) for (const flip of n > 1 && !k.flipLess && !k.forecourt ? ([undefined, 1] as const) : ([undefined] as const)) {
     if (m.get(cellOf(i, j)) !== undefined || !openLand(t, i, j) || !canPlace(t, id, i, j, undefined, flip)) continue;
     const ci = i + n / 2, cj = j + n / 2, cells = footprint(id, i, j, flip).map(([a, b]) => cellOf(a, b));
     if (cells.some((c) => doors.has(c))) continue;
-    let s = Math.hypot(ci - at.i, cj - at.j) * (n > 1 ? 1 : 0.25) + cells.filter((c) => kept.has(c)).length * 4 + (cells.some((c) => before.has(c)) ? 4 : 0);
+    let steps = 0, s = Math.hypot(ci - at.i, cj - at.j) * (n > 1 ? 1 : 0.25) + cells.filter((c) => kept.has(c)).length * 4 + (cells.some((c) => before.has(c)) ? 4 : 0);
     for (const x of stand) {
       const gi = Math.max(x.i - i - n, i - x.i - x.n), gj = Math.max(x.j - j - n, j - x.j - x.n), homes = id === "home" && x.kind === "home";
       if (n > 1 && Math.max(gi, gj) < 1) s += homes ? 3 : 8;
@@ -90,7 +92,7 @@ export function niceSpot(t: Town, id: Id, near?: { i: number; j: number }): Spot
     }
     if (n > 1) {
       const d = doorOf({ kind: id, i, j, ...(flip ? { flip } : {}) }), on = m.get(d);
-      if (k.group === "home" || k.group === "public" || k.group === "work") { if (on !== undefined && on !== ROAD) continue; if (!openLand(t, ...cellAt(d))) continue; s += far[d] > 12 ? 30 : far[d] * 1.3; }
+      if (k.group === "home" || k.group === "public" || k.group === "work") { if (on !== undefined && on !== ROAD) continue; if (!openLand(t, ...cellAt(d))) continue; steps = far[d]; s += far[d] > 12 ? 30 : far[d] * 1.3; }
       if (flip) s += 0.4;
     } else {
       const c = cellOf(i, j), g = group(id), beside = [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].some(([a, b]) => t.roads[cellOf(a, b)]);
@@ -104,14 +106,22 @@ export function niceSpot(t: Town, id: Id, near?: { i: number; j: number }): Spot
       // not right in front of somebody's windows
       for (const x of stand) if (j === x.j + x.n && i >= x.i && i < x.i + x.n) s += g === 1 ? 4 : 1;
     }
-    found.push({ s, at: { i, j, ...(flip ? { flip } : {}) } });
+    found.push({ s, steps, at: { i, j, ...(flip ? { flip } : {}) } });
   }
   found.sort((a, b) => a.s - b.s);
   // a house must be reached: of the best places the first from which a path leads to a street
-  const lane = ["home", "public", "work"].includes(k.group) && !k.forecourt ? found.slice(0, 16).find(({ at: x }) => { const d = doorOf({ kind: id, ...x }), y = { ...t, things: [...t.things, { id: 0, kind: id, ...x }] }; return !!t.roads[d] || path(y, { kind: id, ...x }) !== y; }) : undefined;
-  return (lane ?? found[0])?.at ?? null;
+  if (!needsStreet(id)) return found[0]?.at ?? null;
+  return found.filter((x) => x.steps <= 13).slice(0, 40).find((x) => reached(t, id, x.at))?.at ?? (street ? null : found[0]?.at ?? null);
 }
-export const spotFor = (t: Town, id: Id): Spot | null => planSpot(t, id) ?? niceSpot(t, id);
+const needsStreet = (id: Id) => ["home", "public", "work"].includes(kind(id).group) && !kind(id).forecourt;
+/** Its door stands on a street, or a path to one could be laid if it stood here. */
+const reached = (t: Town, id: Id, at: Spot) => { const y = { ...t, things: [...t.things, { id: 0, kind: id, ...at }] }; return !!t.roads[doorOf({ kind: id, ...at })] || path(y, { kind: id, ...at }) !== y; };
+export function spotFor(t: Town, id: Id, street = false): Spot | null {
+  const s = planSpot(t, id);
+  return s && (!street || !needsStreet(id) || reached(t, id, s)) ? s : niceSpot(t, id, undefined, street);
+}
+/** Paths to all doors that have none and can have one now: land was opened, something was carried away. */
+export const paths = (t: Town): Town => t.things.reduce((a, x) => (needsStreet(x.kind) && !kind(x.kind).fixed && !a.roads[doorOf(x)] ? path(a, x) : a), t);
 
 /** A path from its door to the nearest street, as straight as it goes; the same town if there is one or none is possible. */
 export function path(t: Town, x: Pick<Thing, "kind" | "i" | "j" | "flip">): Town {

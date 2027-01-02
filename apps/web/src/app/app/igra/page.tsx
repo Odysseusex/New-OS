@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -67,6 +68,8 @@ export default function IgraDemoPage() {
         />
       )}
 
+      {/* a phone on its side: every game here stands upright */}
+      <div className="hx-turn" aria-hidden="true"><span><i /><img src="/site/app/igra/town/frame/griffin-hi.webp?v=1" alt="" draggable={false} /></span></div>
       {panel === "gifts" && <Panel title="Ждёт в пекарне" onClose={close}><Gifts state={state} days={keepDays(readProgress().level)} fx={fx} /></Panel>}
       {panel === "flame" && <Panel title="Огонёк" onClose={close}><Flame state={state} left={left} /></Panel>}
       {bought && <Receipt p={bought} fx={fx} onDone={() => { fx.tap(); setBought(null); }} />}

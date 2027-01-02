@@ -15,6 +15,8 @@ export interface Frame {
   wave: [number, number, number];
   /** 0 by day, 1 in the evening. */
   dusk: number;
+  /** 0..1: something is being placed. The land that may be built on stays bright with its squares showing, the rest steps back. */
+  own: number;
 }
 /** Column vectors of a picture's own pixels on the map: right edge (a, b), up edge (c, d), then the point its left bottom corner comes to. */
 export interface Painter extends Sink {
@@ -32,6 +34,8 @@ export interface Painter extends Sink {
    * much it keeps its own light; `white` 0..1 = a flash. (fx, fy) = the point of the ground it stands on.
    */
   quad(r: Region, sx: number, sy: number, sw: number, sh: number, x: number, y: number, ax: number, ay: number, bx: number, by: number, col: number, own: number, white: number, fx: number, fy: number): void;
+  /** From here on everything lies above what was drawn before, whatever light it keeps. */
+  top?(): void;
   end(): void;
   free(): void;
 }

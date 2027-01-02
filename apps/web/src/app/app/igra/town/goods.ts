@@ -35,7 +35,6 @@ const ROWS: Row[] = [
   ["village", 14, "bread", "cut", "flour 3, rye 1, starter"],
   ["borodinsky", 16, "bread", "smooth", "rye 3, flour 1, sugar 1, starter"],
   ["tiramisu", 18, "dessert", "strew", "flour 1, cream 3, egg 2, sugar 1, choc 1"],
-  // after the first showing
   ["meringue-roll", 20, "cake", "swirl", "egg 4, sugar 3, cream 2, berries 2, nuts 1"],
   ["cr-banoffee", 22, "puff", "pull", "flour 2, butter 2, banana 2, cream 1, sugar 1"],
   ["san-sebastian", 24, "dessert", "pour", "flour 1, curd 4, cream 2, egg 2, sugar 1"],
@@ -43,9 +42,9 @@ const ROWS: Row[] = [
   ["banana", 28, "cake", "pour", "flour 2, choc 3, banana 3, egg 2, cream 2"],
   ["pistachio-dessert", 30, "dessert", "swirl", "flour 1, nuts 3, cream 2, egg 2"],
 ];
-/** What has its pictures: goods and buildings up to this level, homes up to this many steps of growth. Nothing above it ever appears.
- * First showing: 18 and 1; the release to customers: 30 and 2. Raise it here when the pictures are in. */
-export const RELEASE: { level: number; storeys: 1 | 2 } = { level: 18, storeys: 1 };
+/** What has its pictures: goods and levels' news up to this level, homes up to this many steps of growth. Nothing above it ever appears
+ * (buildings still to be drawn: LATER in catalog.ts). tools/town-sim.js looks for the picture of everything that can appear. */
+export const RELEASE: { level: number; storeys: 1 | 2 } = { level: 30, storeys: 2 };
 const parts = (r: string) => r.split(", ").map((x) => x.split(" ")).map(([id, n]) => ({ id: id as Ingredient, n: Number(n ?? 0) }));
 const all: (Good & { parts: { id: Ingredient; n: number }[] })[] = ROWS.map(([id, lvl, family, show, text]) => {
   const p = parts(text);

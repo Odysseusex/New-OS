@@ -1,0 +1,29 @@
+/* The sky before the town (sky.tsx). Transform and opacity only. */
+html[data-sky="on"], html[data-sky="on"] body, [data-sky="on"] .gd { background: #cfe5f7 !important; }
+.tn-sky { position: fixed; inset: 0; z-index: 60; display: none; overflow: hidden; overflow: clip; pointer-events: none; }
+[data-sky="on"] .tn-sky, [data-sky="off"] .tn-sky { display: block; }
+[data-sky="on"] .tn-sky { pointer-events: auto; }
+.tn-sky::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #fff3dc, #d9ecfb 46%, #a9d3f4); }
+.tn-sky img { display: block; width: 100%; height: auto; max-width: none; }
+.tn-sky > i { position: absolute; width: max(74vw, 52vh); left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); }
+.tn-sky > i > img { animation: tn-sky-drift 9s ease-in-out infinite alternate; }
+.tn-sky > i:nth-child(even) > img { animation-duration: 11s; animation-direction: alternate-reverse; }
+@keyframes tn-sky-drift { from { transform: translateX(-4.5%); } to { transform: translateX(4.5%) translateY(-3%); } }
+.tn-sky > i:nth-child(1) { --x: -30; --y: -5; } .tn-sky > i:nth-child(2) { --x: 48; --y: -6; } .tn-sky > i:nth-child(3) { --x: -42; --y: 13; } .tn-sky > i:nth-child(4) { --x: 52; --y: 15; } .tn-sky > i:nth-child(5) { --x: -34; --y: 73; } .tn-sky > i:nth-child(6) { --x: -48; --y: 50; } .tn-sky > i:nth-child(7) { --x: 46; --y: 66; } .tn-sky > i:nth-child(8) { --x: 44; --y: 78; } .tn-sky > i:nth-child(9) { --x: 4; --y: 88; }
+.tn-sky .who { position: absolute; left: 50%; top: 47%; width: clamp(210px, 62vw, 340px); translate: -50% -50%; animation: tn-sky-bob 2.6s ease-in-out infinite; }
+.tn-sky .who img:last-child { position: absolute; left: 50%; bottom: 43%; width: 56%; transform: translateX(-50%); transform-origin: 50% 100%; animation: tn-sky-hop 1.3s ease-in-out infinite; }
+@keyframes tn-sky-bob { 50% { transform: translateY(-9px); } }
+@keyframes tn-sky-hop { 0%, 100% { transform: translateX(-50%) scale(1.02, 0.98); } 50% { transform: translateX(-50%) scale(0.985, 1.025) rotate(1.6deg); } }
+/* somebody with a fast net never sees the bar */
+.tn-sky > s { position: absolute; left: 50%; top: calc(47% + clamp(92px, 27vw, 150px)); width: clamp(150px, 44vw, 230px); height: 16px; margin-left: calc(clamp(150px, 44vw, 230px) / -2); border-radius: 9px; overflow: hidden; background: #fff8ea; box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px #e09a4a, 0 6px 10px rgba(70, 90, 130, 0.35); opacity: 0; animation: tn-sky-in 0.3s 0.9s forwards; }
+.tn-sky u { position: absolute; inset: 0; border-radius: 9px; background: linear-gradient(#ffdc62, #f39a14); transform: translateX(calc((var(--q, 0) - 1) * 100%)); transition: transform 0.5s ease-out; }
+.tn-sky u:not([data-q]) { animation: tn-sky-creep 7s cubic-bezier(0.2, 0.6, 0.5, 1) both; }
+@keyframes tn-sky-creep { from { transform: translateX(-100%); } to { transform: translateX(-70%); } }
+@keyframes tn-sky-in { to { opacity: 1; } }
+
+[data-sky="off"] .tn-sky::before { opacity: 0; transition: opacity 0.55s; }
+[data-sky="off"] .tn-sky > s { opacity: 0; animation: none; }
+[data-sky="off"] .tn-sky > i { transition: transform 1.15s cubic-bezier(0.5, 0, 0.3, 1), opacity 0.5s 0.6s; transform: translate3d(-135%, -8%, 0) scale(1.25); opacity: 0; }
+[data-sky="off"] .tn-sky > i:nth-child(2), [data-sky="off"] .tn-sky > i:nth-child(4), [data-sky="off"] .tn-sky > i:nth-child(7), [data-sky="off"] .tn-sky > i:nth-child(8) { transform: translate3d(135%, -8%, 0) scale(1.25); }
+/* the griffin flies off over the town */
+[data-sky="off"] .tn-sky .who { animation: none; transition: transform 0.95s cubic-bezier(0.5, -0.25, 0.6, 1), opacity 0.3s 0.6s; transform: translate3d(0, -95vh, 0); opacity: 0; }

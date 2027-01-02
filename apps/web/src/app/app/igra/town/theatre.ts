@@ -44,10 +44,12 @@ export function fetchPic(name: string): Promise<Pic | null> {
   return p;
 }
 export const pic = (name: string) => have.get(name) ?? null;
-/** Lets go of everything big: the town under the kitchen needs the memory. */
-export function clearPics() {
-  have.forEach((p) => (p.img as ImageBitmap).close?.());
-  have.clear(); shelf.clear();
+/** Lets go of everything big a moment after the kitchen was left: the town under it needs the memory. */
+let leaving = 0;
+export const keepPics = () => clearTimeout(leaving);
+export function leavePics() {
+  clearTimeout(leaving);
+  leaving = window.setTimeout(() => { have.forEach((p) => (p.img as ImageBitmap).close?.()); have.clear(); shelf.clear(); }, 1500);
 }
 export const info = (name: string) => M[name];
 /** A point of the untouched picture of a set -> units from the middle of its frame. */
@@ -140,13 +142,13 @@ export interface Gesture {
 export class Theatre {
   readonly g: G; W = 0; H = 0; S = 1; dpr = 1; cx = 0; cy = 0; time = 0;
   /** Taps hurry it along; an act may also be played faster as a whole. */
-  rate = 1; hurry = 1;
+  rate = 1; hurry = 1; /** The finished good is being looked at: no tap shortens it. */ calm = false; /** «Back»: the rest of it in a wink, whatever it still asks for. */ skip = false;
   cam = { x: 0, zoom: 1, fx: 0, fy: 0 };
   onCam?: (x: number, zoom: number) => void; onTap?: (x: number, y: number) => boolean;
   things: Thing[] = []; private specks: Speck[] = [];
   private tweens = new Set<{ t: number; ms: number; f: (v: number) => void; ease: Ease; ok: () => void }>();
   private raf = 0; private last = 0; private dead = false; private slow = 0; private seenCam = [-1, -1];
-  private ask: { g: Gesture; ok: (touched: boolean) => void; idle: number; wait: number; touched: boolean; down: boolean; t: number; first: boolean } | null = null;
+  private ask: { g: Gesture; ok: (touched: boolean) => void; idle: number; wait: number; touched: boolean; down: boolean; t: number; first: boolean; /** A tap where a stroke is wanted carries the work a little further. */ help: number; still: number; way: number } | null = null;
   /** The finger's way through the last gesture, for «then and now». */
   trail: number[] = [];
   private px = 0; private py = 0;
@@ -174,12 +176,12 @@ export class Theatre {
       this.raf = requestAnimationFrame(step);
       const real = this.last ? now - this.last : 16; this.last = now;
       this.watch(real);
-      this.frame(Math.min(50, real) * this.rate * this.hurry);
+      this.frame(this.skip ? 150 : Math.min(50, real) * this.rate * this.hurry);
     };
     this.raf = requestAnimationFrame(step);
   }
   /** Everything that was going on is forgotten: another good is made from the beginning. */
-  clear() { this.tweens.clear(); this.things = []; this.specks = []; this.ask = null; this.hurry = 1; this.cam = { x: 0, zoom: 1, fx: 0, fy: 0 }; }
+  clear() { this.tweens.clear(); this.things = []; this.specks = []; this.ask = null; this.hurry = 1; this.calm = false; this.cam = { x: 0, zoom: 1, fx: 0, fy: 0 }; }
   stop() { this.dead = true; cancelAnimationFrame(this.raf); this.clear(); this.el.width = this.el.height = 0; }
   private late = 0;
   /** A weak phone: fewer pixels instead of fewer frames. (Steady 33 ms is a phone saving its battery: leave it.) */
@@ -190,8 +192,9 @@ export class Theatre {
     const a = this.ask;
     if (a) {
       a.t += dt; a.g.tick?.(dt);
-      if (!a.down) { a.idle += dt; if (a.idle > a.wait) a.g.auto(dt); }
-      if (a.g.done()) { this.ask = null; a.ok(a.touched); }
+      const stroke = !a.g.pressing; if (a.down) a.still += dt; else a.idle += dt;
+      if (this.skip || (a.down ? stroke && a.still > 520 : a.idle > a.wait)) a.g.auto(dt); else if (a.help > 0) { a.help -= dt; a.g.auto(dt); }
+      if (a.g.done()) { this.ask = null; a.ok(a.touched && (!stroke || a.way > 30)); }
     }
     for (const s of this.specks) {
       s.life -= dt; if (s.life <= 0) continue;
@@ -267,7 +270,7 @@ export class Theatre {
   /* the finger */
   gesture(g: Gesture, first: boolean, wait: number): Promise<boolean> {
     const pace = this.rate; this.trail = []; this.hurry = 1; this.rate = Math.min(pace, 1.25);
-    return new Promise<boolean>((done) => { const ok = (v: boolean) => { this.rate = Math.max(pace, this.rate > 1.25 ? this.rate : 0); done(v); }; this.ask = { g, ok, idle: 0, wait, touched: false, down: false, t: 0, first }; });
+    return new Promise<boolean>((done) => { const ok = (v: boolean) => { this.rate = Math.max(pace, this.rate > 1.25 ? this.rate : 0); done(v); }; this.ask = { g, ok, idle: 0, wait, touched: false, down: false, t: 0, first, help: 0, still: 0, way: 0 }; });
   }
   get asking() { return !!this.ask; }
   get finger(): [number, number] | null { return this.ask?.down ? [this.ux(this.px), this.uy(this.py)] : null; }
@@ -276,21 +279,29 @@ export class Theatre {
     if (kind === "down") {
       this.px = x; this.py = y;
       if (this.onTap?.(x, y)) return;
-      if (!a) { this.hurry = 2.6; return; }
-      a.down = true; a.touched = true; a.idle = 0; this.note(x, y); a.g.down?.(this.ux(x), this.uy(y));
+      if (!a) { if (!this.calm) this.hurry = Math.min(1.7, 2.6 / this.rate); return; }
+      a.down = true; a.touched = true; a.idle = 0; a.still = 0; a.help = 0; this.note(x, y); a.g.down?.(this.ux(x), this.uy(y));
     } else if (a?.down) {
       a.idle = 0;
-      if (kind === "move") { this.px = x; this.py = y; this.note(x, y); a.g.move?.(this.ux(x), this.uy(y), dx, dy); } else { a.down = false; a.g.up?.(); a.idle = a.wait - 420; }
+      if (kind === "move") { this.px = x; this.py = y; this.note(x, y); const far = Math.hypot(dx, dy); a.way += far; if (far > 1.5) a.still = 0; a.g.move?.(this.ux(x), this.uy(y), dx, dy); } else { a.down = false; a.g.up?.(); a.idle = a.wait - 420; if (a.still > 0 || a.way < 8) a.help = 260; }
     }
   }
   private note(x: number, y: number) { const u = [this.ux(x) / 140, this.uy(y) / 140].map((v) => Math.round(v * 100) / 100); if (this.trail.length < 2 || Math.hypot(u[0] - this.trail.at(-2)!, u[1] - this.trail.at(-1)!) > 0.06) this.trail.push(...u); }
   /** At most 32 points of the finger's way. */
   way() { const n = this.trail.length / 2; if (n <= 32) return this.trail.slice(); const o: number[] = []; for (let i = 0; i < 32; i++) { const k = Math.round((i * (n - 1)) / 31); o.push(this.trail[2 * k], this.trail[2 * k + 1]); } return o; }
+  private hand: HTMLCanvasElement | null = null;
+  /** The hand with a dark rim: it is seen on dough and cream too. */
+  private glove(p: Pic) {
+    if (this.hand) return this.hand; const c = canvas(p.pw + 12, p.ph + 12), g = c.getContext("2d")!;
+    for (let i = 0; i < 20; i++) { const a = i * 0.3142; g.drawImage(p.img, 6 + Math.cos(a) * 5, 6 + Math.sin(a) * 5, p.pw, p.ph); }
+    g.globalCompositeOperation = "source-in"; g.fillStyle = "#6d3212"; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = "source-over"; g.drawImage(p.img, 6, 6, p.pw, p.ph);
+    return (this.hand = c);
+  }
   /** The dotted way and the pale hand on it: gone with the first touch. */
   private lead() {
     const a = this.ask!, g = this.g, { line, hand, pressing } = a.g;
     if (a.down) return;
-    const show = clamp((a.t - (a.touched ? 1e9 : 60)) / 260), alone = a.idle > a.wait;
+    const alone = a.idle > a.wait, show = clamp((a.t - (a.touched ? 1e9 : 60)) / 260) * (alone ? 1 - clamp((a.idle - a.wait) / 300) : 1);
     if (show <= 0 || (alone && pressing)) return;
     this.space("free");
     if (line && line.length > 1) {
@@ -299,11 +310,11 @@ export class Theatre {
       g.globalAlpha = show; g.strokeStyle = "#fffdf2"; g.lineWidth = 6.5; g.setLineDash([0.1, 14]); g.lineDashOffset = -a.t / 26; way(); g.stroke(); g.setLineDash([]);
     } else if (pressing && hand) {
       const [x, y] = hand(0), p = (a.t % 900) / 900;
-      for (const q of [p, (p + 0.5) % 1]) { g.globalAlpha = show * (1 - q); g.strokeStyle = "#fffdf2"; g.lineWidth = 5 * (1 - q) + 1; g.beginPath(); g.ellipse(x, y, 16 + 50 * q, (16 + 50 * q) * 0.72, 0, 0, 7); g.stroke(); }
+      for (const q of [p, (p + 0.5) % 1]) { g.globalAlpha = show * (1 - q) * 0.45; g.strokeStyle = "rgba(110,48,10,1)"; g.lineWidth = 5 * (1 - q) + 5; g.beginPath(); g.ellipse(x, y, 16 + 50 * q, (16 + 50 * q) * 0.72, 0, 0, 7); g.stroke(); g.globalAlpha = show * (1 - q); g.strokeStyle = "#fffdf2"; g.lineWidth = 5 * (1 - q) + 1; g.beginPath(); g.ellipse(x, y, 16 + 50 * q, (16 + 50 * q) * 0.72, 0, 0, 7); g.stroke(); }
     }
     if (hand && a.first && !alone) {
       const t = (a.t % 1500) / 1500, k = clamp((t - 0.08) / 0.72), [x, y] = hand(io(k)), fade = t > 0.86 ? (1 - t) / 0.14 : clamp(t / 0.08), push = pressing ? 1 - 0.14 * clamp(Math.sin(k * Math.PI) * 2) : 1, p = pic("hand");
-      if (p) { g.globalAlpha = show * fade; g.save(); g.translate(x, y); g.scale(push, push); g.drawImage(softs().shade, -6, 4, 74, 40); g.drawImage(p.img, -5, -4, p.w, p.h); g.restore(); }
+      if (p) { g.globalAlpha = show * fade; g.save(); g.translate(x, y); g.scale(push * 1.12, push * 1.12); g.drawImage(softs().shade, -6, 6, 82, 50); const rim = this.glove(p), m = 6 * (p.w / p.pw); g.drawImage(rim, -5 - m, -4 - m, p.w + 2 * m, p.h + 2 * m); g.restore(); }
     }
   }
 }

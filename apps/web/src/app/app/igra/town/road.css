@@ -2,8 +2,8 @@
 .gd .tn-road { position: absolute; inset: 0; z-index: 14; overflow: hidden; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: linear-gradient(#56adf8, #8ecdfc calc(var(--hz) * 0.72), #d6f0fb var(--hz), #9ccb56 0); }
 .gd .tn-road.morning { background: linear-gradient(#63b2f7, #a9dcf8 calc(var(--hz) * 0.5), #ffe6c6 calc(var(--hz) * 0.86), #ffd3ad var(--hz), #9ccb56 0); }
 .gd .tn-road.gold { background: linear-gradient(#5aaaf0, #a9d6ee calc(var(--hz) * 0.36), #ffe3a4 calc(var(--hz) * 0.72), #ffb45c var(--hz), #9ccb56 0); }
-.gd .tn-road > * { opacity: 0; transition: opacity 0.22s; }
-.gd .tn-road.on > * { opacity: 1; }
+.gd .tn-road > * { visibility: hidden; }
+.gd .tn-road.on > * { visibility: visible; }
 .gd .tn-road img { display: block; max-width: none; pointer-events: none; -webkit-user-drag: none; }
 .gd .tn-rd-sky { position: absolute; inset: 0; will-change: transform; }
 .gd .tn-rd-sky img { position: absolute; opacity: 0.9; height: auto; }
@@ -48,12 +48,16 @@
 .gd .tn-rd-pipe .glass { stroke: #a4d6f2; stroke-width: 14.5; }
 .gd .tn-rd-pipe .brass { fill: #f2b33a; stroke: #a5660f; stroke-width: 1.5; }
 .gd .tn-rd-pipe .milk { stroke: #fffaf0; stroke-width: 10; stroke-dasharray: 1 1.2; stroke-dashoffset: 1; transition: stroke-dashoffset 0.34s ease-out; }
+/* drops run through the full pipe */
+.gd .tn-rd-pipe .flow { stroke: #cfe6f7; stroke-width: 5; stroke-dasharray: 1 24; opacity: 0; transition: opacity 0.2s; }
+.gd .flows .tn-rd-pipe .flow { opacity: 1; animation: tn-rd-flow 0.3s linear infinite; }
+@keyframes tn-rd-flow { to { stroke-dashoffset: -25; } }
 .gd .tn-rd-pipe .shine { stroke: #fff; stroke-width: 2.4; transform: translate(-3.4px, -2.4px); opacity: 0.85; }
 .gd .tn-rd-churn { transform-origin: 50% 100%; }
 .gd .tn-rd-churn.works { animation: tn-rd-churn 0.24s ease-in-out 4 alternate; }
 @keyframes tn-rd-churn { from { transform: rotate(-2.4deg) scale(1.03, 0.96); } to { transform: rotate(2.4deg) scale(0.98, 1.04); } }
 /* empty until the milk runs */
-.gd .tn-rd-churn .dry { position: absolute; left: 16%; top: 11%; width: 68%; height: 19%; border-radius: 50%; background: radial-gradient(#4f260b, #7a4217); transition: opacity 0.4s 0.15s; }
+.gd .tn-rd-churn .dry { position: absolute; left: 16%; top: 11%; width: 68%; height: 19%; border-radius: 50%; background: radial-gradient(#4f260b, #7a4217); transition: opacity 0.12s; }
 .gd .tn-rd-churn.full .dry { opacity: 0; }
 .gd .tn-rd-shade { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(38, 70, 8, 0.42), rgba(38, 70, 8, 0)); }
 .gd .tn-rd-leg { position: absolute; border-radius: 0 0 4px 4px; background: linear-gradient(90deg, #7c4214, #c67a34 40%, #8a4a18); }
@@ -85,6 +89,15 @@
 .gd .tn-rd-train { position: absolute; inset: 0; opacity: 0; transform: translate(calc(var(--s) * -124), calc(var(--s) * -72)) scale(0.5); }
 .gd .train .tn-rd-train { opacity: 1; transform: none; transition: transform 0.78s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.16s; }
 
+/* who goes along: a strip of four frames; waiting it is another picture */
+.gd .tn-rd-pal { position: absolute; z-index: 6; will-change: transform; }
+.gd .tn-rd-pal.bird { z-index: 9; }
+.gd .tn-rd-pal .strip { position: absolute; inset: 0; overflow: hidden; }
+.gd .tn-rd-pal .strip img { width: 400%; height: 100%; will-change: transform; }
+.gd .tn-rd-pal .rest { position: absolute; bottom: -10%; height: auto; opacity: 0; transform-origin: 50% 100%; }
+.gd .tn-rd-pal.rests .strip { opacity: 0; }
+.gd .tn-rd-pal.rests .rest { opacity: 1; }
+
 /* who sells and what is sold */
 .gd .tn-rd-seller { position: absolute; z-index: 5; transform-origin: 50% 100%; }
 .gd .tn-rd-seller img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
@@ -97,7 +110,7 @@
 .gd .tn-rd-crate.gone { visibility: hidden; }
 .gd .tn-rd-crate .hit { position: absolute; left: 0; right: 0; top: -62%; bottom: -62%; }
 .gd .tn-rd-glow { position: absolute; z-index: 7; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 252, 214, 1) 30%, rgba(255, 236, 130, 0.85) 52%, rgba(255, 226, 90, 0)); opacity: 0; transition: opacity 0.2s; }
-.gd .ask-crates .tn-rd-glow:not(.gone) { opacity: 1; animation: tn-rd-glow 0.7s ease-in-out infinite alternate; }
+.gd .ask-crates .here .tn-rd-glow:not(.gone) { opacity: 1; animation: tn-rd-glow 0.7s ease-in-out infinite alternate; }
 @keyframes tn-rd-glow { from { transform: scale(0.86); } to { transform: scale(1.06); } }
 .gd .tn-rd-crate .tag { position: absolute; left: 50%; bottom: -7%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 1px 7px 1px 3px; border-radius: 99px; background: linear-gradient(#fffdf5, #ffe9c2); box-shadow: 0 0 0 1.5px #b9783a, 0 2px 4px rgba(60, 24, 0, 0.4); color: #6b3a17; font-weight: 900; line-height: 1.35; }
 /* the bakery takes everything in */
@@ -112,6 +125,9 @@
 .gd .tn-rd-light { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
 .gd .tn-road.morning .tn-rd-light { background: linear-gradient(rgba(255, 196, 150, 0) 22%, rgba(255, 186, 120, 0.17) 46%, rgba(255, 170, 110, 0.1)); }
 .gd .tn-road.gold .tn-rd-light { background: linear-gradient(rgba(255, 166, 70, 0) 10%, rgba(255, 158, 50, 0.24) 46%, rgba(255, 130, 30, 0.17)); }
+/* through the bakery's door: into the light of the oven, which the kitchen opens with */
+.gd .tn-rd-door { position: absolute; inset: 0; z-index: 40; pointer-events: none; background: radial-gradient(circle at 50% 46%, #fff6d4, #ffdc8c 38%, #f7b04a 78%, #e68a2c); opacity: 0; transition: opacity 0.24s 0.08s ease-in; }
+.gd .tn-road.in .tn-rd-door { opacity: 1; }
 .gd .tn-rd-finger { position: absolute; z-index: 31; pointer-events: none; }
 .gd .tn-road.on > .tn-rd-finger { opacity: 0; animation: tn-rd-finger 1.5s ease-in-out 0.5s infinite; }
 .gd .tn-rd-finger img { width: 100%; height: 100%; filter: drop-shadow(0 3px 3px rgba(60, 20, 0, 0.35)); }

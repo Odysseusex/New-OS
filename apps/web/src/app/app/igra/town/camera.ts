@@ -18,8 +18,13 @@ export class Camera {
   /** Parts of the screen covered by the frame round the map. */
   top = 0;
   bottom = 0;
+  /** What `top` and `bottom` are on their way to: the picture never jumps when a bar leaves. */
+  private to: [number, number] = [0, 0];
   /** Changed since the last look at it. */
   moved = true;
+  /** The land that may be built on, in cells: a carried thing never pulls the map away from it. */
+  reach: [number, number, number, number] = [0, 0, SIZE, SIZE];
+  private slid = 0;
   private vx = 0;
   private vy = 0;
   private fly: { x0: number; y0: number; z0: number; x: number; y: number; z: number; t: number; d: number; done: () => void } | null = null;
@@ -31,6 +36,7 @@ export class Camera {
     this.zoom = clamp(this.zoom, this.min, ZOOM_MAX);
     this.moved = true;
   }
+  inset(top: number, bottom: number, now: boolean) { this.to = [top, bottom]; if (now) { this.top = top; this.bottom = bottom; this.moved = true; } }
   get cx() { return this.w / 2; }
   get cy() { return this.top + (this.h - this.top - this.bottom) / 2; }
   toWorldX(sx: number) { return this.x + (sx - this.cx) / this.zoom; }
@@ -82,14 +88,20 @@ export class Camera {
       this.fly = { x0: this.x, y0: this.y, z0: this.zoom, x, y, z: clamp(zoom, this.min, ZOOM_MAX), t: 0, d: ms, done };
     });
   }
-  /** A carried thing near the edge of the screen: the map glides, the nearer the faster. Returns world px moved. */
-  glide(sx: number, sy: number, dt: number): [number, number] {
-    const B = 54, V = 0.62;
+  /** A carried thing near the edge of the screen: the map glides, the nearer the faster. Returns world px moved.
+   * `top`, `bottom` = what covers the map at this moment: with a thing in hand the frame has gone away. */
+  glide(sx: number, sy: number, dt: number, top: number, bottom: number): [number, number] {
+    const B = 54, V = 0.5;
     const k = (v: number, a: number, b: number) => (v < a + B ? -Math.pow(clamp((a + B - v) / B, 0, 1), 1.4) : v > b - B ? Math.pow(clamp((v - b + B) / B, 0, 1), 1.4) : 0);
-    let dx = (k(sx, 0, this.w) * V * dt) / this.zoom, dy = (k(sy, this.top, this.h - this.bottom) * V * dt) / this.zoom;
+    // it sets off gently and gathers speed
+    const soft = Math.min(1, 0.25 + this.slid / 700);
+    let dx = (k(sx, 0, this.w) * V * soft * dt) / this.zoom, dy = (k(sy, top, this.h - bottom) * V * soft * dt) / this.zoom;
+    if (!dx && !dy) { this.slid = 0; return [0, 0]; }
+    this.slid += dt;
+    const part = (v: number, d: number, lo: number, hi: number) => (d > 0 ? Math.min(d, Math.max(0, hi - v)) : Math.max(d, Math.min(0, lo - v)));
+    const di = part(toI(this.x, this.y), toI(dx, dy), this.reach[0] + 2, this.reach[2] - 2), dj = part(toJ(this.x, this.y), toJ(dx, dy), this.reach[1] + 2, this.reach[3] - 2);
+    dx = toX(di, dj); dy = toY(di, dj);
     if (!dx && !dy) return [0, 0];
-    const [a, b] = this.over(this.x + dx, this.y + dy);
-    if (a || b) { const x = this.x + dx - toX(a, b), y = this.y + dy - toY(a, b); dx = x - this.x; dy = y - this.y; }
     this.x += dx;
     this.y += dy;
     this.moved = true;
@@ -97,6 +109,11 @@ export class Camera {
   }
   /** Returns true while it moves by itself. `held` = a finger is on the map. */
   step(dt: number, held: boolean): boolean {
+    const slides = this.top !== this.to[0] || this.bottom !== this.to[1];
+    if (slides) { const k = 1 - Math.pow(0.991, dt), go = (a: number, b: number) => (Math.abs(b - a) < 0.5 ? b : a + (b - a) * k); this.top = go(this.top, this.to[0]); this.bottom = go(this.bottom, this.to[1]); this.moved = true; }
+    return this.glides(dt, held) || slides;
+  }
+  private glides(dt: number, held: boolean): boolean {
     const f = this.fly;
     if (f) {
       f.t += dt;

@@ -5,10 +5,12 @@ import { useBack } from "../back";
 import { placeAt, placeOf, stage as roomPicture } from "../m3/places";
 import { wordPic } from "../m3/word";
 import { good, recipeOf, standOf } from "./goods";
+import { given } from "./handover";
+import { byHand } from "./rules";
 import { sfx } from "./sfx";
 import { crateSrc, goodSrc } from "./pics";
-import { canMake, crateOf, needs, Show, type Mate } from "./show";
-import { back, bit, canvas, clamp, clearPics, fetchPic, mix, out, pic, picSrc, softs, Theatre, type Pic } from "./theatre";
+import { canMake, crateOf, needs, PLANS, Show, type Mate } from "./show";
+import { back, bit, canvas, clamp, fetchPic, keepPics, leavePics, mix, out, pic, picSrc, softs, Theatre, type Pic } from "./theatre";
 import type { Id, Town } from "./types";
 import { W } from "./words";
 import "./kitchen.css";
@@ -27,33 +29,39 @@ export interface KitchenProps {
   fast?: boolean;
   /** The player's level: the room behind. */
   level: number;
-  /** What was made before: the stand, and how long the show is. */
+  /** What was made before: the stand. */
   goods?: Town["goods"];
+  /** How often each has been made before these very eyes: the first times are shown whole. */
+  shows?: Record<Id, number>;
 }
 /** The good the hand takes when nobody has chosen. */
 export function handOf(trays: Id[], goods: Town["goods"] = {}): Id {
   const able = trays.filter(canMake), list = (able.length ? able : trays).slice().sort((a, b) => good(b).lvl - good(a).lvl);
   return list.find((id) => standOf(goods[id]?.clean ?? 0) === 0) ?? list.find((id) => good(id).family === "cake") ?? list[0];
 }
-/** Lets the pictures come while the van is still on the road: call it as soon as the trays are known. */
-export function warmKitchen(trays: Id[], goods: Town["goods"] = {}, hand = handOf(trays, goods)) { const n = needs(hand, standOf(goods[hand]?.clean ?? 0)); [...n.first, ...n.rest].forEach((name) => { new Image().src = picSrc(name); }); }
-/** Our good as it goes in: its own picture in the colour of dough. */
-function doughy(p: Pic): Pic {
-  const s = Math.min(1, 200 / Math.max(p.pw, p.ph)), c = canvas(p.pw * s, p.ph * s), g = c.getContext("2d")!;
-  g.drawImage(p.img, 0, 0, c.width, c.height); g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(250,228,186,.66)"; g.fillRect(0, 0, c.width, c.height);
-  return { ...p, img: c, pw: c.width, ph: c.height };
+/** Everything a show begins with, unpacked; the rest goes on loading behind it. Kept until the kitchen has been left. */
+export async function readyKitchen(t: Town): Promise<void> {
+  const list = t.day?.chosen ?? [], hand = byHand(t) ?? handOf(list, t.goods), n = needs(hand, standOf(t.goods[hand]?.clean ?? 0)), place = placeOf(t.level ?? 1);
+  keepPics();
+  const table = new Image();
+  table.src = picSrc("table");
+  await Promise.all([table.decode().catch(() => undefined), fetchPic(roomPicture(placeAt(place.index), place.step)), ...n.first.map(fetchPic), ...list.flatMap((id) => [goodSrc(id), rawOf(id)]).map(fetchPic)]);
+  void Promise.all(n.rest.map(fetchPic));
 }
+/** A good before it is baked: as it lies on its tray, or its tin. */
+const rawOf = (id: Id) => { const p = PLANS[id]; return !p ? goodSrc(id) : p.from.startsWith("tin") ? p.from : p.from === "envelope" ? p.before : p.after; };
 function small(p: Pic): Pic { const s = Math.min(1, 240 / Math.max(p.pw, p.ph)), c = canvas(p.pw * s, p.ph * s); c.getContext("2d")!.drawImage(p.img, 0, 0, c.width, c.height); return { ...p, img: c, pw: c.width, ph: c.height }; }
 
-export function Kitchen({ trays, hand, onPick, onDone, fast, level, goods = {} }: KitchenProps) {
+export function Kitchen({ trays, hand, onPick, onDone, fast, level, goods = {}, shows = {} }: KitchenProps) {
   const host = useRef<HTMLDivElement>(null), room = useRef<HTMLCanvasElement>(null), table = useRef<HTMLDivElement>(null), stage = useRef<HTMLCanvasElement>(null);
   const live = useRef({ onPick, onDone }); live.current = { onPick, onDone };
   const theatre = useRef<Theatre | null>(null), ended = useRef(false);
   // «Back»: the rest of it in a wink
-  useBack(() => { if (theatre.current) theatre.current.rate = 9; });
+  useBack(() => { if (theatre.current) theatre.current.skip = true; });
   const key = trays.join();
   useEffect(() => {
     const box = host.current!, el = stage.current!, list = key.split(",").filter(Boolean);
+    keepPics();
     const t = new Theatre(el); let hour = 0, dead = false, who: Id = hand ?? handOf(list, goods), face = "sans-serif";
     const strip = { k: 0 }, dock: { id: Id; x: number; y: number; size: number; raw: Pic | null; baked: Pic | null; slot: Mate["slot"] }[] = [];
     let line: { id: string; name: string; n: number; x: number; y: number; size: number; gone: number }[] = [], open = true, top = 0, low = 0, plank: HTMLCanvasElement | null = null, pill: HTMLCanvasElement | null = null;
@@ -62,9 +70,9 @@ export function Kitchen({ trays, hand, onPick, onDone, fast, level, goods = {} }
     const lay = () => {
       const w = box.clientWidth, h = box.clientHeight, n = list.length;
       if (!w || !room.current || !table.current) return; // already leaving
-      const short = h < 540, big = clamp(Math.min(w, h) / 540, 1, 1.5); low = n > 1 ? (short ? 66 : 82 * big) : 10; top = short ? 62 : 76 * big;
+      const short = h < 540, big = clamp(Math.min(w, h) / 540, 1, 1.5); low = n > 1 ? (short ? 76 : 98 * big) : 10; top = short ? 62 : 76 * big;
       t.resize(w, h, top, low);
-      const gap = Math.min(short ? 62 : 82 * big, (w - 20) / n), size = Math.min(short ? 44 : 56 * big, gap - 8);
+      const gap = Math.min(short ? 70 : 96 * big, (w - 20) / n), size = Math.min(short ? 54 : 70 * big, gap - 8);
       list.forEach((id, i) => { dock[i] = { ...(dock[i] ?? { id, raw: null, baked: null, slot: { baked: false, away: false, pop: -1e9 } }), id, x: w / 2 + (i - (n - 1) / 2) * gap, y: h - low / 2 - 1, size }; });
       const r = line.length, step = Math.min(short ? 62 : 74 * big, (w - 24) / Math.max(1, r)), ps = Math.min(short ? 38 : 46 * big, step - 10);
       line.forEach((x, i) => { x.x = w / 2 + (i - (r - 1) / 2) * step; x.y = short ? 27 : 33 * big; x.size = ps; });
@@ -102,9 +110,9 @@ export function Kitchen({ trays, hand, onPick, onDone, fast, level, goods = {} }
       lay(); furnish();
       const need = needs(who, stand); await Promise.all(need.first.map(fetchPic)); const ready = Promise.all(need.rest.map(fetchPic));
       if (dead || mine !== hour) return;
-      void t.tween(300, (v) => { strip.k = v; }, out);
+      void t.tween(160, (v) => { strip.k = v; }, out);
       const full = new Show(t, who, {
-        stand, ready, first: !(was?.made ?? 0), pace: fast ? 2.3 : (was?.made ?? 0) >= 3 ? 1.75 : (was?.made ?? 0) ? 1.45 : 1.18, line: line.filter((x) => x.id !== "sesame"),
+        stand, ready, face, first: !(shows[who] ?? 0), pace: fast ? 2.3 : [1.18, 1.3, 1.5][shows[who] ?? 0] ?? 1.75, line: line.filter((x) => x.id !== "sesame"),
         mates: dock.filter((m) => m.id !== who && m.raw && m.baked).map((m) => ({ id: m.id, x: m.x, y: m.y, size: m.size, raw: m.raw!, baked: m.baked!, slot: m.slot })),
         onPhase: (p) => { if (p === "shape") void t.tween(260, (v) => { strip.k = 1 - v; }); if (p === "oven") open = false; },
       });
@@ -116,6 +124,7 @@ export function Kitchen({ trays, hand, onPick, onDone, fast, level, goods = {} }
         sfx("clap"); await t.tween(340, (v) => { word.sx = word.sy = mix(0.3, 1, v); word.a = clamp(v * 3); }, back); await t.wait(620);
       }
       if (dead || mine !== hour || ended.current) return; ended.current = true;
+      const r0 = el.getBoundingClientRect(); given.good = { id: who, x: r0.left + t.cx, y: r0.top + t.cy, size: 292 * t.S };
       live.current.onDone({ hand: who, clean, line: r.line });
     };
     theatre.current = t; ended.current = false;
@@ -127,7 +136,7 @@ export function Kitchen({ trays, hand, onPick, onDone, fast, level, goods = {} }
     };
     void (async () => {
       face = getComputedStyle(box).fontFamily || face;
-      const shots = Promise.all(list.map(async (id, i) => { const p = await fetchPic(goodSrc(id)); if (p && !dead) { const s = small(p); dock[i] = { ...dock[i], baked: s, raw: doughy(p) }; } }));
+      const shots = Promise.all(list.map(async (id, i) => { const p = await fetchPic(goodSrc(id)); if (p && !dead) { const s = small(p), r = await fetchPic(rawOf(id)); if (!dead) dock[i] = { ...dock[i], baked: s, raw: r ? small(r) : s }; } }));
       lay(); t.start(); await Promise.all([shots, fetchPic(scene)]); if (!dead) { await play(); }
     })();
     const ro = new ResizeObserver(() => { if (!dead && (box.clientWidth !== t.W || box.clientHeight !== t.H)) lay(); }); ro.observe(box);
@@ -135,7 +144,7 @@ export function Kitchen({ trays, hand, onPick, onDone, fast, level, goods = {} }
     let id = -1;
     const down = (e: PointerEvent) => { if (id !== -1) return; id = e.pointerId; try { el.setPointerCapture(id); } catch { /* a made-up finger of a test */ } t.pointer("down", ...at(e)); }, move = (e: PointerEvent) => { if (e.pointerId === id) t.pointer("move", ...at(e)); }, up = (e: PointerEvent) => { if (e.pointerId === id) { id = -1; t.pointer("up", ...at(e)); } };
     el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
-    return () => { dead = true; hour++; ro.disconnect(); t.stop(); clearPics(); theatre.current = null; };
+    return () => { dead = true; hour++; ro.disconnect(); t.stop(); leavePics(); theatre.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, level, fast]);
   return (

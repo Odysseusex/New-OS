@@ -34,7 +34,7 @@ export class Fx {
   dust(x: number, y: number, hw: number, hh: number, n: number) {
     for (let k = 0; k < n; k++) {
       const a = ((k + Math.random() * 0.6) / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), f = 1 / (Math.abs(c) + Math.abs(s));
-      this.spawn("dust", x + c * hw * f, y + s * hh * f, { vx: c * (0.05 + Math.random() * 0.04), vy: s * 0.03 - 0.012, drag: 0.9955, size: 13 + Math.random() * 9 + hw * 0.05, grow: 0.022, d: 460 + Math.random() * 280, al: 0.7, a: Math.random() * 6 });
+      this.spawn("dust", x + c * hw * f, y + s * hh * f, { vx: c * (0.05 + Math.random() * 0.04), vy: s * 0.03 - 0.012, drag: 0.9955, size: 18 + Math.random() * 12 + hw * 0.09, grow: 0.03, d: 460 + Math.random() * 300, al: 0.62, a: Math.random() * 6 });
     }
   }
   ring(x: number, y: number, size: number, rgb: [number, number, number] = [1, 0.96, 0.8], d = 480) {

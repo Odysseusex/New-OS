@@ -6,6 +6,7 @@ import { earsOf, earsTo, earsWord, fmt, giftAt, goodArt, weeksWord, type DemoPur
 import { Badge, Bar, Ear } from "./bits";
 import { useBack } from "./back";
 import type { Fx } from "./fx";
+import { hush } from "./hush";
 import { Coin, Fire } from "./icons";
 import { Pic } from "./m3/level";
 import { GIFT_STARS, helperOf, titleAt, titleNo } from "./m3/progress";
@@ -17,6 +18,7 @@ export function Receipt({ p, fx, onDone }: { p: DemoPurchase; fx: Fx; onDone: ()
   useBack(onDone);
   const [shown, setShown] = useState(0);
   const rows = 4;
+  useEffect(() => hush(700), []);
   useEffect(() => {
     const timers = [window.setTimeout(() => fx.pop(), 150)];
     for (let i = 1; i <= rows + 1; i++) timers.push(window.setTimeout(() => { setShown(i); if (i === rows) fx.win(); else if (i < rows) fx.tick(); }, 900 + (i - 1) * 330));
@@ -52,11 +54,12 @@ export function GiftReady({ good, days, fx, onTake, onGive }: { good: Good; days
   useBack(onTake);
   const [real, setReal] = useState(false);
   useEffect(() => {
+    hush(700);
     fx.pop();
     const t = window.setTimeout(() => setReal(true), 1350);
     return () => clearTimeout(t);
   }, [fx]);
-  useEffect(() => { if (real) fx.big(); }, [real, fx]);
+  useEffect(() => { if (real) { hush(700); fx.big(); } }, [real, fx]);
   return (
     <div className={`hx-ready${real ? " real" : ""}`} onClick={() => setReal(true)}>
       <div className="gd-rays" />
@@ -84,13 +87,13 @@ const HELPER = { pin: ["pin", "Скалка"], rocket: ["rocketH", "Ракета
 /** A new level: the star, the title if it is a new one, and the place that has opened. */
 export function LevelUp({ level, ears, news, fx, onDone }: { level: number; /** What the town brings at this level, in pictures: it takes the place of the new bakery of «Мир». */ news?: React.ReactNode; /** What the level adds to the road of gifts. */ ears: number; fx: Fx; onDone: () => void }) {
   useBack(onDone);
-  useEffect(() => { fx.big(); }, [fx]);
+  useEffect(() => { hush(700); fx.big(); }, [fx]);
   const no = titleNo(level), fresh = titleNo(level - 1) < no ? titleAt(no) : null, { index, step } = placeOf(level), place = step === 0 && !news ? placeAt(index) : null, h = HELPER[helperOf(level)];
   return (
-    <div className="hx-prize">
+    <div className={`hx-prize${news ? " town" : ""}`}>
       <div className="gd-rays" />
       <div className="hx-prize-body">
-        <span className="box"><Badge level={level} size={place ? 104 : news ? 132 : 190} /></span>
+        <span className="box"><Badge level={level} size={place ? 104 : news ? 118 : 190} /></span>
         <h2>{fresh ? fresh.name : place ? "Новая пекарня!" : `Уровень ${level}`}</h2>
         {fresh && <p>{fresh.gives}</p>}
         {/* eslint-disable-next-line @next/next/no-img-element */}

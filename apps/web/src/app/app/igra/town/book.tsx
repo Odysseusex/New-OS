@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { goodPhoto } from "@/components/game/demo-state";
+import { Badge } from "../bits";
 import { Panel } from "../panels";
 import { GOODS, RELEASE, recipeOf, standOf } from "./goods";
 import { CratePic, GoodPic, type CrateName } from "./pics";
@@ -37,7 +38,7 @@ export function Book({ town, level, onClose }: { town: Town; level: number; onCl
             const open = x.lvl <= level;
             return (
               <button key={x.id} type="button" className={open ? "" : "off"} disabled={!open} onClick={() => turn(x.id)}>
-                <GoodPic id={x.id} size={84} /><b>{open ? x.name : `${W.level} ${x.lvl}`}</b>
+                <GoodPic id={x.id} size={84} />{!open && <Badge level={x.lvl} size={46} />}<b>{x.name}</b>
               </button>
             );
           })}

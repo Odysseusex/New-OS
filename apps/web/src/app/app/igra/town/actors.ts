@@ -1,4 +1,4 @@
-import { kind } from "./catalog";
+import { PLEASED, kind } from "./catalog";
 import { clip, has, stepOf } from "./clips";
 import { toX, toY } from "./iso";
 import { RAIL_J } from "./land";
@@ -44,7 +44,9 @@ export class Actors {
   train: Actor[] = [];
   van: Actor | null = null;
   /** People meant to be walking. */
-  want = 13;
+  want = 16;
+  /** The cell in the middle of the view: most of them walk where somebody looks. */
+  eye: [number, number] = [22, 22];
   busy = false;
   private wait = 0;
   private names = PEOPLE.filter(has);
@@ -96,7 +98,7 @@ export class Actors {
     const h = near(["farm"], [[0, 1], [1, 1], [1, 2], [2, 1], [-1, 1]], free);
     if (h) { put("a-hen", h[0] + 0.35, h[1] + 0.4); put("a-hen", h[0] + 0.75, h[1] + 0.7, true); }
     let cats = 0;
-    for (const x of t.things) if (x.kind === "home" && cats < 2) for (const [i, j] of [[x.i + 2, x.j + 1], [x.i + 1, x.j + 2]]) if (free(i, j) && !used.has(cellOf(i, j))) { put(cats ? "a-cat-sleep" : "a-cat-sit", i + 0.3, j + 0.45, cats > 0); cats++; break; }
+    for (const x of t.things) if (x.kind === "home" && cats < 2 && (t.homes[x.home!]?.pleased ?? 0) < PLEASED[0]) for (const [i, j] of [[x.i + 2, x.j + 1], [x.i + 1, x.j + 2]]) if (free(i, j) && !used.has(cellOf(i, j))) { put(cats ? "a-cat-sleep" : "a-cat-sit", i + 0.3, j + 0.45, cats > 0); cats++; break; }
     const e = near(["present", "carousel", "stage"], [[1, 1], [0, 1], [1, 0], [2, 0]], free);
     if (e) put("p-wave", e[0] + 0.4, e[1] + 0.4);
     const st = t.things.find((x) => x.kind === "station");
@@ -111,7 +113,8 @@ export class Actors {
       this.wait = this.all.length < this.want * 0.7 ? 50 : 900;
       const d = this.doors(t);
       if (d.length > 1) {
-        const A = d[Math.floor(Math.random() * d.length)], B = d[Math.floor(Math.random() * d.length)], pic = this.names[this.turn++ % this.names.length], dog = this.turn % 9 === 4 && has("a-dog-walk");
+        const near = (n: number) => { let best = d[0], far = Infinity; for (let k = 0; k < n; k++) { const x = d[Math.floor(Math.random() * d.length)], q = Math.hypot(x.i - this.eye[0], x.j - this.eye[1]); if (q < far) { far = q; best = x; } } return best; };
+        const A = near(3), B = near(2), pic = this.names[this.turn++ % this.names.length], dog = this.turn % 9 === 4 && has("a-dog-walk");
         const a = new Actor(pic, 0.78 + Math.random() * 0.16, 0.15 + Math.random() * 0.15, 0.14);
         if (A !== B && this.send(a, t, doorOf(A), doorOf(B))) {
           // at the beginning they are already under way

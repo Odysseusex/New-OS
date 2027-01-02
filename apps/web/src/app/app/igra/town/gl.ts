@@ -23,7 +23,7 @@ void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); w=view.xy+view.zw*q; gl_
 
 const GROUND_F = `#version 300 es
 precision highp float; precision mediump sampler2DArray;
-uniform sampler2D sa, sb; uniform sampler2DArray g; uniform float lod, time, dusk; in vec2 w; out vec4 o;
+uniform sampler2D sa, sb; uniform sampler2DArray g; uniform float lod, time, dusk, own; in vec2 w; out vec4 o;
 ${LIGHT}
 vec3 t(vec2 uv, float n, float l){ return textureLod(g, vec3(uv,n), l).rgb; }
 void main(){
@@ -100,6 +100,14 @@ void main(){
       gr=mix(gr,deep,wa);
     }
   }
+  // something is being placed: the land one owns shows its squares, all the rest steps back
+  if(own>.002){
+    float f=A.a, in_=smoothstep(.44,.56,f);
+    vec3 far=mix(vec3(dot(gr,vec3(.3,.55,.15))),gr,.86)*vec3(.87,.895,.90);
+    vec3 near=gr; vec2 q=abs(fract(c)-.5); float ln=smoothstep(.5-.022-lod*.012,.5-.004,max(q.x,q.y)); near+=vec3(1.,1.,.8)*.15*ln;
+    vec3 x=mix(far,near,in_); x=mix(x,vec3(1.,.97,.80),.85*(1.-smoothstep(.07,.17,abs(f-.5))));
+    gr=mix(gr,x,own);
+  }
   // slow shadows of clouds
   float cl=t((w+vec2(time*11.,time*4.))/2300.,7.,1.).r;
   gr*=1.-.13*smoothstep(.56,.74,cl)*(1.-dusk);
@@ -170,7 +178,7 @@ export class GlPainter implements Painter {
   /** Everything that lives on the graphics chip; called again after a loss. */
   build() {
     const gl = this.gl;
-    this.pg = this.program(GROUND_V, GROUND_F, ["view", "sa", "sb", "g", "lod", "time", "dusk", "mulA", "addA", "mulB", "addB", "wave"], this.ug);
+    this.pg = this.program(GROUND_V, GROUND_F, ["view", "sa", "sb", "g", "lod", "time", "dusk", "own", "mulA", "addA", "mulB", "addB", "wave"], this.ug);
     this.pp = this.program(PIC_V, PIC_F, ["cam", "t", "mulA", "addA", "mulB", "addB", "wave"], this.up);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     this.pics = gl.createTexture()!;
@@ -223,7 +231,7 @@ export class GlPainter implements Painter {
     for (let k = 0; k < 9; k++) {
       c.width = c.height = n;
       const g = c.getContext("2d")!;
-      g.drawImage(pic, 0, k * n, n, n, 0, 0, n, n);
+      g.imageSmoothingQuality = "high"; g.drawImage(pic, 0, k * pic.width, pic.width, pic.width, 0, 0, n, n);
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, k, n, n, 1, gl.RGBA, gl.UNSIGNED_BYTE, c);
     }
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
@@ -288,6 +296,16 @@ export class GlPainter implements Painter {
     into.layer = layer; into.x = x; into.y = y; into.k = k;
     return true;
   }
+  wipe() {
+    // what lay there before would show as hairlines along the new pictures
+    const gl = this.gl, b = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, b);
+    gl.clearColor(0, 0, 0, 0);
+    for (let l = 0; l < LAYERS; l++) for (let m = 0; m < 2; m++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.pics, m, l); gl.clear(gl.COLOR_BUFFER_BIT); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(b);
+    this.edge = Array.from({ length: LAYERS }, () => [{ x: 0, y: 0, w: PAGE }]);
+  }
   begin(f: Frame) {
     const gl = this.gl, { cam } = f, W = this.canvas.width, H = this.canvas.height, z = cam.zoom;
     this.n = 0;
@@ -304,7 +322,7 @@ export class GlPainter implements Painter {
       gl.uniform1i(this.ug.g, 1); gl.uniform1i(this.ug.sa, 2); gl.uniform1i(this.ug.sb, 3);
       // texels of a 512 px square laid 512 world px wide, to one pixel of the screen
       gl.uniform1f(this.ug.lod, Math.max(0, Math.log2(1 / (z * this.dpr))));
-      gl.uniform1f(this.ug.time, f.time % 3600); gl.uniform1f(this.ug.dusk, f.dusk);
+      gl.uniform1f(this.ug.time, f.time % 3600); gl.uniform1f(this.ug.dusk, f.dusk); gl.uniform1f(this.ug.own, f.own);
       light(this.ug);
       gl.bindVertexArray(this.none);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

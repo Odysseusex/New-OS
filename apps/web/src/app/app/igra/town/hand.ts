@@ -30,6 +30,8 @@ export class Hand {
     this.home();
     this.judge();
   }
+  /** The town has changed under the thing in hand (an undo, another game). */
+  renew(t: Town) { this.town = t; this.judge(); }
   get turns() { return !kind(this.item.kind).flipLess; }
   get size() { return this.item.size; }
   private home() { const h = this.size / 2; this.gx = toX(this.i + h, this.j + h); this.gy = toY(this.i + h, this.j + h); }
@@ -78,6 +80,7 @@ export class Hand {
     const lift = (this.dragging ? 20 : 13) + this.size * 1.5, z = lift + Math.sin(this.age * 0.0052) * 3.4;
     this.z += (z - this.z) * (1 - Math.pow(0.986, dt));
     t.z = this.z;
+    if (this.size === 1) t.big += ((this.dragging ? 1.35 : 1.18) - t.big) * k;
     t.turn += ((this.flip ? -1 : 1) - t.turn) * (1 - Math.pow(0.982, dt));
     t.box();
   }

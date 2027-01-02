@@ -3,16 +3,16 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useBack } from "../back";
-import { isDairy } from "./goods";
+import { CRATES, isDairy } from "./goods";
 import { crateSrc } from "./pics";
-import { GROWN, SIZE, preload, roadPictures, src } from "./road-art";
+import { GROWN, SIZE, friendOf, loaded, preload, roadPictures, src } from "./road-art";
 import { planOf, seats as seatsOf, wave as waveOf } from "./waves";
 import { roadOf, type Stop } from "./rules";
 import { sfx } from "./sfx";
-import { HOP, SQUASH, move, useStage } from "./stage";
+import { HOP, NOD, SQUASH, move, useStage } from "./stage";
 import { useSweep } from "./sweep";
 import type { Crate, Rule, Town, Yard } from "./types";
-import { Van, placeAt, trailerLeft, vanBox } from "./van";
+import { Van, placeAt, trailerLeft, vanBox, vanPictures } from "./van";
 import { W } from "./words";
 import "./road.css";
 
@@ -43,14 +43,16 @@ const GAP = 470, GROUP = 500, FOOT = 80, TOP = 212, MID = -56;
 const FACE: Partial<Record<Yard, number>> = { mill: 3, garden: 8, station: 7 };
 /** Where the crates of a yard come from before they stand on the stall. */
 const FROM: Record<Yard, [number, number]> = { mill: [-24, 296], farm: [150, 322], garden: [20, 320], station: [-150, 376] };
+const HEART = "center / contain no-repeat url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 20C5 15 3.500 11.500 4.500 8.500 6 5 10 5 12 8.500 14 5 18 5 19.500 8.500 20.500 11.500 19 15 12 20z' fill='%23ff5f7e' stroke='%23fff' stroke-width='1.600'/%3E%3C/svg%3E\")";
+const STAR = "center / contain no-repeat url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3l2.600 6 6.400.600-4.800 4.300 1.400 6.300L12 17l-5.600 3.200 1.400-6.300L3 9.600l6.400-.600z' fill='%23ffd23f' stroke='%23d98a12' stroke-width='1.200' stroke-linejoin='round'/%3E%3C/svg%3E\")";
 const ease = (t: number) => (t < 0.45 ? t * t / 0.45 : 1 - (1 - t) ** 2 / 0.55);
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 
 /** A picture standing with the middle of its foot at (x, y). */
-function At({ n, x, y, w, S, H, className, children, flip, z }: { n?: string; x: number; y: number; w: number; S: number; H: number; className?: string; children?: ReactNode; flip?: boolean; z?: number }) {
+function At({ n, x, y, w, S, H, className, children, flip, z, toy }: { n?: string; x: number; y: number; w: number; S: number; H: number; className?: string; children?: ReactNode; flip?: boolean; z?: number; toy?: string }) {
   const s = n ? SIZE[n] : [1, 1], h = (w * s[1]) / s[0];
   return (
-    <span className={`tn-rd-at ${className ?? ""}`} style={{ left: (GROUP / 2 + x - w / 2) * S, top: H - (y + h) * S, width: w * S, height: h * S, zIndex: z }}>
+    <span className={`tn-rd-at ${className ?? ""}`} data-toy={toy} style={{ left: (GROUP / 2 + x - w / 2) * S, top: H - (y + h) * S, width: w * S, height: h * S, zIndex: z }}>
       {n && <img src={src(n)} alt="" draggable={false} style={flip ? { transform: "scaleX(-1)" } : undefined} />}
       {children}
     </span>
@@ -59,20 +61,20 @@ function At({ n, x, y, w, S, H, className, children, flip, z }: { n?: string; x:
 /** The fewer crates on the stall, the larger they are. `air` = what a tall screen gives between the stall and the yard. */
 const crateSize = (n: number, air: number, yard: Yard) => Math.min(([0, 86, 84, 74, 64][n] ?? 57) + (n < 3 ? air * 0.12 : 0), (yard === "farm" ? 66 : 78) + air);
 const shelfX = (i: number, n: number, size: number) => MID + (i - (n - 1) / 2) * Math.min(size * 1.12, 216 / Math.max(1, n));
-/** From the cows up and over into the churn. */
-const PIPE = `M${GROUP / 2 - 150} 96 L${GROUP / 2 + 86} 96 C${GROUP / 2 + 106} 96 ${GROUP / 2 + 104} 78 ${GROUP / 2 + 104} 66 L${GROUP / 2 + 104} 52 C${GROUP / 2 + 104} 20 ${GROUP / 2 + 152} 20 ${GROUP / 2 + 152} 52 L${GROUP / 2 + 152} 80`;
+/** Out of the barn's wall, up and over into the churn. */
+const PIPE = `M${GROUP / 2 + 86} 62 L${GROUP / 2 + 94} 62 C${GROUP / 2 + 108} 62 ${GROUP / 2 + 104} 48 ${GROUP / 2 + 109} 38 C${GROUP / 2 + 120} 16 ${GROUP / 2 + 152} 20 ${GROUP / 2 + 152} 52 L${GROUP / 2 + 152} 80`;
 
 /** `H` = the line the yard stands on, `F` = that of the stall and the road: on a tall screen they move apart. */
-function Yardstick({ stop, S, H, F, grown, k, next }: { stop: Stop; S: number; H: number; F: number; grown: number; k: number; next: Yard | null }) {
+function Yardstick({ stop, S, H, F, grown, k, next, along }: { stop: Stop; S: number; H: number; F: number; grown: number; k: number; next: Yard | null; along?: string }) {
   const y = stop.yard, p = { S, H }, front = { S, H: F }, face = FACE[y], n = stop.crates.length, size = crateSize(n, (F - H) / S, y);
   return (
     <>
       {/* where the train comes down nothing grows */}
-      {y !== "station" && <At n={["oak", "birch", "spruce", "cherry"][k % 4]} x={-228} y={352} w={k % 2 ? 92 : 112} {...p} />}
-      {next !== "station" && <At n={["spruce", "cherry", "birch", "oak"][k % 4]} x={236} y={338} w={k % 2 ? 122 : 86} {...p} />}
+      {y !== "station" && <At n={["oak", "birch", "spruce", "cherry"][k % 4]} x={-228} y={352} w={k % 2 ? 92 : 112} toy="tree" {...p} />}
+      {next !== "station" && <At n={["spruce", "cherry", "birch", "oak"][k % 4]} x={236} y={338} w={k % 2 ? 122 : 86} toy="tree" {...p} />}
       {y === "mill" && (
         <>
-          <At n="mill" x={12} y={250} w={338} {...p} />
+          <At n="mill" x={12} y={250} w={338} toy="mill" {...p} />
           <span className="tn-rd-at tn-rd-hub" style={{ left: (GROUP / 2 - 66) * S, top: H - 458 * S, width: 0, height: 0 }}>
             <img className="tn-rd-sails" src={src("sails")} alt="" draggable={false} style={{ width: 196 * S, height: 196 * S, left: -98 * S, top: -98 * S }} />
           </span>
@@ -80,14 +82,14 @@ function Yardstick({ stop, S, H, F, grown, k, next }: { stop: Stop; S: number; H
       )}
       {y === "farm" && (
         <>
-          <At n="farm" x={-22} y={276} w={326} {...p} />
+          <At n="farm" x={-22} y={276} w={326} toy="farm" {...p} />
           <svg className="tn-rd-pipe back" viewBox={`0 0 ${GROUP} 200`} style={{ width: GROUP * S, height: 200 * S, top: H - 450 * S, zIndex: 1 }} aria-hidden>
-            <path d={PIPE} className="rim" /><path d={PIPE} className="glass" /><path d={PIPE} className="milk" pathLength={1} /><path d={PIPE} className="shine" />
-            <rect x={GROUP / 2 + 94} y={54} width={20} height={9} rx={3.5} className="brass" /><rect x={GROUP / 2 + 142} y={54} width={20} height={9} rx={3.5} className="brass" />
+            <path d={PIPE} className="rim" /><path d={PIPE} className="glass" /><path d={PIPE} className="milk" pathLength={1} /><path d={PIPE} className="flow" /><path d={PIPE} className="shine" />
+            <rect x={GROUP / 2 + 82} y={52} width={9} height={20} rx={3.5} className="brass" /><rect x={GROUP / 2 + 142} y={54} width={20} height={9} rx={3.5} className="brass" />
           </svg>
           {[0, 1, 2].map((i) => (
-            <At key={i} x={-134 + i * 80} y={302} w={98} z={2} className="tn-rd-cow" {...p}>
-              {["", "-half", "-eats", "-glad"].map((m) => { const s = SIZE[`cow-1${m}`]; return <img key={m} className={`m${m || "-look"}`} src={src(`cow-${i + 1}${m}`)} alt="" draggable={false} style={{ width: (s[0] / 249) * 98 * S, height: (s[1] / 249) * 98 * S }} />; })}
+            <At key={i} x={-130 + i * 82} y={300} w={80} z={2} className="tn-rd-cow" toy="cow" {...p}>
+              {["", "-half", "-eats", "-glad"].map((m) => { const s = SIZE[`cow-1${m}`]; return <img key={m} className={`m${m || "-look"}`} src={src(`cow-${i + 1}${m}`)} alt="" draggable={false} style={{ width: (s[0] / 249) * 80 * S, height: (s[1] / 249) * 80 * S }} />; })}
               <i data-cow={i} />
             </At>
           ))}
@@ -96,12 +98,12 @@ function Yardstick({ stop, S, H, F, grown, k, next }: { stop: Stop; S: number; H
           <i className="tn-rd-shade" style={{ left: (GROUP / 2 + 112) * S, top: H - 314 * S, width: 88 * S, height: 24 * S, zIndex: 1 }} />
           {[-160, 52].map((x) => <i key={x} className="tn-rd-leg" style={{ left: (GROUP / 2 + x) * S, top: H - 284 * S, width: 17 * S, height: 10 * S, zIndex: 3 }} />)}
           <At n="trough" x={-45} y={280} w={270} z={4} {...p} />
-          <At n="churn" x={152} y={300} w={66} z={4} className="tn-rd-churn" {...p}><i className="dry" /></At>
+          <At n="churn" x={152} y={300} w={66} toy="churn" z={4} className="tn-rd-churn" {...p}><i className="dry" /></At>
         </>
       )}
       {y === "garden" && (
         <>
-          <At n="garden" x={10} y={250} w={352} {...p} />
+          <At n="garden" x={10} y={250} w={352} toy="garden" {...p} />
           <svg className="tn-rd-tap" viewBox="0 0 20 24" style={{ left: (GROUP / 2 + 13) * S, top: H - 406 * S, width: 20 * S, height: 24 * S }} aria-hidden>
             <ellipse cx="10" cy="21" rx="8" ry="2.6" fill="#3a1c06" opacity="0.35" /><path d="M8 21V9h4v12z" fill="#d48a1e" stroke="#8a520c" /><path d="M3.5 9.5h13l-3-5h-7z" fill="#ffc64a" stroke="#8a520c" strokeLinejoin="round" /><path d="M6.5 7.5l1-2h2" stroke="#fff3c4" strokeWidth="1.3" fill="none" strokeLinecap="round" />
           </svg>
@@ -115,7 +117,9 @@ function Yardstick({ stop, S, H, F, grown, k, next }: { stop: Stop; S: number; H
       )}
       {y === "station" && (
         <>
-          <At n="station" x={40} y={258} w={322} {...p} />
+          <At n="station" x={40} y={258} w={322} toy="station" {...p} />
+          {/* where the line comes from is hidden in the trees */}
+          <At n="spruce" x={-338} y={424} w={64} {...p} z={1} /><At n="oak" x={-300} y={420} w={78} {...p} z={1} />
           <svg className="tn-rd-rails" viewBox="0 0 300 180" style={{ left: (GROUP / 2 - 258) * S, top: H - 430 * S, width: 300 * S, height: 180 * S }} aria-hidden>
             {Array.from({ length: 16 }, (_, k) => k - 3).map((i) => <path key={i} d={`M${4 + i * 21} ${34 + i * 12.1} l26 -15`} stroke="#8a5a30" strokeWidth="6" strokeLinecap="round" />)}
             <path d="M-62 -9.7 L262 177 M-42 -21.2 L282 165.5" stroke="#6d5a50" strokeWidth="5" /><path d="M-62 -11.2 L262 175.5 M-42 -22.7 L282 164" stroke="#d9cfc6" strokeWidth="2.2" />
@@ -123,14 +127,15 @@ function Yardstick({ stop, S, H, F, grown, k, next }: { stop: Stop; S: number; H
           </svg>
           <span className="tn-rd-train" style={{ zIndex: 2, transformOrigin: `${(GROUP / 2 - 94) * S}px ${H - 300 * S}px` }}>
             <At n="wagon" x={-178} y={346} w={104} {...p} />
-            <At n="engine" x={-94} y={296} w={108} className="tn-rd-engine" {...p}>{[0, 1, 2].map((i) => <i key={i} className="smoke" style={{ animationDelay: `${i * -0.5}s` }} />)}</At>
+            <At n="engine" x={-94} y={296} w={108} className="tn-rd-engine" toy="engine" {...p}>{[0, 1, 2].map((i) => <i key={i} className="smoke" style={{ animationDelay: `${i * -0.5}s` }} />)}</At>
           </span>
         </>
       )}
-      {GROWN[y].slice(0, Math.min(4, grown)).map(([g, x, yy, w]) => <At key={g} n={g} x={x} y={yy} w={w} {...(yy < 60 ? front : p)} z={1} />)}
+      {/* the one who came along is not standing here as well */}
+      {GROWN[y].slice(0, Math.min(4, grown)).filter(([g]) => g !== along).map(([g, x, yy, w]) => <At key={g} n={g} x={x} y={yy} w={w} {...(yy < 60 ? front : p)} z={1} toy={yy < 60 ? g : "tree"} />)}
       {/* the stall, behind it who sells, on it what is to be taken */}
-      <span className="tn-rd-seller" data-seller style={{ left: (GROUP / 2 + 62) * S, top: F - 312 * S, width: 112 * S, height: 112 * S }}>
-        {face === undefined ? <img src={src("farmer")} alt="" draggable={false} style={{ width: 96 * S, height: 112 * S, left: 8 * S }} /> : (
+      <span className="tn-rd-seller" data-seller data-toy="seller" style={{ left: (GROUP / 2 + 62) * S, top: F - 312 * S, width: 112 * S, height: 112 * S }}>
+        {face === undefined ? ["", "-glad"].map((m) => <img key={m} className={m && "glad"} src={src(`farmer${m}`)} alt="" draggable={false} style={{ width: 96 * S, height: 112 * S, left: 8 * S }} />) : (
           <>
             <img src={`/site/app/igra/town/faces/${face}.webp?v=1`} alt="" draggable={false} />
             <img className="glad" src={`/site/app/igra/town/faces/${face}-glad.webp?v=1`} alt="" draggable={false} />
@@ -156,9 +161,9 @@ function Home({ S, H, door }: { S: number; H: number; door: Crate | null }) {
   const p = { S, H };
   return (
     <>
-      <At n="birch" x={-216} y={346} w={96} {...p} />
-      <At n="oak" x={214} y={350} w={112} {...p} />
-      <At n="bakery" x={0} y={166} w={372} className="tn-rd-bakery" {...p}>
+      <At n="birch" x={-216} y={346} w={96} toy="tree" {...p} />
+      <At n="oak" x={214} y={350} w={112} toy="tree" {...p} />
+      <At n="bakery" x={0} y={166} w={372} toy="bakery" className="tn-rd-bakery" {...p}>
         <i className="inside" />
         {[0, 1, 2].map((i) => <i key={i} className="smoke" style={{ animationDelay: `${i * -1.1}s` }} />)}
       </At>
@@ -184,10 +189,12 @@ export function Road({ stops: given, van, trailer, seats, rule, door, cowsByHand
   }, [van, trailer, seats, tail, shift]);
   const canIn = rule === "dairy" && van.some((c) => isDairy(c[0]));
 
-  const [ready, setReady] = useState(false), [mode, setMode] = useState<Mode>(null), [idle, setIdle] = useState(0), [auto, setAuto] = useState(false), [word, setWord] = useState(0);
-  const st = useRef({ S, H: F, w, air, at: -1, left: new Set<number>(), done: null as (() => void) | null, auto: false, fast: trips === 2 ? 1.5 : 1, x: 0, cam: 0, roll: 0, taken: 0, dip: 0, dipV: 0, tilt: 0, move: null as null | { a: number; b: number; t0: number; ms: number; near?: () => void; done: () => void } });
+  const list = useMemo(() => [...roadPictures(stops.map((s) => s.yard), seats, tail, rule, rides), ...stops.flatMap((s) => s.crates.map((c) => crateSrc(c.crate)))], [stops, seats, tail, rule, rides]);
+  const [ready, setReady] = useState(() => loaded(list)), [mode, setMode] = useState<Mode>(null), [idle, setIdle] = useState(0), [auto, setAuto] = useState(false), [word, setWord] = useState(0);
+  const friend = friendOf(rides);
+  const st = useRef({ S, H: F, w, air, at: -1, left: new Set<number>(), done: null as (() => void) | null, auto: false, fast: trips === 2 ? 1.5 : rides < 8 ? 1 : 1.15, x: 0, cam: 0, roll: 0, taken: 0, stroke: 0, whole: 0, px: friend.x - 260, pv: 0, run: 0, rests: false, dip: 0, dipV: 0, tilt: 0, move: null as null | { a: number; cam: number; b: number; gone: number; ms: number; near?: () => void; done: () => void } });
   Object.assign(st.current, { S, H: F, w, air });
-  const groups = useRef<(HTMLDivElement | null)[]>([]), vanEl = useRef<HTMLDivElement>(null), far = useRef<HTMLDivElement>(null), ground = useRef<HTMLDivElement>(null), sky = useRef<HTMLDivElement>(null), lane = useRef<HTMLDivElement>(null), near = useRef<HTMLDivElement>(null), spin = useRef<number[]>([]);
+  const groups = useRef<(HTMLDivElement | null)[]>([]), vanEl = useRef<HTMLDivElement>(null), far = useRef<HTMLDivElement>(null), ground = useRef<HTMLDivElement>(null), sky = useRef<HTMLDivElement>(null), lane = useRef<HTMLDivElement>(null), near = useRef<HTMLDivElement>(null), pal = useRef<HTMLDivElement>(null), spin = useRef<number[]>([]);
   const end = useRef(onDone);
   end.current = onDone;
   const gone = useRef(false), finish = () => { if (!gone.current) { gone.current = true; end.current(); } };
@@ -196,7 +203,7 @@ export function Road({ stops: given, van, trailer, seats, rule, door, cowsByHand
   useEffect(() => {
     let live = true;
     const go = () => { if (live) setReady(true); }, t = window.setTimeout(go, 2600);
-    void preload([...roadPictures(stops.map((s) => s.yard), seats, tail, rule), ...stops.flatMap((s) => s.crates.map((c) => crateSrc(c.crate)))]).then(go);
+    void preload(list).then(go);
     return () => { live = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -215,10 +222,13 @@ export function Road({ stops: given, van, trailer, seats, rule, door, cowsByHand
       const c = st.current, dt = Math.min(0.05, (now - was) / 1000), m = c.move, x0 = c.x;
       was = now;
       if (m) {
-        const t = clamp01((now - m.t0) / m.ms);
-        c.x = m.a + (m.b - m.a) * ease(t);
-        c.cam = m.a + (m.b - m.a) * ease(clamp01((t - 0.07) / 0.93));
-        if (m.near && now - m.t0 > m.ms - 330) { m.near(); m.near = undefined; }
+        // counted by frames: after a hitch it goes on, it does not jump
+        m.gone += dt * 1000;
+        const t = clamp01(m.gone / m.ms);
+        const e = (k: number) => (m.cam === m.a ? ease(k) : 1 - (1 - k) ** 2.1);
+        c.x = m.a + (m.b - m.a) * e(t);
+        c.cam = m.cam + (m.b - m.cam) * (m.cam === m.a ? ease(clamp01((t - 0.07) / 0.93)) : ease(t));
+        if (m.near && m.gone > m.ms - 330) { m.near(); m.near = undefined; }
         if (t === 1) { c.move = null; m.done(); }
       }
       const v = (c.x - x0) / Math.max(dt, 0.001), u = c.S;
@@ -244,6 +254,27 @@ export function Road({ stops: given, van, trailer, seats, rule, door, cowsByHand
         const s = sails[i];
         if (s && seen) { spin.current[i] = (spin.current[i] ?? 34) + ((c.at === i ? 150 : 34) - (spin.current[i] ?? 34)) * Math.min(1, dt * 3); turn[i] += spin.current[i] * dt; s.style.transform = `rotate(${turn[i].toFixed(2)}deg)`; }
       });
+      const p = pal.current;
+      if (p) {
+        const strip = p.firstElementChild as HTMLElement;
+        let frame = 0;
+        if (friend.rest) {
+          // runs after the van, falls behind when it starts, catches up when it stops
+          const was = c.px;
+          c.px = Math.max(c.cam - 138, c.px + (c.x + friend.x * (1 - fast * 0.55) - c.px) * Math.min(1, dt * 9));
+          c.pv = (c.px - was) / Math.max(dt, 0.001); c.run += Math.abs(c.px - was);
+          const rests = Math.abs(c.pv) < 34;
+          if (rests !== c.rests) { c.rests = rests; p.classList.toggle("rests", rests); if (rests) move(p.lastElementChild, SQUASH, 320); }
+          frame = Math.floor(c.run / 34) % 4;
+          p.style.transform = `translate3d(${((c.px - c.cam) * u + c.w / 2).toFixed(2)}px,0,0)`;
+        } else {
+          // the swallow: crosses the sky in waves, a few strokes and a glide, comes again from behind
+          const a = ((now / 4600 + 0.3) % 1), beat = (now / 78) % 19, wave = a * Math.PI * 3, dx = a * 620 - 310;
+          frame = beat < 12 ? [0, 1, 2, 1][Math.floor(beat) % 4] : 3;
+          p.style.transform = `translate3d(${(dx * Math.max(u, c.w / 520) + c.w / 2).toFixed(2)}px,${(-Math.sin(wave) * 34 * u).toFixed(2)}px,0) rotate(${(-Math.cos(wave) * 11).toFixed(1)}deg)`;
+        }
+        strip.style.transform = `translate3d(${-25 * frame}%,0,0)`;
+      }
       if (v > 130 && now - dust > 75) {
         dust = now;
         const px = left + box.wheels[0][0] * vs * u - 16 * u, py = c.H - (FOOT + 3) * u;
@@ -273,10 +304,18 @@ export function Road({ stops: given, van, trailer, seats, rule, door, cowsByHand
       stage.after(k * 65 + 340, () => sfx("put", k, 0.5));
     });
   };
-  const take = (k: number) => {
+  /** All of it in one stroke of the finger: everybody is pleased. */
+  const inOne = (byHand: boolean) => { const c = st.current; c.whole = byHand && (c.whole === 0 || c.whole === c.stroke) ? c.stroke : -1; return c.left.size === 0 && c.whole > 0; };
+  const hurrah = (at: { x: number; y: number }) => {
+    const c = st.current;
+    c.dipV -= 150; sfx("sun", 0, 0.8);
+    stage.burst(at, { n: 12, colors: [STAR], size: 25 * c.S, spread: 110 * c.S, up: 92 * c.S, fall: 52 * c.S, ms: 720 });
+    move(pal.current?.lastElementChild, HOP, 420);
+  };
+  const take = (k: number, byHand = false) => {
     const c = st.current, s = stops[c.at - 1], item = s?.crates[k], el = q(`[data-crate="${k}"]`);
     if (!item || !el || !c.left.delete(k)) return;
-    const pic = el.querySelector(":scope > img"), to = placeOf(item.crate), tile = el.querySelector(".tag img"), seller = q("[data-seller]"), nth = c.taken++, last = c.left.size === 0;
+    const pic = el.querySelector(":scope > img"), to = placeOf(item.crate), tile = el.querySelector(".tag img"), seller = q("[data-seller]"), nth = c.taken++, last = c.left.size === 0, whole = inOne(byHand) && s.crates.length > 1;
     sfx("lift", nth, 0.7);
     void stage.fly({ pic, from: stage.at(pic), to: stage.at(to), ms: 350 / Math.min(1.25, c.fast), arc: 64 * c.S, spin: k % 2 ? 7 : -7 }).then(() => {
       to?.classList.add("have");
@@ -285,6 +324,7 @@ export function Road({ stops: given, van, trailer, seats, rule, door, cowsByHand
       sfx("crate", nth);
       const at = stage.at(to);
       stage.burst({ x: at.x, y: at.y + (at.size ?? 30) * 0.4 }, { n: 6, colors: ["#fff3c9", "#ffd773", "#f2c48a"], size: 5 * c.S, spread: 30 * c.S, up: 18 * c.S, fall: 20 * c.S, ms: 380 });
+      if (whole) { const b = stage.at(vanEl.current!.querySelector(".tn-van__body")); hurrah({ x: b.x - 30 * c.S, y: b.y }); }
       if (last) { const d = c.done; c.done = null; setMode(null); stage.after(70 / c.fast, () => d?.()); }
     });
     for (let i = 0; i < item.price; i++) {
@@ -294,36 +334,66 @@ export function Road({ stops: given, van, trailer, seats, rule, door, cowsByHand
     el.classList.add("gone");
     q(`[data-glow="${k}"]`)?.classList.add("gone");
   };
-  const fill = (g: HTMLElement | null) => g?.querySelector(".tn-rd-churn")?.classList.add("full");
-  const feed = (k: number) => {
+  const fill = (g: HTMLElement | null) => {
+    const churn = g?.querySelector(".tn-rd-churn"), c = st.current, at = stage.at(churn);
+    g?.classList.add("flows");
+    stage.after(280, () => {
+      churn?.classList.add("full"); move(churn, SQUASH, 320);
+      stage.burst({ x: at.x, y: at.y - 28 * c.S }, { n: 11, colors: ["#ffffff", "#fffaf0", "#e9f4ff"], size: 8 * c.S, spread: 36 * c.S, up: 44 * c.S, fall: 40 * c.S, ms: 520 });
+    });
+    stage.after(1500, () => g?.classList.remove("flows"));
+  };
+  const feed = (k: number, byHand = false) => {
     const c = st.current, el = groups.current[c.at]?.querySelectorAll<HTMLElement>(".tn-rd-cow")[k];
     if (!el || !c.left.delete(k)) return;
-    const fed = 3 - c.left.size, at = stage.at(el), cow = (m: string) => { el.dataset.m = m; };
+    const whole = inOne(byHand), fed = 3 - c.left.size, at = stage.at(el), cow = (m: string) => { el.dataset.m = m; };
     cow("half"); sfx("moo", k);
     stage.burst({ x: at.x + 22 * c.S, y: at.y + 36 * c.S }, { n: 9, colors: ["#e9a83c", "#f6c766", "#c97f22"], size: 6 * c.S, spread: 30 * c.S, up: 34 * c.S, fall: 24 * c.S, ms: 460 });
     stage.after(85, () => cow("eats"));
-    stage.after(620, () => { cow("glad"); move(el, SQUASH, 300); });
+    stage.after(620, () => {
+      cow("glad"); move(el, SQUASH, 300);
+      stage.burst({ x: at.x + 18 * c.S, y: at.y - 34 * c.S }, { n: 3, colors: [HEART], size: 22 * c.S, spread: 26 * c.S, up: 40 * c.S, fall: -26 * c.S, ms: 760 });
+      if (whole && fed === 3) hurrah(stage.at(groups.current[c.at]?.querySelectorAll(".tn-rd-cow")[1]));
+    });
     const pipe = q(".tn-rd-pipe .milk");
     stage.after(260, () => { if (pipe) pipe.style.strokeDashoffset = String([1, 0.5, 0.3, 0][fed]); sfx("milk", k, 0.7); if (fed === 3) fill(groups.current[c.at]); });
     if (!c.left.size) { const d = c.done; c.done = null; setMode(null); stage.after(720, () => d?.()); }
   };
   // a tap on the van, not on a crate behind it: it does the rest by itself
-  const tap = useRef({ x: 0, y: 0, on: false });
+  const tap = useRef({ x: 0, y: 0, on: false, hit: false });
+  /** Everything along the road answers a tap. */
+  const poke = (x: number, y: number) => {
+    const c = st.current, i = groups.current.findIndex((g, k) => g && g.style.visibility === "visible" && Math.abs((k * GAP - c.cam) * c.S - (x - (root.current?.getBoundingClientRect().left ?? 0) - c.w / 2)) < (GAP / 2) * c.S);
+    const over = (el: Element | null | undefined) => { const r = el?.getBoundingClientRect(); return !!r && x > r.left && x < r.right && y > r.top && y < r.bottom; };
+    const own = pal.current && over(pal.current) ? pal.current : null, el = own ?? Array.from(root.current?.querySelectorAll<HTMLElement>(".tn-rd-sky [data-toy]") ?? []).find(over) ?? Array.from(groups.current[i]?.querySelectorAll<HTMLElement>("[data-toy]") ?? []).reverse().find(over);
+    if (!el) return;
+    const toy = own ? friend.rest ?? "bird" : el.dataset.toy!, at = stage.at(el), puff = (colors: string[], dy: number) => stage.burst({ x: at.x, y: at.y + dy * c.S }, { n: 9, colors, size: 9 * c.S, spread: 60 * c.S, up: 52 * c.S, fall: 46 * c.S, ms: 620 });
+    if (toy === "seller") { move(el, NOD, 380); el.classList.add("paid"); return sfx("tick", 2); }
+    if (toy === "cow" || toy === "calf" || toy === "cow-lies") { move(own ? el.lastElementChild : el, HOP, 420); stage.burst({ x: at.x, y: at.y - 24 * c.S }, { n: 2, colors: [HEART], size: 21 * c.S, spread: 20 * c.S, up: 36 * c.S, fall: -24 * c.S, ms: 720 }); return sfx("moo", toy === "cow" ? 0 : 3, 0.8); }
+    if (toy === "bird") { c.dipV -= 1; stage.burst(at, { n: 5, colors: ["#fff", "#cfe4ff"], size: 8 * c.S, spread: 34 * c.S, up: 26 * c.S, fall: 30 * c.S }); return sfx("string", 5, 0.7); }
+    if (toy === "dog-sits" || toy === "hen" || toy === "balloon") { move(own ? el.lastElementChild : el, HOP, 440); return sfx("lift", toy === "hen" ? 5 : 2); }
+    if (toy === "mill") { spin.current[i] = 760; puff(["#fff", "#fff3d6"], 30); return sfx("sails"); }
+    if (toy === "engine") { move(el, HOP, 380); puff(["#fff", "#eef3f7"], -40); return sfx("train"); }
+    if (toy === "tree" || toy === "garden") { move(el, [{ transform: "none" }, { transform: "rotate(-1.6deg) scale(1.01, 0.99)" }, { transform: "rotate(1.3deg)" }, { transform: "rotate(-0.7deg)" }, { transform: "none" }], 480); puff(["#ff9fc0", "#fff", "#8fd04f"], -20); return sfx("leaf"); }
+    move(el, [{ transform: "none" }, { transform: "scale(1.025, 0.965)", offset: 0.3 }, { transform: "scale(0.988, 1.02)", offset: 0.65 }, { transform: "none" }], 340);
+    sfx(toy === "farm" ? "moo" : toy === "churn" ? "milk" : "string", 1, 0.7);
+  };
   const sweep = useSweep({
-    on: mode !== null, idle: auto ? 40 : idle, step: auto ? 85 : 170, pad: 2,
+    on: mode !== null, idle: auto ? 40 : idle, step: auto ? 85 : 170, pad: 2, early: true,
     targets: () => { const c = st.current, g = groups.current[c.at]; return g && mode ? Array.from(c.left).sort((a, b) => a - b).map((id) => ({ id, el: g.querySelector(mode === "cows" ? `[data-cow="${id}"]` : `[data-crate="${id}"] .hit`)! })).filter((t) => t.el) : []; },
-    onHit: (id, byHand) => { if (byHand) tap.current.on = false; if (mode === "cows") feed(id); else take(id); },
+    onHit: (id, byHand) => { if (byHand) { tap.current.on = false; tap.current.hit = true; } if (mode === "cows") feed(id, byHand); else take(id, byHand); },
   });
   useEffect(() => {
     if (!ready || !st.current.S) return;
     let live = true;
-    const c = st.current, wait = (ms: number) => stage.wait(ms / c.fast), patience = rides < 2 ? 6000 : rides < 5 ? 2600 : 1700;
+    const c = st.current, wait = (ms: number) => stage.wait(ms / c.fast), patience = rides < 2 ? 4200 : rides < 5 ? 2400 : 1700;
     const drive = (i: number, near?: () => void) => new Promise<void>((done) => {
       c.at = i; sfx("engine");
-      c.move = { a: c.x, b: i * GAP, t0: performance.now(), ms: 880 / c.fast, near, done };
+      c.move = { a: c.x, cam: c.cam, b: i * GAP, gone: 0, ms: (c.x === c.cam ? 880 : 1080) / c.fast, near, done };
     });
     const ask = (m: Mode, n: number) => new Promise<void>((done) => {
-      c.left = new Set(Array.from({ length: n }, (_, k) => k)); c.done = done; c.taken = m === "crates" ? c.taken : 0;
+      c.left = new Set(Array.from({ length: n }, (_, k) => k)); c.done = done; c.taken = m === "crates" ? c.taken : 0; c.whole = 0;
+      if (m === "crates") groups.current[c.at]?.classList.add("here");
       setIdle(patience); setMode(m);
     });
     const farm = async (hand: boolean, i: number) => {
@@ -352,7 +422,6 @@ export function Road({ stops: given, van, trailer, seats, rule, door, cowsByHand
       setOut(i);
     };
     void (async () => {
-      await stage.wait(260);
       for (let i = 1; i <= stops.length && live; i++) {
         const s = stops[i - 1], g = groups.current[i], own = s.yard === "farm";
         await drive(i, () => {
@@ -361,7 +430,7 @@ export function Road({ stops: given, van, trailer, seats, rule, door, cowsByHand
           if (!own) setOut(i);
         });
         if (!live) return;
-        if (own) { await farm(cowsByHand && !c.auto, i); if (!live) return; }
+        if (own) { await farm(cowsByHand, i); if (!live) return; }
         await stage.wait((s.crates.length * 65 + (own ? 380 : 40)) / c.fast);
         if (!live) return;
         await ask("crates", s.crates.length);
@@ -384,7 +453,14 @@ export function Road({ stops: given, van, trailer, seats, rule, door, cowsByHand
       move(house, [{ transform: "none" }, { transform: "scale(1.05, 0.92)", offset: 0.2 }, { transform: "scale(0.965, 1.07)", offset: 0.48 }, { transform: "scale(1.015, 0.98)", offset: 0.76 }, { transform: "none" }], 520);
       const at = stage.at(house);
       stage.burst({ x: at.x, y: at.y - 20 * c.S }, { n: 22, colors: ["#ffd84a", "#ff9c33", "#ffffff", "#ff6b57", "#57c7c2"], size: 9 * c.S, spread: 150 * c.S, up: 130 * c.S, fall: 90 * c.S, ms: 760, round: false });
-      await stage.wait(560);
+      await stage.wait(330);
+      if (!live) return;
+      // after them through the door: the kitchen comes next
+      const el = root.current!, b = stage.at(inside);
+      el.style.transformOrigin = `${b.x}px ${b.y}px`;
+      el.classList.add("in");
+      move(el, [{ transform: "none" }, { transform: "scale(2.7)" }], 330, { easing: "cubic-bezier(0.55, 0, 0.9, 0.5)", fill: "both" });
+      await stage.wait(330);
       if (live) finish();
     })();
     return () => { live = false; c.move = null; c.done = null; stage.clear(); };
@@ -392,21 +468,26 @@ export function Road({ stops: given, van, trailer, seats, rule, door, cowsByHand
   }, [ready, S > 0]);
 
   const strip = Array.from({ length: S ? Math.ceil(w / (1024 * S)) + 1 : 0 }, (_, i) => i);
+  const palH = (friend.w * SIZE[friend.runs][1]) / SIZE[friend.runs][0];
   const scene = useMemo(() => S > 0 && (
     <>
       <div className="tn-rd-sky" ref={sky}>
         {[0, 1, 2, 3, 4].map((i) => <img key={i} src="/site/app/igra/town/counter/cloud.webp?v=1" alt="" draggable={false} style={{ width: (64 + (i % 3) * 26) * S, left: (24 + i * 190) * S, top: H - (556 + (i % 2) * 62 + (i % 3) * 22) * S }} />)}
         {over > 90 && [0, 1, 2].map((i) => <img key={`h${i}`} src="/site/app/igra/town/counter/cloud.webp?v=1" alt="" draggable={false} style={{ width: (58 + i * 20) * S, left: (36 + [0, 420, 190][i]) * S, top: (20 + i * 12) * S, opacity: 0.75 }} />)}
-        {over > 90 && <span className="balloon" style={{ left: 404 * S, top: 30 * S, width: 62 * S, height: 92 * S }}><img src={src("balloon")} alt="" draggable={false} /></span>}
+        {over > 90 && <span className="balloon" data-toy="balloon" style={{ left: 404 * S, top: 30 * S, width: 62 * S, height: 92 * S }}><img src={src("balloon")} alt="" draggable={false} /></span>}
       </div>
       {([["far", far, H - 562 * S, 260], ["meadow", ground, H - 380 * S, 310], ["lane", lane, F - 170 * S, 170]] as const).map(([n, r, top, high]) => (
         <div key={n} ref={r}>{strip.map((i) => <img key={i} className="tn-rd-strip" src={src(n)} alt="" draggable={false} style={{ width: 1024 * S + 1, height: high * S, top }} />)}</div>
       ))}
       {[null, ...stops, null].map((s, i) => (
         <div key={i} className={`tn-rd-group${s ? ` ${s.yard}` : " home"}`} ref={(el) => { groups.current[i] = el; }} style={{ width: GROUP * S, height: h, visibility: "hidden", zIndex: 6 - i }}>
-          {s ? <Yardstick stop={s} S={S} H={H} F={F} k={i} grown={yards[s.yard]} next={stops[i]?.yard ?? null} /> : <Home S={S} H={H} door={door} />}
+          {s ? <Yardstick stop={s} S={S} H={H} F={F} k={i} grown={yards[s.yard]} next={stops[i]?.yard ?? null} along={friend.rest} /> : <Home S={S} H={H} door={door} />}
         </div>
       ))}
+      <div ref={pal} className={`tn-rd-pal${friend.rest ? "" : " bird"}`} style={{ left: (-friend.w / 2) * S, width: friend.w * S, height: palH * S, top: friend.rest ? F - (20 + palH) * S : H - 560 * S }}>
+        <span className="strip"><img src={src(friend.runs)} alt="" draggable={false} /></span>
+        {friend.rest && <img className="rest" src={src(friend.rest)} alt="" draggable={false} style={{ width: friend.rw! * S, left: ((friend.w - friend.rw!) / 2) * S }} />}
+      </div>
       <div ref={near} className="tn-rd-near">{strip.map((i) => <img key={i} className="tn-rd-strip" src={src("near")} alt="" draggable={false} style={{ width: 1024 * S + 1, height: Math.max(150 * S, h - F + 48 * S), top: F - 46 * S }} />)}</div>
     </>
   ), [S, H, F, h, w, stops, yards, door]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -428,18 +509,20 @@ export function Road({ stops: given, van, trailer, seats, rule, door, cowsByHand
       style={{ "--hz": `${Math.max(40, H - 440 * S)}px`, "--s": `${S}px` } as CSSProperties}
       onPointerDown={(e) => {
         const r = vanEl.current?.getBoundingClientRect();
-        tap.current = { x: e.clientX, y: e.clientY, on: !!r && e.clientX > r.left && e.clientX < r.right + 4 && e.clientY > r.top + r.height * 0.22 };
+        st.current.stroke++;
+        tap.current = { x: e.clientX, y: e.clientY, hit: false, on: !!r && e.clientX > r.left && e.clientX < r.right + 4 && e.clientY > r.top + r.height * 0.22 && e.clientY < r.bottom + 4 };
         sweep.onPointerDown(e);
       }}
-      onPointerUp={(e) => { if (tap.current.on && Math.hypot(e.clientX - tap.current.x, e.clientY - tap.current.y) < 12) hurry(); tap.current.on = false; }}
+      onPointerUp={(e) => { const t = tap.current; if (Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12 && !t.hit) { if (t.on) hurry(); else poke(t.x, t.y); } t.on = false; }}
     >
       {scene}
       {ride}
       <i className="tn-rd-light" />
+      <i className="tn-rd-door" />
       {/* «Back»: the van does the rest; once more: it is home */}
       {ready && <Back on={() => { if (!st.current.auto) return hurry(); stage.clear(); st.current.move = null; finish(); }} />}
       {mode && !auto && rides < 2 && (
-        <span key={`${mode}${st.current.at}`} className="tn-rd-finger" style={{ left: w / 2, top: mode === "cows" ? H - 352 * S : F - (TOP - 8) * S, width: 62 * S, height: 62 * S, "--a": `${x0 * S}px`, "--b": `${x1 * S}px` } as CSSProperties}>
+        <span key={`${mode}${st.current.at}`} className="tn-rd-finger" style={{ left: w / 2 - 12 * S, top: mode === "cows" ? H - 340 * S : F - (TOP + 34) * S, width: 62 * S, height: 62 * S, "--a": `${x0 * S}px`, "--b": `${x1 * S}px` } as CSSProperties}>
           <img src="/site/app/igra/town/counter/glove.webp?v=1" alt="" draggable={false} />
         </span>
       )}
@@ -454,5 +537,10 @@ export function RoadScreen({ town, onDone }: { town: Town; onDone: () => void })
   const d = town.day!, [once] = useState(() => { const p = planOf(d), v = waveOf(d); return { r: roadOf(town), p, seats: seatsOf(v), rule: v.rule }; });
   return <Road stops={once.r.stops} van={once.p.van} trailer={once.p.trailer} seats={once.seats} rule={once.rule} door={d.door} cowsByHand={once.r.cows} yards={town.yards} trips={once.r.trips} light={(["morning", "noon", "gold"] as const)[d.wave]} rides={town.taught.road ?? 0} onDone={onDone} />;
 }
-/** Call it while the counter is open: the pictures of every supplier and of this van. */
-export const preloadRoad = (seats: number, stops: Yard[] = ["mill", "farm", "garden", "station"], trailer = 0, rule?: Rule) => preload(roadPictures(stops, seats, trailer, rule));
+/** Every picture of the trip the town is about to make. */
+export function roadPicturesOf(town: Town): string[] {
+  const d = town.day!, p = planOf(d), v = waveOf(d), r = roadOf(town), tail = r.trips === 2 ? Math.max(2, Math.min(4, p.trailer.length)) : 0;
+  return [...roadPictures(r.stops.map((s) => s.yard), seatsOf(v), tail, v.rule, town.taught.road ?? 0), ...r.stops.flatMap((s) => s.crates.map((c) => crateSrc(c.crate))), ...(d.door ? [crateSrc(d.door)] : [])];
+}
+/** Call it while the counter is open: the pictures of every supplier, of this van and of whatever trailer it may need. */
+export const preloadRoad = (seats: number, stops: Yard[] = ["mill", "farm", "garden", "station"], trailer = 0, rule?: Rule, rides = 0) => preload([...roadPictures(stops, seats, trailer, rule, rides), ...[2, 3, 4].flatMap((n) => vanPictures(seats, n)), ...CRATES.map((c) => crateSrc(c))]);

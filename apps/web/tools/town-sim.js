@@ -15,7 +15,7 @@ const load = (name) => {
   new Function("exports", "require", ts.transpileModule(fs.readFileSync(path.join(DIR, name + ".ts"), "utf8"), { compilerOptions: { module: "CommonJS", target: "ES2020", esModuleInterop: false } }).outputText)(exports, (x) => load(path.join(path.dirname(name), x)));
   return exports;
 };
-const { random } = load("m3/rand"), G = load("town/goods"), C = load("town/catalog"), W = load("town/waves"), P = load("town/place"), R = load("town/rules"), S = load("town/start"), M = load("m3/progress");
+const { random } = load("m3/rand"), G = load("town/goods"), C = load("town/catalog"), W = load("town/waves"), P = load("town/place"), R = load("town/rules"), S = load("town/start"), { mend } = load("town/mend"), M = load("m3/progress");
 const has = (f) => process.argv.includes("--" + f), rnd = random(20270102), int = (n) => Math.floor(rnd() * n), pick = (a) => a[int(a.length)], pct = (x) => Math.round(x * 100) + " %", mean = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 const line = (...a) => console.log("| " + a.join(" | ") + " |"), NOW = Date.UTC(2027, 0, 2, 9), DAY = 864e5;
 const level = (stars) => M.levelOf(stars).level;
@@ -89,7 +89,7 @@ function checks() {
   const ask = G.GOODS.filter((g) => g.lvl >= 3).map((g) => { let n = 0, a = 0, f = 0; for (const d of days(g.lvl, 160)) { n++; a += d.waves.some((x) => W.wished(x).includes(g.id)); } for (const d of days(g.lvl, 40, true, true)) f += d.waves.slice(0, 2).every((x) => (d.offer.length ? d.offer : [null]).every((o) => W.oneTrip(x, o).some((s) => s.includes(g.id)))); return [g.id, a / n, f / 40]; });
   check("3. a good that opens is asked for on ≥ 85 % of the days of its level", ask.every((x) => x[1] >= 0.85), ask.map((x) => `${x[0]} ${pct(x[1])}`).join(" · "));
   check("3. …and is part of a full answer in the first two waves after it opens", ask.every((x) => x[2] >= 0.97), ask.filter((x) => x[2] < 1).map((x) => `${x[0]} ${pct(x[2])}`).join(" · "));
-  days4(); corners(); looks(); carrying(); news(); misc();
+  release(30, 2); days4(); corners(); looks(); carrying(); news(); misc(); pictures(); anyhow(); broken();
   console.log(`${bad ? bad + " FAILED" : "all green"}, ${Math.round((Date.now() - t0) / 1000)} s`);
 }
 /** A day played through the rules, step by step; `how` = how the goods are chosen, or "wild" = anything at all, hints and second trips. */
@@ -113,7 +113,6 @@ function play(t, now, how, log) {
 }
 const LOG = () => ({ stops: [], in: 0, out: 0, dreams: 0, guests: 0, suns: 0, trays: 0 });
 function days4() {
-  release(18, 1);
   let unhappy = 0, n = 0, cloud = 0, minus = 0, lost = 0;
   for (let k = 0; k < 600; k++) {
     const l = 1 + (k % 30);
@@ -142,7 +141,6 @@ function griffinTown(wins, seed) {
   return { t, acts, level: level(stars) };
 }
 function looks() {
-  release(18, 1);
   let shut = 0, far = 0, touch = 0, houses = 0, idle = 0, n = 0, early = 0, waits = 0;
   for (let k = 0; k < 6; k++) for (const wins of [6, 20, 60, 120]) {
     const { t, acts } = griffinTown(wins, "look" + k), m = P.taken(t), yard = new Set(); n += acts.length; idle += acts.filter((a) => !a).length;
@@ -152,10 +150,9 @@ function looks() {
     for (const x of h) { houses++; const d = P.doorOf(x), on = m.get(d); if (on !== undefined && on !== P.ROAD && !yard.has(d)) shut++; else if (!t.roads[d] && !yard.has(d)) far++; }
     for (const [a, x] of h.entries()) for (const y of h.slice(a + 1)) if (x.kind !== "home" || y.kind !== "home") { const s = C.kind(x.kind).size, u = C.kind(y.kind).size; if (Math.max(x.i - y.i - u, y.i - x.i - s, x.j - y.j - u, y.j - x.j - s) < 0) touch++; }
   }
-  check("7.4 the griffin's towns: bakery first and on its square, no door walled up, a street to ≥ 90 % of the doors", !early && !shut && far / houses < 0.1, `${houses} houses, ${far} without a street, ${pct(idle / n)} of wins without an act, ${waits} houses still waiting`);
+  check("7.4 the griffin's towns: bakery first and on its square, no door walled up, a street to ≥ 98 % of the doors", !early && !shut && far / houses < 0.02, `${houses} houses, ${far} without a street, ${pct(idle / n)} of wins without an act, ${waits} houses still waiting`);
 }
 function corners() {
-  release(18, 1);
   // the home with the cake in its window in the evening is the one whose birthday comes, however many have moved in since
   let wrong = 0, n = 0;
   for (let k = 0; k < 40; k++) {
@@ -170,9 +167,10 @@ function corners() {
   let more = 0, bad1 = 0; for (let l = 5; l <= 18; l++) { const t = R.feast({ ...grown(l, l), tokens: 600 }, l), d = R.newDay(t, { now: NOW, level: l }).day; d.waves.forEach((w, i) => { if (w.guests.length !== Math.min(6, C.guestsAt(l, i) + 2)) more++; for (const o of d.offer.length ? d.offer : [null]) if (!W.oneTrip(w, o).length) bad1++; }); if (!t.box.some((x) => x.kind === "flags" && x.date)) more++; }
   check("7.2 «Праздник»: more guests at every wave, still one trip, dated flags remain", !more && !bad1);
   const late = R.newDay({ ...S.newcomer(NOW), level: 9 }, { now: NOW, level: 9 }).day; check("10.3 whoever grew in the other games first still begins with the sweep", late.phase === "serve" && late.waves[0].guests.every((g) => g.dream === "patyr") && late.waves[0].places === 5);
-  const o = JSON.parse(JSON.stringify(S.shownTown(NOW))), m = (f) => { const x = JSON.parse(JSON.stringify(o)); f(x); return S.mend(x, NOW); };
-  check("an old save opens: nothing changes in a sound one, the unknown is left out", JSON.stringify(Object.entries(S.mend(o, NOW)).sort()) === JSON.stringify(Object.entries(o).sort()) && S.mend(null, NOW) === null
+  const o = JSON.parse(JSON.stringify(S.shownTown(NOW))), m = (f) => { const x = JSON.parse(JSON.stringify(o)); f(x); return mend(x, NOW); };
+  check("an old save opens: nothing changes in a sound one, the unknown is left out", sorted(mend(o, NOW)) === sorted(o) && mend(null, NOW) === null
     && m((x) => x.things.push({ id: 999, kind: "bush", i: 1, j: 1 })).things.length === o.things.length && m((x) => { x.day.waves[1].guests[0].dream = "mango"; }).day === null && m((x) => { delete x.helps; delete x.yards; delete x.today; }).helps.length === 0);
+  { let t = S.capTown(NOW), e = R.evening(t, { now: NOW, level: 12 }), f = R.evening({ ...t, today: e[0].today }, { now: NOW, level: 12 }), c = R.evening({ ...t, day: { ...t.day, suns: [1, 2, 1] } }, { now: NOW, level: 12 }); check("8.3 three suns send «Три в ряд» a helper, once a day", !!e[1].helper && e[2].some((x) => x.t === "helper" && x.what === e[1].helper) && !f[1].helper && !c[1].helper, e[1].helper); }
   let s = S.shownTown(NOW); s = R.choose(s, "no-such-good"); check("a good nobody wished cannot be chosen", s.day.chosen.length === 0);
 }
 function carrying() {
@@ -211,7 +209,7 @@ function news() {
   }
 }
 function misc() {
-  release(18, 1);
+  release(30, 2);
   let t = S.shownTown(NOW); const now = { now: NOW, level: 12 }, road = []; let d = t.day;
   const a = W.oneTrip(d.waves[0], "butter")[0];
   check("12. the shown town's first wave: «Фрамбини» + круассан is one trip, with «Облако» all four dreams, every supplier is passed", a.slice().sort().join() === "cloud,cr-nutella,frambini" && onTrip(d.waves[0], "butter", "best") && (() => { let x = t; for (const id of a) x = R.choose(x, id); return R.roadOf(R.go(x)).stops.length === 4; })() && d.waves.every((w) => W.oneTrip(w, "butter").length), a.join(" + "));
@@ -223,6 +221,98 @@ function misc() {
   const g = R.onGift(t, "c1", "norwegian-slice", "2027-01-02")[0]; check("a gift unveils its plinth once, the next plinth stands", R.onGift(g, "c1", "x", "x")[0] === g && g.things.filter((x) => x.kind === "plinth").length === 1 && g.things.filter((x) => x.kind === "monument").length === 4);
   let m = { ...S.newcomer(NOW), seed: "gr" }, acts = []; for (let i = 0; i < 60; i++) { m = R.levelUp(R.onWin(m, "m3", { now: NOW, level: 1 + Math.floor(i / 4) }, ["tiramisu"])[0], 1 + Math.floor(i / 4))[0]; const r = R.griffin(m, { now: NOW, level: 1 + Math.floor(i / 4) }); if (r) { m = r[0]; acts.push(r[1].t + ":" + r[1].kind); } }
   check("«Грифон строит»: the town grows without the town being played", m.things.some((x) => x.kind === "bakery") && m.things.some((x) => x.kind === "puff") && acts.length > 30, acts.slice(0, 14).join(" "));
+}
+
+/** Everything that can appear has its picture. */
+function pictures() {
+  const PUB = path.join(__dirname, "../public/site/app/igra/town"), art = JSON.parse(fs.readFileSync(path.join(DIR, "town/art.json"), "utf8")), there = (f) => fs.existsSync(path.join(PUB, f)), miss = [];
+  for (const k of C.KINDS) for (const n of k.id === "home" ? [0, 1, 2, 3, 4].flatMap((look) => [0, 1, 2].flatMap((roof) => [0, 1, 2].map((storey) => C.spriteOf({ kind: "home", home: 0 }, [{ look, roof, storey }])))) : [C.spriteOf({ kind: k.id })]) if (!art[n] || art[n].size !== k.size) miss.push(n);
+  for (let look = 1; look <= 5; look++) for (let g = 1; g <= 3; g++) if (!art[`y-${look}-${g}`]) miss.push(`y-${look}-${g}`);
+  for (const stage of [1, 2, 3]) for (const size of new Set(C.PUBLIC.map((k) => k.size))) if (!art[`s-site-${stage}-${size}`]) miss.push(`s-site-${stage}-${size}`);
+  for (const size of new Set(C.KINDS.map((k) => k.size))) if (size > 1 && !art[`s-bow-${size}`]) miss.push(`s-bow-${size}`);
+  for (const n in art) for (const f of [art[n].file, art[n].glow]) if (f && !there(f)) miss.push(`${n}: ${f}`);
+  for (const g of G.openGoods(99)) for (const s of "sml") if (!there(`goods/${g.id}-${s}.webp`)) miss.push(`${g.id}-${s}`);
+  for (const c of [...G.CRATES, "flour", "bran", "jar"]) if (!there(`crates/${c}.webp`)) miss.push(c);
+  for (let w = 0; w < W.PEOPLE; w++) for (const m of ["", "-joy", "-glad"]) if (!there(`faces/${w}${m}.webp`)) miss.push(`face ${w}${m}`);
+  for (const p of new Set(Array.from({ length: 40 }, (_, l) => C.placesAt(l + 1)))) for (const f of ["", "-front"]) if (!there(`road/van-${p}${f}.webp`)) miss.push(`van-${p}${f}`);
+  check("every kind, home, garden, good, crate, face and van that can appear has its picture", !miss.length, miss.length ? miss.join(" ") : `${C.KINDS.length} kinds, ${G.openGoods(99).length} goods, content to level ${G.RELEASE.level}`);
+}
+/** What is wrong with a town, or null. */
+function wrongWith(t) {
+  const m = new Set(), ids = [...t.things, ...t.box].map((x) => x.id);
+  for (const x of t.things) for (const [i, j] of P.footprint(x.kind, x.i, x.j, x.flip)) { const c = P.cellOf(i, j); if (m.has(c)) return `${x.kind} overlaps`; if (x.kind !== "station" && !P.openLand(t, i, j)) return `${x.kind} on closed land`; if (t.roads[c]) return `${x.kind} on a road`; m.add(c); }
+  if (t.site?.kind === "building" && P.footprint(t.site.ref, t.site.i, t.site.j, t.site.flip).some(([i, j]) => m.has(P.cellOf(i, j)))) return "the site is built over";
+  if (new Set(ids).size !== ids.length || ids.some((i) => i >= t.nextId)) return "two things with one number";
+  if (!(t.tokens >= 0) || !(t.lunches >= 0) || !(t.doorBox === undefined || t.doorBox >= 0)) return "a purse or a table below nothing";
+  return t.homes.some((_, h) => [...t.things, ...t.box].filter((x) => x.home === h).length !== 1) ? "a family without its home" : null;
+}
+/** One thing done at random, as any screen could ask for it at any moment. */
+function anything(t, c) {
+  const d = t.day, first = (r) => (r ? r[0] : t), op = int(24);
+  if (d && op < 12) {
+    if (d.phase === "morning") return R.takeDoor(t, rnd() < 0.3 ? null : pick(d.offer));
+    if (d.phase === "counter") return rnd() < 0.1 ? R.askHint(t) : rnd() < 0.6 ? R.choose(t, pick(W.wished(W.wave(d)))) : R.go(t);
+    if (d.phase === "road") return R.arrived(t);
+    if (d.phase === "bake") return R.baked(t, rnd() < 0.5 ? null : { good: R.byHand(t), clean: rnd() < 0.5, line: [1, 2] });
+    if (d.phase === "serve") { const [n] = R.serve(t); return first(R.closeWave(n)) === t ? n : R.closeWave(n)?.[0] ?? n; }
+    return R.evening(t, c)[0];
+  }
+  const b = R.buildable(t, c.level), x = t.things.length ? pick(t.things) : null, y = t.box.length ? pick(t.box) : null;
+  switch (op) {
+    case 12: return R.onWin(t, "m3", c, ["tiramisu", "x"])[0];
+    case 13: return R.onWin(t, "tower", c)[0];
+    case 14: return first(R.buyHome(t, c.level, int(3)));
+    case 15: return first(R.buy(t, pick(C.DECOR).id, c.level));
+    case 16: return t.waiting.length ? first(R.unwrap(t, pick(t.waiting))) : t;
+    case 17: return x ? first(P.toBox(t, x.id)) : t;
+    case 18: { const s = y && P.freeSpot(t, y.kind); return s ? first(P.put(t, y.id, s.i, s.j, s.flip)) : t; }
+    case 19: { const k = pick(["building", "plot", "storey"]), ref = k === "building" ? b.buildings[0]?.id : pick(k === "plot" ? b.plots : b.storeys), s = k === "building" && ref ? P.freeSpot(t, ref) : {}; return ref !== undefined && s ? first(R.chooseSite(t, { kind: k, ref, ...s }, c.level)) : t; }
+    case 20: { const r = R.griffin({ ...t, griffin: "on" }, c); return r ? { ...r[0], griffin: t.griffin } : t; }
+    case 21: return first(P.paint(t, Array.from({ length: 8 }, (_, m) => P.cellOf(10 + int(25), 12 + m)), int(4)));
+    case 22: return pick([() => R.onPurchase(t, ["patyr"], c)[0], () => R.onGift(t, `g${int(1e9)}`, "norwegian-slice", "2027-01-02")[0], () => R.feast(t, c.level) ?? t, () => R.growGarden(t, int(t.homes.length)) ?? t, () => R.growYard(t, pick(G.YARDS), c.level) ?? t, () => first(R.openPresent(t)), () => R.takeBox(t)[0]])();
+    default: return R.newDay(t, c);
+  }
+}
+const sorted = (o) => JSON.stringify(o, (_, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
+/** Anything in any order, levels won elsewhere, midnight, a clock put forward and back, a reload after every tenth step. */
+function anyhow() {
+  const bad = {}; let n = 0;
+  for (let k = 0; k < (has("full") ? 400 : 50); k++) {
+    let t = pick([S.shownTown, S.capTown, S.newcomer])(NOW), now = NOW, l = t.level;
+    for (let j = 0; j < 300; j++, n++) {
+      if (rnd() < 0.02) l += rnd() < 0.1 ? int(12) : 1;
+      if (rnd() < 0.04) now += Math.floor((rnd() - 0.35) * 4 * DAY);
+      const c = { now, level: l, hot: rnd() < 0.2, full: rnd() < 0.2, room: int(6) };
+      if (rnd() < 0.1) t = R.settle(t, c)[0];
+      t = anything(t, c);
+      if (rnd() < 0.1) { const was = JSON.parse(JSON.stringify(t)); t = mend(JSON.parse(JSON.stringify(t)), now); if (sorted(t) !== sorted(was)) bad["a reload changes the town"] = 1; }
+      const w = wrongWith(t); if (w) { bad[w] = (bad[w] ?? 0) + 1; break; }
+    }
+  }
+  check("anything in any order, levels jumping, midnight, the clock put back, reloads: the town stays whole", !Object.keys(bad).length, Object.keys(bad).length ? JSON.stringify(bad) : `${n} steps`);
+  const e = { ...S.shownTown(NOW + 40 * DAY), next: 0, nextFrom: R.dayKey(NOW + 40 * DAY), day: null };
+  check("what was begun under a wrong clock does not wait for that date", R.settle(e, { now: NOW, level: 12 })[1].some((x) => x.t === "arrived"));
+}
+/** A field of the save is gone or nonsense: the town still opens, is whole, and a day in it can be finished. */
+function broken() {
+  const JUNK = [null, -1, 1e9, "", "mango", [], {}, true, 0.5], bad = {}; let n = 0;
+  const roads = (o, at = [], out = []) => { if (o && typeof o === "object") for (const k of Object.keys(o)) { out.push([...at, k]); roads(o[k], [...at, k], out); } return out; };
+  for (let k = 0; k < (has("full") ? 5000 : 500); k++, n++) {
+    let t = pick([S.shownTown, S.capTown, S.newcomer])(NOW); const c = { now: NOW, level: t.level };
+    for (let j = int(30); j > 0; j--) t = anything(t, c);
+    const x = JSON.parse(JSON.stringify(t)), all = roads(x).filter((p) => p[0] !== "roads" || rnd() < 0.1), p = pick(rnd() < 0.5 ? all : all.filter((q) => q.length < 3)), o = p.slice(0, -1).reduce((a, q) => a[q], x), last = p[p.length - 1];
+    if (["v", "things", "homes"].includes(p[0]) && p.length === 1) continue;
+    if (rnd() < 0.3) { if (Array.isArray(o)) o.splice(last, 1); else delete o[last]; } else o[last] = pick(JUNK);
+    try {
+      let m = mend(x, NOW), w = m ? wrongWith(m) : "the town is lost";
+      for (let j = 0; !w && j < 30; j++) { m = anything(R.settle(m, c)[0], c); w = wrongWith(m); }
+      if (!w) m = play(m, c, "wild");
+      if (w) bad[`${p.map((q) => (isNaN(q) ? q : "#")).join(".")}: ${w}`] = 1;
+    } catch (e) { bad[`${p.map((q) => (isNaN(q) ? q : "#")).join(".")}: ${e.message}`] = 1; }
+  }
+  check("a broken save: the town opens, is whole and its day can be finished", !Object.keys(bad).length, Object.keys(bad).length ? JSON.stringify(bad) : `${n} broken saves`);
+  const late = mend({ ...JSON.parse(JSON.stringify(S.shownTown(NOW))), level: 27 }, NOW);
+  check("goods and houses drawn later reach a town that has passed their level", G.openGoods(27).every((g) => late.goods[g.id]?.made || late.homes.some((h) => h.likes.includes(g.id))) && C.READY.every((k) => k.lvl > 27 || [...late.things, ...late.box].some((x) => x.kind === k.id) || late.waiting.includes(k.id)));
 }
 
 /* ── how the players grow ── */

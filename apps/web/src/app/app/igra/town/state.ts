@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
+import { mend } from "./mend";
 import { capTown, newcomer, shownTown } from "./start";
 import type { Thing, Town } from "./types";
 
@@ -32,11 +33,9 @@ function diary(was: Town | null, now: Town) {
     localStorage.setItem(LOG, JSON.stringify([...old, ...lines].slice(-LOG_MAX)));
   } catch { /* no room or storage refused: the town itself matters more */ }
 }
+/** A save of an earlier version, or a broken one, is mended: the town opens whatever it holds. */
 function read(): Town | null {
-  try {
-    const t = JSON.parse(localStorage.getItem(KEY) ?? "null") as Town | null;
-    return t && t.v === 1 && Array.isArray(t.things) && Array.isArray(t.homes) ? t : null;
-  } catch { return null; }
+  try { return mend(JSON.parse(localStorage.getItem(KEY) ?? "null"), Date.now()); } catch { return null; }
 }
 const write = (t: Town) => { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch { /* private window */ } };
 
@@ -47,16 +46,16 @@ export interface TownStore {
   /** Takes the step and saves. Returns what the step returned (null = it could not be done). */
   act: <T extends Town | [Town, ...unknown[]] | null>(f: (t: Town) => T) => T;
   /** Reads this browser's town, or makes the one the link shows. */
-  load: () => Town;
+  load: (kind?: TownStart) => Town;
   reset: (kind?: TownStart) => Town;
 }
 export function useTown(): TownStore {
   const [town, setTown] = useState<Town | null>(null), now = useRef<Town | null>(null);
   const keep = useCallback((t: Town, was: Town | null) => { now.current = t; diary(was, t); write(t); setTown(t); return t; }, []);
-  const load = useCallback(() => {
+  const load = useCallback((kind: TownStart = "shown") => {
     const old = read();
     if (old) { now.current = old; setTown(old); return old; }
-    return keep(shownTown(Date.now()), null);
+    return keep(START[kind](Date.now()), null);
   }, [keep]);
   const get = useCallback(() => now.current ?? load(), [load]);
   const act = useCallback(<T extends Town | [Town, ...unknown[]] | null>(f: (t: Town) => T): T => {

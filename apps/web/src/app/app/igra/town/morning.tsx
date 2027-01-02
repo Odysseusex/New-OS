@@ -23,10 +23,12 @@ export interface MorningProps {
   onBack: () => void;
   /** «Печём»: this crate stands at the door all day (null = take the one most goods need). */
   onDoor: (crate: Crate | null) => void;
+  /** A pale hand shows that a cart can be touched. */
+  teach?: boolean;
 }
-export function Morning({ day, onBack, onDoor }: MorningProps) {
+export function Morning({ day, onBack, onDoor, teach }: MorningProps) {
   const { stage, root, layer, w, h } = useStage(), goods = dayGoods(day), [door, setDoor] = useState<Crate | null>(null), out = useRef(false);
-  const v = Math.min(1.5, (Math.min(w, 620) / 390) * 1.12, Math.max(0.8, h / 680)), deskH = Math.round(112 * v), W0 = Math.min(w, 620), cols = goods.length <= 6 ? goods.length : Math.ceil(goods.length / 2), cell = Math.min(62 * v, (W0 - 34) / cols), rows = goods.length > cols ? 2 : 1, boardH = rows * cell + 22 * v, top = 54;
+  const v = Math.min(1.5, (Math.min(w, 620) / 390) * 1.12, Math.max(0.8, h / 680)), deskH = Math.round(112 * v), W0 = Math.min(w, 620), cols = goods.length <= 6 ? goods.length : Math.ceil(goods.length / 2), cell = Math.min(62 * v, (W0 - 58) / cols), rows = goods.length > cols ? 2 : 1, boardH = rows * cell + 22 * v, top = w > 700 ? 84 : 54;
   const room = h - deskH - top - boardH, tall = Math.min(room * 0.99, (W0 / 3) * 2.24, 400), colW = Math.min(W0 / 3, tall * 0.56), wants = door ? needs(day, door) : [];
   const take = (c: Crate) => {
     if (out.current || c === door) return;
@@ -50,7 +52,7 @@ export function Morning({ day, onBack, onDoor }: MorningProps) {
       {w > 0 && (
         <>
           <Porch w={w} h={h - deskH + 10} top={top} light="morning" guests={[]} />
-          <div className="tn-hud"><BackButton onBack={onBack} /><Suns suns={day.suns} size={Math.min(48, 38 * v)} /><i style={{ width: 44 }} /></div>
+          <div className={`tn-hud${w > 700 ? " wide" : ""}`}><BackButton onBack={onBack} /><Suns suns={day.suns} size={Math.min(w > 700 ? 62 : 44, 38 * v)} /><i style={{ width: 44 }} /></div>
           <div className="wishes" style={{ top: `calc(${top}px + env(safe-area-inset-top))`, width: cols * cell + 26, height: boardH }}>
             {goods.map((id, i) => <span key={id} data-wish={id} className={wants.includes(id) ? "on" : door ? "off" : ""} style={{ width: cell, height: cell, "--i": i } as CSSProperties}><i><GoodPic id={id} size={Math.round(cell * 0.82)} /></i></span>)}
           </div>
@@ -63,6 +65,7 @@ export function Morning({ day, onBack, onDoor }: MorningProps) {
                     <b />
                     <img src={`${ART}/${s.pic}.webp?v=1`} alt="" draggable={false} width={Math.round(tall * s.w)} height={Math.round(tall)} />
                     <span className={`crate${c === door ? " away" : ""}`} style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: size, height: size, marginLeft: -size / 2, marginTop: -size }}><CratePic crate={c} size={Math.round(size)} /></span>
+                    {teach && !door && i === 1 && <Pic n="glove" className="tn-glove tap" />}
                   </span>
                 </button>
               );
