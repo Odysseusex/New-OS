@@ -31,7 +31,7 @@ self.addEventListener("notificationclick", (event) => {
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const client of list) {
         if (new URL(client.url).pathname.startsWith("/baker") && "focus" in client) {
-          client.postMessage({ type: "baker-refresh" });
+          client.postMessage({ type: "baker-refresh", url });
           return client.focus();
         }
       }

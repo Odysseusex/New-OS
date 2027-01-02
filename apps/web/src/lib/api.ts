@@ -1,4 +1,8 @@
 import type {
+  AnswerBakerQuestionRequestDto,
+  BakerQuestionDto,
+  BakerQuestionStatus,
+  CloseBakerQuestionRequestDto,
   CancelGiftCertificateRequestDto,
   GiftCertificateDto,
   IssueGiftCertificateRequestDto, SellGiftCertificateRequestDto, BakerHistoryDto, BakerLowStockDto, BakerStockDto, BakerStorageTakeDto, BakerStorageTakeRequestDto, BakerWriteOffProductDto, BakerSalaryInfoDto, BakerSalaryReportDto, BakerWriteOffsDayDto, CreateBakerWriteOffRequestDto, CreateNeighborSaleRequestDto, NeighborSaleDto, NeighborSalesDayDto, ShelfCountReportDto } from "@bakery-os/shared";
@@ -495,6 +499,14 @@ export const api = {
     sendIntake: (id: string) => request<SupplierIntakeDto>(`/baker/intakes/${id}/send`, { method: "POST" }),
     resolveIntake: (id: string, dto: ResolveSupplierIntakeRequestDto) =>
       request<SupplierIntakeDto>(`/baker/intakes/${id}/resolve`, { method: "POST", body: JSON.stringify(dto) }),
+    // «Вопросы»: the phone reads its own and answers; the program's side lists, closes and cancels.
+    questionsMine: () => request<{ open: BakerQuestionDto[]; answered: BakerQuestionDto[] }>("/baker/questions/mine"),
+    questions: (status?: BakerQuestionStatus) => request<BakerQuestionDto[]>(withQuery("/baker/questions", { status })),
+    answerQuestion: (id: string, dto: AnswerBakerQuestionRequestDto) =>
+      request<BakerQuestionDto>(`/baker/questions/${id}/answer`, { method: "POST", body: JSON.stringify(dto) }),
+    closeQuestion: (id: string, dto: CloseBakerQuestionRequestDto) =>
+      request<BakerQuestionDto>(`/baker/questions/${id}/close`, { method: "POST", body: JSON.stringify(dto) }),
+    cancelQuestion: (id: string) => request<BakerQuestionDto>(`/baker/questions/${id}/cancel`, { method: "POST" }),
   },
   tillPin: {
     login: (pin: string) => request<LoginResponseDto>("/auth/pin-login", { method: "POST", body: JSON.stringify({ pin }) }),

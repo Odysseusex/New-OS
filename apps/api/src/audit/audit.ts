@@ -75,7 +75,7 @@ export const AUDIT_ACTION_GROUPS = {
   assistant: ["user.assistantKey"],
   standingOrders: ["standingOrder.update"],
   game: ["game.config"],
-  bakerNotes: ["bakerNote.create", "bakerNote.update", "bakerNote.cancel", "bakerDay.post", "bakerNote.autoPost", "bakerNote.correct", "bakerSettings.update", "bakerTrip.launch", "supplierIntake.send", "supplierIntake.resolve", "bakerStorage.take"],
+  bakerNotes: ["bakerNote.create", "bakerNote.update", "bakerNote.cancel", "bakerDay.post", "bakerNote.autoPost", "bakerNote.correct", "bakerSettings.update", "bakerTrip.launch", "supplierIntake.send", "supplierIntake.resolve", "bakerStorage.take", "bakerQuestion.ask", "bakerQuestion.answer", "bakerQuestion.reask", "bakerQuestion.close", "bakerQuestion.cancel"],
   stocktake: ["stocktake.create", "stocktake.submit", "stocktake.reopen", "stocktake.approve", "stocktake.cancel"],
   stockVoid: ["stockVoid.create"],
   dailyReconciliation: ["dailyReconciliation.save", "shelfCount.reopen", "shelfCount.weeklyDay", "dailyReconciliation.apply"],

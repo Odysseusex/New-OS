@@ -25,6 +25,7 @@ import { ProductionReleaseModal } from "@/components/production-release-modal";
 import { DistributionTab } from "@/components/distribution-tab";
 import { BakerDayTab } from "@/components/baker-day-tab";
 import { SupplierIntakesTab } from "@/components/supplier-intakes-tab";
+import { BakerQuestionsTab } from "@/components/baker-questions-tab";
 import { SalaryTakesTab } from "@/components/salary-takes-tab";
 import { RecipelessTab } from "@/components/recipeless-tab";
 import { ProductionDeviationsTab } from "@/components/production-deviations-tab";
@@ -36,7 +37,7 @@ import { ExportRecipesPdfModal } from "@/components/export-recipes-pdf-modal";
 import { RecipeScaleModal } from "@/components/recipe-scale-modal";
 import { ArchivedBadge, ArchivedToggle, RowActions } from "@/components/row-actions";
 
-type Tab = "batches" | "baker" | "intakes" | "salary" | "recipeless" | "distribution" | "recipes" | "requisitions" | "output" | "deviations";
+type Tab = "batches" | "baker" | "intakes" | "questions" | "salary" | "recipeless" | "distribution" | "recipes" | "requisitions" | "output" | "deviations";
 
 export default function ProductionPage() {
   const { user } = useAuth();
@@ -52,7 +53,7 @@ export default function ProductionPage() {
   // A notification about a baker's note opens its tab directly (/production?tab=baker).
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search).get("tab");
-    if (asked === "baker" || asked === "intakes" || asked === "recipeless" || asked === "salary") setTab(asked);
+    if (asked === "baker" || asked === "intakes" || asked === "questions" || asked === "recipeless" || asked === "salary") setTab(asked);
   }, []);
   // Releases without a техкарта waiting for their raw materials: the tab shows how many.
   const [recipelessCount, setRecipelessCount] = useState(0);
@@ -187,7 +188,7 @@ export default function ProductionPage() {
       {notice && <div className="mb-6 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700">{notice}</div>}
 
       <div className="mb-6 flex items-center justify-between">
-        <div className="flex items-center gap-1 rounded-xl bg-surface-muted p-1">
+        <div className="flex items-center gap-1 rounded-xl bg-surface-muted p-1 lg:flex-wrap">
           <TabButton active={tab === "batches"} onClick={() => setTab("batches")}>
             Журнал выпуска
           </TabButton>
@@ -198,6 +199,9 @@ export default function ProductionPage() {
               </TabButton>
               <TabButton active={tab === "intakes"} onClick={() => setTab("intakes")}>
                 Приходы
+              </TabButton>
+              <TabButton active={tab === "questions"} onClick={() => setTab("questions")}>
+                Вопросы
               </TabButton>
             </>
           )}
@@ -307,6 +311,7 @@ export default function ProductionPage() {
 
       {tab === "baker" && canSeeBakerNotes && <BakerDayTab />}
       {tab === "intakes" && canSeeBakerNotes && <SupplierIntakesTab />}
+      {tab === "questions" && canSeeBakerNotes && <BakerQuestionsTab />}
       {tab === "salary" && canSeeSalary && <SalaryTakesTab />}
       {tab === "recipeless" && canSeeBakerNotes && <RecipelessTab onCount={setRecipelessCount} />}
       {tab === "distribution" && <DistributionTab locations={locations} />}

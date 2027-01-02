@@ -68,7 +68,7 @@ export class OrgReferenceInterceptor implements NestInterceptor {
     if (k.includes("member") || k === "primaryid" || k === "duplicateid") return ["member"];
     if (k.includes("direction")) return ["direction"];
     if (k.includes("vehicle")) return ["vehicle"];
-    if (k === "userid" || k === "driverid" || k === "cashierid" || k === "actorid" || k === "employeeid") return ["user", "employee"];
+    if (k === "userid" || k === "driverid" || k === "cashierid" || k === "actorid" || k === "employeeid" || k === "assigneeids") return ["user", "employee"];
     if (k === "recipeid") return ["recipe"];
     if (k === "saleid") return ["sale"];
     if (k === "purchaseorderid" || k === "orderid" || k === "crmorderid") return ["purchaseOrder", "crmOrder"];

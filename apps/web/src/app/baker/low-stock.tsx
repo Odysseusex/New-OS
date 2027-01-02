@@ -1,21 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ArrowLeft, Bell, BellRing } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { BakerLowStockDto, BakerLowStockItemDto } from "@bakery-os/shared";
 import { UNIT_LABELS_RU } from "@bakery-os/shared";
 import { formatQuantity } from "@/lib/format";
-import { enablePush, pushState, syncPush, type PushState } from "./push";
+import { PushOffer } from "./push-offer";
 
 // «Низкие остатки»: what is at or under its minimum at the workshop (the warehouse is the same place), raw
 // materials first. The phone is told once a day per product when notifications are on.
 export function LowStock({ low, onBack }: { low: BakerLowStockDto; onBack: () => void }) {
-  const [push, setPush] = useState<PushState | null>(null);
-  useEffect(() => {
-    void syncPush();
-    pushState().then(setPush);
-  }, []);
-
   const raw = low.items.filter((i) => i.rawMaterial);
   const goods = low.items.filter((i) => !i.rawMaterial);
   const group = (title: string, items: BakerLowStockItemDto[]) =>
@@ -54,25 +47,7 @@ export function LowStock({ low, onBack }: { low: BakerLowStockDto; onBack: () =>
         </div>
       </header>
       <div className="px-4 pt-4">
-        {push === "off" && (
-          <button
-            type="button"
-            onClick={() => enablePush().then(setPush).catch(() => undefined)}
-            className="mb-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-accent bg-surface text-base font-semibold text-accent"
-          >
-            <Bell className="h-5 w-5" strokeWidth={1.75} />
-            Включить уведомления
-          </button>
-        )}
-        {push === "on" && (
-          <p className="mb-4 flex items-center gap-2 text-base text-green-700">
-            <BellRing className="h-5 w-5" strokeWidth={1.75} />
-            Уведомления включены
-          </p>
-        )}
-        {push === "blocked" && <p className="mb-4 text-base text-muted">Уведомления запрещены в настройках телефона</p>}
-        {push === "needs-install" && <p className="mb-4 text-base text-muted">Уведомления придут, когда «Накладные» добавлены на экран телефона</p>}
-
+        <PushOffer />
         {low.items.length === 0 ? <p className="py-10 text-center text-lg text-muted">Всё в норме</p> : null}
         {group("Сырьё и упаковка", raw)}
         {group("Готовая продукция", goods)}

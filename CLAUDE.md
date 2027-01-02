@@ -1468,6 +1468,21 @@ release (it may be what halves are cut from). «Провести день» show
   in `baker-auto-post.spec.ts`, ledger diagnostics clean). Taking out MUST come before the shop's note — otherwise the
   cakes are baked a second time on paper.
 
+## «Вопросы» — the bakers answer like a test (built 02.01.2027)
+
+Another session («Помощник», entering suppliers' papers) used to make pictures with questions that the owner carried to the confectioners by
+hand. Now a question comes to `/baker`: photo with red lettered frames, answers to tap, «Не знаю», «Свой ответ»; one on the screen, the next
+comes by itself; a red card «Нужен ваш ответ» on top of the home screen while anything waits. `apps/api/src/baker/baker-questions.*`, shared
+`baker-questions.ts`, migration `20270102120000_baker_questions` (additive), spec `baker/baker-questions.spec.ts`; screens
+`app/baker/questions.tsx`, `components/question-photo.tsx`, Производство → «Вопросы» (`components/baker-questions-tab.tsx`, read / close / cancel).
+- **It moves nothing** and no report reads it. DRAFT (photos travel one per request) → `POST /baker/questions/open {ids}` (the lot at once = one
+  push per person) → ANSWERED (may be changed) → CLOSED with a line shown to who answered, or `reask` (back to OPEN, the earlier answer kept).
+  `close` carries the `answeredAt` that was read: an answer changed since is refused.
+- Put by `BAKER_QUESTION_ASK_ROLES`, in practice only through `tools/baker-questions.js` (procedure in `docs/ASSISTANT.md`); there is no form for
+  it in the program. «Помощник» can never answer. `assigneeIds` empty = everybody in the workshop, one answer is enough.
+- Frames are DATA (shares of the photo), not painted on it: sharp when enlarged. Removed by clean start; photos are in backups.
+- The owner gets ONE Telegram line when nothing is left unanswered.
+
 ## «Выдача накладных» — the door laptop (built 25.11.2026)
 
 The laptop at Тәуелсіздік (next to the till's monoblock) has a printer; drivers collect goods and накладные there.

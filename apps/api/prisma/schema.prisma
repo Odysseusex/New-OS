@@ -346,6 +346,8 @@ model Organization {
   giftCertificateSequence Int @default(0)
   // «Приход от поставщика»: the last number given.
   supplierIntakeSequence Int @default(0)
+  // «Вопросы» to the bakers: the last number given.
+  bakerQuestionSequence Int @default(0)
 
   // How «Прибыль по направлениям» shares the costs no direction owns: null or
   // REVENUE = by net revenue, GROSS_PROFIT = by gross profit, MANUAL = by the
@@ -1139,6 +1141,70 @@ model SupplierIntakePhoto {
 
   @@index([intakeId])
   @@map("supplier_intake_photos")
+}
+
+enum BakerQuestionStatus {
+  DRAFT
+  OPEN
+  ANSWERED
+  CLOSED
+  CANCELLED
+}
+
+// A question to the people in the workshop about a paper being entered (owner, 02.01.2027): photos, answers to tap,
+// an own answer in words. It moves nothing. `parts` / `answers` / `earlier` are the shapes in shared baker-questions.ts.
+model BakerQuestion {
+  id             String              @id @default(cuid())
+  organizationId String
+  number         Int
+  clientId       String
+  status         BakerQuestionStatus @default(DRAFT)
+  title          String
+  comment        String?
+  parts          Json
+  // Empty = everybody in the workshop. Plain columns: a question never blocks deleting an employee.
+  assigneeIds    String[]
+  assigneeNames  String[]
+  askedById      String
+  askedByName    String
+  askedAt        DateTime?
+  answers        Json?
+  answeredById   String?
+  answeredByName String?
+  answeredAt     DateTime?
+  followUp       String?
+  earlier        Json                @default("[]")
+  closedById     String?
+  closedByName   String?
+  closedAt       DateTime?
+  closeNote      String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  photos BakerQuestionPhoto[]
+
+  @@unique([organizationId, number])
+  @@unique([organizationId, clientId])
+  @@index([organizationId, status])
+  @@map("baker_questions")
+}
+
+model BakerQuestionPhoto {
+  id         String        @id @default(cuid())
+  questionId String
+  question   BakerQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  position   Int           @default(0)
+  mime       String
+  data       String
+  bytes      Int
+  width      Int
+  height     Int
+  caption    String?
+  marks      Json          @default("[]")
+  createdAt  DateTime      @default(now())
+
+  @@index([questionId])
+  @@map("baker_question_photos")
 }
 
 model StockLevel {
