@@ -11,16 +11,16 @@ import { TICK, isBlock, type Board, type Ev, type Piece, type Power } from "./en
 import { CHOCO, CRATE, ICE, JAM } from "./levels";
 import type { Sound } from "./sound";
 
-export const ATLAS = "/site/app/igra/m3/atlas.webp?v=9";
+export const ATLAS = "/site/app/igra/m3/atlas.webp?v=10";
 /** Cells of the atlas, 200 px each, six in a row. */
-export const SPRITE: Record<string, number> = { strawberry: 0, vatrushka: 1, cloud: 2, norwegian: 3, croissant: 4, pistachio: 5, oreshek: 18, tiramisu: 19, banana: 20, roll: 21, cheesecake: 22, cinnabon: 23, napoleon: 24, rocketH: 6, bomb: 7, plane: 8, donut: 9, pin: 10, star: 11, crate: 12, crate2: 13, choco: 14, choco2: 15, ice: 16, jam: 17 };
+export const SPRITE: Record<string, number> = { strawberry: 0, vatrushka: 1, puff: 2, norwegian: 3, croissant: 4, pistachio: 5, oreshek: 18, tiramisu: 19, banana: 20, roll: 21, cheesecake: 22, cinnabon: 23, napoleon: 24, muffin: 25, rocketH: 6, bomb: 7, plane: 8, donut: 9, pin: 10, star: 11, crate: 12, crate2: 13, choco: 14, choco2: 15, ice: 16, jam: 17 };
 const A = 200;
 export const ATLAS_CELL = A;
 /** The atlas: six pictures in a row, this many rows. */
 export const ATLAS_ROWS = 5;
 export const goalSprite = (key: number, goods: string[]) => (key === JAM ? "jam" : key === ICE ? "ice" : key === CRATE ? "crate" : key === CHOCO ? "choco" : goods[key]);
 /** The crumbs a piece breaks into. */
-const COLORS: Record<string, string> = { strawberry: "#ff3b30", roll: "#ff7f9e", vatrushka: "#ffb84d", croissant: "#ffb84d", oreshek: "#ffc45a", tiramisu: "#b9743f", cloud: "#f3eefc", norwegian: "#ffd34d", banana: "#ffe27a", cheesecake: "#f59324", napoleon: "#f3c06a", pistachio: "#a6d84a", cinnabon: "#a6d84a" };
+const COLORS: Record<string, string> = { strawberry: "#ff3b30", roll: "#ff7f9e", vatrushka: "#ffb84d", croissant: "#ffb84d", oreshek: "#ffc45a", tiramisu: "#b9743f", puff: "#fff3dc", muffin: "#a8643c", norwegian: "#ffd34d", banana: "#ffe27a", cheesecake: "#f59324", napoleon: "#f3c06a", pistachio: "#a6d84a", cinnabon: "#a6d84a" };
 const WOOD = "#e2932e", COCOA = "#8a4a26", FROST = "#cfeaff", RED = "#e3163c", GOLD = "#ffd84a";
 
 type Pic = HTMLCanvasElement;
@@ -131,7 +131,7 @@ export class View {
   layout(w: number, h: number, area: { x: number; y: number; w: number; h: number }) {
     this.w = w;
     this.h = h;
-    this.s = Math.floor(Math.min((area.w - 12) / this.board.cols, (area.h - 12) / this.board.rows, 58));
+    this.s = Math.floor(Math.min((area.w - 12) / this.board.cols, (area.h - 12) / this.board.rows, w < 600 ? 58 : 120));
     this.bx = Math.round(area.x + (area.w - this.s * this.board.cols) / 2);
     this.by = Math.round(area.y + (area.h - this.s * this.board.rows) / 2);
     this.prepare();
@@ -258,7 +258,10 @@ export class View {
     const each = (f: (x: number, y: number, r: number, c: number) => void) => {
       for (let r = 0; r < board.rows; r++) for (let c = 0; c < board.cols; c++) if (board.cells[r][c].on) f(this.bx + c * s, this.by + r * s, r, c);
     };
-    const plate = (color: string, out: number, radius: number, down = 0) => {
+    // the frame grows with the cells: on a tablet they are twice a phone's
+    const u = this.u;
+    const plate = (color: string, edge: number, round: number, drop = 0) => {
+      const out = edge * u, radius = round * u, down = drop * u;
       g.fillStyle = color;
       g.beginPath();
       each((x, y) => g.roundRect ? g.roundRect(x - out, y - out + down, s + out * 2, s + out * 2, radius) : g.rect(x - out, y - out + down, s + out * 2, s + out * 2));
@@ -271,7 +274,7 @@ export class View {
     each((x, y, r, c) => {
       g.fillStyle = (r + c) % 2 ? "#693548" : "#74405294";
       g.beginPath();
-      if (g.roundRect) g.roundRect(x + 1, y + 1, s - 2, s - 2, 9);
+      if (g.roundRect) g.roundRect(x + 1, y + 1, s - 2, s - 2, 9 * this.u);
       else g.rect(x + 1, y + 1, s - 2, s - 2);
       g.fill();
     });
@@ -287,7 +290,7 @@ export class View {
       g.fillRect(x - 0.5, y - 0.5, s + 1, s + 1);
       g.fillStyle = (r + c) % 2 ? "#693548" : "#74405294";
       g.beginPath();
-      if (g.roundRect) g.roundRect(x + 1, y + 1, s - 2, s - 2, 9);
+      if (g.roundRect) g.roundRect(x + 1, y + 1, s - 2, s - 2, 9 * this.u);
       else g.rect(x + 1, y + 1, s - 2, s - 2);
       g.fill();
     }
@@ -305,6 +308,10 @@ export class View {
 
   /* ── what happened on the board ── */
 
+  /** Everything given in pixels was measured for a cell of a phone. */
+  private get u() {
+    return Math.max(1, this.s / 58);
+  }
   private cx(c: number) {
     return this.bx + (c + 0.5) * this.s;
   }
@@ -322,7 +329,7 @@ export class View {
   }
   private say(text: string, size = 38) {
     const face = getComputedStyle(this.live).fontFamily;
-    let px = size * this.dpr;
+    let px = size * this.dpr * Math.min(1.7, this.u);
     // always one line (owner, 01.01.2027), never wider than the screen, the jump of the first moment included: the words are short ones
     const room = (this.w * this.dpr - 16 * this.dpr) / 1.12, lines = [text];
     px = Math.min(px, (px * room) / wordWidth(lines, px, face));
@@ -824,7 +831,7 @@ export class View {
     const g = this.g, d = this.dpr;
     g.globalAlpha = 0.5 + Math.sin(this.clock * 6) * 0.25;
     g.strokeStyle = "#ffe14d";
-    g.lineWidth = 4 * d;
+    g.lineWidth = 4 * d * this.u;
     g.strokeRect((this.bx - 3) * d, (this.by - 3) * d, (this.s * this.board.cols + 6) * d, (this.s * this.board.rows + 6) * d);
   }
   /** The first lesson: a fingertip shows the move. */

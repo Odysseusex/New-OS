@@ -10,31 +10,31 @@ export const KINDS = [0, 1, 2, 3, 4] as const;
 export const GOODS: Record<string, string> = {
   strawberry: "Клубника", roll: "Рулет",
   vatrushka: "Ватрушка", croissant: "Круассан", oreshek: "Орешек", tiramisu: "Тирамису",
-  cloud: "Облако", norwegian: "Норвежский", banana: "Банановый", cheesecake: "Чизкейк", napoleon: "Наполеон",
+  puff: "Слойка", muffin: "Маффин", norwegian: "Норвежский", banana: "Банановый", cheesecake: "Чизкейк", napoleon: "Наполеон",
   pistachio: "Фисташка", cinnabon: "Синнабон",
 };
-/** Which goods stand on a board together (owner, 28.12.2026: only those that differ). At most five, and among them never two of
- * one COLOUR — red (strawberry, roll), green (pistachio, cinnabon), golden (vatrushka, croissant, oreshek, cheesecake, napoleon), chocolate
- * (tiramisu, banana) — and never two of one SHAPE: wedge (norwegian, banana, cheesecake), cube (pistachio, tiramisu, napoleon), round bun
- * (vatrushka, oreshek, cinnabon), spiral (roll, cinnabon). tools/bake-art/pieces-pairs.py checks it and that the two most
- * alike differ by 23.5 or more at phone size. */
+/** Which goods stand on a board together (owner, 28.12.2026: only those that differ). At most five, always in the order red, golden, pale, chocolate,
+ * green, and among them never two of one COLOUR — red (strawberry, roll), golden (vatrushka, croissant, oreshek, cheesecake, napoleon), pale (puff,
+ * norwegian), chocolate (banana, tiramisu, muffin), green (pistachio, cinnabon) — and never two of one SHAPE: wedge (norwegian, banana, cheesecake),
+ * cube (pistachio, tiramisu, napoleon), round bun (vatrushka, oreshek, cinnabon), spiral (roll, cinnabon), bar (puff), cup (muffin).
+ * tools/bake-art/pieces-pairs.py checks it and that the two most alike differ by 23.5 or more at phone size. */
 const SETS = [
-  ["strawberry", "vatrushka", "cloud", "norwegian", "pistachio"],
-  ["strawberry", "tiramisu", "cloud", "norwegian", "cinnabon"],
-  ["strawberry", "cheesecake", "cloud", "tiramisu", "cinnabon"],
-  ["strawberry", "croissant", "cloud", "tiramisu", "cinnabon"],
-  ["strawberry", "oreshek", "cloud", "banana", "pistachio"],
-  ["roll", "croissant", "cloud", "norwegian", "pistachio"],
-  ["strawberry", "croissant", "cloud", "norwegian", "cinnabon"],
-  ["roll", "oreshek", "cloud", "banana", "pistachio"],
-  ["strawberry", "napoleon", "cloud", "banana", "cinnabon"],
-  ["roll", "vatrushka", "cloud", "banana", "pistachio"],
-  ["strawberry", "oreshek", "cloud", "norwegian", "pistachio"],
+  ["strawberry", "vatrushka", "puff", "banana", "pistachio"],
+  ["strawberry", "croissant", "norwegian", "tiramisu", "cinnabon"],
+  ["roll", "oreshek", "puff", "muffin", "pistachio"],
+  ["strawberry", "cheesecake", "puff", "tiramisu", "cinnabon"],
+  ["roll", "croissant", "norwegian", "muffin", "pistachio"],
+  ["strawberry", "oreshek", "puff", "banana", "pistachio"],
+  ["strawberry", "croissant", "puff", "muffin", "cinnabon"],
+  ["roll", "vatrushka", "puff", "banana", "pistachio"],
+  ["strawberry", "oreshek", "norwegian", "muffin", "pistachio"],
+  ["strawberry", "cheesecake", "puff", "muffin", "pistachio"],
+  ["strawberry", "vatrushka", "norwegian", "muffin", "pistachio"],
 ];
 const FOURS = [
-  ["strawberry", "vatrushka", "cloud", "pistachio"],
-  ["strawberry", "napoleon", "cloud", "cinnabon"],
-  ["strawberry", "cheesecake", "cloud", "pistachio"],
+  ["strawberry", "vatrushka", "puff", "pistachio"],
+  ["strawberry", "napoleon", "banana", "cinnabon"],
+  ["strawberry", "cheesecake", "puff", "pistachio"],
 ];
 let fours = 0;
 export const JAM = -1;

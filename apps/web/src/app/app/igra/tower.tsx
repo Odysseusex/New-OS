@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Fx } from "./fx";
-import { Pic } from "./m3/level";
+import { Pic, useBig } from "./m3/level";
 import { ATLAS_CELL, loadAtlas, SPRITE } from "./m3/view";
 import { wordPic } from "./m3/word";
 import { enter, isGold, land, lean, move, NEAR, STAR_AT, starsFor, TWIST, wide, type Mover, type TowerLevel } from "./tower-levels";
@@ -22,7 +22,7 @@ type Spark = { x: number; y: number; vx: number; vy: number; life: number; full:
 type Pop = { pic: HTMLCanvasElement; y: number; t: number };
 type Game = {
   phase: "idle" | "play" | "over";
-  w: number; h: number; dpr: number; full: number; lh: number; step: number;
+  w: number; h: number; dpr: number; /** The field the cakes move across, in the middle of the canvas: on a tablet narrower than it. */ f: number; full: number; lh: number; step: number;
   stack: Layer[]; cur: (Layer & Mover) | null;
   pieces: Piece[]; sparks: Spark[]; pops: Pop[]; cam: number; zoom: number; combo: number; t: number; land: number; glow: number; shake: number;
   /** Seconds since the tower was finished; below zero = not finished. */ party: number;
@@ -87,7 +87,7 @@ class Paint {
     g.imageSmoothingQuality = "high";
     g.drawImage(img.atlas, (i % 6) * ATLAS_CELL, Math.floor(i / 6) * ATLAS_CELL, ATLAS_CELL, ATLAS_CELL, 0, 0, b, b);
     for (let k = 0; k < 3; k++) {
-      const h = lh * [2.5, 2, 1.5][k] * dpr, c = canvas((h * 220) / 260, h), t = c.getContext("2d")!;
+      const h = Math.min(lh * [2.5, 2, 1.5][k] * dpr, 300), c = canvas((h * 220) / 260, h), t = c.getContext("2d")!;
       t.imageSmoothingQuality = "high";
       t.drawImage(img.toppers, k * 220, 0, 220, 260, 0, 0, c.width, c.height);
       this.tops.push(c);
@@ -205,7 +205,7 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
   const back = useRef<HTMLDivElement>(null);
   const dark = useRef<HTMLDivElement>(null);
   const paint = useRef<Paint | null>(null);
-  const game = useRef<Game>({ phase: "idle", w: 0, h: 0, dpr: 1, full: 180, lh: 40, step: 36, stack: [], cur: null, pieces: [], sparks: [], pops: [], cam: 0, zoom: 1, combo: 0, t: 0, land: 9, glow: 0, shake: 0, party: -1, exact: 0, tip: 0 });
+  const game = useRef<Game>({ phase: "idle", w: 0, h: 0, dpr: 1, f: 0, full: 180, lh: 40, step: 36, stack: [], cur: null, pieces: [], sparks: [], pops: [], cam: 0, zoom: 1, combo: 0, t: 0, land: 9, glow: 0, shake: 0, party: -1, exact: 0, tip: 0 });
   const [phase, setPhase] = useState<"idle" | "play" | "over">("idle");
   const [score, setScore] = useState(0);
   const [exact, setExact] = useState(0);
@@ -222,16 +222,16 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
   const spawn = (G: Game) => {
     const s = spec.current, top = G.stack[G.stack.length - 1], n = G.stack.length;
     const fw = wideAt(G, n), w = (top.w / wideAt(G, n - 1)) * fw;
-    G.cur = { ...make(kind(n), (fw - w) / 2, 0, w, fw, s && isGold(s, n) ? Look.Gold : Look.Plain), ...enter(s, n, w, G.w) };
+    G.cur = { ...make(kind(n), (fw - w) / 2, 0, w, fw, s && isGold(s, n) ? Look.Gold : Look.Plain), ...enter(s, n, w, G.f) };
   };
   const start = useCallback(() => {
     const G = game.current;
     if (!paint.current) return;
     const w = wideAt(G, 0);
-    Object.assign(G, { phase: "play", stack: [make(kind(0), 0, (G.w - w) / 2, w, w)], pieces: [], sparks: [], pops: [], cam: 0, zoom: 1, combo: 0, land: 9, glow: 0, shake: 0, party: -1, exact: 0 });
+    Object.assign(G, { phase: "play", stack: [make(kind(0), 0, (G.f - w) / 2, w, w)], pieces: [], sparks: [], pops: [], cam: 0, zoom: 1, combo: 0, land: 9, glow: 0, shake: 0, party: -1, exact: 0 });
     spawn(G);
     setScore(0); setExact(0); setLeft(1); setRecord(false); setPhase("play");
-    live.current.fx.tap();
+    if (!spec.current) live.current.fx.tap();
     onStart?.();
   }, [onStart]);
 
@@ -248,11 +248,11 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
       G.sparks.push({ x: x + Math.cos(a) * w * 0.45, y: y + Math.sin(a) * 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8 - 50, life: 0.75, full: 0.75, c: "", size: 9 + Math.random() * 11, star: true });
     }
   };
-  const say = (G: Game, text: string, y: number) => { G.pops = [{ pic: wordPic([text], 30 * G.dpr, getComputedStyle(ref.current!).fontFamily), y, t: 0 }]; };
+  const say = (G: Game, text: string, y: number) => { G.pops = [{ pic: wordPic([text], 30 * G.dpr * Math.max(1, G.full / 230), getComputedStyle(ref.current!).fontFamily), y, t: 0 }]; };
   const drop = useCallback(() => {
     const G = game.current, c = G.cur, s = spec.current;
     if (G.phase !== "play" || !c || live.current.paused) return;
-    const n = G.stack.length, top = G.stack[n - 1], at = lean(s, n - 1, G.t, G.w);
+    const n = G.stack.length, top = G.stack[n - 1], at = lean(s, n - 1, G.t, G.f);
     /** World heights are counted up from the plate; the piece's own top. */
     const y = G.h - FLOOR - n * G.step - G.lh;
     /** What is left of the cake when its top is this wide. */
@@ -269,7 +269,7 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
       live.current.onScore?.(n - 1);
       setTimeout(() => { setRecord(isRecord); setPhase("over"); if (isRecord && n - 1 > 0) live.current.fx.big(); }, 750);
     };
-    const gold = c.look === Look.Gold, r = land(top, { x: c.x - at, w: c.w }, c.fw, s ? (NEAR * G.w) / 360 : Math.max(6, G.w * 0.02), G.combo, gold, G.full, !!s);
+    const gold = c.look === Look.Gold, r = land(top, { x: c.x - at, w: c.w }, c.fw, s ? (NEAR * G.f) / 360 : Math.max(6, G.f * 0.02), G.combo, gold, G.full, !!s);
     if (!r) {
       G.pieces.push({ ...c, y: y - GAP, vx: c.dir * 90, vy: 0, r: 0, vr: c.dir * 2.4 });
       return fail();
@@ -286,13 +286,14 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
     if (r.exact) { G.exact++; setExact(G.exact); }
     if (r.exact || gold) say(G, gold && !r.exact ? "Золотой!" : r.combo > 1 ? `Идеально ×${r.combo}` : "Идеально!", y - 58);
     live.current.fx.hit(r.combo);
+    if (gold) live.current.fx.gold(); else if (r.cut) live.current.fx.cut();
     G.land = 0;
     setScore(n); setLeft(share(r.w, n));
     live.current.onLaid?.(r.exact);
     if (s && (s.exact ? G.exact : n) >= s.need) {
       // the order is done: something on top, the camera steps back to show all of it
       G.cur = null; G.phase = "over";
-      setTimeout(() => { G.party = 0; live.current.fx.big(); setTimeout(() => end(true, r.w, n), 2100); }, 380);
+      setTimeout(() => { G.party = 0; live.current.fx.yay(); setTimeout(() => end(true, r.w, n), 2100); }, 380);
       return;
     }
     spawn(G);
@@ -317,13 +318,20 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
       if (paint.current && G.w === cv.clientWidth && G.h === cv.clientHeight && G.dpr === dpr) return;
       G.w = cv.clientWidth; G.h = cv.clientHeight; G.dpr = dpr;
       cv.width = Math.round(G.w * dpr); cv.height = Math.round(G.h * dpr);
-      G.full = Math.round(Math.min(G.w * 0.5, 250));
+      const was = G.f;
+      G.f = G.w < 600 ? G.w : Math.min(G.w, 640, Math.max(500, Math.round(G.h * 0.9)));
+      G.full = Math.round(G.w < 600 ? Math.min(G.w * 0.5, 250) : G.f * 0.5);
       G.lh = Math.round(G.full * 0.215); G.step = Math.round(G.lh * 0.9);
       if (!img || !G.w) return;
       paint.current = new Paint(img, G);
       const w = wideAt(G, 0);
-      if (G.phase === "idle") G.stack = [make(kind(0), 0, (G.w - w) / 2, w, w)];
-      else for (const l of [...G.stack, ...(G.cur ? [G.cur] : [])]) l.pic = paint.current.piece(l.c, l.off, l.w, l.fw, l.look);
+      if (G.phase === "idle") G.stack = [make(kind(0), 0, (G.f - w) / 2, w, w)];
+      // a tablet turned round in the middle of a game: the tower takes the new size
+      else for (const l of [...G.stack, ...(G.cur ? [G.cur] : [])]) {
+        const k = was ? G.f / was : 1;
+        l.x *= k; l.w *= k; l.off *= k; l.fw *= k;
+        l.pic = paint.current.piece(l.c, l.off, l.w, l.fw, l.look);
+      }
     };
     fit();
     void loadTower().then((x) => {
@@ -343,7 +351,7 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
       last = now;
       G.t += dt;
       const n = G.stack.length;
-      if (G.phase === "play" && G.cur && !live.current.paused) move(S, G.cur, n, dt, G.w, live.current.pace, G.t);
+      if (G.phase === "play" && G.cur && !live.current.paused) move(S, G.cur, n, dt, G.f, live.current.pace, G.t);
       for (const p of G.pieces) { p.vy += 1500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; }
       G.pieces = G.pieces.filter((p) => p.y < G.h + 400);
       for (const s of G.sparks) { s.vy += (s.star ? 160 : 620) * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; }
@@ -353,7 +361,7 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
       G.land += dt;
       G.glow = Math.max(0, G.glow - dt * 2.2);
       G.shake = Math.max(0, G.shake - dt);
-      const sway = (i: number) => lean(S, i, G.t, G.w) * (G.party > 0 ? Math.max(0, 1 - G.party * 2) : 1);
+      const sway = (i: number) => lean(S, i, G.t, G.f) * (G.party > 0 ? Math.max(0, 1 - G.party * 2) : 1);
       const tall = FLOOR + n * G.step + G.lh * (S?.tiers ? 2.9 : 2.3);
       if (G.party >= 0) {
         const was = G.party;
@@ -396,7 +404,7 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
         // the camera: up with the tower, and back from it at the end
         g.translate(G.w / 2 + (G.shake > 0 ? Math.sin(G.t * 70) * G.shake * 14 : 0), G.h);
         g.scale(G.zoom, G.zoom);
-        g.translate(-G.w / 2, -G.h + G.cam);
+        g.translate(-G.f / 2, -G.h + G.cam);
         const floor = G.h - FLOOR, topY = floor - n * G.step, L0 = G.stack[0];
         if (G.cam < 140 && L0) { const w = G.full * 1.5; g.drawImage(P.stand, L0.x + L0.w / 2 - w / 2, floor + 1 - (36 * w) / 300, w, w * 0.45); }
         /** How far the tower leans out where the next thing is drawn. */
@@ -447,8 +455,8 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
           const bottom = topY - GAP + Math.sin(G.t * 5) * 1.2;
           if (S?.twists.includes("swing")) {
             // level over the tower, higher and tilted at the sides
-            const off = (c.x + c.w / 2 - G.w / 2) / (G.w / 2), y = bottom - off * off * 26;
-            drawCords(g, c.x, y - G.lh + 4, c.w, G.w / 2);
+            const off = (c.x + c.w / 2 - G.f / 2) / (G.f / 2), y = bottom - off * off * 26;
+            drawCords(g, c.x, y - G.lh + 4, c.w, G.f / 2);
             g.save(); g.translate(c.x + c.w / 2, y - G.lh / 2); g.rotate(-off * 0.14); g.translate(-c.x - c.w / 2, -y + G.lh / 2);
             put(c, y);
             g.restore();
@@ -493,10 +501,11 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
     .sort((a, b) => b.pts - a.pts || (a.me ? 1 : -1));
   const place = board.findIndex((r) => r.me) + 1;
 
+  const big = useBig();
   const says = !level ? [] : [no === 0 ? "Нажми, когда корж над башней" : level.exact ? `Положи идеально ${level.need} ${level.need < 5 ? "раза" : "раз"}` : level.tiers ? "Свадебный торт" : "", ...level.twists.map((t) => TWIST[t])].filter(Boolean);
   if (level) return (
     <>
-      <div className="tw-bg" ref={back} style={scene ? { backgroundImage: `url(${scene})`, backgroundPosition: "50% 0" } : undefined} />
+      <div className="tw-bg" ref={back} style={scene ? { backgroundImage: `url(${scene})` } : undefined} />
       <div className="mx-hud">
         <span />
         <div className="tw-count"><b key={level.exact ? exact : score}>{level.exact ? exact : score}<i>/{level.need}</i></b><small>{level.exact ? "идеально" : "этажей"}</small></div>
@@ -504,7 +513,7 @@ export function Tower({ fx, tries = 1, best = 0, onStart, onScore, onBuy, level,
       </div>
       <div className="mx-bar tw-left">
         <i style={{ transform: `scaleX(${left})` }} />
-        {STAR_AT.map((x) => <span key={x} className={left >= x ? "on" : ""} style={{ left: `${Math.max(0.03, x) * 100}%` }}><Pic name="star" size={24} /></span>)}
+        {STAR_AT.map((x) => <span key={x} className={left >= x ? "on" : ""} style={{ left: `${Math.max(0.03, x) * 100}%` }}><Pic name="star" size={big ? 32 : 24} /></span>)}
       </div>
       <canvas className="tw-canvas" ref={ref} onPointerDown={(e) => { e.preventDefault(); drop(); }} />
       {level.twists.includes("dark") && <div className="tw-dark" ref={dark} />}

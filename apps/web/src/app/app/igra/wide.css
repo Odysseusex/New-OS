@@ -1,0 +1,85 @@
+/* A tablet or a computer: every screen reaches the window's edges (owner's iPad, 02.01.2027: «чё за тесный дизайн» between two brown bars).
+   Nothing here applies below 700 px: the phone has its own sizes in hub.css, path.css and m3/m3.css. */
+@media (min-width: 700px) {
+  .gd .gd-app.hx { max-width: none; }
+
+  /* home: the column of panels stays as it is, the room behind it fills the window */
+  .hx-scene { --col: 600px; }
+  .hx-scene:has(> .hx-room)::before, .wd-look::before { content: ""; position: absolute; inset: 0; background: url(/site/app/igra/m3/bg.webp?v=2) center / cover; }
+  .hx-scene > .hx-room { left: 50%; right: auto; width: min(100%, 1400px); transform: translateX(-50%); }
+  .hx-hud { left: 20px; right: 20px; }
+  .hx-side { left: 18px; }
+  .hx-side--r { left: auto; right: 18px; }
+  .hx-bake { left: max(12px, calc(50% - var(--col) / 2 + 12px)); right: max(12px, calc(50% - var(--col) / 2 + 12px)); }
+  .hx-foot nav { max-width: var(--col); margin: 0 auto; }
+  .hx-page:not(.wd) { padding-left: max(14px, calc(50% - var(--col) / 2 + 14px)); padding-right: max(14px, calc(50% - var(--col) / 2 + 14px)); }
+  .hx-scene:has(.hx-page) .hx-hud::before { left: -100vw; right: -100vw; }
+  /* a finished bakery is looked at whole */
+  .wd-look { max-width: none; }
+  .wd-look > .hx-room { left: 50%; right: auto; width: min(100%, max(600px, 76dvh)); transform: translateX(-50%); }
+  .wd-bar { max-width: 560px; margin: 0 auto; }
+  .hx-veil, .hx-intro { justify-content: center; }
+  .hx-panel, .hx-intro-in { max-width: 600px; }
+
+  /* what was won and what was not */
+  .gd-over > .gd-btn, .gd-over > .m3-end-map, .hx-receipt-go, .hx-ready-go { width: 100%; max-width: 420px; margin-left: auto; margin-right: auto; }
+  .gd-rays { width: 1500px; height: 1500px; margin: -750px 0 0 -750px; }
+  .hx-prize .gd-rays { top: 40%; }
+  .hx-receipt-go { position: relative; }
+}
+@media (min-width: 700px) and (min-height: 560px) {
+  .hx-ready-pic { width: min(44dvh, 440px); }
+  .mx-goals { gap: 10px; padding: 7px 14px 8px; border-radius: 26px; }
+  .mx-goal { min-width: 68px; }
+  .mx-goal b { font-size: 25px; }
+  .mx-goals { min-width: 104px; justify-content: center; }
+  .mx-moves { width: 104px; padding: 9px 0 10px; border-radius: 26px; }
+  .mx-moves b { font-size: 46px; }
+  .mx-moves span { font-size: 14px; }
+  .mx-level .mx-back { width: 56px; height: 56px; border-radius: 19px; }
+  .mx-level .mx-tool { width: 92px; height: 92px; border-radius: 29px; }
+  .mx-tool em { min-width: 32px; height: 32px; border-radius: 16px; font-size: 18px; }
+  .mx-hud { grid-template-columns: 104px 1fr 104px; padding: calc(16px + env(safe-area-inset-top)) 22px 10px; }
+  .mx-bar { align-self: center; width: min(520px, 100% - 60px); height: 18px; margin: 6px 0 12px; border-radius: 10px; }
+  .mx-bar > span { top: -8px; margin-left: -16px; }
+  .mx-tools { gap: 24px; padding: 12px 16px calc(22px + env(safe-area-inset-bottom)); }
+  .mx-say, .mx-lesson { font-size: 21px; padding: 14px 26px; border-radius: 24px; }
+  .mx-say { top: calc(150px + env(safe-area-inset-top)); }
+  .mx-say.tw-say { top: calc(170px + env(safe-area-inset-top)); }
+  .mx-flame { right: 22px; top: calc(132px + env(safe-area-inset-top)); font-size: 17px; }
+  .tw-back { left: 22px; top: calc(16px + env(safe-area-inset-top)); }
+  .tw-count { min-width: 120px; padding: 6px 22px 9px; border-radius: 28px; }
+  .tw-count b { font-size: 46px; }
+  .tw-count b i { font-size: 27px; }
+  .tw-count small { font-size: 15px; }
+  .tw-no { padding: 8px 16px 9px; border-radius: 20px; font-size: 15px; }
+  .tw-no b { font-size: 27px; }
+}
+/* wider than the picture of the room: its sides melt into the blurred one */
+@media (min-width: 1400px) {
+  .hx-scene > .hx-room { -webkit-mask-image: linear-gradient(90deg, transparent, #000 120px calc(100% - 120px), transparent); mask-image: linear-gradient(90deg, transparent, #000 120px calc(100% - 120px), transparent); }
+}
+/* lying on its side: the board takes the whole height, what to gather stands on its left and the helpers on its right */
+@media (min-width: 640px) and (min-aspect-ratio: 11/10) {
+  .mx-level:not(.tw) { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, calc(100dvh - 12px)) minmax(150px, 1fr); grid-template-rows: auto 1fr auto auto auto 1.2fr; justify-items: center; padding: calc(8px + env(safe-area-inset-top)) env(safe-area-inset-right) calc(8px + env(safe-area-inset-bottom)) env(safe-area-inset-left); }
+  .mx-level:not(.tw) > .mx-hud { display: contents; }
+  .mx-level:not(.tw) .mx-back { grid-area: 1 / 1; justify-self: start; margin: 10px 0 0 16px; }
+  .mx-level:not(.tw) .mx-moves { position: relative; grid-area: 3 / 1; justify-self: center; }
+  .mx-level:not(.tw) .mx-goals { position: relative; grid-area: 4 / 1; margin-top: 22px; flex-wrap: wrap; justify-content: center; max-width: 88%; }
+  .mx-level:not(.tw) > .mx-bar { grid-area: 5 / 1; width: 78%; max-width: 230px; margin: 34px 0 0; }
+  .mx-level:not(.tw) > .mx-area { grid-area: 1 / 2 / -1 / 3; width: 100%; margin: 0; }
+  .mx-level:not(.tw) > .mx-tools { grid-area: 1 / 3 / -1 / 4; align-self: center; flex-direction: column; padding: 0; }
+  .mx-level:not(.tw) > .mx-flame { right: auto; left: calc(84px + env(safe-area-inset-left)); top: 26px; }
+  /* what is said stands under them, never over the board */
+  .mx-level:not(.tw) > .mx-say, .mx-level:not(.tw) > .mx-lesson { --w: max(142px, calc((100vw - 100dvh) / 2 - 20px)); left: calc(var(--w) / 2 + 8px); top: auto; bottom: 14px; width: max-content; max-width: var(--w); padding: 10px 14px; border-radius: 20px; font-size: clamp(14px, 1.6vw, 19px); line-height: 1.2; text-align: center; white-space: normal; }
+}
+/* standing, and big */
+@media (min-width: 700px) and (min-height: 900px) {
+  .gd-over-body, .hx-prize-body, .hx-receipt-body { zoom: 1.3; }
+  .gd-over > .gd-btn, .gd-over > .m3-end-map, .hx-receipt-go, .hx-ready-go, .hx .hx-prize .gd-btn { max-width: 500px; }
+  .gd-over .gd-btn, .hx-prize .gd-btn, .hx-receipt .gd-btn, .hx-ready .gd-btn { min-height: 70px; font-size: 24px; }
+  .gd-over .m3-end-map { font-size: 20px; }
+  .hx-ready h2 { font-size: 52px; margin-top: 34px; }
+  .hx-ready p { font-size: 22px; }
+  .hx-ready-pic { width: min(44dvh, 480px); }
+}

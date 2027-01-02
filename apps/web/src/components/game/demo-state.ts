@@ -30,9 +30,9 @@ const G = (id: string, name: string, cost: number, drawn = false): Good => ({ id
 const SLOTS: Good[][] = [
   [G("bun-crumb", "Булочка с посыпкой", 62), G("bun-nut", "Булочка с орехами", 112), G("muffin", "Шоколадный маффин", 153, true), G("bun-poppy", "Булочка с маком", 111)],
   [G("vatrushka", "Ватрушка с вишней", 133), G("cinnabon", "Синнабон «Карамель»", 530, true), G("bun-nut", "Булочка с орехами", 112)],
-  [G("cr-nutella", "Круассан Nutella", 243), G("cr-banoffee", "Круассан «Баноффи»", 401), G("puff-banana", "Слойка с бананом", 437)],
+  [G("cr-nutella", "Круассан «Шоколад и орех»", 243), G("cr-banoffee", "Круассан «Баноффи»", 401), G("puff-banana", "Слойка с бананом", 437)],
   [G("norwegian-slice", "Норвежский, порционный", 425), G("three-choc-slice", "Три шоколада, порционный", 654), G("banana-slice", "Банановый, порционный", 626), G("frambini-slice", "Фрамбини, порционный", 1055)],
-  [G("cr-pistachio", "Круассан «Фисташка»", 470), G("san-sebastian", "Сан-Себастьян", 500), G("cloud", "Десерт «Облако»", 562), G("tiramisu", "Тирамису", 580), G("pistachio-dessert", "Десерт «Фисташка»", 500)],
+  [G("cr-pistachio", "Круассан «Фисташка»", 470), G("san-sebastian", "Сан-Себастьян", 500), G("tiramisu", "Тирамису", 580), G("pistachio-dessert", "Десерт «Фисташка»", 500)],
   [G("honey-cream", "Целый медовик", 1045), G("meringue-roll", "Меренговый рулет", 1141), G("raspberry-pie", "Творожно-малиновый торт", 2147), G("royal", "Королевский торт", 2223), G("norwegian", "Норвежский торт", 2553), G("banana", "Торт «Банан в шоколаде»", 3753), G("three-choc", "Торт «Три шоколада»", 3925), G("frambini", "Торт «Фрамбини»", 4781)],
 ];
 export const CHAPTER = SLOTS.length;
@@ -94,10 +94,18 @@ export const goodArt = (id: string) => `/site/app/igra/goods/${id}.webp?v=1`;
 export const goodPhoto = (g: Good, size: "" | "-s" = "") => (g.drawn ? null : `/site/app/photo/${g.id}${g.id.endsWith("-slice") ? "" : size}.webp`);
 
 const KEY = "ar.demo.v10";
+/** A road kept from before a good left the game: its coupon becomes another good of the same place, and ears that already reach the gift now
+ * standing there bring it at once. Names are always today's. */
+function upToDate(s: DemoState): DemoState {
+  const all = SLOTS.flat(), stays = (g: Good) => all.find((x) => x.id === g.id) ?? all.find((x) => x.id === "tiramisu")!;
+  const swap = Object.fromEntries(Object.entries(s.road.swap ?? {}).filter(([i, id]) => pool(+i).some((g) => g.id === id)));
+  const { road, won } = walk({ ...s.road, swap }, {});
+  return { ...s, road, coupons: [...papers(won), ...s.coupons.map((c) => ({ ...c, good: stays(c.good) }))] };
+}
 function read(): DemoState {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEMO_START, ...(JSON.parse(raw) as Partial<DemoState>) };
+    if (raw) return upToDate({ ...DEMO_START, ...(JSON.parse(raw) as Partial<DemoState>) });
   } catch { /* storage refused: the demo starts from its first state */ }
   return DEMO_START;
 }

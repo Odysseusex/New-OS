@@ -771,12 +771,12 @@ button.nx-row:active {
 .nx .nx-open::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(50, 20, 5, 0.5), rgba(50, 20, 5, 0) 17%, rgba(50, 20, 5, 0) 62%, rgba(50, 20, 5, 0.62)); animation: nx-fadein 0.5s both; }
 @keyframes nx-fadein { from { opacity: 0; } }
 @media (min-width: 700px) {
-  .nx .nx-open { max-width: 600px; }
+  .nx .nx-open { max-width: 1400px; }
 }
 /* the same place as .hx-table + .hx-stand of the game */
-.nx .nx-open__stand { position: absolute; z-index: 1; left: 50%; bottom: calc(325px + env(safe-area-inset-bottom)); margin-left: -94px; font-size: 25px; transform-origin: 0 0; }
+.nx .nx-open__stand { position: absolute; z-index: 1; left: 50%; bottom: calc(325px + env(safe-area-inset-bottom)); margin-left: -5em; font-size: 25px; transform-origin: 0 0; }
 @media (max-height: 700px) {
-  .nx .nx-open__stand { bottom: calc(324px + env(safe-area-inset-bottom)); margin-left: -66px; font-size: 19px; }
+  .nx .nx-open__stand { bottom: calc(324px + env(safe-area-inset-bottom)); font-size: 19px; }
 }
 .nx .nx-gains { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .nx .nx-gains .nx-pill { white-space: nowrap; }

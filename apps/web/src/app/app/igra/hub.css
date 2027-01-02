@@ -43,9 +43,8 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .hx-weeks i.on { background: linear-gradient(#ffe9b0, #ffc765); box-shadow: 0 3px 0 #d99030; }
 .hx-weeks i.next { background: #fffaf0; box-shadow: inset 0 0 0 2.5px #f0a53a; color: #d3520a; }
 
-/* the dessert on its stand, the bird beside it */
+/* the dessert on its stand */
 @keyframes hx-grow { 0% { transform: translateX(-50%) scale(1.12, 0.78); } 45% { transform: translateX(-50%) scale(0.95, 1.1); } 100% { transform: translateX(-50%); } }
-.hx-bird { position: absolute; left: 2px; bottom: 0; }
 
 /* what is being baked: the ingredients in a row and the one button */
 @keyframes hx-hop { 0%, 55%, 100% { transform: none; } 70% { transform: translateY(-7px) rotate(-6deg) scale(1.06); } 85% { transform: translateY(0) rotate(4deg); } }
@@ -110,7 +109,6 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 
 .gd .gd-over.mx-win { background: radial-gradient(120% 80% at 50% 38%, #ffd35c 0%, #f8912a 48%, #b9450f 100%); }
 @media (max-height: 700px) {
-  .hx-bird { transform: scale(0.8); transform-origin: 0 100%; }
   .hx .hx-go { min-height: 54px; }
   .hx-intro h2 { font-size: 26px; margin-bottom: 12px; }
   .hx-side { gap: 8px; top: calc(66px + env(safe-area-inset-top)); }
@@ -138,32 +136,27 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 
 /* baked */
 .hx-ready { position: absolute; inset: 0; z-index: 22; overflow: hidden; display: flex; flex-direction: column; padding: calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom)); color: #fff; background: radial-gradient(110% 70% at 50% 40%, #ff9d2e 0%, #a53a0c 55%, #3a1206 100%); animation: gd-fade 0.35s both; }
-.hx-ready .gd-rays { top: 40%; opacity: 0; transition: opacity 0.6s; }
-.hx-ready.real .gd-rays { opacity: 1; }
+.hx-ready .gd-rays { top: 40%; animation: gd-spin 30s linear infinite, gd-fade 1.2s 0.5s both; }
 .hx-ready-body { position: relative; flex: 1; min-height: 0; display: grid; align-content: center; justify-items: center; text-align: center; }
 .hx-ready-pic { position: relative; width: min(82vw, 44dvh, 380px); aspect-ratio: 1; }
-/* one card, face down, that turns over (flat, by its width: no 3D, the same in every browser) */
-.hx-ready-card { position: absolute; inset: 0; animation: hx-dealt 0.75s cubic-bezier(0.2, 1.25, 0.35, 1) both, hx-tremble 0.5s 0.75s ease-in-out both; }
-@keyframes hx-dealt { from { transform: translateY(-110%) rotate(-16deg) scale(0.6); } to { transform: none; } }
-@keyframes hx-tremble { 20% { transform: rotate(-2.5deg) scale(1.02); } 45% { transform: rotate(2.5deg) scale(1.03); } 70% { transform: rotate(-1.5deg) scale(1.03); } 100% { transform: none; } }
-.hx-ready-card > span { position: absolute; inset: 0; border-radius: 40px; overflow: hidden; box-shadow: 0 0 0 7px #fff8ea, 0 26px 44px rgba(50, 12, 0, 0.55); }
+.hx-ready:not(.come) > * { visibility: hidden; }
+.hx-ready:not(.come) * { animation: none !important; }
+/* the photograph rises into a soft light and settles; once it lies still a gleam goes over it. Transform and opacity only */
+.hx-ready-light { position: absolute; inset: -34%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 240, 190, 0.95), rgba(255, 206, 110, 0.55) 45%, rgba(255, 190, 90, 0)); animation: hx-dawn 1.1s 0.1s ease-out both; }
+@keyframes hx-dawn { from { opacity: 0; transform: scale(0.72); } to { opacity: 1; transform: none; } }
+.hx-ready-card { position: absolute; inset: 0; border-radius: 40px; overflow: hidden; background: radial-gradient(#fff6e2, #ffdca0); box-shadow: 0 0 0 7px #fff8ea, 0 26px 44px rgba(50, 12, 0, 0.45); will-change: transform, opacity; animation: hx-settle 0.85s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes hx-settle { from { opacity: 0; transform: translateY(46px) scale(0.93); } 45% { opacity: 1; } to { opacity: 1; transform: none; } }
 .hx-ready-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.hx-ready-card .back img { transform: scale(1.035); }
-.hx-ready-card .back { box-shadow: 0 0 0 7px #f2b63f, 0 26px 44px rgba(50, 12, 0, 0.55); transition: transform 0.19s ease-in; }
-.hx-ready-card .front { background: radial-gradient(#fff6e2, #ffdca0); transform: scaleX(0); }
-.hx-ready-card .front img.drawn { object-fit: contain; padding: 11%; }
-.hx-ready-card .front::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: -70%; width: 44%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent); transform: skewX(-18deg); }
-.real .hx-ready-card { animation: hx-turned 0.62s cubic-bezier(0.3, 0, 0.3, 1) both; }
-@keyframes hx-turned { 35% { transform: translateY(-16px) scale(1.07); } 75% { transform: translateY(2px) scale(0.99); } 100% { transform: none; } }
-.real .hx-ready-card .back { transform: scaleX(0); }
-.real .hx-ready-card .front { transform: none; transition: transform 0.34s 0.19s cubic-bezier(0.2, 1.35, 0.4, 1); }
-.real .hx-ready-card .front::after { left: 130%; transition: left 0.9s 0.6s ease-in; }
-.hx-ready-plus { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 5px 16px 6px 9px; border-radius: 19px; background: #fffaf0; color: #5b3417; font-size: 16px; font-weight: 900; box-shadow: 0 4px 0 rgba(70, 15, 0, 0.45); opacity: 0; transform: scale(0.6); }
-.real .hx-ready-plus { opacity: 1; transform: none; transition: opacity 0.2s 1s, transform 0.4s 1s cubic-bezier(0.2, 1.7, 0.4, 1); }
+.hx-ready-card img.drawn { object-fit: contain; padding: 11%; }
+.hx-ready-card > i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 46%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent); transform: translateX(-130%) skewX(-18deg); animation: hx-gleam 1.1s 0.95s ease-in-out both; }
+@keyframes hx-gleam { to { transform: translateX(260%) skewX(-18deg); } }
+.hx-ready-plus { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 5px 16px 6px 9px; border-radius: 19px; background: #fffaf0; color: #5b3417; font-size: 16px; font-weight: 900; box-shadow: 0 4px 0 rgba(70, 15, 0, 0.45); animation: hx-come 0.5s 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .hx-ready h2 { margin: 26px 0 4px; font-size: 40px; line-height: 1; font-weight: 900; text-shadow: 0 3px 0 rgba(90, 20, 0, 0.5); }
 .hx-ready p { margin: 0; font-size: 17px; font-weight: 800; }
-.hx-ready h2, .hx-ready p, .hx-ready-go { opacity: 0; transform: translateY(18px); }
-.real h2, .real p, .real .hx-ready-go { opacity: 1; transform: none; transition: opacity 0.3s 0.4s, transform 0.4s 0.4s; }
+.hx-ready h2, .hx-ready p { animation: hx-come 0.55s 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.hx-ready p { animation-delay: 0.6s; }
+.hx-ready-go { animation: hx-come 0.55s 1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes hx-come { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 .hx-ready-go { position: relative; display: grid; gap: 14px; }
 
 /* the end of a level */
@@ -188,7 +181,7 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .tw-say span { display: block; }
 /* the bakery behind the tower sinks slowly while the tower grows */
 .mx-level.tw { background: #f6dcb4; }
-.tw-bg { position: absolute; left: 0; right: 0; top: -112px; bottom: 0; background: url(/site/app/igra/m3/bg.webp?v=2) center / cover; will-change: transform; }
+.tw-bg { position: absolute; left: 0; right: 0; top: -112px; bottom: 0; background: url(/site/app/igra/m3/bg.webp?v=2) 50% 0 / cover; will-change: transform; }
 .mx-level.tw::before { z-index: 1; background: linear-gradient(rgba(120, 60, 10, 0.16), transparent 22%); }
 .mx-level.tw > .mx-hud { z-index: 3; }
 .mx-level.tw > .mx-bar, .mx-level.tw > .tw-canvas { z-index: 2; }

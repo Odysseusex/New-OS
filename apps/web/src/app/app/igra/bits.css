@@ -2,6 +2,9 @@
 .hx-room { position: absolute; inset: 0; container-type: size; }
 /* a place: one box of the picture's own proportions covering the screen from its top */
 .pl { position: absolute; left: 50%; top: calc((100cqh - max(150.6cqw, 100cqh)) * var(--py, 0)); width: max(100cqw, 66.41cqh); aspect-ratio: 1000 / 1506; transform: translateX(-50%); }
+/* where the window shows only the upper part of the picture (a tablet on its side), it is moved to the thing being added */
+.hx-scene .pl { transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1); }
+.pl.going { transform: translate(-50%, calc(-1 * clamp(0px, var(--see) * max(150.6cqw, 100cqh) - 50cqh, max(150.6cqw, 100cqh) - 100cqh))); }
 .pl > img { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .pl > .opening { animation: pl-open 1.5s 0.35s cubic-bezier(0.3, 0.1, 0.2, 1) both; }
 @keyframes pl-open { from { clip-path: circle(0% at var(--at)); } to { clip-path: circle(130% at var(--at)); } }

@@ -10,7 +10,7 @@ A=Image.open(W+'/public/site/app/igra/m3/atlas.webp').convert('RGBA')
 at=dict((k,int(i)) for k,i in re.findall(r'(\w+): (\d+)',re.search(r'SPRITE[^{]*\{(.*?)\}',open(M+'view.ts').read()).group(1)))
 src=open(M+'levels.ts').read()
 sets=[re.findall(r'"(\w+)"',l) for l in re.findall(r'^  (\["\w+".*\]),$',src,re.M)]
-SAME={'red':'strawberry roll','green':'pistachio cinnabon','golden':'vatrushka croissant oreshek cheesecake napoleon','chocolate':'tiramisu banana','wedge':'norwegian banana cheesecake','cube':'pistachio tiramisu napoleon','round bun':'vatrushka oreshek cinnabon','spiral':'roll cinnabon'}
+SAME={'red':'strawberry roll','green':'pistachio cinnabon','golden':'vatrushka croissant oreshek cheesecake napoleon','pale':'puff norwegian','chocolate':'tiramisu banana muffin','wedge':'norwegian banana cheesecake','cube':'pistachio tiramisu napoleon','round bun':'vatrushka oreshek cinnabon','spiral':'roll cinnabon'}
 def v(k):
     i=at[k];b=Image.new('RGBA',(C,C),(103,60,80,255));b.alpha_composite(A.crop((i%6*C,i//6*C,i%6*C+C,i//6*C+C)));return rgb2lab(np.asarray(b.convert('RGB').resize((7,7),Image.BOX))/255)
 bad=0

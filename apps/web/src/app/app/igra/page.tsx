@@ -12,6 +12,7 @@ import { Flame, Gifts, Intro, Panel } from "./panels";
 import { Receipt } from "./receipt";
 import "./hub.css";
 import "./path.css";
+import "./wide.css";
 
 // A tappable design demo of the game. The invented customer lives in components/game/demo-state.ts and is the same one
 // the app demo shows: no login, no API. «Сделать покупку» only pretends a purchase happened.

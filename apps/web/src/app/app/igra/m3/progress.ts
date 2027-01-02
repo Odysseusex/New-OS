@@ -87,7 +87,7 @@ export const ready = (p: Progress) => tasksOf(p).filter((t, i) => t.have >= t.ne
 
 /* ── the week's league: the demo's rivals are invented, their week is worked out from its date ── */
 export const LEAGUES = [
-  { name: "Лига булочек", art: "bun-crumb" }, { name: "Лига круассанов", art: "cr-nutella" }, { name: "Лига маффинов", art: "muffin" }, { name: "Лига десертов", art: "cloud" },
+  { name: "Лига булочек", art: "bun-crumb" }, { name: "Лига круассанов", art: "cr-nutella" }, { name: "Лига маффинов", art: "muffin" }, { name: "Лига десертов", art: "tiramisu" },
   { name: "Лига тортов", art: "norwegian" }, { name: "Лига «Фрамбини»", art: "frambini" },
 ];
 export const UP = 5;

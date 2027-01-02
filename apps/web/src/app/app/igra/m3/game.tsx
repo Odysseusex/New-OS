@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { earsOf, earsTo, fmt, giftAt, goodArt, hotLeft, playRoom, type DemoPurchase, type DemoState } from "@/components/game/demo-state";
-import { LiveMascot } from "@/components/game/parts";
 import type { Fx } from "../fx";
 import { Coin, Fire, GiftBox, House, Globe, Crown, Path, List } from "../icons";
 import { Badge, Bar, Ear } from "../bits";
@@ -21,7 +20,7 @@ import { LeaveAsk, LevelEnd, OnTop, Pic, PlayLevel, type Grown, type Won } from 
 import { isHard, levelAt } from "./levels";
 import { pictures, placeAt, placeOf, STEPS, stage } from "./places";
 import { bar, CHOOSER, GIFT_STARS, helperOf, helpMoves, keepDays, levelOf, power, readProgress, ready, saveProgress, starsAll, TASKS_ALL, tasksOf, titleAt, titleNo, withStars, type Helper, type Progress } from "./progress";
-import { Sound } from "./sound";
+import { sound } from "./sound";
 import { loadAtlas } from "./view";
 import "./m3.css";
 
@@ -55,14 +54,9 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
   const [levelUp, setLevelUp] = useState<{ level: number; ears: number } | null>(null);
   /** When the last level was left: its arrow stands where the arrow out of the game does, and a double tap hit both. */
   const leftAt = useRef(0);
-  const sound = useRef<Sound>();
-  sound.current ??= new Sound();
-  sound.current.on = state.sound;
   useEffect(() => {
     setProgress(readProgress());
     void loadAtlas().then(loadTower).catch(() => undefined);
-    const s = sound.current!;
-    return () => s.close();
   }, []);
   // the next pictures are fetched beforehand, so nothing blinks when they change
   const level = progress?.level ?? 0;
@@ -85,7 +79,7 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
   const grow = calm && !gift && levelOf(starsAll(progress!)).level > level;
   const openLevel = () => {
     setTab("home");
-    sound.current!.play("build");
+    sound.tune("build");
     fx.buzz([20, 60, 20, 60, 40]);
     setOpening(true);
     window.setTimeout(() => {
@@ -110,14 +104,14 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
   const flame = state.streak >= 2 ? FLAME_MOVES : 0, hot = hotLeft(state) > 0, road = state.road, next = giftAt(road.i, road.swap), need = earsTo(road.i, road.swap), ears = earsOf(road);
   const title = titleAt(titleNo(level)), tower = towerLevel(progress.towers.length), gain = Math.min(playRoom(road), power(level) * (hot ? 2 : 1)), todo = ready(progress);
   const start = (tower: boolean, i?: number) => {
-    sound.current!.wake();
-    fx.pop();
+    fx.whoosh();
     setSheet(null);
     setPlaying({ index: i ?? (tower ? progress.towers.length : index), run: Date.now(), tower, bar: bar(progress), boost: BOOSTS.slice(0, Math.min(3, progress.row)), level });
   };
   const exit = (how: "leave" | "again" | "next") => {
     if (how === "leave") {
       leftAt.current = Date.now();
+      fx.whoosh();
       setPlaying(null);
     } else start(playing!.tower, how === "next" ? playing!.index + 1 : playing!.index);
   };
@@ -171,12 +165,11 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
               {hot && <button onClick={() => { fx.tap(); onPanel("flame"); }} aria-label="Печь горячая"><i className="small hot">×2</i>{Math.ceil(hotLeft(state) / 36e5)} ч</button>}
             </nav>
             <div className="hx-table">
-              <div className="hx-bird"><LiveMascot kind="home" size={132} /></div>
               <button className="hx-stand" onClick={() => go("road")} aria-label={next.name}><Stand road={road} /></button>
             </div>
             <div className="hx-bake">
               <button className="hx-next" onClick={() => go("road")}>
-                <span><small>Следующий подарок</small><b>{next.name}</b></span>
+                <span><small>Следующий подарок</small><b className={next.name.length > 22 ? "long" : undefined}>{next.name}</b></span>
                 <em>{fmt(ears)}<u>/{fmt(need)}</u><Ear size={24} /></em>
                 <Bar gold from={ears} need={need} />
               </button>
@@ -233,7 +226,7 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
             grown={grown}
             row={progress.row}
             fx={fx}
-            sound={sound.current}
+            sound={sound}
             flame={flame}
             help={helpMoves(progress.lost)}
             boost={playing.boost}

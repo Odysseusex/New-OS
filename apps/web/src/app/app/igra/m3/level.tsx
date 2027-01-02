@@ -22,6 +22,17 @@ export function OnTop({ children }: { children: ReactNode }) {
   return host ? createPortal(children, host) : null;
 }
 
+/** A tablet or a computer: what stands around the board is drawn bigger there (wide.css lays it out). */
+export function useBig() {
+  const [q] = useState(() => (typeof window === "undefined" ? null : window.matchMedia("(min-width: 700px) and (min-height: 560px)"))), [big, setBig] = useState(!!q?.matches);
+  useEffect(() => {
+    const on = () => setBig(!!q?.matches);
+    q?.addEventListener("change", on);
+    return () => q?.removeEventListener("change", on);
+  }, [q]);
+  return big;
+}
+
 /** One picture of the game's atlas as a DOM element. */
 export function Pic({ name, size, className = "" }: { name: string; size: number; className?: string }) {
   const i = SPRITE[name];
@@ -88,6 +99,7 @@ export interface Grown { level: number; from: number; to: number; need: number; 
 /** The end of a level, the same for both games: the stars, and the two things they move. */
 export function LevelEnd({ win, stars, note, row, grown, won, fx, onExit }: { /** One line about how it went. */ note?: string; /** Wins in a row. */ row: number; won: Won | null; win: boolean; stars: number; score?: number; grown: Grown; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
   const go = (how: "leave" | "again" | "next") => () => { fx.tap(); onExit(how); };
+  useEffect(() => { fx.end(win, stars); }, [fx, win, stars]);
   const gift = !!won?.got;
   return (
     <div className={`gd-over ${win ? "card mx-win" : "m3-lose"}`}>
@@ -193,7 +205,6 @@ export function PlayLevel({ index, won, grown, row, fx, sound, flame, help, boos
         if (phase.current === "over") return;
         phase.current = "over";
         const got = stars();
-        sound.play("win");
         cb.current.fx.buzz([30, 50, 30, 50, 60]);
         cb.current.onWin({ stars: got, score: b.score });
         setEnd({ win: true, stars: got, score: b.score });
@@ -217,6 +228,7 @@ export function PlayLevel({ index, won, grown, row, fx, sound, flame, help, boos
             b.rush();
             finish();
           };
+          cb.current.fx.yay();
           if (b.moves > 0) v!.praise("Победа!");
           window.setTimeout(() => {
             if (!dead && phase.current === "finale" && !b.finale()) finish();
@@ -250,7 +262,7 @@ export function PlayLevel({ index, won, grown, row, fx, sound, flame, help, boos
             const el = starEls.current[i];
             if (el && n >= s && !el.classList.contains("on")) {
               el.classList.add("on");
-              sound.play("star", 0.7);
+              sound.play("star1", 0.6);
             }
           });
         },
@@ -264,7 +276,6 @@ export function PlayLevel({ index, won, grown, row, fx, sound, flame, help, boos
       });
       const lose = () => {
         phase.current = "over";
-        sound.play("lose");
         cb.current.onLose();
         setEnd({ win: false, stars: 0, score: v!.board.score });
       };
@@ -337,7 +348,7 @@ export function PlayLevel({ index, won, grown, row, fx, sound, flame, help, boos
     setHelper(next);
   };
 
-  const hard = isHard(index);
+  const hard = isHard(index), big = useBig();
   const lessonNow = teach && lv.teach ? LESSON[lv.teach] : null;
   return (
     <OnTop>
@@ -349,7 +360,7 @@ export function PlayLevel({ index, won, grown, row, fx, sound, flame, help, boos
           <div className="mx-goals">
             {lv.goals.map((g, i) => (
               <div key={g.k} className="mx-goal" ref={(el) => { goalEls.current[i] = el; }}>
-                <Pic name={goalSprite(g.k, lv.goods)} size={38} />
+                <Pic name={goalSprite(g.k, lv.goods)} size={big ? 54 : 38} />
                 <b>{g.n || ""}</b>
                 <svg className="mx-ok" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#4fbf1e" /><path d="M6.500 12.500l3.500 3.500 7.500-8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </div>
@@ -359,7 +370,7 @@ export function PlayLevel({ index, won, grown, row, fx, sound, flame, help, boos
         </div>
         <div className={"mx-bar"}>
           <i ref={barEl} />
-          {lv.stars.map((s, i) => <span key={i} ref={(el) => { starEls.current[i] = el; }} style={{ left: `${(s / (lv.stars[2] * 1.12)) * 100}%` }}><Pic name="star" size={24} /></span>)}
+          {lv.stars.map((s, i) => <span key={i} ref={(el) => { starEls.current[i] = el; }} style={{ left: `${(s / (lv.stars[2] * 1.12)) * 100}%` }}><Pic name="star" size={big ? 32 : 24} /></span>)}
         </div>
         <div className="mx-area" ref={area} />
         <div className="mx-tools">
@@ -367,7 +378,7 @@ export function PlayLevel({ index, won, grown, row, fx, sound, flame, help, boos
             const left = (used.includes(b.id) ? 0 : 1) + kit[b.id], gone = !left;
             return (
               <button key={b.id} className={`mx-tool${helper === b.id ? " on" : ""}${gone ? " gone" : ""}`} disabled={gone} onClick={() => pick(b.id)} aria-label={b.name}>
-                <Pic name={b.pic} size={46} />
+                <Pic name={b.pic} size={big ? 62 : 46} />
                 <em>{left}</em>
               </button>
             );

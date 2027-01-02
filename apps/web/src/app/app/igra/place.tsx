@@ -13,7 +13,7 @@ export function PlaceView({ place, step, opening }: { place: Place; step: number
   const masked = (n: number) => (n >= STEPS ? undefined : { WebkitMaskImage: maskOf(n), maskImage: maskOf(n) });
   const spot = opening ? spotOf(place, opening) : null, at = spot && { ["--at" as string]: `${spot[0]}% ${spot[1]}%` };
   return (
-    <div className="pl">
+    <div className={`pl${spot ? " going" : ""}`} style={spot ? { ["--see" as string]: spot[1] / 100 } : undefined}>
       {img(own ?? (step >= STEPS ? place.to : place.from))}
       {!own && step > 0 && step < STEPS && img(place.to, masked(step), "over")}
       {opening && at && img(frame(place, opening) ?? place.to, { ...(own ? {} : masked(opening)), ...at }, "opening")}

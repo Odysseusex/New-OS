@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { streakBonusPercent } from "@bakery-os/shared";
-import { earsOf, earsTo, earsWord, fmt, giftAt, goodArt, weeksWord, type DemoPurchase, type Good } from "@/components/game/demo-state";
+import { earsOf, earsTo, earsWord, fmt, giftAt, goodArt, goodPhoto, weeksWord, type DemoPurchase, type Good } from "@/components/game/demo-state";
 import { Badge, Bar, Ear } from "./bits";
 import { useBack } from "./back";
 import type { Fx } from "./fx";
@@ -47,26 +47,30 @@ export function Receipt({ p, fx, onDone }: { p: DemoPurchase; fx: Fx; onDone: ()
   );
 }
 
-/** A gift is reached: a card is dealt face down and turns over to the photograph. A tap turns it at once. */
+/** A gift is reached: its photograph comes up softly into the light (owner, 02.01.2027: no card turning over, no back of any kind). */
 export function GiftReady({ good, days, fx, onTake, onGive }: { good: Good; days: number; fx: Fx; onTake: () => void; onGive: () => Promise<boolean> }) {
   useBack(onTake);
-  const [real, setReal] = useState(false);
+  // it comes once its photograph is here, so nothing is seen filling up
+  const [come, setCome] = useState(false);
+  const src = goodPhoto(good) ?? goodArt(good.id);
   useEffect(() => {
-    fx.pop();
-    const t = window.setTimeout(() => setReal(true), 1350);
+    const img = new Image(), go = () => setCome(true), t = window.setTimeout(go, 1500);
+    img.src = src;
+    img.decode().then(go, go);
     return () => clearTimeout(t);
-  }, [fx]);
-  useEffect(() => { if (real) fx.big(); }, [real, fx]);
+  }, [src]);
+  useEffect(() => {
+    if (!come) return;
+    const t = window.setTimeout(() => fx.big(), 200);
+    return () => clearTimeout(t);
+  }, [come, fx]);
   return (
-    <div className={`hx-ready${real ? " real" : ""}`} onClick={() => setReal(true)}>
+    <div className={`hx-ready${come ? " come" : ""}`}>
       <div className="gd-rays" />
       <div className="hx-ready-body">
         <div className="hx-ready-pic">
-          <div className="hx-ready-card">
-            <span className="front"><GoodPic good={good} big /></span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <span className="back"><img src="/site/app/igra/goods/card-back.webp?v=1" alt="" draggable={false} /></span>
-          </div>
+          <i className="hx-ready-light" />
+          <div className="hx-ready-card"><GoodPic good={good} big /><i /></div>
         </div>
         <h2>Подарок твой!</h2>
         <p>{good.name}<br />ждёт в пекарне {days} дней</p>
