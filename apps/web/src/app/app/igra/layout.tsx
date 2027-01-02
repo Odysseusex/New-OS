@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Nunito } from "next/font/google";
 import "./igra.css";
-import { SkyScreen } from "./town/sky-screen";
 
 // «Своя пекарня» — a tappable DESIGN DEMO of the game idea (28.11.2026). Nothing here reads or
 // writes real data: no login, no API call. It exists so the owner can feel the look on a phone
@@ -28,5 +27,5 @@ export const viewport: Viewport = {
 };
 
 export default function IgraLayout({ children }: { children: React.ReactNode }) {
-  return <div className={`gd ${round.variable}`}>{children}<SkyScreen /></div>;
+  return <div className={`gd ${round.variable}`}>{children}</div>;
 }

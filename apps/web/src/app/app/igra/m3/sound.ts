@@ -3,8 +3,6 @@
 // The game's sounds, made in code once and kept as ready buffers: a sound starts at once and costs nothing while the
 // board is moving (building oscillators for every pop was one of the stutters of the first version).
 
-import { render, TONE_RATE, TONES } from "../town/tones";
-
 type Make = (t: number, i: number) => number;
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const note = (n: number) => 523.25 * Math.pow(2, n / 12);
@@ -71,35 +69,11 @@ export class Sound {
             this.bank[name] = buf;
           }
           if (all.length) setTimeout(bake, 8);
-          else this.more(Object.keys(TONES));
         };
         bake();
       }
-      // «interrupted» is what an iPhone says after a call or another app
-      if (this.ctx.state !== "running") void this.ctx.resume().catch(() => undefined);
+      if (this.ctx.state === "suspended") void this.ctx.resume();
     } catch { /* no sound here: the game goes on silently */ }
-  }
-  /** The town's sounds, one after another while nothing else is to be done; whichever is asked for earlier is made at once. */
-  private more(list: string[]) {
-    const name = list.shift();
-    if (!name || !this.ctx) return;
-    this.tone(name);
-    setTimeout(() => this.more(list), 40);
-  }
-  private tone(name: string) {
-    const key = `town:${name}`;
-    if (!this.bank[key] && this.ctx && TONES[name]) {
-      const d = render(name), buf = this.ctx.createBuffer(1, d.length, TONE_RATE);
-      buf.getChannelData(0).set(d);
-      this.bank[key] = buf;
-    }
-    return this.bank[key];
-  }
-  /** A sound of the town (town/tones.ts). */
-  town(name: string, volume = 1, pitch = 1) {
-    if (!this.on || this.ctx?.state !== "running") return;
-    this.tone(name);
-    this.play(`town:${name}`, volume, pitch);
   }
   play(name: string, volume = 1, pitch = 1) {
     const buf = this.bank[name];

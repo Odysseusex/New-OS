@@ -78,7 +78,3 @@
   .mx-tool { width: 56px; height: 56px; }
   .mx-bird { display: none; }
 }
-
-/* while a lesson is shown the helpers wait: it stands in their place */
-.mx-level:has(.mx-lesson) .mx-tools { opacity: 0; pointer-events: none; }
-.mx-tools { transition: opacity 0.25s; }

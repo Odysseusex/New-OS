@@ -834,13 +834,25 @@ export class View {
     const x = this.cx(h.a[1]) + (h.b[1] - h.a[1]) * s * k, y = this.cy(h.a[0]) + (h.b[0] - h.a[0]) * s * k;
     this.pic("ring", x, y, 0.42, undefined, 0, 0.9);
     g.globalAlpha = q > 0.85 ? (1 - q) / 0.15 : 1;
-    // the same glove as everywhere in the game, held by its fingertip
-    if (!this.glove) { this.glove = new Image(); this.glove.src = "/site/app/igra/town/counter/glove.webp?v=1"; }
-    const n = s * 1.55 * d;
-    if (this.glove.complete && this.glove.naturalWidth) g.drawImage(this.glove, x * d - n * 0.24, y * d - n * 0.02, n, n);
-    g.globalAlpha = 1;
+    g.fillStyle = "#fff";
+    g.strokeStyle = "#5a2c3e";
+    g.lineWidth = 3 * d;
+    g.beginPath();
+    const u = s * 0.017 * d, X = x * d, Y = y * d;
+    // a pointing hand, drawn from its fingertip
+    g.moveTo(X - 9 * u, Y + 8 * u);
+    g.quadraticCurveTo(X - 9 * u, Y - 4 * u, X, Y - 4 * u);
+    g.quadraticCurveTo(X + 9 * u, Y - 4 * u, X + 9 * u, Y + 8 * u);
+    g.lineTo(X + 9 * u, Y + 30 * u);
+    g.quadraticCurveTo(X + 42 * u, Y + 30 * u, X + 42 * u, Y + 48 * u);
+    g.quadraticCurveTo(X + 42 * u, Y + 82 * u, X + 14 * u, Y + 84 * u);
+    g.quadraticCurveTo(X - 8 * u, Y + 84 * u, X - 26 * u, Y + 52 * u);
+    g.quadraticCurveTo(X - 28 * u, Y + 42 * u, X - 18 * u, Y + 42 * u);
+    g.lineTo(X - 9 * u, Y + 48 * u);
+    g.closePath();
+    g.fill();
+    g.stroke();
   }
-  private glove: HTMLImageElement | null = null;
   get blocks() {
     return this.board.cells.some((row) => row.some(isBlock));
   }

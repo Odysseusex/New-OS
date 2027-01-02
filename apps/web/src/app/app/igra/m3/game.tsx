@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { earsOf, earsTo, fmt, giftAt, goodArt, hotLeft, playRoom, type DemoPurchase, type DemoState, type Road } from "@/components/game/demo-state";
+import { earsOf, earsTo, fmt, giftAt, goodArt, hotLeft, playRoom, type DemoPurchase, type DemoState } from "@/components/game/demo-state";
 import { LiveMascot } from "@/components/game/parts";
 import type { Fx } from "../fx";
 import { Coin, Fire, GiftBox, House, Globe, Crown, Path, List } from "../icons";
 import { Badge, Bar, Ear } from "../bits";
 import { Stand } from "../stand";
 import { useBack } from "../back";
-import { hush } from "../hush";
 import { Panel, Tasks, Titles } from "../panels";
 import { GiftReady, LevelUp } from "../receipt";
 import { PlaceView } from "../place";
@@ -21,21 +20,9 @@ import type { Power } from "./engine";
 import { LeaveAsk, LevelEnd, OnTop, Pic, PlayLevel, type Grown, type Won } from "./level";
 import { isHard, levelAt } from "./levels";
 import { pictures, placeAt, placeOf, STEPS, stage } from "./places";
-import { bar, CHOOSER, GIFT_STARS, helperOf, helpMoves, keepDays, levelOf, power, readProgress, ready, saveProgress, starsAll, TASKS_ALL, tasksOf, titleAt, titleNo, today, withStars, type Helper, type Progress, type Start } from "./progress";
+import { bar, CHOOSER, GIFT_STARS, helperOf, helpMoves, keepDays, levelOf, power, readProgress, ready, saveProgress, starsAll, TASKS_ALL, tasksOf, titleAt, titleNo, withStars, type Helper, type Progress } from "./progress";
 import { Sound } from "./sound";
-import { townOn } from "./switch";
 import { loadAtlas } from "./view";
-import { isFull, winEars } from "../rewards";
-import { Coming } from "../town/coming";
-import { TownHome, type TownHomeHandle } from "../town/home";
-import { today as todayIn } from "../town/plinth";
-import { onGift, onPurchase, onWin, settle, type Did, type Now } from "../town/rules";
-import { townShown } from "../town/early";
-import { bindSfx } from "../town/sfx";
-import { CAP, SHOWN } from "../town/start";
-import { useTown, type TownStart } from "../town/state";
-import type { Id, Pay } from "../town/types";
-import { W } from "../town/words";
 import "./m3.css";
 
 // The game's one home: the player's own bakery in the place the world has brought them to, the next gift on the stand in the
@@ -43,14 +30,8 @@ import "./m3.css";
 // changes the bakery, every fifth opens the next place) and the ROAD of gifts (ears of wheat). Four screens: the bakery, the road,
 // the world, the week's league. Both games are CHOSEN (owner, 31.12.2026: «должен ждать, когда попадётся?»): whichever is won brings the same.
 const FLAME_MOVES = 2;
-/** What the board calls its goods, and the shelf's names of them: a won level sends one of them to the town. */
-const SHELF: Record<string, Id> = { roll: "meringue-roll", vatrushka: "vatrushka", croissant: "cr-nutella", tiramisu: "tiramisu", cloud: "cloud", norwegian: "norwegian", banana: "banana", cheesecake: "san-sebastian", pistachio: "pistachio-dessert" };
-/** What lay in the bag of the demo's purchases, in turn. */
-const BAGS: Id[] = ["cr-nutella", "patyr", "frambini", "vatrushka", "norwegian", "cloud"];
 /** What wins in a row put on the board at the start of the next level. */
 const BOOSTS: Power[] = ["rocketH", "bomb", "donut"];
-/** The town first: nothing else is fetched beforehand while it is on its way. */
-const later = () => (townOn() ? townShown() : Promise.resolve());
 export type PanelId = "flame" | "gifts";
 type Tab = "home" | "road" | "world" | "league";
 const TABS: [Tab, string, typeof House][] = [["home", "Пекарня", House], ["road", "Подарки", Path], ["world", "Мир", Globe], ["league", "Лига", Crown]];
@@ -60,7 +41,7 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
   onPanel: (id: PanelId) => void; /** The demo's purchase. */ onBuy: () => DemoPurchase;
   /** A level is won: so many ears along the road. */ onPlay: (ears: number) => void;
   /** A gift has been looked at and kept. */ onShown: (id: string) => void; /** …or sent to somebody; false = not sent. */ onGive: (id: string) => Promise<boolean>;
-  onSwap: (i: number, id: string) => void; onReset: (from?: Start, road?: Road) => void; onSound: () => void; back: React.ReactNode;
+  onSwap: (i: number, id: string) => void; onReset: () => void; onSound: () => void; back: React.ReactNode;
 }) {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [tab, setTab] = useState<Tab>("home");
@@ -72,12 +53,14 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
   /** The level being opened now: the bakery changes before one's eyes. */
   const [opening, setOpening] = useState(false);
   const [levelUp, setLevelUp] = useState<{ level: number; ears: number } | null>(null);
+  /** When the last level was left: its arrow stands where the arrow out of the game does, and a double tap hit both. */
+  const leftAt = useRef(0);
   const sound = useRef<Sound>();
   sound.current ??= new Sound();
   sound.current.on = state.sound;
   useEffect(() => {
     setProgress(readProgress());
-    void later().then(loadAtlas).then(loadTower).catch(() => undefined);
+    void loadAtlas().then(loadTower).catch(() => undefined);
     const s = sound.current!;
     return () => s.close();
   }, []);
@@ -86,34 +69,9 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
   useEffect(() => {
     if (!level) return;
     const { index, step } = placeOf(level), list = [...pictures(placeAt(index), step), ...(step === STEPS - 1 ? pictures(placeAt(index + 1), 0) : [])];
-    void later().then(() => { for (const src of list) new Image().src = src; });
+    for (const src of list) new Image().src = src;
   }, [level]);
-  useEffect(() => { void later().then(() => { for (const k of [0, 1, 2]) new Image().src = goodArt(giftAt(state.road.i + k, state.road.swap).id); }); }, [state.road.i, state.road.swap]);
-
-  /* ── the bakers' town: its own store beside ours; `town` is null with the switch off and nothing below touches it ── */
-  const [on] = useState(townOn), store = useTown(), town = on ? store.town : null, home = useRef<TownHomeHandle>(null), [townBusy, setTownBusy] = useState(on), [townHeld, setTownHeld] = useState(on), onBusy = useRef((busy: boolean, held: boolean) => { setTownBusy(busy); setTownHeld(held); }).current;
-  const clock = useRef<() => Now>(() => ({ now: Date.now(), level: 1 }));
-  clock.current = () => ({ now: Date.now(), level: progress?.level ?? 1, hot: hotLeft(state) > 0, full: isFull(state.road), room: playRoom(state.road) });
-  const now = useRef(() => clock.current()).current;
-  const known = !!progress;
-  useEffect(() => {
-    if (!on || !known) return;
-    bindSfx(sound.current!);
-    // somebody who was only beginning begins with a meadow, not with a town already grown
-    store.load(readProgress().level < 5 ? "newcomer" : "shown");
-    // what was begun yesterday happens, the box at the door fills: on opening, on coming back, once a minute
-    const look = () => {
-      if (document.visibilityState !== "visible") return;
-      const r = store.act((t) => settle(t, now()));
-      if (r[1].length) home.current?.tell(r[1]);
-      setProgress((p) => { if (!p) return p; const q = today(p); return q.day === p.day && q.week.key === p.week.key ? p : q; });
-    };
-    look();
-    const t = window.setInterval(look, 6e4);
-    document.addEventListener("visibilitychange", look);
-    window.addEventListener("pageshow", look);
-    return () => { bindSfx(null); clearInterval(t); document.removeEventListener("visibilitychange", look); window.removeEventListener("pageshow", look); };
-  }, [on, known, store.load, store.act, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { for (const k of [0, 1, 2]) new Image().src = goodArt(giftAt(state.road.i + k, state.road.swap).id); }, [state.road.i, state.road.swap]);
 
   const change = (f: (p: Progress) => Progress) => setProgress((p) => {
     const next = f(p ?? readProgress());
@@ -122,18 +80,10 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
   });
 
   /* ── what waits is shown one thing after another, as soon as the bakery is looked at: gifts first, then the level ── */
-  const quiet = !!progress && (on ? !townHeld && tab === "home" : state.intro) && !playing && !busy && !sheet && !opening && levelUp == null, calm = quiet && !(on && townBusy);
-  // the button under a won game says «Открыть подарок»: the gift goes before the town's own news
-  const gift = quiet ? state.coupons.filter((c) => c.fresh).pop() ?? null : null;
+  const calm = !!progress && state.intro && !playing && !busy && !sheet && !opening && levelUp == null;
+  const gift = calm ? state.coupons.filter((c) => c.fresh).pop() ?? null : null;
   const grow = calm && !gift && levelOf(starsAll(progress!)).level > level;
   const openLevel = () => {
-    if (on) {
-      const ears = winEars(state.road, level + 1, false);
-      change((p) => ({ ...p, level: p.level + 1, kit: { ...p.kit, [helperOf(p.level + 1)]: p.kit[helperOf(p.level + 1)] + 1 } }));
-      if (ears) onPlay(ears);
-      setLevelUp({ level: level + 1, ears });
-      return;
-    }
     setTab("home");
     sound.current!.play("build");
     fx.buzz([20, 60, 20, 60, 40]);
@@ -151,14 +101,14 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
   openNow.current = openLevel;
   useEffect(() => {
     if (!grow) return;
-    const t = window.setTimeout(() => openNow.current(), on ? 250 : 500);
+    const t = window.setTimeout(() => openNow.current(), 500);
     return () => clearTimeout(t);
-  }, [grow, on]);
+  }, [grow]);
   if (!progress) return <div className="hx-scene" />;
 
-  const { index: at, step } = placeOf(level), place = placeAt(at), index = progress.stars.length, filled = bar(progress);
+  const { index: at, step } = placeOf(level), place = placeAt(at), index = progress.stars.length, now = bar(progress);
   const flame = state.streak >= 2 ? FLAME_MOVES : 0, hot = hotLeft(state) > 0, road = state.road, next = giftAt(road.i, road.swap), need = earsTo(road.i, road.swap), ears = earsOf(road);
-  const title = titleAt(titleNo(level)), tower = towerLevel(progress.towers.length), gain = winEars(road, level, hot), todo = ready(progress);
+  const title = titleAt(titleNo(level)), tower = towerLevel(progress.towers.length), gain = Math.min(playRoom(road), power(level) * (hot ? 2 : 1)), todo = ready(progress);
   const start = (tower: boolean, i?: number) => {
     sound.current!.wake();
     fx.pop();
@@ -167,77 +117,34 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
   };
   const exit = (how: "leave" | "again" | "next") => {
     if (how === "leave") {
-      // its arrow stands where the arrow out of the game does, and a double tap hit both
-      hush(600);
+      leftAt.current = Date.now();
       setPlaying(null);
     } else start(playing!.tower, how === "next" ? playing!.index + 1 : playing!.index);
   };
   const win = (got: number) => {
     const { index: i, tower, run } = playing!, first = paid.current !== run;
-    let extra = 0;
     if (first) {
       paid.current = run;
-      const t = on ? store.act((x) => onWin(x, tower ? "tower" : "m3", now(), tower ? [] : levelAt(i).goods.map((k) => SHELF[k]).filter(Boolean))) : null;
-      if (t) {
-        extra = t[1].stars;
-        home.current?.tell(t[2], true);
-      }
-      const sent = t?.[2].find((d): d is Extract<Did, { t: "help" }> => d.t === "help");
-      setWon({ good: next, add: gain, from: ears, need, got: ears + gain >= need, hot, ...(t ? { town: { lunch: t[1].quarters, tiles: t[1].tokens, help: sent?.good } } : {}) });
+      setWon({ good: next, add: gain, from: ears, need, got: ears + gain >= need, hot });
       if (gain) onPlay(gain);
     }
     change((p) => {
       const list = [...(tower ? p.towers : p.stars)], more = Math.max(0, got - (list[i] ?? 0));
       list[i] = (list[i] ?? 0) + more;
       const q = { ...p, ...(tower ? { towers: list, lostTower: 0 } : { stars: list, lost: 0 }), row: p.row + (first ? 1 : 0), day: { ...p.day, wins: p.day.wins + (first ? 1 : 0), stars: p.day.stars + more }, week: { ...p.week, stars: p.week.stars + more } };
-      return withStars(q, (hot ? more : 0) + extra);
+      return hot && more ? withStars(q, more) : q;
     });
   };
   const lose = () => change((p) => ({ ...p, row: Math.max(0, p.row - 1), ...(playing!.tower ? { lostTower: p.lostTower + 1 } : { lost: p.lost + 1 }) }));
-  const grown: Grown | null = playing && { level: playing.level, from: Math.min(playing.bar.have, playing.bar.need), to: filled.have, need: filled.need, up: filled.have >= filled.need };
+  const grown: Grown | null = playing && { level: playing.level, from: Math.min(playing.bar.have, playing.bar.need), to: now.have, need: now.need, up: now.have >= now.need };
   const closeSheet = () => { fx.tap(); setSheet(null); };
   const go = (t: Tab) => { fx.tap(); setSheet(null); setTab(t); };
-  const pages = (
-    <>
-      {tab === "road" && <RoadView road={road} chooser={titleNo(level) >= CHOOSER} fx={fx} onSwap={onSwap} />}
-      {tab === "world" && <WorldView level={level} fx={fx} onHome={() => go("home")} />}
-      {tab === "league" && <LeagueView week={progress.week} />}
-      {on && tab !== "home" && <TabBack onBack={() => go("home")} />}
-    </>
-  );
-  const purchase = () => {
-    const b = onBuy();
-    change((p) => withStars(p, b.stars));
-    if (on) { const r = store.act((t) => onPurchase(t, [BAGS[(state.bought ?? 0) % BAGS.length]], now())); home.current?.tell(r[1]); }
-  };
-  const restart = (kind: TownStart) => {
-    const from = kind === "newcomer" ? { level: 1, short: 0 } : kind === "cap" ? CAP : SHOWN, way = kind === "newcomer" ? { i: 0, buy: 0, play: 0 } : kind === "cap" ? CAP.road : SHOWN.road;
-    onReset({ level: from.level, short: from.short }, { ...way });
-    setSheet(null); setLevelUp(null); setTab("home"); setProgress(readProgress());
-    store.reset(kind);
-    home.current?.reset();
-  };
-  /** A gift was received: it stands in the town for ever. */
-  const keep = (id: string, good: Id) => {
-    change((p) => withStars(p, GIFT_STARS));
-    if (on) { const r = store.act((t) => onGift(t, id, good, todayIn())); home.current?.tell(r[1]); }
-  };
 
   return (
     <>
-      {on ? town && (
-        <div className="tn-f-guard">
-          <TownHome
-            ref={home} store={store} now={now} state={state} hot={hot} level={level} title={title.name} bar={filled} tab={tab} onTab={go}
-            free={!playing && !busy && !sheet && levelUp == null && !gift} rest={calm && !gift && !grow}
-            onBusy={onBusy} onPay={(pay: Pay) => { change((p) => { const q = withStars(p, pay.stars), h = pay.helper; return h ? { ...q, kit: { ...q.kit, [h]: q.kit[h] + 1 } } : q; }); if (pay.ears) onPlay(pay.ears); }}
-            onGame={(isTower) => start(isTower)} onStar={() => { fx.tap(); setSheet("titles"); }} onGifts={() => { fx.tap(); onPanel("gifts"); }} onHot={() => { fx.tap(); onPanel("flame"); }} onSound={onSound} onTouch={() => sound.current!.wake()}
-            back={back}
-            demo={<p className="hx-demo"><button onClick={() => restart("shown")}>заново</button><button onClick={() => restart("newcomer")}>с нуля</button><button onClick={() => restart("cap")}>полный колос</button><button onClick={purchase}>покупка</button></p>}
-          >{pages}</TownHome>
-        </div>
-      ) : <div
+      <div
         className={`hx-scene${opening ? " show" : ""}`}
+        onClickCapture={(e) => { if (Date.now() - leftAt.current < 600) { e.preventDefault(); e.stopPropagation(); } }}
       >
         <div className="hx-room"><PlaceView place={place} step={step} opening={opening ? step + 1 : undefined} /></div>
 
@@ -245,7 +152,7 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
           {back}
           <button className="hx-level" onClick={() => { fx.tap(); setSheet("titles"); }} aria-label={`Уровень ${level}`}>
             <Badge level={level} size={58} />
-            <span><b className={title.name.length > 9 ? "long" : undefined}>{title.name}</b><Bar from={filled.have} need={filled.need} /></span>
+            <span><b className={title.name.length > 9 ? "long" : undefined}>{title.name}</b><Bar from={now.have} need={now.need} /></span>
           </button>
           <button className="hx-chip" onClick={() => { fx.tap(); onPanel("flame"); }} aria-label="Огонёк"><Fire size={27} /><b>{state.streak}</b></button>
           <span className="hx-chip hx-chip--end"><Coin size={26} /><b>{fmt(state.points)}</b></span>
@@ -290,20 +197,22 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
             </div>
           </>
         )}
-        {pages}
+        {tab === "road" && <RoadView road={road} chooser={titleNo(level) >= CHOOSER} fx={fx} onSwap={onSwap} />}
+        {tab === "world" && <WorldView level={level} fx={fx} onHome={() => go("home")} />}
+        {tab === "league" && <LeagueView week={progress.week} />}
 
         <footer className="hx-foot">
           <nav>
             {TABS.map(([id, name, Icon]) => <button key={id} className={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}><Icon size={30} />{name}</button>)}
           </nav>
-          <p className="hx-demo">Демо: <button onClick={purchase}>покупка</button><button onClick={() => { fx.tap(); change((p) => withStars(p, Math.max(1, filled.need - filled.have))); }}>уровень</button><button onClick={() => { onReset(); setTab("home"); setProgress(readProgress()); }}>заново</button></p>
+          <p className="hx-demo">Демо: <button onClick={() => { const b = onBuy(); change((p) => withStars(p, b.stars)); }}>покупка</button><button onClick={() => { fx.tap(); change((p) => withStars(p, Math.max(1, now.need - now.have))); }}>уровень</button><button onClick={() => { onReset(); setTab("home"); setProgress(readProgress()); }}>заново</button></p>
         </footer>
-      </div>}
+      </div>
 
       {sheet && (
         <OnTop>
           {sheet === "titles"
-            ? <Panel title={title.name} onClose={closeSheet}>{on && <div className="tn-f-mine"><button onClick={() => { closeSheet(); onPanel("flame"); }}><Fire size={34} /><b>{state.streak}</b></button><span><Coin size={32} /><b>{fmt(state.points)}</b></span></div>}<Titles level={level} have={filled.have} need={filled.need} /></Panel>
+            ? <Panel title={title.name} onClose={closeSheet}><Titles level={level} have={now.have} need={now.need} /></Panel>
             : <Panel title="Сегодня" onClose={closeSheet}><Tasks progress={progress} onTake={(i) => {
               fx.win();
               const t = tasksOf(progress)[i];
@@ -311,18 +220,17 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
             }} /></Panel>}
         </OnTop>
       )}
-      {gift && <OnTop><GiftReady key={gift.id} good={gift.good} days={keepDays(level)} fx={fx} onTake={() => { hush(600); onShown(gift.id); keep(gift.id, gift.good.id); }} onGive={async () => { const sent = await onGive(gift.id); if (sent) { hush(600); keep(gift.id, gift.good.id); } return sent; }} /></OnTop>}
-      {levelUp != null && <OnTop><LevelUp {...levelUp} news={on ? <Coming level={levelUp.level} /> : undefined} fx={fx} onDone={() => { fx.tap(); hush(600); setLevelUp(null); if (on) home.current?.grown(); }} /></OnTop>}
+      {gift && <OnTop><GiftReady key={gift.id} good={gift.good} days={keepDays(level)} fx={fx} onTake={() => { onShown(gift.id); change((p) => withStars(p, GIFT_STARS)); }} onGive={async () => { const sent = await onGive(gift.id); if (sent) change((p) => withStars(p, GIFT_STARS)); return sent; }} /></OnTop>}
+      {levelUp != null && <OnTop><LevelUp {...levelUp} fx={fx} onDone={() => { fx.tap(); setLevelUp(null); }} /></OnTop>}
 
       {playing && grown && (playing.tower
-        ? <TowerLevelView key={playing.run} no={playing.index} pace={1 - Math.min(4, progress.lostTower) * 0.08} fx={fx} scene={stage(place, step)} onLaid={(exact) => exact && change((p) => ({ ...p, day: { ...p.day, exact: (p.day.exact ?? 0) + 1 } }))} row={progress.row} grown={grown} won={won} home={on ? W.toTown : undefined} onWin={win} onLose={lose} onExit={exit} />
+        ? <TowerLevelView key={playing.run} no={playing.index} pace={1 - Math.min(4, progress.lostTower) * 0.08} fx={fx} scene={stage(place, step)} onLaid={(exact) => exact && change((p) => ({ ...p, day: { ...p.day, exact: (p.day.exact ?? 0) + 1 } }))} row={progress.row} grown={grown} won={won} onWin={win} onLose={lose} onExit={exit} />
         : (
           <PlayLevel
             key={playing.run}
             index={playing.index}
             won={won}
             grown={grown}
-            home={on ? W.toTown : undefined}
             row={progress.row}
             fx={fx}
             sound={sound.current}
@@ -343,10 +251,8 @@ export function Bakery({ fx, state, busy, onPanel, onBuy, onPlay, onShown, onGiv
   );
 }
 
-const TabBack = ({ onBack }: { onBack: () => void }) => { useBack(onBack); return null; };
-
 /** «Башня», one of its levels: an order to finish (tower-levels.ts). */
-function TowerLevelView({ no, fx, scene, pace, row, grown, won, home, onLaid, onWin, onLose, onExit }: { no: number; fx: Fx; scene?: string; pace: number; row: number; grown: Grown; won: Won | null; home?: string; onLaid: (exact: boolean) => void; onWin: (stars: number) => void; onLose: () => void; onExit: (how: "leave" | "again" | "next") => void }) {
+function TowerLevelView({ no, fx, scene, pace, row, grown, won, onLaid, onWin, onLose, onExit }: { no: number; fx: Fx; scene?: string; pace: number; row: number; grown: Grown; won: Won | null; onLaid: (exact: boolean) => void; onWin: (stars: number) => void; onLose: () => void; onExit: (how: "leave" | "again" | "next") => void }) {
   const [end, setEnd] = useState<TowerEnd | null>(null);
   const [ask, setAsk] = useState(false);
   // both belong to this run: a loss changes the pace of the next one only
@@ -377,7 +283,7 @@ function TowerLevelView({ no, fx, scene, pace, row, grown, won, home, onLaid, on
           }}
         />
         {ask && !end && <LeaveAsk onStay={() => { fx.tap(); setAsk(false); }} onLeave={() => { fx.tap(); onExit("leave"); }} />}
-        {end && <LevelEnd home={home} win={end.win} stars={end.stars} score={0} note={towerNote(end, spec)} row={row} grown={grown} won={won} fx={fx} onExit={onExit} />}
+        {end && <LevelEnd win={end.win} stars={end.stars} score={0} note={towerNote(end, spec)} row={row} grown={grown} won={won} fx={fx} onExit={onExit} />}
       </div>
     </OnTop>
   );

@@ -6,7 +6,6 @@ import { Mascot } from "@/components/game/parts";
 import { goodArt, type Good } from "@/components/game/demo-state";
 import type { Fx } from "../fx";
 import { useBack } from "../back";
-import { hush } from "../hush";
 import { Fire, GiftBox } from "../icons";
 import { Bar, Badge, Ear } from "../bits";
 import { Board, type Power } from "./engine";
@@ -82,25 +81,20 @@ export function LeaveAsk({ onStay, onLeave }: { onStay: () => void; onLeave: () 
 export interface LevelResult { stars: number; score: number }
 
 /** What a won level brought besides its stars: how far along the road of gifts it moved the player. */
-export interface Won { good: Good; add: number; from: number; need: number; /** It was the last of them. */ got: boolean; hot: boolean; /** What the town gets: quarters of a lunch for the builders, tiles, a good for a guest. */ town?: { lunch: number; tiles: number; help?: string } }
+export interface Won { good: Good; add: number; from: number; need: number; /** It was the last of them. */ got: boolean; hot: boolean }
 /** The player's level before this game and now; `up` = the next one is reached. */
 export interface Grown { level: number; from: number; to: number; need: number; up: boolean }
 
-const TownGot = ({ n, good, src, amount }: { n?: string; good?: string; /** Any other picture. */ src?: string; amount: number }) => (
-  // eslint-disable-next-line @next/next/no-img-element
-  amount > 0 ? <span><img src={src ? src : good ? `/site/app/igra/town/goods/${good}-s.webp?v=1` : `/site/app/igra/town/counter/${n}.webp?v=1`} alt="" />{amount === 1 ? "" : amount < 1 ? "¼" : `+${Math.floor(amount)}${["", "¼", "½", "¾"][Math.round((amount % 1) * 4)]}`}</span> : null
-);
 /** The end of a level, the same for both games: the stars, and the two things they move. */
-export function LevelEnd({ win, stars, note, row, grown, won, home = "В пекарню", fx, onExit }: { home?: string; /** One line about how it went. */ note?: string; /** Wins in a row. */ row: number; won: Won | null; win: boolean; stars: number; score?: number; grown: Grown; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
+export function LevelEnd({ win, stars, note, row, grown, won, fx, onExit }: { /** One line about how it went. */ note?: string; /** Wins in a row. */ row: number; won: Won | null; win: boolean; stars: number; score?: number; grown: Grown; fx: Fx; onExit: (how: "leave" | "again" | "next") => void }) {
   const go = (how: "leave" | "again" | "next") => () => { fx.tap(); onExit(how); };
   const gift = !!won?.got;
-  useEffect(() => hush(700), []);
   return (
     <div className={`gd-over ${win ? "card mx-win" : "m3-lose"}`}>
       {win && <div className="gd-rays" />}
       <div className="gd-over-body">
         {win && <div className="mx-end-stars">{[0, 1, 2].map((s) => <Pic key={s} name="star" size={s === 1 ? 104 : 84} className={s < stars ? "on" : "off"} />)}</div>}
-        <Mascot size={win ? (won?.town ? 104 : won?.hot ? 112 : 138) : 180} mood={win ? "joy" : "worry"} />
+        <Mascot size={win ? (won?.hot ? 112 : 138) : 180} mood={win ? "joy" : "worry"} />
         <h2>{win ? (row > 2 ? `${row} подряд!` : "Получилось!") : "Почти получилось"}</h2>
         {note && <p>{note}</p>}
         {win && (
@@ -119,13 +113,6 @@ export function LevelEnd({ win, stars, note, row, grown, won, home = "В пек�
                 <em>{won.add > 0 ? `+${won.add}` : `${won.from}/${won.need}`}<Ear size={20} /></em>
               </div>
             )}
-            {won?.town && (
-              <div className="hx-grown hx-totown">
-                <TownGot n="basket" amount={won.town.lunch / 4} />
-                <TownGot n="tile" amount={won.town.tiles} />
-                {won.town.help && (won.town.help === "any" ? <TownGot src="/site/app/igra/m3/btn-tower.webp?v=1" amount={1} /> : <TownGot good={won.town.help} amount={1} />)}
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -133,13 +120,13 @@ export function LevelEnd({ win, stars, note, row, grown, won, home = "В пек�
       {win && (gift ? <button className="gd-btn" onClick={go("leave")}><GiftBox size={34} />Открыть подарок</button>
         : grown.up ? <button className="gd-btn" onClick={go("leave")}>Открыть уровень {grown.level + 1}</button>
           : <button className="gd-btn" onClick={go("next")}>Дальше</button>)}
-      {win && (gift || grown.up) ? <button className="m3-end-map" onClick={go("next")}>Следующий уровень</button> : <button className="m3-end-map" onClick={go("leave")}>{home}</button>}
+      {win && (gift || grown.up) ? <button className="m3-end-map" onClick={go("next")}>Следующий уровень</button> : <button className="m3-end-map" onClick={go("leave")}>В пекарню</button>}
     </div>
   );
 }
 
-export function PlayLevel({ index, won, grown, home, row, fx, sound, flame, help, boost, kit, lesson, onTaught, onMade, onSpend, onWin, onLose, onExit }: {
-  index: number; won: Won | null; grown: Grown; home?: string; row: number; fx: Fx; sound: Sound; flame: number; help: number; lesson: boolean;
+export function PlayLevel({ index, won, grown, row, fx, sound, flame, help, boost, kit, lesson, onTaught, onMade, onSpend, onWin, onLose, onExit }: {
+  index: number; won: Won | null; grown: Grown; row: number; fx: Fx; sound: Sound; flame: number; help: number; lesson: boolean;
   /** Power-ups on the board from the start. */ boost: Power[]; /** Helpers in store, besides one of each for every level. */ kit: Record<Helper, number>; onMade: () => void; onSpend: (id: Helper) => void;
   onTaught: (id: string) => void; onWin: (r: LevelResult) => void; onLose: () => void; onExit: (how: "leave" | "again" | "next") => void;
 }) {
@@ -397,7 +384,7 @@ export function PlayLevel({ index, won, grown, home, row, fx, sound, flame, help
         )}
 
         {ask && !end && <LeaveAsk onStay={() => { fx.tap(); setAsk(false); }} onLeave={() => { fx.tap(); onExit("leave"); }} />}
-        {end && <LevelEnd home={home} {...end} note={end.win ? undefined : "+3 хода на новую попытку"} row={row} grown={grown} won={won} fx={fx} onExit={onExit} />}
+        {end && <LevelEnd {...end} note={end.win ? undefined : "+3 хода на новую попытку"} row={row} grown={grown} won={won} fx={fx} onExit={onExit} />}
         {flame > 0 && ready && <span className="mx-flame"><Fire size={18} /> +{flame} хода</span>}
       </div>
     </OnTop>

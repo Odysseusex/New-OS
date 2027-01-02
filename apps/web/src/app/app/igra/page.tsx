@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -8,7 +7,6 @@ import { useDemo, type DemoPurchase } from "@/components/game/demo-state";
 import { useFx } from "./fx";
 import { IconDefs } from "./icons";
 import { Bakery, type PanelId } from "./m3/game";
-import { townOn } from "./m3/switch";
 import { keepDays, readProgress, resetProgress } from "./m3/progress";
 import { Flame, Gifts, Intro, Panel } from "./panels";
 import { Receipt } from "./receipt";
@@ -58,7 +56,7 @@ export default function IgraDemoPage() {
           onShown={(id) => shown(id, false)}
           onGive={give}
           onSwap={swap}
-          onReset={(from, road) => { fx.tap(); reset(road); resetProgress(from); }}
+          onReset={() => { fx.tap(); reset(); resetProgress(); }}
           onSound={() => patch((s) => ({ ...s, sound: !s.sound }))}
           back={(
             <Link className="hx-back" href="/app/demo" aria-label="Назад в приложение">
@@ -68,12 +66,10 @@ export default function IgraDemoPage() {
         />
       )}
 
-      {/* a phone on its side: every game here stands upright */}
-      <div className="hx-turn" aria-hidden="true"><span><i /><img src="/site/app/igra/town/frame/griffin-hi.webp?v=1" alt="" draggable={false} /></span></div>
       {panel === "gifts" && <Panel title="Ждёт в пекарне" onClose={close}><Gifts state={state} days={keepDays(readProgress().level)} fx={fx} /></Panel>}
       {panel === "flame" && <Panel title="Огонёк" onClose={close}><Flame state={state} left={left} /></Panel>}
       {bought && <Receipt p={bought} fx={fx} onDone={() => { fx.tap(); setBought(null); }} />}
-      {loaded && !state.intro && !townOn() && <Intro onDone={() => { fx.pop(); patch((s) => ({ ...s, intro: true })); }} />}
+      {loaded && !state.intro && <Intro onDone={() => { fx.pop(); patch((s) => ({ ...s, intro: true })); }} />}
     </div>
   );
 }

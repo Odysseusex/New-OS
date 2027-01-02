@@ -1,12 +1,6 @@
-# The bakers' town — BUILT in the demo on 02.01.2027
+# The bakers' town — project after the sceptics (01.01.2027). NOT BUILT, recommended LATER
 
-On 02.01.2027 the owner overruled «later»: «Давай сделать тауншип… полную свободу». It stands at `ar-amir.com/app/igra` (demo only, no server, no real customers). How it works for a
-fresh session: CLAUDE.md, «Township по-нашему». The full design is `docs/town/GDD.md`; `docs/town/DIRECTOR.md` overrides it; pictures and how they were ordered: `docs/town/ART.md`,
-`docs/town/picture-jobs.tsv`. What the sceptics said below is still the list of risks before it is shown to real customers; the order of work recommended there has not been decided by him.
-
----
-
-## The project after the sceptics (01.01.2027, before it was built)
+**Built on 02.01.2027 against this advice, at the owner's word, and removed whole the same evening, also at his word. Last state: commit 986bfff. Not to be brought back without a fresh request.**
 
 The owner's question: «построили кофейню, мельницу… потом что?» and «включай скептика». Version 1 (a town, orders, coins, ten towns) was given to three
 independent critics: a game designer, four role-played customers, a money person. All three: **not as written**.

@@ -277,21 +277,3 @@ html:has(.gd .hx), body:has(.gd .hx) { background: #5d3a26; }
 .mx-gain .hx-grown { animation: gd-up 0.45s 0.45s both; }
 .mx-gain .hx-grown + .hx-grown { animation-delay: 0.62s; }
 .mx-gain .hx-grown > em { animation: hx-beat 0.5s 1.75s ease-in-out both; }
-
-/* a phone on its side */
-.hx-turn { display: none; }
-@media (orientation: landscape) and (max-height: 430px) and (pointer: coarse) {
-  .hx-turn { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, #fff3dc, #bfe0f7 75%); }
-  .hx-turn span { position: relative; display: flex; align-items: flex-end; gap: 8px; }
-  .hx-turn img { height: min(64vh, 240px); width: auto; }
-  .hx-turn i { margin: 0 min(14vh, 52px) 4px; flex: none; width: min(31vh, 116px); height: min(58vh, 218px); border-radius: 22px; border: 8px solid #6b3d1c; background: linear-gradient(#a8dcff 0 58%, #8fd05a 58%); box-shadow: 0 8px 0 rgba(107, 61, 28, 0.3), inset 0 0 0 3px #fffaf0; animation: hx-turned-up 2.6s cubic-bezier(0.5, 0, 0.2, 1) infinite; }
-}
-@keyframes hx-turned-up { 0%, 18% { transform: rotate(-90deg); } 52%, 88% { transform: none; } 100% { transform: rotate(-90deg); } }
-/* the smallest phones */
-@media (max-height: 610px) {
-  .hx-ready-pic { width: min(66vw, 35dvh); } .hx-ready h2 { margin-top: 18px; font-size: 31px; } .hx-ready p { font-size: 15px; line-height: 1.25; } .hx-ready-plus { margin-top: 8px; font-size: 14.5px; } .hx-ready-go { gap: 9px; } .hx .hx-ready .gd-btn { min-height: 48px; }
-}
-/* a tablet: the win, the gift and the new level are as large there as on a phone held close, their buttons do not run from edge to edge */
-@media (min-width: 700px) and (min-height: 700px) {
-  .gd .gd-over, .gd .hx-ready, .gd .hx-prize:not(:has(.tn-f-news)) { zoom: 1.4; padding-left: max(18px, calc(50% - 200px)); padding-right: max(18px, calc(50% - 200px)); }
-}

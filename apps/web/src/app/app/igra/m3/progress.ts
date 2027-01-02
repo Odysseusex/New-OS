@@ -1,5 +1,4 @@
 import { random } from "./rand";
-import { TOWN } from "./switch";
 
 // The player: levels without an end, titles and what they give, today's tasks, the week's league. All of it is moved by STARS — one to
 // three for a level won, some for a purchase — so a person who plays every day grows every day whatever they buy. Kept in this
@@ -108,14 +107,10 @@ export const rankOf = (week: Progress["week"], part?: number) => table(week, par
 /* ── kept in the browser ── */
 const KEY = "gd.m3.v8";
 const freshDay = (): Progress["day"] => ({ key: dayKey(), wins: 0, exact: 0, made: 0, stars: 0, taken: [], all: false });
-/** The demo opens in the middle of the road, a win from the next level and from a gift: whoever judges it sees at once how it works
- * (owner, 31.12.2026). A real newcomer starts at level 1 with nothing. `short` = stars missing to the next level. */
-export interface Start { level: number; short: number }
-const SHOWN: Start = TOWN ? { level: 12, short: 3 } : { level: 13, short: 3 };
-const start = ({ level, short }: Start = SHOWN): Progress => {
-  const fresh = level === 1;
-  return { stars: [], towers: [], extra: fresh ? 0 : below(level) + starsFor(level) - short, level, lost: 0, lostTower: 0, taught: [], row: fresh ? 0 : 1, kit: fresh ? { pin: 0, rocket: 0, bomb: 0 } : { pin: 1, rocket: 2, bomb: 1 }, day: freshDay(), week: { key: weekKey(), stars: fresh ? 0 : 19, league: fresh ? 0 : 1 } };
-};
+/** The demo opens in Aqtobe, the second city of the road, a win or two from the next level and one win from a gift: whoever judges it
+ * sees at once how it works (owner, 31.12.2026). A real newcomer starts at level 1 with nothing. */
+const SHOWN = 13;
+const start = (): Progress => ({ stars: [], towers: [], extra: below(SHOWN) + starsFor(SHOWN) - 3, level: SHOWN, lost: 0, lostTower: 0, taught: [], row: 1, kit: { pin: 1, rocket: 2, bomb: 1 }, day: freshDay(), week: { key: weekKey(), stars: 19, league: 1 } });
 export function readProgress(): Progress {
   let p = start();
   try {
@@ -132,7 +127,7 @@ export function today(p: Progress): Progress {
 export function saveProgress(p: Progress) {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private window */ }
 }
-export const resetProgress = (from?: Start) => saveProgress(start(from));
+export const resetProgress = () => saveProgress(start());
 /** Stars won, wherever they came from: for the level, the day and the week at once. */
 export const withStars = (p: Progress, n: number): Progress => ({ ...p, extra: p.extra + n, day: { ...p.day, stars: p.day.stars + n }, week: { ...p.week, stars: p.week.stars + n } });
 /** Moves added after losses: a level may be hard, but it never stands between a customer and the gift. */

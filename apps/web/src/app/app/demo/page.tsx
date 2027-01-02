@@ -10,7 +10,9 @@ import { GAME_STREAK_BONUS, streakBonusPercent } from "@bakery-os/shared";
 import { EAR, earsOf, earsTo, earsWord, fmt, giftAt, LEVEL_PERCENT, pointsWord, useDemo, weeksWord, type DemoState } from "@/components/game/demo-state";
 import { Fire, IconDefs } from "../igra/icons";
 import { Badge, Bar, Ear } from "../igra/bits";
+import { placeAt, placeOf } from "../igra/m3/places";
 import { readProgress } from "../igra/m3/progress";
+import { PlaceView } from "../igra/place";
 import { Stand } from "../igra/stand";
 import { Sheet } from "./sheet";
 import { PRODUCTS, SECTIONS, SHOWCASE, type Product, type Section } from "./products";
@@ -702,39 +704,41 @@ function LevelCard({ level, onTap }: { level: number; onTap: () => void }) {
 /* The game, right under the showcase: the dessert this customer is baking, in the player's own bakery. A tap makes the
    card itself grow into the game's screen — the room and the stand travel to exactly where the game draws them. */
 const EMBERS = [[8, 0, 5.2], [22, 1.8, 6.1], [37, 3.1, 4.8], [55, 0.9, 5.6], [70, 2.4, 6.4], [88, 4.0, 5.0]];
-const TOWN = [860, 1720] as const, EASE = "cubic-bezier(0.3, 0.75, 0.2, 1)", OPEN_MS = 520;
-/** Where the town's picture covers a box, `oy` = how far down it is moved (demo.css, .nx-town). */
+const ROOM = [1000, 1506] as const, EASE = "cubic-bezier(0.3, 0.75, 0.2, 1)", OPEN_MS = 520;
+/** Where a place's picture covers a box, `oy` = how far down it is moved (place.tsx, --py). */
 const cover = (x: number, y: number, w: number, h: number, oy: number) => {
-  const k = Math.max(w / TOWN[0], h / TOWN[1]);
-  return { k, x: x + (w - TOWN[0] * k) / 2, y: y + (h - TOWN[1] * k) * oy };
+  const k = Math.max(w / ROOM[0], h / ROOM[1]);
+  return { k, x: x + (w - ROOM[0] * k) / 2, y: y + (h - ROOM[1] * k) * oy };
 };
 function PlayCard({ state }: { state: DemoState }) {
   const router = useRouter();
   const [level, setLevel] = useState<number | null>(null);
-  const [opening, setOpening] = useState<{ card: DOMRect } | null>(null);
+  const [opening, setOpening] = useState<{ card: DOMRect; stand: DOMRect } | null>(null);
   const card = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     setLevel(readProgress().level);
     router.prefetch("/app/igra");
   }, [router]);
-  const view = <img className="nx-town" src="/site/app/demo/town.webp" alt="" draggable={false} />;
+  const at = level == null ? null : placeOf(level), view = at && <PlaceView place={placeAt(at.index)} step={at.step} />;
   const road = state.road, gift = giftAt(road.i, road.swap), need = earsTo(road.i, road.swap), have = earsOf(road);
   const enter = (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || !card.current) return;
     e.preventDefault();
     if (opening) return;
-    setOpening({ card: card.current.getBoundingClientRect() });
+    setOpening({ card: card.current.getBoundingClientRect(), stand: card.current.querySelector(".bk")!.getBoundingClientRect() });
     window.setTimeout(() => router.push("/app/igra"), OPEN_MS);
   };
   /** Runs once, when the full-screen copy is in the page: everything starts from where the card had it. */
   const fly = useCallback((el: HTMLSpanElement | null) => {
     if (!el || !opening) return;
-    const box = el.getBoundingClientRect(), c = opening.card, pic = el.querySelector<HTMLElement>(".nx-town")!;
+    const box = el.getBoundingClientRect(), c = opening.card, pic = el.querySelector<HTMLElement>(".pl")!, st = el.querySelector<HTMLElement>(".nx-open__stand")!;
     const how: KeyframeAnimationOptions = { duration: OPEN_MS, easing: EASE, fill: "both" };
-    const from = cover(c.left - box.left, c.top - box.top, c.width, c.height, 0.36), to = cover(0, 0, box.width, box.height, 0.4);
-    Object.assign(pic.style, { width: `${TOWN[0] * to.k}px`, height: "auto", left: `${to.x}px`, top: `${to.y}px`, transform: "none", transformOrigin: "0 0" });
+    const from = cover(c.left - box.left, c.top - box.top, c.width, c.height, 0.24), to = cover(0, 0, box.width, box.height, 0);
+    Object.assign(pic.style, { width: `${ROOM[0] * to.k}px`, left: `${to.x}px`, top: `${to.y}px`, transform: "none", transformOrigin: "0 0" });
     pic.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.k / to.k})` }, { transform: "none" }], how);
     el.animate([{ clipPath: `inset(${c.top - box.top}px ${box.right - c.right}px ${box.bottom - c.bottom}px ${c.left - box.left}px round 28px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], how);
+    const s = st.getBoundingClientRect(), o = opening.stand;
+    st.animate([{ transform: `translate(${o.left - s.left}px, ${o.top - s.top}px) scale(${o.width / s.width})` }, { transform: "none" }], how);
   }, [opening]);
   return (
     <section className="nx-sec nx-sec--play">
@@ -755,9 +759,10 @@ function PlayCard({ state }: { state: DemoState }) {
           <span className="nx-play__go">Играть</span>
         </span>
       </Link>
-      {opening && createPortal(
+      {opening && view && createPortal(
         <span className="nx-open" aria-hidden="true" ref={fly}>
           {view}
+          <span className="nx-open__stand"><Stand road={road} /></span>
         </span>,
         document.querySelector(".nx")!,
       )}
